@@ -3,6 +3,8 @@ import { check } from "./check/check.ts";
 import { show } from "./check/checkFile.ts";
 import { measureEngine } from "./engine/engine.ts";
 import { reportGaps } from "./census/gaps.ts";
+import { reportSwitches } from "./switches/switches.ts";
+import { reportTypes } from "./types/types.ts";
 import { writeConstants } from "./census/readConstants.ts";
 
 const USAGE = `bun tools/corpus/main.ts check [name]    compare what gander reads in the corpus with expected.json. It downloads what is missing
@@ -10,6 +12,9 @@ bun tools/corpus/main.ts update [name]   write what gander reads now to expected
 bun tools/corpus/main.ts show <path>     write everything that gander reads in a file, to compare two versions with diff
 bun tools/corpus/main.ts engine [name]   count the functions that gander finds again without the symbols, and compare with engine.json
 bun tools/corpus/main.ts engine-update   write those numbers to engine.json
+bun tools/corpus/main.ts switches <out>  compare the switches of the programs that switches/build.sh made with what the compiler wrote
+bun tools/corpus/main.ts types [name]    compare the types that gander deduces with the debug information, and with types.json
+bun tools/corpus/main.ts types-update    write those numbers to types.json
 bun tools/corpus/main.ts gaps            the parts of ELF and DWARF that no file of the corpus has
 bun tools/corpus/main.ts constants <elf.h of glibc> <folder BinaryFormat of LLVM>
                                          reads the list of those parts again, for a new version of the headers`;
@@ -21,6 +26,9 @@ switch (command) {
   case "show": await show(name!); break;
   case "engine": process.exitCode = await measureEngine(name, false); break;
   case "engine-update": process.exitCode = await measureEngine(name, true); break;
+  case "switches": process.exitCode = await reportSwitches(name!); break;
+  case "types": process.exitCode = await reportTypes(name, false); break;
+  case "types-update": process.exitCode = await reportTypes(name, true); break;
   case "gaps": process.exitCode = await reportGaps(); break;
   case "constants": await writeConstants(name!, folder!); break;
   default: console.log(USAGE);

@@ -20,6 +20,30 @@ bun tools/corpus/main.ts engine-update  # write the numbers of now
 
 `wrong` counts the starts in the middle of a real function. `real` also has functions that nothing in the program uses.
 
+`types` compares the types that gander deduces with the debug information. For each instruction that uses memory through a
+pointer, the debug information says which variable is in the register, and gander must say the same type without looking
+at the local variables, and also without any debug information. It fails when a file gets worse:
+
+```sh
+bun tools/corpus/main.ts types          # compare with types.json
+bun tools/corpus/main.ts types mv_0     # one file, with each type that is different
+bun tools/corpus/main.ts types-update   # write the numbers of now
+```
+
+Not all the types that are different are wrong. C has casts, such as `(data_string *)du`, and a compiler can also write
+a wrong place for a variable.
+
+`switches` compares the targets of each switch with the table that the compiler wrote. `switches/build.sh` compiles SQLite,
+Lua, tcc, zlib and `odd.c`, which has rare switches, with gcc from 4.7 to 16 and clang from 3.5 to 23. It needs Linux with
+Docker, and more than ten minutes. `tests/fixtures/switches` has a few of them, for `bun test`.
+
+```sh
+bash tools/corpus/switches/build.sh work          # on Linux
+bun tools/corpus/main.ts switches work/out
+```
+
+It finds 6207 of the 6225 switches of 216 programs, with the same targets in the same order. `ISSUES.md` has the others.
+
 `check` needs LLVM and lld. Set `LLVM_BIN` when LLVM is not in `/opt/homebrew/opt/llvm/bin`, and `LLD` when lld is not
 `/opt/homebrew/opt/lld/bin/ld.lld`. gander never runs a file of the corpus.
 
