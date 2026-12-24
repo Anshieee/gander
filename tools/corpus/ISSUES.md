@@ -84,7 +84,7 @@ We broke the loader in 70 random places, and `check` saw 59 of them (84%). Most 
 11. **The engine.** `check` only runs the loader. By hand, the analysis ran on all the files without an exception, and
     the slowest one took one second, but no test repeats that. A good check removes the symbols and counts how many
     functions gander finds again.
-12. **Core dumps.** The repo has one core dump, and the corpus has few. We compared 80 of ten Linux systems with gdb
+12. **Core dumps.** The repo has one core dump, and the corpus has few. We compared 83 of nine Linux systems with gdb
     by hand (gcc 4.4 to 16). The calls inside libc were only compared on Debian 12, because the others need its files.
 13. **Logs that we could not make**: UBSan with a stack, and the list of calls that glibc before 2.26 writes.
 14. **Code that no file runs**: eight DWARF tags (`DW_TAG_set_type` and others, see `census/explanations.json`), the count
