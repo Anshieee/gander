@@ -79,7 +79,13 @@ because QEMU does not look at its connection then. Missing:
 - The processes that the program makes with `fork`, on the screen. `gander run` stops in all of them.
 - QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
 - Say on the screen that the image is being built. Only the command says it.
-- System calls (`-strace`).
+- `--at syscall:connect`, to stop at a system call. QEMU has it (`QCatchSyscalls`), and it also works in a static program.
+- The system calls in the recording of `--record`, and `gander syscalls <file> <recording>` to read them.
+- `--at write:0x4c5010:8`, to stop when the program writes there. QEMU has no watchpoints in user mode. A trial that looks at
+  each write of the translated code found the instruction, and Node took 80% more time.
+- `--set` for `run`, to change a register or memory at a stop, as `emulate` has it for a variable.
+- Code that the program unpacks in memory is not in a recording.
+- Mark the code that ran on the screen, from a recording.
 - Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
 - Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
 - `exec` with `gdbserver`, which says it only when the debugger asks for it. The QEMU of gander says it always.

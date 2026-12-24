@@ -46,6 +46,10 @@ the **Project**.
 **Location**:
 An **Image** and an address in it.
 
+**Recording**:
+What a program did in one run, in a file, for questions after it: which blocks ran, in which file, and how many times.
+_Avoid_: trace (a trace has the order), coverage (what gander knows about the bytes of a file)
+
 **Function hint**:
 An address that the file says is the start of a function, with the place that says
 so.

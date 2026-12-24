@@ -1,0 +1,56 @@
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
+import type { RecordedFile } from "../../debugger/index.ts";
+import { LibraryStore } from "../debugging/libraryStore.ts";
+import { qemuProgram } from "../debugging/qemuServer.ts";
+import { runProgram } from "../debugging/runProgram.ts";
+import { openProgram } from "../debugging/testProgram.ts";
+import { findRan, Ran } from "./ran.ts";
+import { findRecorded, readRecording, writeRecording } from "./recordingFile.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "gander-"));
+afterAll(() => rm(folder, { recursive: true }));
+const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+
+test("an instruction ran as many times as all the blocks that have it", async () => {
+  const { image } = await openProgram(FORKS);
+  const code = image.mappings.find(({ permissions }) => permissions.execute)!;
+  const offset = Number(code.source!.offset);
+  const ran = new Ran(image.mappings, [{ offset, size: 8, times: 5 }, { offset: offset + 4, size: 4, times: 2 }, { offset: 0, size: 4, times: 9 }]);
+  const at = (more: number) => ran.at((code.address + BigInt(more)) as typeof code.address);
+  expect([at(0), at(3), at(4), at(7), at(8)]).toEqual([5, 5, 7, 7, 0]);
+});
+
+test("a recording keeps the file that it is about, under any name", async () => {
+  const path = join(folder, "a.run");
+  const bytes = await Bun.file(FORKS).bytes();
+  const file: RecordedFile = { path: "/other/name", size: bytes.length, head: new Bun.CryptoHasher("sha256").update(bytes.subarray(0, 4096)).digest("hex"), blocks: [{ offset: 1, size: 2, times: 3 }] };
+  await writeRecording(path, { files: [file] });
+  const read = await readRecording(path);
+  if ("problem" in read) throw new Error(read.problem);
+  expect(await findRecorded(read, bytes)).toEqual(file);
+  expect(await findRecorded(read, await Bun.file(SERVICE).bytes())).toBeNull();
+  expect(await readRecording(FORKS)).toMatchObject({ problem: expect.stringContaining("is not a recording") });
+});
+
+/** How many times each function started, in a program that runs until its end or 2 seconds. */
+async function record(program: string, words: string) {
+  const open = await openProgram(program);
+  let files: RecordedFile[] = [];
+  const server = await qemuProgram(open.image, program, [], { words, record: (recorded) => { files = recorded; } });
+  const stops = await runProgram(open, program, server, async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 2 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  const ran = new Ran(open.image.mappings, (await findRecorded({ files }, await Bun.file(program).bytes()))!.blocks);
+  return Object.fromEntries(findRan(open, [ran]).map(({ function: { address }, blocks }) => [open.names.ofFunction(address), blocks[0]!.times[0]]));
+}
+
+test.skipIf(!hasQemu)("a recording has all the processes, also after a crash, after exec and when the time ends them", async () => {
+  const [crash, late, exec] = await Promise.all([record(FORKS, "c"), record(FORKS, "w"), record(STARTER, "c")]);
+  expect(crash).toMatchObject({ main: 1, work: 3 });
+  expect(late).toMatchObject({ main: 1, work: 2 });
+  expect(exec).toMatchObject({ main: 2, work: 2 });
+}, 30_000);

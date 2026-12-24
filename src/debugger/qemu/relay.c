@@ -3,6 +3,7 @@
  * pair of pipes. Each message starts with a letter, the number of the process, and the size of the data that follows:
  *   out: `o` a new process, with its number in the system   `d` data   `e` it ended the connection. For the first
  *        process, the data is the signal that ended it, or nothing
+ *        `f` and `b` at the end, with GANDER_RECORD: a piece of each file that recordBlocks.c made
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
  * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
@@ -11,6 +12,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdint.h>
@@ -140,6 +142,38 @@ static int has_ended(void)
     return qemu_ended;
 }
 
+/* The files of recordBlocks.c. The first ones are open here, because the program can remove all that is in /tmp. */
+static int recorded_files = -1, recorded_blocks = -1;
+
+static int make_record(const char *folder)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/files", folder);
+    recorded_files = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    snprintf(path, sizeof(path), "%s/blocks", folder);
+    recorded_blocks = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    /* It only takes the memory that has something: 2^24 places of 32 bytes. */
+    return recorded_files >= 0 && recorded_blocks >= 0 && ftruncate(recorded_blocks, 32L << 24) == 0 && setenv("GANDER_RECORD", folder, 1) == 0;
+}
+
+static void say_file(char kind, int fd, uint64_t at, uint64_t end)
+{
+    static char data[MAX_DATA];
+    ssize_t got;
+    while (at < end && (got = pread(fd, data, end - at < MAX_DATA ? end - at : MAX_DATA, at)) > 0) {
+        say(kind, 0, data, got);
+        at += got;
+    }
+}
+
+static void say_record(void)
+{
+    uint64_t used = 0;
+    if (recorded_blocks < 0 || pread(recorded_blocks, &used, sizeof(used), 0) != sizeof(used)) return;
+    say_file('f', recorded_files, 0, UINT64_MAX);
+    say_file('b', recorded_blocks, 32, (used + 1) * 32);
+}
+
 /* 0: nobody can write to it any more. */
 static int copy_screen(int screen)
 {
@@ -156,6 +190,7 @@ int main(int argc, char **argv)
     int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (argc < 3 || bind(listener, (struct sockaddr *)&children, sizeof(children)) < 0 || listen(listener, 128) < 0) return 1;
     setenv("GANDER_PROCESSES", children.sun_path, 1);
+    if (getenv("GANDER_RECORD") && !make_record(argv[1])) return 1;
     int program = -1, screen = open_screen(&program);
     if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
@@ -223,5 +258,6 @@ int main(int argc, char **argv)
             say('e', id, data, size);
         }
     }
+    say_record();
     return 0; /* the system ends all the others of the container */
 }
