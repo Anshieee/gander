@@ -1,7 +1,8 @@
-import type { RegisterValues, Target } from "../../debugger/index.ts";
+import type { RegisterValues } from "../../debugger/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import { decodeText } from "../listing/reference.ts";
 import { integerOf } from "./integers.ts";
+import type { MemorySource } from "./pageMemory.ts";
 import type { LiveValue } from "./run.ts";
 
 const REGISTERS = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"];
@@ -20,13 +21,13 @@ export interface Meaning { name: string | null; text: boolean }
 export class LiveValues {
   private before: ReadonlyMap<string, string> = new Map();
 
-  constructor(private readonly target: Target, private readonly meaningOf: (value: bigint) => Meaning) {}
+  constructor(private readonly source: MemorySource, private readonly meaningOf: (value: bigint) => Meaning) {}
 
   /** `readStack` gives the bytes at the top of the stack. */
   async describe(registers: RegisterValues, readStack: (top: Address) => Uint8Array | null | Promise<Uint8Array | null>): Promise<{ registers: LiveValue[]; stack: LiveValue[] }> {
     const entries = await readStack(address(registerValue(registers, "rsp")));
     const stack = Array.from({ length: Math.floor((entries?.length ?? 0) / 8) }, (_, i) => this.valueOf(`+${(i * 8).toString(16)}`, integerOf(entries!.subarray(i * 8))));
-    const vectors = Array.from({ length: VECTORS }, (_, i) => `xmm${i}`).filter((name) => registers.get(name)!.some((byte) => byte !== 0));
+    const vectors = Array.from({ length: VECTORS }, (_, i) => `xmm${i}`).filter((name) => registers.get(name)?.some((byte) => byte !== 0));
     const flags = Buffer.from(registers.get("eflags")!).readUInt32LE();
     const general = REGISTERS.map((name) => this.valueOf(name, registerValue(registers, name)));
     const values = [
@@ -52,7 +53,7 @@ export class LiveValues {
   /** The bytes until the first zero. The memory can end before `MAX_TEXT`. */
   private async readText(value: bigint): Promise<Uint8Array | null> {
     const left = 0x1000 - Number(value % 0x1000n);
-    const bytes = await this.target.read(address(value), Math.min(MAX_TEXT, left));
+    const bytes = await this.source.read(address(value), Math.min(MAX_TEXT, left));
     const end = bytes?.indexOf(0) ?? -1;
     return end < 0 ? bytes : bytes!.subarray(0, end);
   }

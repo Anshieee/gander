@@ -34,6 +34,8 @@ export class Stacks {
 
   /** Asks which log to open, or closes what is there. */
   toggleCrash(): void {
+    const { runner } = this.project;
+    if (runner.view?.kind === "core") return void runner.end();
     if (this.shown) this.shown = null;
     else this.ask(this.logPath, null);
     this.project.changed();
@@ -46,6 +48,11 @@ export class Stacks {
     if (file.kind !== "open" || !file.progress.done) {
       this.waits = { log: this.logPath, file: workspace.path };
       return editor.say("The log opens when the analysis ends");
+    }
+    if (await workspace.engine.isCoreDump(this.logPath)) {
+      const problem = await this.project.runner.openCore(this.logPath);
+      if (problem) this.ask(this.logPath, problem.problem);
+      return;
     }
     const load = () => this.readCrash(workspace);
     const stacks = await load();
@@ -86,6 +93,8 @@ export class Stacks {
 
   /** Goes to the next frame with 1, or to the one before with -1. It leaves out those of other files. */
   move(delta: 1 | -1): void {
+    const { runner } = this.project;
+    if (runner.view) return runner.moveCall(delta);
     const { frames } = this;
     let next = this.selected + delta;
     while (frames[next]?.at === null) next += delta;

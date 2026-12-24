@@ -3,18 +3,14 @@ import { ConnectionEnded } from "../../debugger/index.ts";
 import { readLoadedFile } from "../../loaders/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
-import { instructionOf } from "../crash/findCrash.ts";
-import { offsetText } from "../emulation/describe.ts";
-import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { integerOf } from "../run/integers.ts";
 import { Turns } from "../run/turns.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
-import { findAddress } from "../run/findAddress.ts";
 import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
+import { ProcessPlaces, stoppedText } from "../run/processPlaces.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
-import { codePlaceText } from "../uses/describeUse.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { numberOf, Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
@@ -22,7 +18,6 @@ import { takeSnapshot } from "./snapshot.ts";
 
 /** Where siginfo has the address of the memory. */
 const SIGNAL_ADDRESS = 16;
-const FIRST_PAGE = 0x1000n;
 
 /** A process that the user debugs. */
 export class DebugSession implements Run {
@@ -36,17 +31,14 @@ export class DebugSession implements Run {
   private readonly live: LiveMemory;
   private readonly turns = new Turns();
 
-  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, private files: ModuleFiles) {
-    this.values = new LiveValues(process.target, (value) => {
-      const name = this.nameOf(value);
-      return { name, text: name === null && value >= FIRST_PAGE };
-    });
+  private readonly places: ProcessPlaces;
+
+  private constructor(open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
+    this.places = new ProcessPlaces(open, path, files, () => process.modules.list);
+    this.values = new LiveValues(process.target, (value) => this.places.meaningOf(value));
     this.live = new LiveMemory(process.target, () => process.regions(), {
-      startingAt: (at) => {
-        const place = this.files.locate(process.modules.list[0]!, at);
-        return place && open.names.at(place.address);
-      },
-      meaningOf: (value) => this.nameOf(value),
+      startingAt: (at) => this.places.startingAt(at),
+      meaningOf: (value) => this.places.nameOf(value),
       regionName: ({ name }) => basename(name),
     });
   }
@@ -76,7 +68,7 @@ export class DebugSession implements Run {
       }
       case "run": return this.goOn(() => process.run());
       case "runTo": {
-        const to = this.toProcess(how.at);
+        const to = this.places.toProcess(how.at);
         return to === null ? { problem: `The process does not have ${basename(how.at.path)}` } : this.goOn(() => process.runTo(to));
       }
       case "stepBack": case "giveResult": return { problem: "Only the emulator can go back" };
@@ -84,7 +76,7 @@ export class DebugSession implements Run {
   }
 
   async look(findFile: FindFile): Promise<RunView | null> {
-    this.files = filesOf(this.path, findFile, this.store);
+    this.places.files = filesOf(this.path, findFile, this.store);
     return this.goOn(async () => {});
   }
 
@@ -95,17 +87,7 @@ export class DebugSession implements Run {
   }
 
   find(what: Location | string): Promise<FoundInRun> {
-    return this.turns.add(() => this.findNow(what)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
-  }
-
-  private async findNow(what: Location | string): Promise<FoundInRun> {
-    const { process } = this;
-    const at = typeof what === "string" ? findAddress(what, await process.registers()) : this.toProcess(what);
-    const region = at === null ? null : await this.live.regionOf(at);
-    if (at === null || !region) return { problem: `The process has no memory at ${typeof what === "string" ? what : hex(what.address)}` };
-    const module = region.isCode && typeof what === "string" ? process.modules.at(at) : null;
-    if (!module) return { kind: "memory", at: address(at) };
-    return { kind: "code", at: this.files.locate(module, at), module: { path: module.path, buildId: module.buildId, offset: null } };
+    return this.turns.add(async () => this.places.find(what, await this.process.registers(), this.live)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
   }
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
@@ -121,12 +103,12 @@ export class DebugSession implements Run {
     // The file on the disk can be newer than the one that the process has.
     if (!bytes || readLoadedFile(bytes)?.buildId !== module.buildId) return null;
     const file = await this.store.keep(module, bytes).catch(() => null); // the disk can be full
-    if (file !== null) await this.files.loadAgain(module);
+    if (file !== null) await this.places.files.loadAgain(module);
     return file;
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
-    const found = this.toProcess(at);
+    const found = this.places.toProcess(at);
     if (found !== null) {
       await this.process.setBreakpoint(found, isOn);
     } else if (isOn) {
@@ -175,24 +157,21 @@ export class DebugSession implements Run {
     const { reason } = process.stop;
     const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
     if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
-    const [{ registers, memory, threads, calls }, stopped] = await Promise.all([takeSnapshot(process, this.files), this.stopText()]);
+    const [{ registers, memory, threads, frames }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
     this.live.stopped(memory);
-    for (const [key, at] of this.waiting) if (this.toProcess(at) !== null) {
+    for (const [key, at] of this.waiting) if (this.places.toProcess(at) !== null) {
       this.waiting.delete(key);
       await this.setBreakpoint(at, true);
     }
-    const [first, second] = calls;
-    this.caller = second ? address(second.pc) : null;
+    const [, second] = frames;
+    this.caller = second ? address(second.pc!) : null;
+    const calls = frames.map((frame) => this.places.callOf(frame));
+    const first = calls[0]!;
     const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
-      ...common, ended: false, at: first!.at, isBad: reason.kind === "signal", output: process.output.text, ...values,
+      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output.text, ...values,
       threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
-      stopped: first!.at ? stopped : `${stopped}, ${first!.module ? `in ${basename(first!.module.path)}` : "outside of any file"}`,
-      calls: calls.map(({ at, module, name, pc, isExact }) => {
-        if (at?.path !== this.path) return { at, module, where: name ?? (module ? basename(module.path) : hex(pc)) };
-        const start = isExact ? at.address : instructionOf(this.open, address(at.address + 1n), false);
-        return { at: { path: this.path, address: start }, module, where: codePlaceText(this.open, start) };
-      }),
+      stopped: stoppedText(stopped, first), calls,
     };
   }
 
@@ -209,28 +188,6 @@ export class DebugSession implements Run {
       case "interrupted": return "it was stopped while it ran";
       default: return "it is paused";
     }
-  }
-
-  /** Where the process has a place of a file. null: the file is not in its memory. */
-  private toProcess({ path, address: at }: Location): Address | null {
-    for (const module of this.process.modules.list) {
-      const file = this.files.locate(module, module.start);
-      if (file?.path === path) return address(at - file.address + module.start);
-    }
-    return null;
-  }
-
-  /** What a number means when it is an address of a file. */
-  private nameOf(value: bigint): string | null {
-    const module = this.process.modules.at(value);
-    const place = module && this.files.locate(module, value);
-    if (!place) return module && `${basename(module.path)}+${hex(value - module.start)}`;
-    if (place.path !== this.path) {
-      const symbol = this.files.of(module)!.symbolAt(place.address);
-      return symbol ? `${symbol.name}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
-    }
-    const start = this.open.functions.startOf(place.address);
-    return start === null ? referenceText(describeAddress(this.open, place.address)) : `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;
   }
 }
 

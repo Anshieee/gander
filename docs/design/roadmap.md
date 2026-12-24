@@ -9,8 +9,8 @@
 3. **Projects with many images**: a click on an import, or on a call of a crash log, goes to the right library
    (done).
 4. **Linux debugger**, through `gdbserver` in a virtual machine. Done: steps, breakpoints, registers, the stack and the
-   calls of each thread, in the program and its libraries. The memory of the process is below the code. Missing: the
-   registers and the memory of a core dump, and the live value of a variable with a type.
+   calls of each thread, in the program and its libraries. The memory of the process is below the code. A core dump has
+   the same panels. Missing: the live value of a variable with a type.
 5. **Windows.** PE x86-64, PDB, then processes and the kernel.
 6. **Mach-O ARM64**, with the dyld shared cache.
 

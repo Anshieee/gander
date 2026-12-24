@@ -78,6 +78,7 @@ export class Workspace {
     if (this.current) void this.mainList.refresh();
     if (this.current && this.layout.uses > 0) void this.uses.refresh();
     void this.project.stacks.refresh(this);
+    void this.project.runner.refresh(this);
   }
 
   /** The list that gets the keys. */

@@ -34,10 +34,26 @@ const REGISTERS = 112;
 /** Where the kernel puts each register, in the order of the numbers of DWARF: rax, rdx, rcx, rbx, rsi, rdi, rbp, rsp, r8 to r15, and rip. */
 const PLACES = [10, 12, 11, 5, 13, 14, 4, 19, 9, 8, 7, 6, 3, 2, 1, 0, 16];
 
-/** null: the note is not whole. */
-export function readRegisters({ view }: Note): CoreThread | null {
-  if (view.byteLength < REGISTERS + 27 * 8) return null;
-  return { id: view.getInt32(THREAD_ID, true), registers: PLACES.map((place) => view.getBigUint64(REGISTERS + place * 8, true)) };
+const FLAGS = 18;
+const REGISTER_COUNT = 27;
+const VECTORS = 160;
+const VECTOR_SIZE = 16;
+const Kind = { registers: 1, vectors: 2 } as const;
+
+/** The notes of a thread are together, and the one with its registers is the first. It leaves out one that is not whole. */
+export function readThreads(notes: readonly Note[]): CoreThread[] {
+  const threads: CoreThread[] = [];
+  for (const { type, view } of notes) {
+    if (type === Kind.registers && view.byteLength >= REGISTERS + REGISTER_COUNT * 8) {
+      const register = (place: number) => view.getBigUint64(REGISTERS + place * 8, true);
+      threads.push({ id: view.getInt32(THREAD_ID, true), registers: PLACES.map(register), flags: register(FLAGS), vectors: [] });
+    }
+    const last = threads.at(-1);
+    if (type === Kind.vectors && last && view.byteLength >= VECTORS + 16 * VECTOR_SIZE) {
+      last.vectors = Array.from({ length: 16 }, (_, i) => new Uint8Array(view.buffer, view.byteOffset + VECTORS + i * VECTOR_SIZE, VECTOR_SIZE));
+    }
+  }
+  return threads;
 }
 
 /** The signals that say which memory: SIGILL, SIGTRAP, SIGBUS, SIGFPE and SIGSEGV. */

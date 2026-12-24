@@ -1,18 +1,26 @@
-import type { Target } from "../../../debugger/index.ts";
 import { CallFrames, type CoreModule, type Image, type ImageSymbol, loadImage, type Module, readLoadedFile } from "../../../loaders/index.ts";
 import { type Address, address } from "../../../shared/index.ts";
 import type { Location } from "../../project/linkScope.ts";
+import type { MemorySource } from "../../run/pageMemory.ts";
 
 /** The file of a module, with what the calls in it need. */
 export class ModuleFile {
-  private constructor(readonly path: string, readonly frames: CallFrames, private readonly image: Image, readonly start: Address) {}
+  private constructor(readonly path: string, readonly frames: CallFrames, private readonly image: Image, readonly start: Address, private readonly bytes: Uint8Array) {}
 
   /** null: gander cannot read the file. */
   static async read(path: string): Promise<ModuleFile | null> {
     const bytes = await Bun.file(path).bytes();
     const loaded = loadImage(bytes);
     const first = loaded.kind === "loaded" ? loaded.image.mappings[0] : undefined;
-    return loaded.kind === "loaded" && first ? new ModuleFile(path, CallFrames.read(bytes), loaded.image, first.address) : null;
+    return loaded.kind === "loaded" && first ? new ModuleFile(path, CallFrames.read(bytes), loaded.image, first.address, bytes) : null;
+  }
+
+  /** The bytes of a page of the memory that has the file, with zeros after its end. null: the file ends before. */
+  page(offset: bigint, size: number): Uint8Array | null {
+    if (offset >= this.bytes.length) return null;
+    const page = new Uint8Array(size);
+    page.set(this.bytes.subarray(Number(offset), Number(offset) + size));
+    return page;
   }
 
   /** The symbol of the function that has an address of the file. */
@@ -69,10 +77,10 @@ export class ModuleFiles {
   }
 
   /** Gets the rules that `rulesOf` did not have from the memory of the process. false: nobody asked for others. */
-  async loadMissing(target: Target): Promise<boolean> {
+  async loadMissing(source: MemorySource): Promise<boolean> {
     const modules = [...this.missing];
     this.missing.clear();
-    await Promise.all(modules.map(async (module) => this.loaded.set(module, await readRules(target, module))));
+    await Promise.all(modules.map(async (module) => this.loaded.set(module, await readRules(source, module))));
     return modules.length > 0;
   }
 
@@ -90,10 +98,10 @@ export class ModuleFiles {
 
 const keyOf = ({ path, buildId }: CoreModule) => `${path} ${buildId}`;
 
-async function readRules(target: Target, { start }: CoreModule): Promise<Rules | null> {
-  const page = await target.read(address(start), PAGE);
+async function readRules(source: MemorySource, { start }: CoreModule): Promise<Rules | null> {
+  const page = await source.read(address(start), PAGE);
   const place = page && readLoadedFile(page)?.callFrames;
   if (!place || place.size > MAX_RULES) return null;
-  const part = await target.read(address(start + place.from), Number(place.size));
+  const part = await source.read(address(start + place.from), Number(place.size));
   return part && { frames: CallFrames.readLoaded(page, place.offset, part), start: 0n };
 }

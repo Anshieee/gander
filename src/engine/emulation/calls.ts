@@ -17,7 +17,7 @@ export async function readEmulatedCalls(open: OpenImage, emulation: Emulation, r
   const [first, last] = [mappings[0]!, mappings.at(-1)!];
   const module: CoreModule = { path: "", start: emulation.toProgram(first.address), end: emulation.toProgram(address(last.address + last.size)), buildId: null };
   await files.load([module]);
-  const frames = await readCalls(registers, [module], new PageMemory(emulation.target), emulation.target, files);
+  const { frames } = await readCalls(registers, [module], new PageMemory(emulation.target), emulation.target, files);
   return frames.flatMap(({ pc, isExact }) => {
     const at = emulation.toImage(pc!); // an import, and the caller of the first function, are not in the file
     return at === null ? [] : [{ at: isExact ? at : instructionOf(open, at, false), returnsTo: at }];
