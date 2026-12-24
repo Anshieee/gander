@@ -63,6 +63,11 @@ test("the debug information is of the addresses that gander gives, also when it 
   expect(globals.map(({ name }) => name)).toEqual(expect.arrayContaining(["common_variable", "table", "numbers"]));
 });
 
+test("a global name in the code of an object can be a function, also when the assembly does not say it", async () => {
+  const { image, nameAt } = await load("object-labels.o");
+  expect(image.functionHints.map(({ address }) => nameAt(address))).toEqual(["start"]);
+});
+
 test("a thread variable is at its distance from the first one, or from the end of all", async () => {
   const { image, bytes } = await load("object-relocations.o");
   const at = (type: number) => {

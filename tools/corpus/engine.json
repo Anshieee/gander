@@ -91,6 +91,7 @@
 "made/frames.so": {"kind":"analyzed","functions":1,"switches":0,"computedJumps":0,"invalid":0,"hidden":{"real":1,"stripped":{"found":1,"wrong":0},"withoutUnwind":{"found":1,"wrong":0}}},
 "made/no-sections.so": {"kind":"analyzed","functions":7,"switches":0,"computedJumps":0,"invalid":0,"hidden":null},
 "made/object-fixed.o": {"kind":"analyzed","functions":4,"switches":1,"computedJumps":1,"invalid":0,"hidden":null},
+"made/object-labels.o": {"kind":"analyzed","functions":2,"switches":0,"computedJumps":0,"invalid":0,"hidden":null},
 "made/object-relocations.o": {"kind":"analyzed","functions":2,"switches":0,"computedJumps":0,"invalid":0,"hidden":null},
 "made/object.o": {"kind":"analyzed","functions":5,"switches":1,"computedJumps":1,"invalid":0,"hidden":null},
 "made/old-hash.so": {"kind":"analyzed","functions":7,"switches":0,"computedJumps":0,"invalid":0,"hidden":{"real":6,"stripped":{"found":6,"wrong":0},"withoutUnwind":{"found":6,"wrong":0}}},

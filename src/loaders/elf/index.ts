@@ -1,6 +1,7 @@
 import { type Address, address } from "../../shared/index.ts";
 import { computeCoverage } from "../coverage/coverage.ts";
 import type { FunctionHint } from "../image/functionHint.ts";
+import type { Mapping } from "../image/mapping.ts";
 import type { ImageSymbol } from "../image/symbol.ts";
 import type { LoadResult } from "../loadImage.ts";
 import { CHOSEN, type ElfDetails, type ElfRelocation } from "./details.ts";
@@ -71,7 +72,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     sections,
     symbols,
     imports: linked?.imports ?? describeImports(dynamicSymbols, relocations, versions.libraryOf),
-    functionHints: collectHints(entry, dynamic, symbols, relocations, starts),
+    functionHints: collectHints(entry, dynamic, symbols, type === "object" ? labelsOfCode(symbols, mappings) : [], relocations, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,
     pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations),
@@ -103,7 +104,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], labels: readonly ImageSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -113,7 +114,14 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
   for (const symbol of symbols) {
     if (symbol.kind === "function" || symbol.kind === "resolver") hints.push({ address: symbol.address, origin: "symbol" });
   }
+  for (const label of labels) hints.push({ address: label.address, origin: "symbol" });
   for (const { type, addend } of relocations) if (type === CHOSEN) hints.push({ address: address(BigInt.asUintN(64, addend)), origin: "resolver" });
   for (const start of unwindStarts) hints.push({ address: start, origin: "unwindTable" });
   return hints;
+}
+
+/** Assembly often does not say that a name is a function. In an object nothing else leads to that code. A label that is not global can be inside a function. */
+function labelsOfCode(symbols: readonly ImageSymbol[], mappings: readonly Mapping[]): ImageSymbol[] {
+  return symbols.filter(({ kind, binding, address: at }) => kind === "unknown" && binding !== "local"
+    && mappings.some(({ address: start, size, permissions }) => permissions.execute && at >= start && at < start + size));
 }
