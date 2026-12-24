@@ -1,0 +1,153 @@
+import { type Stop as TargetStop, type StopReason, Target } from "../../debugger/index.ts";
+import { startEmulator } from "../../emulator/index.ts";
+import type { Import } from "../../loaders/index.ts";
+import { type Address, address } from "../../shared/index.ts";
+import type { OpenImage } from "../openImage.ts";
+import type { Argument } from "./argument.ts";
+import { prepareCall } from "./call.ts";
+import { Heap } from "./heap.ts";
+import { integerBytes, integerOf, readInteger } from "./integers.ts";
+import { ARGUMENT_SPACING, ARGUMENTS, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
+import { simulate, type Tools } from "./libc.ts";
+import { loadProgram } from "./loadProgram.ts";
+import { BadAccess, ProgramMemory } from "./programMemory.ts";
+
+/** Why an emulated function does not run now. */
+export type EmulationStop =
+  | { kind: "returned" }
+  /** It needs something from another library, which is not here. */
+  | { kind: "import"; import: Import; how: "call" | "data" }
+  /** `by`: the function of libc that gander does in the place of the real one. */
+  | (StopReason & { by?: string });
+
+/** Memory that the user gave as an argument. */
+export interface GivenMemory { index: number; at: Address; bytes: Uint8Array }
+
+/** One function that runs in the emulator. Addresses are those that the function sees, and `toImage` gives the ones of the file. */
+export class Emulation {
+  steps = 0;
+  stop: EmulationStop = { kind: "step" };
+  private readonly tools: Tools;
+
+  private constructor(
+    private readonly open: OpenImage, readonly target: Target, private readonly base: bigint,
+    /** What the user gave. */
+    readonly memory: readonly GivenMemory[],
+    /** The bytes that the function can change in the image, before it runs. */
+    readonly writable: readonly { address: Address; bytes: Uint8Array }[],
+    /** The results that the user gives to the imports, by their name. */
+    private readonly results: ReadonlyMap<string, bigint>,
+  ) {
+    const isReadOnly = (at: Address) => open.image.mappings.some(({ address: first, size, permissions }) => !permissions.write && at >= first + base && at < first + base + size);
+    this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target) };
+  }
+
+  /** Gets a function ready to run its first instruction. */
+  static async start(open: OpenImage, start: Address, given: readonly Argument[], results: ReadonlyMap<string, bigint>): Promise<Emulation | { problem: string }> {
+    const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index, argument.bytes.length), bytes: argument.bytes }] : []));
+    const base = open.image.fixedAddress ? 0n : IMAGE;
+    const call = prepareCall(open.signatures.at(start), given, (i) => {
+      const argument = given[i]!;
+      return argument.kind === "address" ? argument.at + base : memory.find(({ index }) => index === i)!.at;
+    });
+    if ("problem" in call) return call;
+    const channel = startEmulator();
+    if ("problem" in channel) return channel;
+    const target = await Target.connect(channel);
+    if (!(await loadProgram(open, target, base))) {
+      target.close();
+      return { problem: "the parts of the file cannot be in memory together" };
+    }
+    for (const { at, bytes } of memory) {
+      await target.map(at, BigInt(bytes.length), { read: true, write: true, execute: false });
+      await target.write(at, bytes);
+    }
+    // The address to return to is 8 bytes before a multiple of 16, as after a call.
+    const entries = [RETURN, ...call.stack];
+    const top = address(STACK + STACK_SIZE - 0x1000n - BigInt(Math.ceil(entries.length / 2) * 16) - 8n);
+    await target.write(top, Buffer.concat(entries.map(integerBytes)));
+    for (const [name, value] of [...call.registers, ["rsp", integerBytes(top)], ["rip", integerBytes(start + base)]] as const) await target.setRegister(name, value);
+    const writable = open.image.mappings.filter(({ permissions }) => permissions.write).map(async ({ address: at, size }) => (
+      { address: at, bytes: (await target.read(address(at + base), Number(size)))! }
+    ));
+    return new Emulation(open, target, base, memory, await Promise.all(writable), results);
+  }
+
+  /** The address in the file. null: it is not in the image. */
+  toImage(at: bigint): Address | null {
+    const found = address(at - this.base);
+    return this.open.memory.mappingOf(found) ? found : null;
+  }
+
+  toProgram(at: Address): Address {
+    return address(at + this.base);
+  }
+
+  /** Runs until something stops it, and does what the functions of libc would do. */
+  async run(seconds: number): Promise<void> {
+    const end = performance.now() + seconds * 1000;
+    do {
+      const timer = setTimeout(() => this.target.interrupt(), end - performance.now());
+      try {
+        this.record(await this.target.run());
+      } finally {
+        clearTimeout(timer);
+      }
+    } while (await this.finishImport());
+  }
+
+  /** Runs one instruction. A call to a function of libc that gander knows is one too. */
+  async step(): Promise<void> {
+    await this.recordStep(await this.target.step());
+    if (await this.finishImport()) this.stop = { kind: "step" };
+  }
+
+  /** Goes back one instruction. */
+  async stepBack(): Promise<void> {
+    await this.recordStep(await this.target.stepBack());
+  }
+
+  /** Does what the import where the function is would do, and goes back to its caller. false: gander cannot, or the function is not at one. */
+  private async finishImport(): Promise<boolean> {
+    if (this.stop.kind !== "import" || this.stop.how !== "call") return false;
+    const { name } = this.stop.import;
+    const registers = await this.target.registers();
+    const [a, b, c, d, stack] = ["rdi", "rsi", "rdx", "rcx", "rsp"].map((register) => integerOf(registers.get(register)!)) as [bigint, bigint, bigint, bigint, bigint];
+    try {
+      const result = this.results.get(name) ?? (await simulate(name, this.tools, [a, b, c, d]));
+      if (result === null) return false;
+      const to = await readInteger(this.target, address(stack));
+      await Promise.all(([["rax", result], ["rsp", stack + 8n], ["rip", to]] as const).map(([register, value]) => this.target.setRegister(register, integerBytes(value))));
+      return true;
+    } catch (error) {
+      if (!(error instanceof BadAccess)) throw error;
+      this.stop = { kind: "badAccess", how: error.how, address: error.address, by: name };
+      return false;
+    }
+  }
+
+  private record({ reason, steps }: TargetStop): void {
+    this.steps = steps!;
+    this.stop = this.describe(reason);
+  }
+
+  /** One step can get to an address without code, and only the next one would say that it is bad. */
+  private async recordStep({ reason, steps }: TargetStop): Promise<void> {
+    const at = integerOf((await this.target.registers()).get("rip")!);
+    this.record({ steps, reason: reason.kind === "step" && (at === RETURN || importIndex(address(at)) !== null) ? { kind: "badAccess", how: "execute", address: address(at) } : reason });
+  }
+
+  private describe(reason: StopReason): EmulationStop {
+    if (reason.kind !== "badAccess") return reason;
+    if (reason.how === "execute" && reason.address === RETURN) return { kind: "returned" };
+    const index = importIndex(reason.address);
+    const found = index === null ? undefined : this.open.image.imports[index];
+    return found ? { kind: "import", import: found, how: reason.how === "execute" ? "call" : "data" } : reason;
+  }
+}
+
+/** The end is where the memory ends, so going one byte over it stops the program. The start is a multiple of 16, as in malloc. */
+function placeOf(index: number, size: number): Address {
+  const end = ARGUMENTS + BigInt(index) * ARGUMENT_SPACING + BigInt(Math.ceil(size / 0x1000) * 0x1000);
+  return address(end - BigInt(Math.ceil(size / 16) * 16));
+}

@@ -26,8 +26,14 @@ also been tried.
   only those actions.
 - A live address includes its **Address space**. User data is stored as module and offset, because
   addresses change between runs.
-- After the user changes memory or a register in the emulator, we save a snapshot. Going back would
-  lose the change otherwise.
+- Going back restores a snapshot and runs again, which would lose what the user changed. So the emulator
+  remembers each change with its step, and makes it again at the same step. A snapshot after each change was
+  simpler, but 10,000 calls to `malloc` and `free` needed 9 GB. With the list they need 0.2 GB.
+- The program in Rust (`src/emulator/icicle`) knows nothing about files or libraries. It starts with no memory, and
+  two packets of ours, `QGander.map` and `QGander.unmap`, add it and take it away. When it stops, fields of
+  ours say why and how many instructions ran. Everything else is standard, so the same client can talk to `gdbserver`.
+- gander does the work of the common functions of libc itself (`src/engine/emulation/libc.ts`). `malloc` gives memory
+  in its own pages, so going over the end or using memory after `free` stops the function.
 - Icicle does not implement every operation. A missing one stops the emulator, and never gives a wrong
   result. We add those we need in our own program, through Icicle's public interface, and test them
   against a real processor. Then we offer them to Icicle. If they are not accepted, nothing changes for

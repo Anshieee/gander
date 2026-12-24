@@ -89,6 +89,22 @@ On the screen, `n` names what the selected row refers to, such as the function t
 row it names the function or the variable on screen. `;` writes a comment at the row, and `ctrl+z` undoes
 the last edit of the user. An open screen shows in half a second what a command or an agent writes.
 
+`gander emulate <file> <function> [arguments]` runs one function in an emulator. The function never touches the
+system: a system call stops it. The answer has the result, and the arguments and variables that changed:
+
+```
+$ gander emulate network.so add 7 text:bob
+stopped       it returned
+result        0x7f8000000fd0 (malloc)
+instructions  29
+clients       0x7f8000000fd0 (malloc)
+```
+
+An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.
+gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the
+function, unless `--returns getpid=5` says what it gives back. An import that is optional does not exist. Still missing: structs that
+are not behind a pointer, variables of a thread, C++ exceptions, and most AVX-512 instructions.
+
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.
 

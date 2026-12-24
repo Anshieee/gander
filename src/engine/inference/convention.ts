@@ -50,7 +50,8 @@ export function inOrder({ function: { parameters, returns }, types }: Signature)
   return found;
 }
 
-const isInMemory = (type: Typed) => isRecord(shapeOfTyped(type)) && (sizeOfTyped(type) ?? 0) > 16;
+/** It goes on the stack and not in registers. For a result, the caller says where to write it. */
+export const isInMemory = (type: Typed) => isRecord(shapeOfTyped(type)) && (sizeOfTyped(type) ?? 0) > 16;
 
 /** Also in a part of a record. A damaged file can have a record inside itself. */
 function hasFloat(type: Typed, depth = 0): boolean {

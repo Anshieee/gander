@@ -50,6 +50,7 @@ other. `engine` never imports the TUI.
 bun install
 bun run typecheck
 bun test
+(cd src/emulator/icicle && cargo build --release)   # without it, the tests of the emulator do not run
 ```
 
 ## Working agreements

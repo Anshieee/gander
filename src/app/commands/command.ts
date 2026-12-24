@@ -17,7 +17,13 @@ export interface ImageCommand extends Help { needs: "image"; run(image: Image): 
 /** A command that needs the functions of the file and its debug information. */
 export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Row[] | Problem }
 
+/** `results`: such as `getpid=5`, for the imports that gander does not know. */
+export interface RunOptions { seconds: number; results: readonly string[] }
+
+/** A command that runs code of the file, in the emulator. */
+export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Row[] | Problem> }
+
 /** A command that only needs what the user and agents wrote. */
 export interface EditCommand extends Help { needs: "edits"; run(edits: Edits, author: Author): Row[] | Problem }
 
-export type Command = ImageCommand | CodeCommand | EditCommand;
+export type Command = ImageCommand | CodeCommand | RunCommand | EditCommand;

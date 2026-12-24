@@ -1,0 +1,36 @@
+import { type Argument, describeEmulation, Emulation, parseArgument } from "../../engine/index.ts";
+import type { RunCommand } from "./command.ts";
+import { findFunctionByText } from "./findFunction.ts";
+
+export const emulateCommands: Record<string, RunCommand> = {
+  emulate: {
+    needs: "emulator",
+    summary: "Run one function in an emulator, away from the system: its result and what it changed",
+    args: "<function> [arguments]",
+    run: async (opened, [name, ...texts], { seconds, results: resultTexts }) => {
+      const entry = findFunctionByText(opened, name);
+      if ("problem" in entry) return entry;
+      const given: Argument[] = [];
+      for (const text of texts) {
+        const argument = parseArgument(text, opened.names);
+        if ("problem" in argument) return argument;
+        given.push(argument);
+      }
+      const results = new Map<string, bigint>();
+      for (const text of resultTexts) {
+        const [, importName, value] = /^([^=]+)=(-?\d+|0x[0-9a-f]+)$/i.exec(text) ?? [];
+        if (importName === undefined) return { problem: `${text} is not a result. It can be getpid=5` };
+        if (!opened.image.imports.some((entry) => entry.name === importName)) return { problem: `there is no import ${importName}` };
+        results.set(importName, BigInt(value!));
+      }
+      const emulation = await Emulation.start(opened, entry.address, given, results);
+      if ("problem" in emulation) return { problem: `${name}: ${emulation.problem}` };
+      try {
+        await emulation.run(seconds);
+        return (await describeEmulation(opened, entry.address, emulation)).map(({ what, value }) => ({ what, value }));
+      } finally {
+        emulation.target.close();
+      }
+    },
+  },
+};

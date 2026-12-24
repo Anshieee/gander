@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import { type Channel, address } from "../shared/index.ts";
+import { PacketReader } from "./gdb/packets.ts";
+import { Target } from "./target.ts";
+
+/** Something that answers as gdbserver does. */
+function connectTo(answers: Record<string, string>) {
+  const asked: string[] = [];
+  let end = () => {};
+  const channel: Channel = {
+    send: () => {},
+    listen(onBytes, onEnd) {
+      end = onEnd;
+      const reader = new PacketReader();
+      channel.send = (bytes) => {
+        for (const text of reader.read(bytes)) {
+          asked.push(text);
+          queueMicrotask(() => onBytes(new TextEncoder().encode(`$${answers[text] ?? ""}#00`)));
+        }
+      };
+    },
+    close: () => {},
+  };
+  return { asked, target: Target.connect(channel), end: () => end() };
+}
+
+const DESCRIPTION = {
+  "qXfer:features:read:target.xml:0,1000": `m<target><xi:include href="core.xml"/>`,
+  "qXfer:features:read:target.xml:26,1000": `l</target>`,
+  "qXfer:features:read:core.xml:0,1000": `l<reg name="rax" bitsize="64"/><reg name="eflags" bitsize="32" regnum="17"/><reg name="cs" bitsize="32"/>`,
+};
+
+test("the registers are those that the target describes", async () => {
+  const { target, asked } = connectTo({ ...DESCRIPTION, g: "0102030405060708aabbccdd11223344", "P12=01000000": "OK" });
+  const registers = await (await target).registers();
+  expect([...registers].map(([name, value]) => `${name} ${value.toHex()}`)).toEqual(["rax 0102030405060708", "eflags aabbccdd", "cs 11223344"]);
+  expect(await (await target).setRegister("cs", Uint8Array.of(1, 0, 0, 0))).toBe(true);
+  expect(asked.at(-1)).toBe("P12=01000000");
+});
+
+test("a target that only gives the signal says why it stopped too", async () => {
+  const reasonOf = async (answer: string) => (await (await connectTo({ ...DESCRIPTION, c: answer }).target).run()).reason;
+  expect(await reasonOf("T05swbreak:;thread:1;")).toEqual({ kind: "breakpoint" });
+  expect(await reasonOf("S05")).toEqual({ kind: "step" });
+  expect(await reasonOf("T0b06:0*,;thread:1;")).toEqual({ kind: "signal", signal: 11 });
+});
+
+test("memory that does not exist is not an error, and a target that ended is", async () => {
+  const { target, end } = connectTo({ ...DESCRIPTION, "m1000,4": "E01", "m2000,4": "01020304" });
+  const connected = await target;
+  expect(await connected.read(address(0x1000n), 4)).toBeNull();
+  expect(await connected.read(address(0x2000n), 4)).toEqual(Uint8Array.of(1, 2, 3, 4));
+  const waiting = connected.run();
+  end();
+  expect(waiting).rejects.toThrow("ended");
+  expect(connected.step()).rejects.toThrow("ended");
+});

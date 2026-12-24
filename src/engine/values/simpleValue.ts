@@ -82,7 +82,7 @@ function describePointer(open: OpenImage, { shape, at, size }: Value): ValueText
   return { kind: reference.kind, text: reference.kind === "string" ? reference.text : referenceText(reference), to };
 }
 
-function numberText({ format, size: ofType }: DebugType & { kind: "number" }, value: Value, bytes: Uint8Array<ArrayBuffer>): string {
+export function numberText({ format, size: ofType }: DebugType & { kind: "number" }, value: Pick<Value, "bits">, bytes: Uint8Array<ArrayBuffer>): string {
   const found = readInteger(value, bytes);
   const view = new DataView(bytes.buffer);
   if (format === "float" && ofType === 8n && bytes.length === 8) return String(view.getFloat64(0, true));

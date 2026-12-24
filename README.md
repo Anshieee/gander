@@ -1,7 +1,7 @@
 # gander
 
 A terminal tool for reading, debugging and emulating binaries. It is at an early stage:
-it reads files from the command line, and it has no screen yet.
+it reads files and emulates one function, and it has no debugger yet.
 
 - [What it does](docs/design/product.md)
 - [Roadmap](docs/design/roadmap.md)
@@ -9,7 +9,7 @@ it reads files from the command line, and it has no screen yet.
 
 ## Try it
 
-It opens x86-64 ELF files for now. Types, variables and lines of source come from DWARF. Add `--json` to get JSON.
+`bun src/app/main.ts ./a.out` opens the screen. The rest are commands. It opens x86-64 ELF files for now. Types, variables and lines of source come from DWARF. Add `--json` to get JSON.
 
 ```sh
 bun src/app/main.ts info ./a.out
@@ -19,4 +19,11 @@ bun src/app/main.ts listing ./a.out main
 bun src/app/main.ts switches ./a.out
 bun src/app/main.ts type ./a.out "std::string"
 bun src/app/main.ts variables ./a.out main
+```
+
+The emulator is a small program in Rust that uses [Icicle](https://github.com/icicle-emu/icicle-emu). Build it once:
+
+```sh
+(cd src/emulator/icicle && cargo build --release)
+bun src/app/main.ts emulate ./a.out parse_header text:hello 5
 ```
