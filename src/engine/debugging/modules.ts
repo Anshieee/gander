@@ -1,7 +1,7 @@
 import { type Target, unescape } from "../../debugger/index.ts";
-import { type CoreModule, readLoadedFile } from "../../loaders/index.ts";
-import { type Address, address } from "../../shared/index.ts";
-import { type LoadedLibrary, readLoaderList } from "./loaderList.ts";
+import { type CoreModule, readLinkedNames, readLoadedFile } from "../../loaders/index.ts";
+import { address } from "../../shared/index.ts";
+import { PageMemory } from "../run/pageMemory.ts";
 
 const PAGE = 0x1000;
 const LIBRARY = /<library name="([^"]*)"[^>]*\sl_addr="0x([0-9a-f]+)"/g;
@@ -13,8 +13,7 @@ export class ProcessModules {
   /** Those that were there at some moment, by their name and place. */
   private readonly known = new Map<string, Promise<CoreModule | null>>();
 
-  /** `dynamicTable`: the one of the program in the process. null: a static program, which has no libraries. */
-  constructor(private readonly target: Target, program: CoreModule, private readonly dynamicTable: Address | null) {
+  constructor(private readonly target: Target, program: CoreModule) {
     this.list = [program];
   }
 
@@ -33,10 +32,14 @@ export class ProcessModules {
   }
 
   /** Some targets read the list of the loader themselves, which takes one trip through the network. */
-  private async find(): Promise<LoadedLibrary[]> {
+  private async find(): Promise<{ path: string; start: bigint }[]> {
     const text = Buffer.from(await this.target.about("libraries-svr4")).toString();
     if (text !== "") return [...text.matchAll(LIBRARY)].map(([, name, start]) => ({ path: unescape(name!), start: BigInt(`0x${start}`) }));
-    return this.dynamicTable === null ? [] : readLoaderList(this.target, this.dynamicTable);
+    const memory = new PageMemory(this.target);
+    for (;;) {
+      const libraries = readLinkedNames(this.list[0]!.start, memory);
+      if (!(await memory.loadMissing())) return libraries.map(({ path, added }) => ({ path, start: added }));
+    }
   }
 
   private async read(path: string, start: bigint): Promise<CoreModule | null> {

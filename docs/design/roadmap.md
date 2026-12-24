@@ -33,14 +33,16 @@ RTTI, Objective-C and Swift.
 QEMU has a server for the protocol of gdb, so it is one more target of `--debug` and not another engine. Icicle stays
 the emulator for one function. A trial on 2026-12-24 with QEMU 8.2 (user) and 11.1 (system) found this work.
 
-**User mode**, `qemu-x86_64 -g 5000 ./a.out`:
+**User mode** works: `gander run` and `--debug qemu`. It starts QEMU in a container, and stops a program that runs with a signal,
+because QEMU does not look at its connection then. Missing:
 
-- Done: breakpoints, steps, signals, threads, the calls through libraries, and their files, with QEMU 8.2 and 10.0.
-- QEMU 8.2 has a bug: it ends when gander asks for the regions of memory (`QEMU internal SIGSEGV`). 10.0 answers.
-  Find a way to know it before asking, or use the regions of `auxv` and the libraries.
-- `d` does not stop a program that runs. Neither version reacted to the interrupt, so say it on the screen, or send a
-  signal to QEMU when gander started it.
-- Test against a real QEMU in a container, which also works on a Mac with ARM.
+- With `host:port`, gander cannot send that signal, so `d` says that the program does not stop, and the next `d` ends it.
+- Breakpoints in the processes that the program makes with `fork`.
+- QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
+- Say on the screen that the image is being built. Only the command says it.
+- System calls (`-strace`).
+- The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
+- Steps back for programs, with `rr replay`, which has the same protocol.
 
 **System mode**, `qemu-system-x86_64 -kernel bzImage -s -S`. The trial only ran the BIOS, so try a real kernel first:
 

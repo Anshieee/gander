@@ -2,11 +2,20 @@ import type { Channel } from "../shared/index.ts";
 
 /** How much of the output to keep. */
 const MAX_OUTPUT = 4096;
+/** How long a command can live after gander leaves it, in milliseconds. */
+const MAX_GOODBYE = 3000;
 
 /** The last thing that a command wrote, which is what gdbserver and the program say. */
 export interface Output { text: string }
 
-export interface Connected { channel: Channel; output: Output }
+export interface Connected {
+  channel: Channel;
+  output: Output;
+  /** When nothing else will come. */
+  ended: Promise<void>;
+  /** Stops the program that runs. null: the server does it when the connection asks. */
+  interrupt: (() => void) | null;
+}
 
 /**
  * Connects to a gdbserver that waits at `host:port`, or runs a command that talks with it, such as
@@ -21,6 +30,8 @@ export async function connectToServer(how: string): Promise<Connected | { proble
 async function connectTo(hostname: string, port: number): Promise<Connected | { problem: string }> {
   let onBytes: (bytes: Uint8Array) => void = () => {};
   let onEnd = () => {};
+  const ended = Promise.withResolvers<void>();
+  const end = () => { onEnd(); ended.resolve(); };
   let waiting: Uint8Array[] = []; // a socket only takes what fits
   const send = (socket: Bun.Socket) => {
     while (waiting.length > 0) {
@@ -37,11 +48,13 @@ async function connectTo(hostname: string, port: number): Promise<Connected | { 
     const socket = await Bun.connect({ hostname, port, socket: {
       data: (_, bytes) => onBytes(bytes.slice()), // the socket uses the same memory again
       drain: send,
-      close: () => onEnd(),
-      error: () => onEnd(),
+      close: end,
+      error: end,
     } });
     return {
       output: { text: "" },
+      ended: ended.promise,
+      interrupt: null,
       channel: {
         send(bytes) { waiting.push(bytes); send(socket); },
         listen(bytesListener, endListener) { onBytes = bytesListener; onEnd = endListener; },
@@ -54,16 +67,20 @@ async function connectTo(hostname: string, port: number): Promise<Connected | { 
 }
 
 /** The command is for the shell of the user, as if they had typed it. */
-function runCommand(command: string): Connected {
+export function runCommand(command: string): Connected & { process: Bun.Subprocess } {
   // Detached, it cannot ask for a password in the middle of the screen, and it lives until gander says goodbye when the terminal closes.
   const process = Bun.spawn(["/bin/sh", "-c", `exec ${command}`], { stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
   const output: Output = { text: "" };
+  const ended = Promise.withResolvers<void>();
   const reading = (async () => {
     const decoder = new TextDecoder();
     for await (const bytes of process.stderr) output.text = (output.text + decoder.decode(bytes, { stream: true })).slice(-MAX_OUTPUT);
   })();
   return {
+    process,
     output,
+    ended: ended.promise,
+    interrupt: null,
     channel: {
       send(bytes) {
         process.stdin.write(bytes);
@@ -73,8 +90,12 @@ function runCommand(command: string): Connected {
         for await (const bytes of process.stdout) onBytes(bytes);
         await reading; // it can say why it ended
         onEnd();
+        ended.resolve();
       },
-      close: () => process.stdin.end(),
+      close() {
+        process.stdin.end();
+        setTimeout(() => process.kill(), MAX_GOODBYE).unref(); // a command that does not end would keep gander alive
+      },
     },
   };
 }

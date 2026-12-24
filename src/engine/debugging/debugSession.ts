@@ -1,10 +1,11 @@
 import { basename } from "node:path";
-import { ConnectionEnded } from "../../debugger/index.ts";
+import { ConnectionEnded, type QemuProgram } from "../../debugger/index.ts";
 import { readLoadedFile } from "../../loaders/index.ts";
-import { type Address, address, hex } from "../../shared/index.ts";
+import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
+import { findAddress } from "../run/findAddress.ts";
 import { integerOf } from "../run/integers.ts";
 import { Turns } from "../run/turns.ts";
 import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
@@ -21,6 +22,8 @@ import { numberOf, Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
 import { takeSnapshot } from "./snapshot.ts";
 
+/** How long a process can take to stop, in milliseconds. */
+const MAX_WAIT = 2000;
 /** Where siginfo has the address of the memory. */
 const SIGNAL_ADDRESS = 16;
 
@@ -46,7 +49,7 @@ export class DebugSession implements Run {
 
   private readonly places: ProcessPlaces;
 
-  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
+  private constructor(private readonly open: OpenImage, readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
     this.places = new ProcessPlaces(open, path, files, () => process.modules.list);
     this.values = new LiveValues(process.target, (value) => this.places.meaningOf(value));
     this.live = new LiveMemory(process.target, () => process.regions(), {
@@ -58,17 +61,17 @@ export class DebugSession implements Run {
     this.sharedRun = new SharedRun(this.places, process.target, () => process.regions());
   }
 
-  /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
-  static async start(open: OpenImage, path: string, how: string, breakpoints: readonly Location[], findFile: FindFile, store: LibraryStore): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
+  /** `path`: the one of the open file. `server`: `host:port`, a command that talks with gdbserver, or what QEMU has to run. `breakpoints`: those that the user already put. */
+  static async start(open: OpenImage, path: string, server: string | QemuProgram, breakpoints: readonly Location[], findFile: FindFile, store: LibraryStore, say: (text: string) => void = () => {}): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
     try {
-      const process = await Process.start(open, path, how);
+      const process = await Process.start(open, path, server, say);
       if ("problem" in process) return process;
       const run = new DebugSession(open, path, process, store, filesOf(path, findFile, store));
       for (const at of breakpoints) run.waiting.set(keyOf(at), at);
       return { run, view: await run.describe() };
     } catch (error) {
       if (!(error instanceof ConnectionEnded)) throw error;
-      return { problem: "gdbserver ended before the program started" };
+      return { problem: "the connection ended before the program started" };
     }
   }
 
@@ -103,6 +106,14 @@ export class DebugSession implements Run {
 
   find(what: Location | string): Promise<FoundInRun> {
     return this.turns.add(async () => this.places.find(what, await this.process.registers(), this.live)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
+  }
+
+  /** `what`: text such as "rsi" or "rsp+0x20". */
+  async read(what: string, size: number): Promise<{ at: Address; bytes: Uint8Array } | { problem: string }> {
+    const at = findAddress(what, await this.process.registers());
+    if (at === null) return { problem: "it is not a register or an address" };
+    const bytes = await this.process.target.read(address(at), size);
+    return bytes ? { at: address(at), bytes } : { problem: `the process does not have these bytes at ${hex(address(at))}` };
   }
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
@@ -146,9 +157,16 @@ export class DebugSession implements Run {
     this.process.interrupt();
   }
 
+  /** The last thing that the process wrote. After `stop` it is complete. */
+  get output(): string {
+    return this.process.output;
+  }
+
   async stop(): Promise<void> {
-    if (this.running) this.interrupt();
-    await this.running;
+    if (this.running) {
+      this.interrupt();
+      if (!(await endsSoon(this.running, MAX_WAIT))) return this.process.abandon();
+    }
     try {
       await this.process.close();
     } catch (error) {
@@ -184,7 +202,7 @@ export class DebugSession implements Run {
     const { process } = this;
     const { reason } = process.stop;
     const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
-    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
+    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output };
     const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
     this.live.stopped(memory);
     this.variablesOfCalls.stopped(states);
@@ -199,7 +217,7 @@ export class DebugSession implements Run {
     const first = calls[0]!;
     const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
-      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output.text, ...values,
+      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...values,
       threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
       stopped: stoppedText(stopped, first), calls,
     };

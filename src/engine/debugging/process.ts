@@ -1,6 +1,6 @@
-import { connectToServer, type Output, type ProcessRegions, type Region, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
+import { type Connected, connectToServer, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, startQemu, type Stop, Target } from "../../debugger/index.ts";
 import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
-import { type Address, address } from "../../shared/index.ts";
+import { type Address, address, endsSoon } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
@@ -12,6 +12,8 @@ const ENTRY = 9;
 /** Enough for the headers of the file and its build ID. */
 const START_SIZE = 0x400;
 const MAX_INSTRUCTION = 15;
+/** For a server that does not end, in milliseconds. */
+const MAX_WAIT = 1000;
 
 /** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
@@ -31,16 +33,16 @@ export class Process {
   private known: Promise<RegisterValues> | null = null;
 
   private constructor(
-    readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, readonly output: Output,
+    readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, private readonly connected: Connected,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop,
   ) {}
 
-  /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. A program that starts now runs until its first instruction. */
-  static async start({ image, memory }: OpenImage, path: string, how: string): Promise<Process | { problem: string }> {
+  /** `path`: the one of the open file. `server`: `host:port`, a command that talks with gdbserver, or what QEMU has to run. `say`: gets what takes long. A program that starts now runs until its first instruction. */
+  static async start({ image, memory }: OpenImage, path: string, server: string | QemuProgram, say: (text: string) => void): Promise<Process | { problem: string }> {
     const { entry, mappings, details } = image;
     if (entry === null) return { problem: "only a program can run, and this file has no entry point" };
-    const connected = await connectToServer(how);
+    const connected = await (typeof server === "string" ? connectToServer(server) : startQemu(server, say));
     if ("problem" in connected) return connected;
     const { channel, output } = connected;
     let target: Target;
@@ -48,7 +50,7 @@ export class Process {
       target = await Target.connect(channel);
     } catch {
       channel.close();
-      return { problem: `there is no gdbserver there${output.text === "" ? "" : `: ${output.text.trim()}`}` };
+      return { problem: `there is no debugger there${output.text === "" ? "" : `: ${output.text.trim()}`}` };
     }
     const moved = entryOf(await target.about("auxv")) - entry;
     const [first] = mappings;
@@ -63,12 +65,19 @@ export class Process {
       return { problem: "the process is of another file" };
     }
     await target.ignoreSignals(NORMAL_SIGNALS);
-    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId }, details.elf.dynamicTable && address(details.elf.dynamicTable + moved));
-    const process = new Process(target, modules, await openDecoder(), output, wasRunning, target.start);
+    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId });
+    const process = new Process(target, modules, await openDecoder(), connected, wasRunning, target.start);
     await process.stopped(target.start);
-    if (!wasRunning) await process.runTo(address(entry + moved)); // before that, the system puts the libraries in memory
+    const ready = address(entry + moved);
+    // Before its first instruction, the loader puts the libraries in memory. A static program is there already.
+    if (!wasRunning && (await process.place()).pc !== ready) await process.runTo(ready);
     output.text = ""; // only gdbserver wrote until now
     return process;
+  }
+
+  /** The last thing that the process wrote. */
+  get output(): string {
+    return this.connected.output.text;
   }
 
   get ended(): boolean {
@@ -99,8 +108,10 @@ export class Process {
     this.signals.clear();
     this.places.clear();
     await this.stopped(await this.target.run(signals));
-    // A target does not have to say that it was a breakpoint.
-    if (this.stop.reason.kind === "step" && this.stopsAt((await this.place()).pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
+    if (this.stop.reason.kind !== "step") return;
+    // The target did not say why, and more than one instruction ran.
+    if (this.stopsAt((await this.place()).pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
+    else if (this.isInterrupted) this.stop = { ...this.stop, reason: { kind: "interrupted" } };
   }
 
   /** Runs one instruction of the active thread, also when it leaves its file. */
@@ -157,7 +168,8 @@ export class Process {
 
   interrupt(): void {
     this.isInterrupted = true;
-    this.target.interrupt();
+    if (this.connected.interrupt) this.connected.interrupt();
+    else this.target.interrupt();
   }
 
   /** What `interrupt` did is for one `resume` of the user. */
@@ -173,6 +185,12 @@ export class Process {
     } else if (!this.ended) {
       this.target.kill();
     }
+    this.target.close();
+    await endsSoon(this.connected.ended, MAX_WAIT); // the last output can come late
+  }
+
+  /** Leaves a server that does not answer, for example because it only looks at the connection when the process stops. */
+  abandon(): void {
     this.target.close();
   }
 

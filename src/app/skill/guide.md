@@ -123,6 +123,24 @@ the offsets that changed with the members. The answer has only the parts of an a
 A bad access with arguments that no caller gives is not a bug in the program. Look at the callers
 before you call it one.
 
+## Run the whole program
+
+`run` runs the program in QEMU, in a container without network, and gives each stop in one answer. It runs the code of the file,
+so ask the user first when you do not know where the file comes from.
+
+```sh
+gander run ./a.out -- argument                              # does it crash, and where? What does it write?
+gander run ./a.out --at parse_header --stdin input.bin      # its variables and registers each time
+gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
+gander run ./a.out --seconds 2                              # it hangs: in which loop?
+gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
+gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
+```
+
+Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
+where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
+and has the last 4096 letters. `--at` does not stop a child process that the program makes with `fork`. The program can only write in `/tmp`.
+
 ## Write down what you find
 
 Names and comments stay for the user, who sees them in an open gander at once. Always use
@@ -145,5 +163,5 @@ says so.
 ## What gander does not do yet
 
 It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
-It does not read PE or Mach-O, debug a process, or list strings. Calls through a
+It does not read PE or Mach-O, or list strings. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.
