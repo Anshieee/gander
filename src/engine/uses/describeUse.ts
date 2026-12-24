@@ -5,7 +5,7 @@ import type { Use } from "./findUses.ts";
 export interface UseText {
   /** "address": the code computes the address, for example to give it to a function. */
   how: "call" | "jump" | "read" | "write" | "address" | "pointer";
-  /** The function, the variable or the section that has the use. */
+  /** The function, the part of one, the variable or the section that has the use. */
   where: string;
   /** How far the use is from the start of `where`. */
   offset: number;
@@ -19,7 +19,7 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
     const section = image.sections.find(({ address, size }) => address !== null && from >= address && from < address + size);
     return { how: "pointer", where: names.at(from) ?? section?.name ?? "data", offset: names.at(from) || !section ? 0 : Number(from - section.address!) };
   }
-  const start = functions.startOf(from) ?? from;
+  const start = functions.partOf(from) ?? from;
   const { flow, writesMemory, operation } = code.block(code.positionOf(from)!)[0]!;
   const how = flow.kind === "call" ? "call" : flow.kind === "jump" || flow.kind === "conditionalJump" ? "jump"
     : operation.kind === "address" ? "address" : writesMemory ? "write" : "read";
@@ -31,6 +31,6 @@ export const placeText = ({ where, offset }: Pick<UseText, "where" | "offset">) 
 
 /** Such as `main+0x12`. Code that no function has, such as what comes after `int3`, only has its address. */
 export function codePlaceText({ functions, names }: OpenImage, at: Address): string {
-  const start = functions.startOf(at);
+  const start = functions.partOf(at);
   return start === null ? hex(at) : placeText({ where: names.ofFunction(start), offset: Number(at - start) });
 }

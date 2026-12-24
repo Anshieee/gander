@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
+import { findRow, type FunctionListing, type ListingLine } from "../../engine/index.ts";
 import { type Address, address } from "../../shared/index.ts";
-import { BY_ADDRESS, ScrollList } from "./scrollList.ts";
+import { BY_ADDRESS, BY_LISTING, ScrollList } from "./scrollList.ts";
 
 type Row = { address: Address };
 const HEIGHT = 10;
@@ -62,4 +63,33 @@ test("new rows from the analysis do not cancel a move to another place", async (
   await list.refresh();
   expect(shown()).toContain(3000);
   expect(list.cursor).toBe(address(3000n));
+});
+
+test("the keys go through a listing whose part has lower addresses, and pass over its heading", async () => {
+  const parts = [{ address: address(0n), size: 20 }];
+  const row = (at: number, kind: "gap" | "part" = "gap") => ({ kind, address: address(BigInt(at)), goesTo: null }) as ListingLine;
+  const rows = [...range(1000, 1020).map((at) => row(at)), row(0, "part"), ...range(0, 20).map((at) => row(at))];
+  const list = new ScrollList<ListingLine, Address, FunctionListing>(BY_LISTING, async (around, margin) => {
+    const first = Math.max(0, findRow(rows, parts, around) - margin);
+    return { first, total: rows.length, rows: rows.slice(first, first + 2 * margin), parts } as Partial<FunctionListing> as FunctionListing;
+  }, () => {});
+  const shown = () => list.visible.map(({ kind, address }) => `${kind === "part" ? "part " : ""}${address}`);
+  list.resize(4);
+  await list.toStart();
+  const down = rows.filter(({ kind }) => kind !== "part").map(({ address }) => address);
+  for (const at of down) {
+    expect([list.cursor, list.selected!.kind]).toEqual([at, "gap"]);
+    expect(list.visible).toContain(list.selected!);
+    if (at === 0n) expect(shown()).toEqual(["1018", "1019", "part 0", "0"]);
+    list.move(1);
+  }
+  for (const at of down.toReversed()) {
+    expect(list.cursor).toBe(at);
+    expect(list.visible).toContain(list.selected!);
+    list.move(-1);
+  }
+  await list.toEnd();
+  expect(list.cursor).toBe(address(19n));
+  for (let i = 0; i < rows.length; i++) list.scroll(-1);
+  expect(shown()).toEqual(["1000", "1001", "1002", "1003"]);
 });

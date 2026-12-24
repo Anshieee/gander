@@ -95,7 +95,7 @@ export const codeCommands: Record<string, CodeCommand> = {
 };
 
 function describeRow(row: ListingRow, { names }: OpenImage) {
-  if (row.kind === "gap") return { address: hex(row.address), stack: null, bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null, from: null };
+  if (row.kind !== "instruction") return { address: hex(row.address), stack: null, bytes: "", instruction: row.kind === "part" ? `${row.name}:` : `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null, from: null };
   const { mnemonic, operands } = row.text;
   return {
     address: hex(row.address), stack: row.depth === null ? null : signedHex(row.depth), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "",

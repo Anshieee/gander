@@ -1,4 +1,4 @@
-import type { DebugFunction, GuardedCode, Image, Import } from "../../loaders/index.ts";
+import type { CallFrames, DebugFunction, GuardedCode, Image, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
@@ -6,12 +6,14 @@ import type { CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
 import { importNeverReturns } from "./noReturn.ts";
 import type { AnalysisResult } from "./result.ts";
 import type { Reference } from "./references.ts";
+import type { SortedPositions } from "./sorted.ts";
 import { StubFinder } from "./stubs.ts";
 import type { Walk } from "./walk.ts";
 import { Walker } from "./walker.ts";
 
 /**
- * The functions of an image that are known so far, in order of address. They never overlap.
+ * The functions of an image that are known so far, in order of address. They never overlap. A part that the compiler moved
+ * away belongs to its function, which `discover` finds at the end.
  * It starts with the ones that the file names. `discover` finds the others, and it can also change
  * where a function ends.
  */
@@ -20,9 +22,9 @@ export class Functions {
   private readonly walker: Walker;
   private byPad: ReadonlyMap<Address, GuardedCode[]> | undefined;
 
-  constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[]) {
+  constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], callFrames: () => CallFrames) {
     this.finder = new StubFinder(code, image);
-    this.walker = new Walker(code, memory, image, debugFunctions, this.finder);
+    this.walker = new Walker(code, memory, image, debugFunctions, this.finder, callFrames);
   }
 
   /** What `discover` found, for `restore`. null: it did not end. */
@@ -41,16 +43,16 @@ export class Functions {
   }
 
   get count(): number {
-    return this.walker.starts.size;
+    return this.starts.size;
   }
 
   *[Symbol.iterator](): Generator<DiscoveredFunction, void> {
-    for (const start of this.walker.starts) yield this.describe(start);
+    for (const start of this.starts) yield this.describe(start);
   }
 
   /** The addresses of up to `count` functions, after skipping the first ones. */
   addresses(skip: number, count: number): Address[] {
-    return Array.from(this.walker.starts.slice(skip, count), (start) => this.code.addressOf(start));
+    return Array.from(this.starts.slice(skip, count), (start) => this.code.addressOf(start));
   }
 
   /** How many functions start before an address, which can have no code. */
@@ -65,15 +67,16 @@ export class Functions {
     return low;
   }
 
-  /** The function that starts at an address. */
+  /** The function that starts at an address, or that has the part that starts there. */
   at(address: Address): DiscoveredFunction | null {
     const start = this.startAt(address);
-    return start === null ? null : this.describe(start);
+    return start === null ? null : this.describe(this.walker.parts.functionOf(start));
   }
 
   /** A function starts at the address. */
   has(address: Address): boolean {
-    return this.startAt(address) !== null;
+    const start = this.startAt(address);
+    return start !== null && !this.walker.parts.has(start);
   }
 
   /** The code after a call to it does not run. */
@@ -127,9 +130,19 @@ export class Functions {
 
   /** The start of the function that has the code at an address. */
   startOf(at: Address): Address | null {
-    const position = this.code.positionOf(at);
-    const start = position === null ? null : this.walker.startOf(position);
+    const start = this.pieceAt(at);
+    return start === null ? null : this.code.addressOf(this.walker.parts.functionOf(start));
+  }
+
+  /** The start of the part that has the code at an address, or of the function when the code is not in a part. */
+  partOf(at: Address): Address | null {
+    const start = this.pieceAt(at);
     return start === null ? null : this.code.addressOf(start);
+  }
+
+  /** The starts of the parts of the function that starts at an address. */
+  partsOf(start: Address): Address[] {
+    return this.walker.parts.of(this.code.positionOf(start)!).map((part) => this.code.addressOf(part));
   }
 
   /** By the landing pad. */
@@ -140,6 +153,15 @@ export class Functions {
   private behindStub(address: Address): SlotTarget | null {
     const start = this.startAt(address);
     return start === null ? null : this.finder.stubAt(start)?.to ?? null;
+  }
+
+  private get starts(): SortedPositions {
+    return this.walker.parts.functionsOf(this.walker.starts);
+  }
+
+  private pieceAt(at: Address): number | null {
+    const position = this.code.positionOf(at);
+    return position === null ? null : this.walker.startOf(position);
   }
 
   private startAt(address: Address): number | null {
@@ -153,11 +175,13 @@ export class Functions {
     const stub = this.finder.stubAt(start);
     if (stub) return { kind: "stub", address: at, ...stub };
     const walk = this.walker.walkOf(start);
+    const ranges = walk.ranges.map((range) => ({ address: code.addressOf(range.start), size: range.end - range.start }));
     const otherEntries = walk.otherEntries.map((position) => code.addressOf(position));
     return {
       kind: "code",
       address: at,
-      ranges: walk.ranges.map((range) => ({ address: code.addressOf(range.start), size: range.end - range.start })),
+      ranges,
+      parts: this.walker.parts.of(start).map((part) => ({ address: code.addressOf(part), size: (walk.ranges.findLast((range) => this.walker.starts.atOrBefore(range.start) === part)?.end ?? part) - part })),
       otherEntries,
       guarded: otherEntries.flatMap((entry) => this.guardedBy.get(entry) ?? []).sort((a, b) => (a.start < b.start ? -1 : 1)),
       calls: walk.exits.map((exit) => ({ from: code.addressOf(exit.from), to: this.describeTarget(exit) })),
@@ -178,6 +202,7 @@ export class Functions {
     const position = code.positionOf(to);
     const start = position === null ? undefined : this.walker.starts.atOrBefore(position);
     if (start === undefined) return { kind: "outside", address: to };
-    return start === position ? { kind: "function", address: to } : { kind: "insideFunction", address: to, function: code.addressOf(start) };
+    const owner = this.walker.parts.functionOf(start);
+    return owner === position ? { kind: "function", address: to } : { kind: "insideFunction", address: to, function: code.addressOf(owner) };
   }
 }

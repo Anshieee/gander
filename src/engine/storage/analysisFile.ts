@@ -7,7 +7,7 @@ import type { AnalysisResult } from "../discovery/result.ts";
  * The analysis finds something else for the same file. Change it together with the analysis: a test
  * fails when the result of the fixtures changes and this does not.
  */
-export const ANALYSIS_VERSION = 11;
+export const ANALYSIS_VERSION = 12;
 
 const MAGIC = "gander analysis\n";
 /** All the arrays start at a multiple of this, which the ones with 64 bits need. */
@@ -16,7 +16,7 @@ const ALIGNMENT = 8;
 const PREFIX_SIZE = 32;
 
 const PARTS = {
-  starts: Int32Array, entries: Int32Array, stubs: Int32Array, endless: Int32Array, ranges: Int32Array, data: BigUint64Array, references: Uint32Array, pointers: Uint32Array,
+  starts: Int32Array, moved: Int32Array, entries: Int32Array, stubs: Int32Array, endless: Int32Array, ranges: Int32Array, data: BigUint64Array, references: Uint32Array, pointers: Uint32Array,
 } as const satisfies { [Name in keyof AnalysisResult]: unknown };
 
 type PartName = keyof typeof PARTS;

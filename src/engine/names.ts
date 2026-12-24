@@ -53,9 +53,12 @@ export class Names {
     return this.sizes.get(at) ?? null;
   }
 
-  /** The name of a function to show. One without a name gets its address, as in sub_401000. */
+  /** The name to show of a function, or of a part of one. Without a name they get their address, as in `sub_401000` and `main.cold_402000`. */
   ofFunction(at: Address): string {
-    return this.at(at) ?? `sub_${at.toString(16)}`;
+    const name = this.at(at);
+    if (name !== null) return name;
+    const start = this.functions.partOf(at) === at ? this.functions.startOf(at)! : at;
+    return start === at ? `sub_${at.toString(16)}` : `${this.ofFunction(start)}.cold_${at.toString(16)}`;
   }
 
   /** The addresses that text such as `main`, `0x401000` or `sub_401000` can mean. */
@@ -66,7 +69,7 @@ export class Names {
     // The code can call an import without a stub, and then only the place of its address is known.
     if (named.length + stubs.length === 0) stubs = [...this.slots].filter(isMeant).flatMap(([, slots]) => slots.slice(0, 1));
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
-    const number = /^(?:0x|sub_)([0-9a-f]+)$/i.exec(text);
+    const number = /^(?:0x|sub_|.*\.cold_)([0-9a-f]+)$/i.exec(text);
     return number ? [address(BigInt(`0x${number[1]}`))] : [];
   }
 

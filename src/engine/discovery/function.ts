@@ -20,14 +20,18 @@ export interface Switch {
   size: "checked" | "inferred";
 }
 
+export interface CodeRange { address: Address; size: number }
+
 export interface Call { from: Address; to: CallTarget }
 
 /** Code that belongs together because the program goes from one part to the other. */
 export interface CodeFunction {
   kind: "code";
   address: Address;
-  /** The code that was reached, in order. A gap between two ranges was not reached. */
-  ranges: readonly { address: Address; size: number }[];
+  /** The code that was reached, in order: first from the start on, and then each of `parts`. A gap between two ranges was not reached. */
+  ranges: readonly CodeRange[];
+  /** Code that the compiler moved away from the rest because it runs rarely, in order. Each one goes until its last instruction. */
+  parts: readonly CodeRange[];
   /** Other places inside where it can start running: after an exception, or after a jump from another function. */
   otherEntries: readonly Address[];
   /** The code whose calls go to one of those places after an exception, in order. */

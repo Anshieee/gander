@@ -86,10 +86,10 @@ export class FrameFinder {
     return null;
   }
 
-  /** ASan and gdb write the parameters of C++ after the name. */
+  /** The starts of the functions, or of their parts, because the kernel also writes `parse.cold+0x5`. ASan and gdb write the parameters of C++ after the name. */
   private functionsOf(name: string): Address[] {
     const { names, functions } = this.open;
-    const found = [name, name.replace(/\(.*\)( const)?$/, "")].map((text) => names.find(text).filter((at) => functions.has(at)));
+    const found = [name, name.replace(/\(.*\)( const)?$/, "")].map((text) => names.find(text).filter((at) => functions.partOf(at) === at));
     return found.find((addresses) => addresses.length > 0) ?? [];
   }
 

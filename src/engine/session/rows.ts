@@ -1,6 +1,7 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DataRow } from "../data/dataRows.ts";
+import type { CodeRange } from "../discovery/function.ts";
 import type { FunctionMark } from "../edits/mark.ts";
 import type { FramePlace } from "../inference/frame.ts";
 import type { ListingRow } from "../listing/listing.ts";
@@ -24,6 +25,9 @@ export interface FunctionRow { address: Address; name: string; kind: "code" | "i
 export type ListingLine = ListingRow & { goesTo: Target | null };
 
 export interface FunctionListing extends Rows<ListingLine> {
+  /** Where it starts. */
+  function: Address;
+  parts: readonly CodeRange[];
   name: string;
   signature: string | null;
   /** What the user or an agent declared, in C. */

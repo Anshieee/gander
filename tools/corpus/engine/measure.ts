@@ -4,7 +4,7 @@ import { CoreDump, type Image, loadImage, readDebugInfo } from "../../../src/loa
 import type { Address } from "../../../src/shared/index.ts";
 import { hide } from "./hide.ts";
 
-/** How many of the real functions gander finds. */
+/** How many of the real functions gander finds. A part such as `parse.cold` has a symbol of its own, so it counts as one. */
 export interface Found {
   found: number;
   /** Starts that gander puts in the middle of a real function. */
@@ -45,7 +45,7 @@ export async function measure(path: string): Promise<Measure> {
     if (loaded.kind === "unsupported") throw new Error(loaded.reason);
     const image: Image = { ...loaded.image, debugSections: [] };
     const { functions } = analyzeImage(decoder, image, await readDebugInfo(image, hidden), hidden);
-    const starts = [...functions].map(({ address }) => address);
+    const starts = [...functions].flatMap((entry) => [entry.address, ...(entry.kind === "code" ? entry.parts.map(({ address }) => address) : [])]);
     return { found: starts.filter((at) => real.has(at)).length, wrong: starts.filter((at) => !named.has(at) && isInside(at)).length };
   };
   const sorted = [...real].sort(([a], [b]) => (a < b ? -1 : 1));

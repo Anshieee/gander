@@ -28,11 +28,11 @@ The section `.gosymtab` of these programs has them, and `strip` keeps it.
 
 `valgrind --xml=yes` writes `<frame><ip>0x10920D</ip><fn>put</fn>...`, and gander only reads the text.
 
-### 20. Code that another function jumps to has few types
+### 25. Without symbols, some code that the compiler moved away stays a function
 
-gcc moves code that runs rarely to a part of its own, such as `parse.cold`. gander reads it as another function, so it knows
-where the stack is but not what the registers have. The code after an exception does not have this problem, because it is in the
-same function as its calls.
+gcc moves code that runs rarely, such as `parse.cold`, and gander puts it in its function when the name or the rules of the
+stack show what it is. When the stack is empty there and the file has no symbols, it looks like a function that `parse` ends with.
+This is so for 24 of 1522 parts in the corpus: 9 of 168 in `lighttpd`.
 
 ### 21. A value from two paths can have the type of only one
 

@@ -122,7 +122,7 @@ test("a mark is of the whole function, says why, and an agent does not replace t
   const [dial, add, stub] = [address(0x1810n), address(0x18c0n), address(0x19f0n)];
   markFunction(image, address(dial + 1n), "reviewed", AGENT);
   markFunction(image, stub, "suspicious", { by: "user", reason: "no timeout" }); // the stub of dial
-  expect(markAt(image.edits, dial)).toEqual({ mark: "suspicious", by: "user", why: "no timeout" });
+  expect(markAt(image, dial)).toEqual({ mark: "suspicious", by: "user", why: "no timeout" });
   expect(markFunction(image, dial, "suspicious", USER)).toMatchObject({ reason: null }); // another reason is a change
   expect(markFunction(image, dial, "suspicious", USER)).toHaveProperty("problem");
   expect(markFunction(image, dial, "reviewed", AGENT)).toHaveProperty("problem");
@@ -132,7 +132,16 @@ test("a mark is of the whole function, says why, and an agent does not replace t
   expect([filterFunctions(image, "suspicious"), filterFunctions(image, "reviewed")]).toEqual([[dial], [add]]);
   expect(filterFunctions(image, "unmarked").map((at) => image.names.ofFunction(at))).toEqual(["age", "in_order", "not_known", "main"]);
   image.edits.undo("user");
-  expect(markAt(image.edits, add)).toBeNull();
+  expect(markAt(image, add)).toBeNull();
+});
+
+test("a mark that a part of a function had before is the one of the function", async () => {
+  const image = await open("marks of parts", join(import.meta.dir, "../../../tests/fixtures/elf/cold.so"));
+  const [update, part] = [address(0x1050n), address(0x1030n)];
+  image.edits.add({ ...USER, kind: "mark", address: part, value: "suspicious" });
+  expect([markAt(image, update)?.mark, filterFunctions(image, "suspicious"), filterFunctions(image, "unmarked").includes(update)]).toEqual(["suspicious", [update], false]);
+  markFunction(image, update, null, USER);
+  expect([markAt(image, update), filterFunctions(image, "suspicious")]).toEqual([null, []]);
 });
 
 test("a file of the first version gets marks too", () => {

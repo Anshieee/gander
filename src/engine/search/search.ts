@@ -36,7 +36,7 @@ export function search(open: OpenImage, text: string, limit: number): SearchResu
     for (const at of addresses) if (!found.has(at)) found.set(at, { name, positions });
   }
   const hits: Hit[] = [];
-  const number = /^(?:0x|sub_)?([0-9a-f]+)$/i.exec(text);
+  const number = /^(?:0x|sub_|.*\.cold_)?([0-9a-f]+)$/i.exec(text);
   const place = number && locate(open, address(BigInt(`0x${number[1]}`)));
   if (place) {
     const start = place.kind === "code" ? place.function : place.kind === "value" ? place.variable : place.at;

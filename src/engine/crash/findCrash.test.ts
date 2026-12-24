@@ -101,3 +101,8 @@ test("a log of another program says which one", () => {
   expect(find("#0 0x5555 (/w/other+0x1210)\n#1 0x7ffff (/lib/libc.so.6+0x10)")).toBe("no call of the log is in crash. The log has other, libc.so.6");
   expect(find("hello")).toBe("there are no calls in the log that gander can read");
 });
+
+test("a log can name the part of a function that the compiler moved away", async () => {
+  const log = "#0  0x00007ffff7fc1037 in update.cold () from /lib/cold.so\n#1  0x00007ffff7fc1066 in update () from /lib/cold.so\n";
+  expect(find(log, await read("cold.so"), "/lib/cold.so")).toEqual([["", "0x1037", "0x1065"]]);
+});

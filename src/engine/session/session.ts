@@ -5,12 +5,14 @@ import { readStacks } from "../crash/readStacks.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { declare, include, undeclare } from "../declarations/declare.ts";
 import { setField } from "../declarations/field.ts";
+import type { DiscoveredFunction } from "../discovery/function.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
 import { describeValues } from "../inference/describeValues.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
+import { findRow } from "../listing/rowOrder.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
@@ -30,7 +32,7 @@ const MAX_HITS = 50;
 /** Answers what the screen asks about an open image, with plain data. It never sends a whole list. */
 export class Session {
   /** The last listing, because scrolling asks for parts of the same one. */
-  private last: { function: Address; rows: readonly ListingRow[] } | null = null;
+  private last: { asked: Address; entry: DiscoveredFunction; rows: readonly ListingRow[] } | null = null;
 
   /** The same for the last uses. */
   private lastUses: { key: string; uses: readonly Use[] } | null = null;
@@ -60,32 +62,35 @@ export class Session {
   }
 
   functions(filter: FunctionFilter, around: Address, margin: number): Rows<FunctionRow> {
-    const { functions, names, edits } = this.opened;
+    const { functions, names } = this.opened;
     const filtered = filter === "all" ? null : this.filtered(filter);
     const before = filtered ? filtered.findLastIndex((address) => address < around) + 1 : functions.countBefore(around);
     const first = Math.max(0, before - margin);
     const found = filtered ? filtered.slice(first, first + 2 * margin) : functions.addresses(first, 2 * margin);
     const rows = found.map((address): FunctionRow => ({
-      address, mark: markAt(edits, address), name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : functions.realStart(address) === address ? "code" : "stub",
+      address, mark: markAt(this.opened, address), name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : functions.realStart(address) === address ? "code" : "stub",
     }));
     return { first, total: filtered?.length ?? functions.count, rows };
   }
 
-  /** The rows of the function that starts at `start`. */
-  listing(start: Address, around: Address, margin: number): FunctionListing {
-    const { names, debugFunctions, signatures, edits } = this.opened;
-    const rows = this.rowsOf(start);
-    const middle = rows.findLastIndex(({ address }) => address <= around);
+  /** The rows of a function. What starts at `asked` can have become a part of another one when the analysis ended. */
+  listing(asked: Address, around: bigint, margin: number): FunctionListing {
+    const { functions, names, debugFunctions, signatures, edits } = this.opened;
+    const { entry, rows } = this.listingOf(asked);
+    const start = entry.address;
+    const parts = entry.kind === "code" ? entry.parts : [];
+    const middle = findRow(rows, parts, around);
     const first = Math.max(0, middle - margin);
     const described = debugFunctions.get(start);
     return {
+      function: start, parts,
       name: names.ofFunction(start),
       signature: signatures.textAt(start),
       prototype: edits.prototypes.get(start)?.value ?? null,
       fromOthers: describeIncoming(this.opened, start),
-      neverReturns: this.opened.functions.neverReturns({ kind: "function", address: start }),
+      neverReturns: functions.neverReturns({ kind: "function", address: start }),
       declared: described?.declared ?? null,
-      mark: markAt(edits, start),
+      mark: markAt(this.opened, start),
       first, total: rows.length,
       rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
     };
@@ -225,9 +230,10 @@ export class Session {
     return this.lastFiltered.functions;
   }
 
-  private rowsOf(start: Address): readonly ListingRow[] {
-    if (this.last?.function !== start) this.last = { function: start, rows: createListing(this.opened, this.opened.functions.at(start)!) };
-    return this.last.rows;
+  private listingOf(asked: Address) {
+    if (this.last?.asked === asked) return this.last;
+    const entry = this.opened.functions.at(asked)!;
+    return (this.last = { asked, entry, rows: createListing(this.opened, entry) });
   }
 
   private targetOf(reference: Reference | null): Target | null {

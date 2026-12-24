@@ -202,3 +202,15 @@ test("the omnibox finds actions after >", async () => {
   await screen.enter();
   await screen.until(() => screen.quits() === 1);
 });
+
+test("the part that the compiler moved away is at the end of its function, and its name leads there", async () => {
+  screen = await openScreen("cold.so", { width: 130, height: 40 });
+  await screen.until((text) => !text.slice(0, text.indexOf("\n") * 40).includes("analyzing") && text.includes("update"));
+  await screen.type("g");
+  await screen.typeAndEnter("update.cold");
+  const text = await screen.until((text) => title(text).includes("update(") && text.includes("update.cold:"));
+  const rows = text.split("\n").map((line) => line.slice(33).trim());
+  const heading = rows.findIndex((row) => row.includes("update.cold:"));
+  expect(rows[heading - 1]).toContain("ret");
+  expect(rows[heading + 1]).toContain("entry->name");
+});

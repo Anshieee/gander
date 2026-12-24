@@ -2,8 +2,10 @@ import type { References } from "./references.ts";
 
 /** What the discovery of functions found, without what is fast to work out again from the code. */
 export interface AnalysisResult {
-  /** The positions where functions start, in order. */
+  /** The positions where functions and their parts start, in order. */
   starts: Int32Array;
+  /** The parts that the compiler moved away: where each one starts and where its function does, in order. */
+  moved: Int32Array;
   /** Other places where functions start to run, in order. */
   entries: Int32Array;
   /** The functions that are stubs of imports. */

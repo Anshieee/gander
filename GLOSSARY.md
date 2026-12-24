@@ -53,6 +53,11 @@ so.
 **Code extent**:
 The start and the size of a piece of code that the file describes as one function.
 
+**Part**:
+Code of a function that the compiler moved away from the rest because it runs rarely, such as `parse.cold`. It belongs to
+its function.
+_Avoid_: chunk, tail, cold function
+
 **Landing pad**:
 Code inside a function where the program continues after an exception, such as a
 `catch` block.

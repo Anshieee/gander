@@ -31,7 +31,7 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
     >
       {listing.visible.map((row, i) => (
         <Row
-          key={String(row.address)}
+          key={`${row.kind} ${row.address}`}
           selection={row !== listing.selected ? "none" : panel === "main" ? "active" : "elsewhere"}
           onClick={() => {
             workspace.update({ panel: "main" });
@@ -41,9 +41,9 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
           <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{runner.breakpoints.has({ path, address: row.address }) ? "*" : " "}{`${blockMark(row)} `}</text>
           <text fg={runner.breakpoints.has({ path, address: row.address }) ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={runner.isAt(path, row.address) ? theme.highlight : undefined}>{row.address.toString(16)}</text>
           <text fg={theme.accent} wrapMode="none" flexShrink={0}>{runner.isAt(path, row.address) ? "< " : "  "}</text>
-          {row.kind === "gap"
-            ? <text fg={theme.dim} wrapMode="none" flexShrink={0}>{`(${row.size} bytes not reached)`}</text>
-            : renderInstruction(row, workspace)}
+          {row.kind === "instruction"
+            ? renderInstruction(row, workspace)
+            : <text fg={theme.dim} wrapMode="none" flexShrink={0}>{row.kind === "gap" ? `(${row.size} bytes not reached)` : `${row.name}:`}</text>}
           {row.comment === null ? null : <CommentText text={row.comment} />}
           {row.kind === "instruction" ? renderSource(row, listing.visible[i - 1]) : null}
         </Row>
@@ -54,7 +54,7 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
 
 /** Joins the instructions of a block with a line. */
 function blockMark(row: ListingLine): string {
-  if (row.kind === "gap") return " ";
+  if (row.kind !== "instruction") return " ";
   const { address, block: { first, last } } = row;
   if (first === last) return "\u2576";
   return address === first ? "\u250c" : address === last ? "\u2514" : "\u2502";

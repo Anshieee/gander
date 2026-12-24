@@ -45,15 +45,16 @@ interface Outside { edits?: Edits; libc?: DebugInfo | null }
 export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, { edits = new Edits(), libc = null }: Outside = {}): OpenImage {
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
-  const functions = new Functions(code, memory, image, debug.functions);
+  let callFrames: CallFrames | undefined;
+  const readCallFrames = () => (callFrames ??= CallFrames.read(bytes));
+  const functions = new Functions(code, memory, image, debug.functions, readCallFrames);
   const pointers = new PointerIndex(image, memory);
   const classes = new Classes(image, memory, pointers, functions);
   const names = new Names(debug, image, functions, edits, classes);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   const declarations = new Declarations();
-  let callFrames: CallFrames | undefined;
   return {
-    get callFrames() { return (callFrames ??= CallFrames.read(bytes)); },
+    get callFrames() { return readCallFrames(); },
     image, debug, declarations, memory, code, functions, names, classes, pointers, edits, debugFunctions, libc,
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
     variables: new Variables(debug, memory, names),

@@ -57,8 +57,9 @@ class Follower {
         if (!waiting.has(i) && ![...before, ...throwing].some((block) => changed.has(block))) continue;
         const states = before.flatMap((block) => after[block] ?? []);
         for (const block of throwing) if (after[block]) states.push(this.atLandingPad(first, blocks[block]!.instructions.at(-1)!.address, after[block]));
-        if (first === this.entry.address) states.unshift(this.atStart(instructions[0]!.instruction));
+        if (first === this.entry.address) states.unshift(this.atStart());
         const state = states.length === 0 ? this.withoutPast(first) : mergeStates(states, (place, values) => this.join(`${first} ${place}`, values));
+        if (offsetOf(state.registers[RSP]!) === null) this.findStack(state, first);
         for (const { address, instruction } of instructions) this.apply(state, address, instruction);
         if (!after[i] || !isSameState(after[i], state)) changed.add(i);
         after[i] = state;
@@ -72,10 +73,9 @@ class Follower {
     return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, calls, results, saved, isSettled: waiting.size === 0 };
   }
 
-  private atStart({ size, writes }: Instruction): State {
+  private atStart(): State {
     const { address } = this.entry;
-    // gcc puts a `nop` before a part of a function that starts with the code after an exception, and the true rule comes after it.
-    const state = this.withoutPast(address, size === 1 && writes === 0 ? address + 1n : address);
+    const state = this.withoutPast(address);
     // The linker describes its stubs with an expression, and they start as any function.
     if (!stackRuleAt(this.open.callFrames, address)) state.registers[RSP] = this.stackAddress(0);
     this.start = [...state.registers];
@@ -89,11 +89,18 @@ class Follower {
   }
 
   /** The state where nothing comes from other code, such as after an exception. The file still says where the stack is. */
-  private withoutPast(at: Address, ruleAt: bigint = at): State {
+  private withoutPast(at: Address): State {
     const registers = Array.from({ length: REGISTERS }, (_, register) => this.node(`${at} start ${register}`));
-    const rule = stackRuleAt(this.open.callFrames, ruleAt);
+    const rule = stackRuleAt(this.open.callFrames, at);
     if (rule) registers[rule.register] = this.stackAddress(rule.offset);
     return { registers, writtenBy: Array.from({ length: REGISTERS }, () => null), stack: new Map() };
+  }
+
+  /** A function with a large frame can move `rsp` in a loop, one page each time. The code does not say where it ends, and the file can. */
+  private findStack(state: State, at: Address): void {
+    const rule = stackRuleAt(this.open.callFrames, at);
+    // In the parts of old versions of glibc the rules are not true, and `rsp` would be above the return address.
+    if (rule?.register === RSP && rule.offset <= 0) state.registers[RSP] = this.stackAddress(rule.offset);
   }
 
   /** The program goes on there with the registers that a call keeps, and with the exception in `rax`. */
