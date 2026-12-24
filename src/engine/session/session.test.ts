@@ -28,6 +28,16 @@ test("questions during the analysis do not change what it finds", async () => {
   }
 });
 
+test("a function that the analysis did not find yet is worth waiting for", async () => {
+  const opened = openImage(...await read("crash"));
+  const session = new Session(opened, "crash");
+  const at = address(0x1030n);
+  expect(session.findPlace(at)).toMatchObject({ place: { kind: "data" }, canChange: true });
+  expect(session.findPlace(opened.image.mappings[0]!.address)).toMatchObject({ canChange: false });
+  for (const _ of opened.functions.discover());
+  expect(session.findPlace(at)).toEqual({ place: { kind: "code", function: at, at }, canChange: false });
+});
+
 test("a part of a list has the rows around an address, even one after the end", async () => {
   const session = new Session(analyzeImage(...await read("hello")), "hello");
   const all = session.functions("all", address(0n), 100).rows;

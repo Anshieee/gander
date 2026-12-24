@@ -74,3 +74,19 @@ test("the user chooses between different files with the same name", async () => 
   const chosen = join(folder, "lib/libgreet.so.1");
   expect((await linksOf(app, [folder, chosen])).greet).toMatchObject({ kind: "linked", target: { path: chosen } });
 });
+
+test("a file of a crash log is one of the libraries, or another file of the folders", async () => {
+  const { folder, app, greet } = await system("modules");
+  await greet("lib/libgreet.so.1");
+  await cp(join(FIXTURES, "../crash"), join(folder, "lib/plugin.so"));
+  const scope = await LinkScope.open(app, [folder]);
+  if ("problem" in scope) throw new Error(scope.problem);
+  const find = (name: string, buildId: string | null = null) => scope.findModule({ path: `/somewhere/${name}`, offset: null, buildId });
+  expect(await find("libgreet.so.1")).toEqual({ kind: "found", path: join(folder, "lib/libgreet.so.1") });
+  const plugin = join(folder, "lib/plugin.so"); // the program does not name it
+  const loaded = loadImage(await Bun.file(plugin).bytes());
+  const buildId = loaded.kind === "loaded" ? loaded.image.details.elf.buildId : null;
+  expect(await find("plugin.so", buildId)).toEqual({ kind: "found", path: plugin });
+  expect(await find("plugin.so", "00")).toEqual({ kind: "otherVersion", path: plugin });
+  expect(await find("nothing.so")).toEqual({ kind: "libraryNotFound", libraries: ["nothing.so"] });
+});

@@ -1,3 +1,4 @@
+import type { Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { sizeOfData } from "../data/dataRows.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -15,6 +16,9 @@ export type Place =
   }
   /** `size`: how many bytes the thing at the address has. */
   | { kind: "data"; at: Address; size: number };
+
+/** What a row refers to. An import can be a place in another file. */
+export type Target = Place | { kind: "import"; import: Import };
 
 /** The place for an address. null: the image has nothing there. */
 export function locate(open: OpenImage, at: Address): Place | null {

@@ -21,8 +21,8 @@ export function startEngine(path: string, folders: Folders, onEvent: (event: Eng
       worker.postMessage({ id: lastId, topic, ask });
     });
   return {
-    functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), search: ask("search"), searchComments: ask("searchComments"),
-    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), crash: ask("crash"), routes: ask("routes"), undo: ask("undo"), redo: ask("redo"),
+    functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), findPlace: ask("findPlace"), search: ask("search"), searchComments: ask("searchComments"),
+    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), link: ask("link"), findModule: ask("findModule"), crash: ask("crash"), routes: ask("routes"), undo: ask("undo"), redo: ask("redo"),
     emulate: ask("emulate"), resume: ask("resume"), interrupt: ask("interrupt"), stopEmulation: ask("stopEmulation"),
     stop: () => worker.terminate(),
   };

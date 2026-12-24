@@ -1,11 +1,10 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
 import { Runner } from "../run/runner.ts";
-import { History } from "./history.ts";
 import type { Layout } from "./layout.ts";
-import { Stacks } from "../stacks/stacks.ts";
+import type { Project } from "./project.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
 type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
@@ -26,7 +25,7 @@ export type FileState =
   /** `start`: the entry point. null: the file has nothing in memory. */
   | { kind: "open"; start: Place | null; diagnostics: readonly Diagnostic[]; progress: Progress };
 
-/** What the screen shows: one file, a function or data in the centre, and the panel that gets the keys. */
+/** One file on the screen: a function or data in the centre, and the panel that gets the keys. */
 export class Workspace {
   file: FileState = { kind: "opening" };
   panel: Panel = "main";
@@ -51,16 +50,14 @@ export class Workspace {
   readonly editor = new Editor(this);
   /** The function that runs in the emulator. */
   readonly runner = new Runner(this);
-  /** The calls of a crash, or those that lead to a function. */
-  readonly stacks: Stacks;
+  /** Ends when the analysis does. */
+  readonly analyzed: Promise<void>;
+  private readonly endAnalysis: () => void;
+  /** Where to go when the engine finds it. null: nowhere, or to the start when the file opens. */
+  private openAt: Address | null = null;
   private layout: Layout = { functions: 0, main: 0, uses: 0, side: 0 };
-  private readonly history = new History<Place>();
-  private readonly listeners = new Set<() => void>();
-  private version = 0;
-
-  /** `quit` ends the program. `crashLog`: a log to open too. */
-  constructor(start: (onEvent: (event: EngineEvent) => void) => Engine, readonly quit: () => void, crashLog: string | null = null) {
-    this.stacks = new Stacks(this, crashLog);
+  constructor(readonly project: Project, readonly path: string, start: (onEvent: (event: EngineEvent) => void) => Engine) {
+    ({ promise: this.analyzed, resolve: this.endAnalysis } = Promise.withResolvers<void>());
     this.engine = start((event) => this.handle(event));
     this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(this.filter, around, margin), () => this.changed());
     this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
@@ -71,13 +68,6 @@ export class Workspace {
     }, () => this.changed());
     this.uses = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.uses(this.current!, at, margin), () => this.changed());
   }
-
-  /** For React: calls the listener after each change, and gives a number that is new after each one. */
-  readonly subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-  readonly getVersion = () => this.version;
 
   /** Changes what this object shows, and draws it. */
   update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "usesShown" | "omniboxOpen" | "register">>): void {
@@ -90,7 +80,7 @@ export class Workspace {
     void this.functions.refresh();
     if (this.current) void this.mainList.refresh();
     if (this.current && this.layout.uses > 0) void this.uses.refresh();
-    void this.stacks.refresh();
+    void this.project.stacks.refresh(this);
   }
 
   /** The list that gets the keys. */
@@ -144,10 +134,17 @@ export class Workspace {
     this.update({ panel: panels[(panels.indexOf(this.panel) + 1) % panels.length] });
   }
 
-  /** Goes to a place, and remembers this one for `back`. */
-  open(place: Place): void {
-    if (this.here) this.history.leave(this.here);
-    this.show(place);
+  /** Goes to a place, and remembers this one for `back`. An import can be in another file. */
+  open(target: Target): void {
+    if (target.kind === "import") return void this.project.libraries.followImport(this, target.import);
+    this.project.leave();
+    this.show(target);
+  }
+
+  /** Shows an address: now, when the file opens, or when the analysis finds its function. */
+  goTo(at: Address): void {
+    this.openAt = at;
+    if (this.file.kind === "open") void this.arrive(at);
   }
 
   /** Follows a function that runs. Its steps are not places to go back to. */
@@ -166,8 +163,8 @@ export class Workspace {
   follow(): void {
     const parts = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.parts : null;
     if (parts) return this.toggle(parts);
-    const place = this.selectedTarget();
-    if (place) this.open(place);
+    const target = this.selectedTarget();
+    if (target) this.open(target);
   }
 
   /** Goes from code or a value to its bytes, or from bytes to the code or the value that has them. */
@@ -200,16 +197,6 @@ export class Workspace {
     this.loadUses();
   }
 
-  back(): void {
-    const place = this.here && this.history.back(this.here);
-    if (place) this.show(place);
-  }
-
-  forward(): void {
-    const place = this.here && this.history.forward(this.here);
-    if (place) this.show(place);
-  }
-
   /** Highlights each register of the selected instruction in turn, and then none. */
   highlightNextRegister(): void {
     const { selected } = this.listing;
@@ -219,7 +206,7 @@ export class Workspace {
     this.update({ register: registers[next] ?? null });
   }
 
-  private selectedTarget(): Place | null {
+  private selectedTarget(): Target | null {
     if (this.panel === "functions") {
       const start = this.functions.selected?.address;
       return start === undefined ? null : { kind: "code", function: start, at: start };
@@ -230,11 +217,17 @@ export class Workspace {
     return this.listing.selected?.goesTo ?? null;
   }
 
-  private show(place: Place): void {
+  show(place: Place): void {
+    this.openAt = null;
     this.panel = "main";
     this.load(place);
     this.loadUses();
     if (place.kind === "code") void this.functions.show(place.function);
+  }
+
+  private async arrive(at: Address): Promise<void> {
+    const { place, canChange } = await this.engine.findPlace(at);
+    if (place && !canChange && this.openAt === at) this.show(place);
   }
 
   private loadUses(): void {
@@ -255,25 +248,29 @@ export class Workspace {
         break;
       case "opened":
         this.file = { ...event, kind: "open", progress: { functions: 0, done: false } };
-        if (event.start) this.show(event.start);
+        if (this.openAt !== null) void this.arrive(this.openAt);
+        else if (event.start) this.show(event.start);
         break;
       case "edited":
         this.reload();
         break;
       case "progress":
         if (this.file.kind === "open") this.file.progress = event.progress;
+        if (this.openAt !== null) void this.arrive(this.openAt);
         void this.functions.refresh();
         if (this.current) void this.mainList.refresh();
         // Only at the end, because in a large program it takes the time of many steps of the analysis.
         if (this.current && this.layout.uses > 0 && event.progress.done) void this.uses.refresh();
-        if (event.progress.done) this.stacks.analysisEnded();
+        if (event.progress.done) {
+          this.endAnalysis();
+          this.project.stacks.analysisEnded(this);
+        }
         break;
     }
     this.changed();
   }
 
   private changed(): void {
-    this.version++;
-    for (const listener of this.listeners) listener();
+    if (this.project.active === this) this.project.changed();
   }
 }

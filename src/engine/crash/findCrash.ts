@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { type Frame, readCrashLog, type SourceLine } from "../../loaders/index.ts";
+import { type Module, readCrashLog, type SourceLine } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import { readFunction } from "../listing/instructions.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -11,8 +11,8 @@ export interface CrashFrame {
   at: Address | null;
   /** The name in the log. */
   name: string | null;
-  /** The name of the file that has the code, when the log says it. */
-  module: string | null;
+  /** The file that has the code, when the log says it. */
+  module: Module | null;
   source: SourceLine | null;
 }
 
@@ -28,9 +28,8 @@ export function findCrash(open: OpenImage, path: string, log: string): CrashStac
     title,
     frames: frames.map((frame, index): CrashFrame => {
       const place = finder.find(frame);
-      const module = frame.module && basename(frame.module.path);
       // Only the first one stopped there. Any other one waits for a call.
-      return { index: frame.index ?? index, at: place ? instructionOf(open, place, frame.index === 0) : finder.findByLine(frame), name: frame.name, module, source: frame.source };
+      return { index: frame.index ?? index, at: place ? instructionOf(open, place, frame.index === 0) : finder.findByLine(frame), name: frame.name, module: frame.module, source: frame.source };
     }),
   }));
   if (found.some(({ frames }) => frames.some(({ at }) => at !== null))) return found;

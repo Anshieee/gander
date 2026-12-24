@@ -9,19 +9,19 @@ export class History<Place> {
     this.after = [];
   }
 
-  /** The place to go back to from this one. */
-  back(from: Place): Place | null {
+  /** The place to go back to from this one. null: a file that did not open has no place. */
+  back(from: Place | null): Place | null {
     return this.step(this.before, this.after, from);
   }
 
-  forward(from: Place): Place | null {
+  forward(from: Place | null): Place | null {
     return this.step(this.after, this.before, from);
   }
 
-  private step(source: Place[], target: Place[], from: Place): Place | null {
+  private step(source: Place[], target: Place[], from: Place | null): Place | null {
     const place = source.pop();
     if (place === undefined) return null;
-    target.push(from);
+    if (from !== null) target.push(from);
     return place;
   }
 }

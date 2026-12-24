@@ -23,6 +23,7 @@ const WIDTH = 34;
 
 const USAGE = `gander <file>                     read the file on the screen
 gander <file> --crash <log>       read the file next to a crash log
+gander <file> --libraries <path>  read the file, and follow its calls into the libraries of a folder
 gander <command> <file> [--json]
 gander skill                      print the guide for agents
 gander skill setup [folder]       put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
@@ -55,7 +56,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  if (name !== undefined && !command && path === undefined) return showFile(name, values.crash ?? null);
+  if (name !== undefined && !command && path === undefined) return showFile(name, values.libraries ?? [], values.crash ?? null);
   if (name !== undefined && !command) return fail(`there is no command ${name}\n\n${USAGE}`);
   if (!command || path === undefined) return fail(USAGE);
   if (!(Number(values.seconds) > 0)) return fail(`${values.seconds} is not a number of seconds`);
@@ -100,13 +101,13 @@ async function main(): Promise<number> {
   return 0;
 }
 
-async function showFile(path: string, crashLog: string | null): Promise<number> {
+async function showFile(path: string, places: readonly string[], crashLog: string | null): Promise<number> {
   if (!(await Bun.file(path).exists())) return fail(`there is no command or file ${path}\n\n${USAGE}`);
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command:\n\n${USAGE}`);
   // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
   process.env.NODE_ENV = "production";
   const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
-  await startTui(path, crashLog);
+  await startTui(path, places, crashLog);
   return 0;
 }
 

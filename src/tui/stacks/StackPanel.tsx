@@ -1,15 +1,15 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useEffect, useRef } from "react";
-import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 import { Row } from "../view/Row.tsx";
+import type { Stacks } from "./stacks.ts";
 
 const INDEX_WIDTH = 4;
 
 const idOf = (place: number) => `frame-${place}`;
 
 /** The calls of a crash, or those that lead to a function. A click goes to the code of a call. */
-export function StackPanel({ workspace: { stacks: model }, width, height }: { workspace: Workspace; width: number; height: number }) {
+export function StackPanel({ stacks: model, width, height }: { stacks: Stacks; width: number; height: number }) {
   const { title: heading, stacks } = model.shown!;
   const list = useRef<ScrollBoxRenderable>(null);
   useEffect(() => list.current?.scrollChildIntoView(idOf(model.selected)), [model.selected]);

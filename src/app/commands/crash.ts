@@ -19,7 +19,7 @@ export const crashCommands: Record<string, CodeCommand> = {
           stack: i + 1, frame: index, at: at && hex(at),
           function: at === null ? name : codePlaceText(opened, at),
           code: at === null ? null : codeAt(opened, at),
-          source: describeLine(line ?? source), module,
+          source: describeLine(line ?? source), module: module && module.path,
           title: j === 0 ? title : null,
         };
       }));

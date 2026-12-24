@@ -1,22 +1,30 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
 import { readEdits, startEngine } from "../engine/index.ts";
 import { App } from "./App.tsx";
-import { type Panel, Workspace } from "./model/workspace.ts";
+import { Project } from "./model/project.ts";
+import type { Panel } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 
-/** Opens a fixture on a screen for tests, with the real engine in its thread. */
-export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null) {
+/** Opens a fixture, or a file with its full path, on a screen for tests, with the real engine in its thread. */
+export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, places: readonly string[] = [], maxMemory = Infinity) {
   let quits = 0;
-  const path = join(import.meta.dir, "../../tests/fixtures/elf", fixture);
+  const opened: string[] = [];
+  const path = resolve(import.meta.dir, "../../tests/fixtures/elf", fixture);
   const folder = await mkdtemp(join(tmpdir(), "gander-"));
   const folders = { data: join(folder, "data"), cache: join(folder, "cache") };
-  const workspace = new Workspace((onEvent) => startEngine(path, folders, onEvent, (message) => { throw new Error(message); }), () => quits++, crashLog);
-  const test = await testRender(<App workspace={workspace} name={fixture} />, { ...size, exitOnCtrlC: false });
+  const project = new Project({
+    startEngine(file, onEvent) {
+      opened.push(basename(file));
+      return startEngine(file, folders, onEvent, (message) => { throw new Error(message); });
+    },
+    program: path, places, crashLog, maxMemory, quit: () => quits++,
+  });
+  const test = await testRender(<App project={project} />, { ...size, exitOnCtrlC: false });
 
   const text = async () => {
     await act(async () => { await test.renderOnce(); });
@@ -48,6 +56,8 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
   return {
     text, until, click, withBackground,
     quits: () => quits,
+    /** The files that were opened, each time. */
+    opened,
     /** What another gander does with the same file. */
     edits: () => readEdits(path, folders),
     /** A key such as "g", or text to type. */
@@ -58,6 +68,6 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     control: (key: string) => act(async () => { test.mockInput.pressKey(key, { ctrl: true }); }),
     /** A lone escape byte can start a longer key, so the terminal waits before it reports it. */
     escape: () => act(async () => { test.mockInput.pressEscape(); await Bun.sleep(50); }),
-    close: () => act(async () => { workspace.engine.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),
+    close: () => act(async () => { project.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),
   };
 }

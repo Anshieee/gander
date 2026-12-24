@@ -1,4 +1,4 @@
-import type { SourceLine } from "../../loaders/index.ts";
+import type { Import, Module, SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
@@ -9,6 +9,7 @@ import { EmulationSession, type EmulationView, type Resume } from "../emulation/
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
+import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
@@ -16,7 +17,8 @@ import { describeUse, type UseText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import type { ValueText } from "../values/simpleValue.ts";
 import { type ValueLine, ValueLines } from "../values/valueLines.ts";
-import { locate, type Place } from "./place.ts";
+import { Links } from "./links.ts";
+import { locate, type Place, type Target } from "./place.ts";
 import { crashViews, routeViews, type StackView } from "./stackViews.ts";
 
 /** The rows around an address, out of a list that can be too long to send. */
@@ -30,7 +32,7 @@ export interface Rows<Row> {
 export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
 
 /** `goesTo`: the place that the row refers to. */
-export type ListingLine = ListingRow & { goesTo: Place | null };
+export type ListingLine = ListingRow & { goesTo: Target | null };
 
 export interface FunctionListing extends Rows<ListingLine> {
   name: string;
@@ -40,11 +42,11 @@ export interface FunctionListing extends Rows<ListingLine> {
 }
 
 export interface DataLine extends DataRow {
-  pointers: readonly (DataRow["pointers"][number] & { goesTo: Place | null })[];
+  pointers: readonly (DataRow["pointers"][number] & { goesTo: Target | null })[];
 }
 
 export interface ValueRow extends Omit<ValueLine, "text"> {
-  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Place | null }[];
+  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Target | null }[];
 }
 
 export interface ValuePage extends Rows<ValueRow> {
@@ -71,10 +73,12 @@ export class Session {
   private lastFiltered: { filter: FunctionFilter; functions: readonly Address[] } | null = null;
 
   private readonly emulation: EmulationSession;
+  private readonly links: Links;
 
   /** `path`: the one of the file, because a crash log knows it by its name. */
   constructor(private readonly opened: OpenImage, private readonly path: string) {
     this.emulation = new EmulationSession(opened);
+    this.links = new Links(path);
   }
 
   /** The entry point of the program. A library can have none, and then it is the first function, or the first bytes. */
@@ -86,6 +90,13 @@ export class Session {
 
   locate(at: Address): Place | null {
     return locate(this.opened, at);
+  }
+
+  /** `canChange`: the address is code, and the analysis can still find its function. */
+  findPlace(at: Address): { place: Place | null; canChange: boolean } {
+    const place = this.locate(at);
+    const { functions, code } = this.opened;
+    return { place, canChange: place?.kind === "data" && functions.result === null && code.positionOf(at) !== null };
   }
 
   functions(filter: FunctionFilter, around: Address, margin: number): Rows<FunctionRow> {
@@ -178,6 +189,18 @@ export class Session {
     return this.edited(markFunction(this.opened, start, mark, { by: "user", reason: why }));
   }
 
+  /** What an import is in the libraries of a program. `places`: the files and folders where they can be. */
+  async link(imported: Import, program: string, places: readonly string[]): Promise<ImportLink | { problem: string }> {
+    const scope = await this.links.scope(program, places);
+    return "problem" in scope ? scope : scope.link(imported);
+  }
+
+  /** The file of a library that a crash log names. */
+  async findModule(module: Module, program: string, places: readonly string[]): Promise<ModuleLink | { problem: string }> {
+    const scope = await this.links.scope(program, places);
+    return "problem" in scope ? scope : scope.findModule(module);
+  }
+
   /** The stacks of a crash log. */
   async crash(logPath: string): Promise<readonly StackView[] | { problem: string }> {
     const log = await Bun.file(logPath).text().catch((error: Error) => ({ problem: error.message })); // the user can write any path
@@ -247,7 +270,8 @@ export class Session {
     return this.last.rows;
   }
 
-  private targetOf(reference: Reference | null): Place | null {
+  private targetOf(reference: Reference | null): Target | null {
+    if (reference?.kind === "import") return reference;
     return reference && "address" in reference ? this.locate(reference.address) : null;
   }
 }

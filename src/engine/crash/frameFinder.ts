@@ -26,8 +26,9 @@ export class FrameFinder {
   }
 
   private isThis({ path, buildId }: Module): boolean {
-    const own = this.open.image.details.elf.buildId;
-    return buildId !== null && own !== null ? buildId === own : basename(path) === this.fileName;
+    const { elf } = this.open.image.details;
+    // The log has the name that the program asks for, and the file can have a longer one, such as libasan.so.8.0.0.
+    return buildId !== null && elf.buildId !== null ? buildId === elf.buildId : [this.fileName, elf.soname].includes(basename(path));
   }
 
   private fromModule({ module, name, nameOffset }: Frame): Address | null {

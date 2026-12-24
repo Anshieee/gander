@@ -1,6 +1,7 @@
+export type { Import, Module } from "../loaders/index.ts";
 export { analyzeImage, openImage, type OpenImage } from "./openImage.ts";
 export type { CallTarget, CodeFunction, DiscoveredFunction, SlotTarget, Stub } from "./discovery/function.ts";
-export { type ImportLink, type Library, LinkScope, type Location } from "./project/linkScope.ts";
+export { type ImportLink, type Library, LinkScope, type Location, type ModuleLink } from "./project/linkScope.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
@@ -33,4 +34,4 @@ export { type FunctionListing, type FunctionRow, type DataLine, type UseRow, typ
 export type { StackView } from "./session/stackViews.ts";
 export { startEngine } from "./session/startEngine.ts";
 export { fuzzyMatch } from "./search/fuzzy.ts";
-export type { Place } from "./session/place.ts";
+export type { Place, Target } from "./session/place.ts";

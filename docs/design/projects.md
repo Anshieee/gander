@@ -6,6 +6,14 @@
   names it or adds another binary.
 - **What is saved.** The path and hash of each binary, never a copy. If a file changed
   on disk, gander says so and does not mix old data with the new file.
+- **Following an import.** A click on it opens its library at the function, and `Esc` goes
+  back to the program. When gander does not find the library, it asks for its folder or
+  file. `gander a.out --libraries ./rootfs` gives the folder from the start.
+- **A crash in a library.** A click on a call of a crash log that is in another file opens
+  that file. It must have the build ID of the log, when the log has one.
+- **Memory.** Each open file has its own engine in its own thread. When gander uses more
+  than 2 GB, a new file closes the one that was on the screen the longest time ago. It
+  opens again when the user goes back to it.
 - **Finding libraries.** Each project has its own search folders, such as the root of a
   firmware image. gander never silently uses a library from the computer it runs on for a
   binary from another system. With two candidates, it asks. The folder of the program is
