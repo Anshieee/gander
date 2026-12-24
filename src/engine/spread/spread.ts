@@ -97,7 +97,8 @@ export class Spread {
     };
     for (const register of conventionAt(this.open, address).arguments) {
       const place = placeOf(address, register);
-      if (!this.disagreements.has(place)) add(flow.start[register]!, "fromCaller", valueOf(this.decisionAt(address, register)));
+      const named = this.namedAt(address, register);
+      if (named || !this.disagreements.has(place)) add(flow.start[register]!, named ? "named" : "fromCaller", named ?? valueOf(this.decisionAt(address, register)));
     }
     for (const { callee, convention, registers, result } of this.callsOf(calls, flow)) {
       for (const register of convention.arguments) if (!this.disagreements.has(placeOf(callee, register))) add(registers[register]!, "needed", valueOf(this.needed.get(placeOf(callee, register))));
@@ -140,7 +141,9 @@ export class Spread {
       if (this.open.signatures.at(callee)) return false;
       const isNew = convention.arguments.map((register) => {
         const place = placeOf(callee, register);
-        const arrival = arrivalOf(registers[register]!, address);
+        const value = registers[register]!;
+        // The compiler can use one place of the stack for two variables, and what a call says about the first is not true for the second.
+        const arrival = value.source.kind === "stackAddress" ? null : arrivalOf(value, address);
         const known = this.given.get(place) ?? new Map<Address, Arrival>();
         const before = known.get(at) ?? null;
         if (isSameArrival(before, arrival) || (arrival && !this.parameters.has(callee, register))) return false;
@@ -167,11 +170,11 @@ export class Spread {
     const { arguments: own } = conventionAt(this.open, start);
     for (const register of own) {
       const node = flow.start[register]!;
-      const byName = this.named.get(start)?.filter((each) => each.register === register) ?? [];
-      keep(this.needed, register, decideNeeded([...byName.map(({ target }) => ({ target, origin: { kind: "name" as const, at: start }, through: start })), ...neededBy(node, hints.get(node) ?? []).flatMap((each) => {
+      const named = this.namedAt(start, register);
+      keep(this.needed, register, named ? { kind: "decided", value: named } : decideNeeded(neededBy(node, hints.get(node) ?? []).flatMap((each) => {
         const { target, origin } = each;
         return "at" in origin ? [{ target, origin, through: "through" in each ? each.through as Address : origin.at }] : [];
-      })]));
+      })));
     }
     const results = [...flow.results.values()];
     // What only one caller says about the result is not true for the others. When it is a parameter, each call has its own.
@@ -188,7 +191,15 @@ export class Spread {
   private decisionAt(start: Address, register: Register | null): Decision<Arrival> {
     const place = placeOf(start, register);
     if (register === null) return this.returned.get(place) ?? UNKNOWN;
+    const named = this.namedAt(start, register);
+    if (named) return { kind: "decided", value: named };
     return decideParameter(this.needed.get(place) ?? UNKNOWN, decideGiven([...(this.given.get(place)?.values() ?? [])]));
+  }
+
+  /** What the name of a function says about a parameter. It is what the source says, as a declaration of the user, which goes before it. */
+  private namedAt(start: Address, register: Register): Arrival | null {
+    const found = this.open.signatures.at(start) ? undefined : this.named.get(start)?.find((each) => each.register === register);
+    return found ? { target: found.target, origin: { kind: "name", at: start }, through: start } : null;
   }
 
   private checkAgreement(start: Address, register: Register | null): void {

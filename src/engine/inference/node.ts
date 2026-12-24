@@ -1,3 +1,4 @@
+import type { OpenImage } from "../openImage.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Origin } from "./evidence.ts";
 import type { Typed } from "./typed.ts";
@@ -49,3 +50,9 @@ export const createNode = (source: Source = { kind: "unknown" }): Node => ({ sou
 
 /** For the address of a place of the stack, how far it is from `rsp` at the start of the function. null: it is something else. */
 export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? source.offset : null);
+
+export function readGlobal({ memory, variables }: OpenImage, at: Address, width: number): Source {
+  // The linker makes places with the address of a variable, so that the code of a library does not have it.
+  const isFromLinker = memory.hasPointer(at) && variables.at(at) === null;
+  return isFromLinker ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
+}

@@ -36,6 +36,7 @@ test("the name of a function of C++ says its class and its parameters, and somet
   expect(prototype("_ZN3gfx5ShapeC2EiPKS0_")).toEqual({ scope: "gfx::Shape", proof: "constructor", parameters: ["int", "gfx::Shape const*"] });
   expect(prototype("_Z4drawR5ShapeSt3mapIicEPFviES_z")).toEqual({ scope: "", proof: null, parameters: ["Shape&", "std::map<int, char>", "void (*)(int)", "Shape", "..."] });
   expect(prototype("_ZNSs7_M_copyEPcPKcm@GLIBCXX_3.4")).toMatchObject({ scope: "std::string", proof: null });
+  expect(prototype("_ZNH5Shape4growERS_i")).toMatchObject({ scope: "Shape", parameters: ["Shape&", "int"] }); // `grow(this Shape &, int)` of C++23
   // A copy can have other parameters. The others are not functions of C++, or they first move the object.
   for (const name of ["_ZN5Shape4growEv.constprop.0", "_ZN5Shape4growEv.cold", "_ZThn16_N6Square4areaEv", "_ZTV5Shape", "_ZN4core3ptr4drop17heed59bc1ee5f3f46E", "main"]) expect(prototype(name)).toBeUndefined();
   expect(prototype("_Z4tmplILi3EEl3FooIXltT_Li2EEEPN3gfx3RecE")).toBeUndefined(); // `Foo<3 < 2>` has no pair for its bracket

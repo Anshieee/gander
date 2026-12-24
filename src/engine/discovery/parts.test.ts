@@ -72,7 +72,7 @@ test("a function that changes while the analysis runs always has an answer", asy
   }
 });
 
-const partAt = (offset: number): Image["symbols"][number] => ({ name: "f.cold", sourceName: "f.cold", address: at(offset), size: 0n, kind: "function", binding: "local", table: "static", version: null });
+const partAt = (offset: number): Image["symbols"][number] => ({ name: "f.cold", sourceName: "f.cold", address: at(offset), size: 0n, kind: "function", binding: "local", isHidden: false, table: "static", version: null });
 
 test("only code that one function jumps to and nothing calls is a part", () => {
   // 0: jne 16; 2: call 18; 7: ret; 8: jne 16; 10: ret; 16: jmp 7; 18: ret

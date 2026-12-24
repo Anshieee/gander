@@ -34,6 +34,16 @@ for (const file of ["classes.so", "classes"]) test(`the classes of ${file} are t
   expect(referenceText(describeAddress(open, address(table! + 16n)))).toBe("vtable for Square");
 });
 
+test("a table ends where its symbol says, or where something refers to the next thing", async () => {
+  const [decoder, image, debug, bytes] = await read("classes.so");
+  const square = (changed: typeof image) => analyzeImage(decoder, changed, debug, bytes).classes.all.find(({ name }) => name === "Square")!;
+  const { table, virtual } = square(image);
+  const symbol = { name: "_ZTV6Square", sourceName: "vtable for Square", address: table!, size: 32n, kind: "data", binding: "weak", isHidden: false, table: "static", version: null } as const;
+  expect(square({ ...image, symbols: [symbol] }).virtual).toEqual(virtual.slice(0, 2));
+  const pointer = { ...image.pointers[0]!, to: address(table! + 40n) };
+  expect(square({ ...image, pointers: [...image.pointers, pointer] }).virtual).toEqual(virtual.slice(0, 3));
+});
+
 test("there are no classes until gander found the functions", async () => {
   const open = openImage(...await read("classes.so"));
   expect(open.classes.all).toEqual([]);

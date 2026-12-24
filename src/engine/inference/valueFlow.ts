@@ -29,10 +29,18 @@ export interface ValueFlow {
   saved: ReadonlyMap<number, Register>;
   /** The registers when the function starts. */
   start: readonly Node[];
-  /** The values that an instruction reads from a register. The arguments of a call are not here. */
+  /**
+   * The values that an instruction reads from a register. The arguments of a call are not here, and also not what it only
+   * keeps on the stack: a function with `...` starts so with all the registers that can have one.
+   */
   read: ReadonlySet<Node>;
   /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
   calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
+  /**
+   * What a register had before a call that can change it, by the value that it has after. GCC reads such a register after the
+   * call when it knows that the other function does not write there, so the two can be the same.
+   */
+  beforeCall: ReadonlyMap<Node, Node>;
   /** What the function gives back, at each place where it ends. */
   results: ReadonlyMap<Address, Node>;
   /** false: the values of a loop still changed after `MAX_ROUNDS`, which only a mistake in `followValues` can do. */

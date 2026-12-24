@@ -51,7 +51,7 @@ function splitParameters(text: string): string[] {
   for (let at = 1; at < text.length; at++) {
     const letter = text[at]!;
     if (at === text.length - 1 || (letter === "," && depth === 0)) {
-      if (at > from) all.push(text.slice(from, at).trim());
+      if (at > from) all.push(text.slice(from, at).trim().replace(/^this /, "")); // C++23 can write the object as a parameter
       from = at + 1;
     } else if ("<([{".includes(letter)) depth++;
     else if (">)]}".includes(letter)) depth--;

@@ -46,9 +46,12 @@ void fill(q) { ... }                // q is a conn too, because loop gives one
 - **A register is an argument only when the function reads it.** The others have what was there before.
 - **A name of C++ says the types of its function.** `Shape::grow(Text *)` takes a `Shape` in `rdi` and a `Text` in `rsi`, so declaring
   `struct Shape` is enough for all its methods. The name does not say if a method is static, or if `rdi` has the place for a
-  result. The code must prove both: a method is a constructor, is `const`, is in a table of virtual functions, or reads one register
-  more than its parameters. A function with a place for its result gives it back. When nothing proves it, the name is not used. Static functions of one
-  file are left out too, unless they are virtual: clang can give them `shape->width` in the place of `shape` and keep the name.
+  result. The code must prove both: a method is a constructor, is `const`, is in the table of virtual functions of its class, or
+  reads itself one register more than its parameters. A function with a place for its result gives it back. When nothing proves it, the name is not used.
+  A symbol that is local without the mark of a hidden one is left out too, unless it is virtual: the compiler knows all its callers, so
+  clang can give it `shape->width` in the place of `shape` and keep the name. For the parameter, the name goes before what one branch does with it.
+- The type of a variable on the stack does not go to the functions that get its address. The compiler uses one place for two variables,
+  and then the type of the first would go to the second. This costs 1% of the right types, and takes away 30% of the wrong ones.
 - Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
   middle of 40 random ones, and 0.7 seconds in the worst one.
 

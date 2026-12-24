@@ -10,8 +10,8 @@ import type { LocalVariables } from "./variables.ts";
 const MAX_ROUNDS = 30;
 const POINTER_SIZE = 8;
 
-/** What other functions say about a value: what they need it to be, or what they give. */
-export type Hint = Evidence & { kind: "needed" | "returned" | "fromCaller" };
+/** What other functions say about a value: what they need it to be, or what they give. "named": the name of its own function says it. */
+export type Hint = Evidence & { kind: "needed" | "returned" | "fromCaller" | "named" };
 
 export interface Hints {
   of: ReadonlyMap<Node, readonly Hint[]>;
@@ -47,6 +47,9 @@ export function solveTypes(open: OpenImage, flow: ValueFlow, variables: LocalVar
 function startOf(open: OpenImage, node: Node, variables: LocalVariables, hints: readonly Hint[]): Pick<Node, "type" | "target" | "provenance"> {
   const own = targetOf(open, node, variables);
   if (node.declared) return { type: node.declared, target: own ?? pointedBy(node.declared), provenance: { origin: node.declared.origin, isFromCaller: false } };
+  // A function can take a `Shape` and treat it as a `Circle` in one branch, and that is not true for the others.
+  const named = hints.find(({ kind }) => kind === "named");
+  if (named) return { type: null, target: named.target, provenance: { origin: named.origin, isFromCaller: false } };
   const needed = decideNeeded(neededBy(node, hints));
   // A pointer to a number is weaker than any record, because code often looks at the first bytes of one.
   const claim = needed.kind === "unknown" ? chooseClaim(node.claims) : null;
@@ -97,7 +100,7 @@ function chooseClaim(claims: readonly Claim[]): Claim | null {
 /** What is at an address that the code computes itself. */
 function targetOf(open: OpenImage, { source }: Node, variables: LocalVariables): Typed | null {
   if (source.kind === "stackAddress") return variables.onStack(source.offset)?.type ?? null;
-  return source.kind === "globalAddress" ? globalPart(open, source.at, "address")?.type ?? null : null;
+  return source.kind === "globalAddress" ? targetIn(globalPart(open, source.at, "address")) : null;
 }
 
 function typeOf(open: OpenImage, { source }: Node, claimedPlaces: ReadonlyMap<number, Node>): Typed | null {
@@ -126,8 +129,11 @@ function provenanceOf({ source }: Node, claimedPlaces: ReadonlyMap<number, Node>
 }
 
 function derivedTarget({ source }: Node): Typed | null {
-  return source.kind === "address" ? pointedPart(source.base, source.offset, source.scaled, "address")?.type ?? null : null;
+  return source.kind === "address" ? targetIn(pointedPart(source.base, source.offset, source.scaled, "address")) : null;
 }
+
+/** What an address inside of a record points to. null: the record does not say what it has there. */
+const targetIn = (part: Part | null) => (part && part.field?.record !== part.type ? part.type : null);
 
 /** The part of a record that an operand means, from the value of its base register. */
 export function pointedPart({ target }: Node, offset: number, scaled: number | null, width: Width): Part | null {

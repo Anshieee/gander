@@ -16,18 +16,11 @@ const IN_VECTOR = /^(float|double)$/;
 /** `Shape*`, `Shape const&`: the address of a record. */
 const TO_RECORD = /^(.*?[^*& ])( const)?(\*|&&?)( const)?$/;
 
-/**
- * `static` functions (`L4draw`), and those of a namespace without a name or inside of another function. The compiler can give them a member in the place of the
- * record, with the same name for the symbol. The linker makes other functions local too, but does not change them,
- * and a function in a table of virtual functions must take what its callers give.
- */
-const OF_ONE_FILE = /^_ZZ|L\d|_GLOBAL__N_/;
-
 /** A name of C++ says that a function has the address of a record in a register. */
 export interface NamedRecord { register: Register; target: Typed }
 
 /** What says where the parameters of a function are: its name, or only that a class has it in its table of virtual functions. */
-interface Named { scope: string; isVirtual: boolean; prototype: Prototype | null; isForBase: boolean; isLocal: boolean }
+interface Named { scope: string; isVirtual: boolean; prototype: Prototype | null; isForBase: boolean }
 
 /**
  * Finds the records that somebody declared in the names of functions of C++: `Shape::grow(Square const&)` has a `Shape` in rdi and
@@ -44,7 +37,7 @@ export function* findNamedRecords(open: OpenImage, types: TypeTable, flowAt: (st
     if (!own && !texts.some((text) => recordOf(targetOf(text)))) continue;
     const flow = conventionAt(open, start).language === "C" ? flowAt(start) : null;
     const registers = conventionAt(open, start).arguments;
-    const first = flow && firstParameter(named, flow, (index) => parameters.has(start, registers[index]!));
+    const first = flow && firstParameter(named, flow, registers);
     yield;
     if (first === null) continue;
     const records: NamedRecord[] = own && first.object !== null ? [{ register: registers[first.object]!, target: own }] : [];
@@ -70,18 +63,25 @@ const targetOf = (text: string) => TO_RECORD.exec(text)?.[1] ?? "";
  * A function with a hidden place for its result always gives it back, so then `rdi` has it and not the object. But a method can also
  * give back its object, and only a register more than those of its parameters shows which one it is. A function
  * that ends in a jump to another one does not show what it gives back.
+ * It must read that register itself: one with `...` saves all of them, and what it calls gets the ones that nobody wrote.
  */
-function firstParameter({ scope, isVirtual, prototype, isForBase, isLocal }: Named, flow: ValueFlow, reads: (index: number) => boolean): { object: number | null; parameter: number | null } | null {
+function firstParameter({ scope, isVirtual, prototype, isForBase }: Named, flow: ValueFlow, registers: readonly Register[]): { object: number | null; parameter: number | null } | null {
   const texts = prototype?.parameters;
   const count = texts?.every((text) => IN_REGISTER.test(text) || IN_VECTOR.test(text)) ? texts.filter((text) => IN_REGISTER.test(text)).length : null;
-  const readsAfter = (more: number) => count !== null && count + more < 6 && reads(count + more);
-  const results = [...flow.results.values()];
-  // With the whole program at hand, the compiler can also take out the parameters without a use, and move the others.
-  if (isLocal && !isVirtual && !readsAfter(scope === "" ? -1 : 0)) return null;
+  const readsAfter = (more: number) => {
+    const node = count === null ? undefined : flow.start[registers[count + more]!];
+    return node !== undefined && (flow.read.has(node) || node.claims.length > 0);
+  };
+  // All that it can give back, on any path.
+  const results = new Set(flow.results.values());
+  for (const node of results) {
+    if (flow.beforeCall.has(node)) results.add(flow.beforeCall.get(node)!);
+    if (node.source.kind === "oneOf") for (const value of node.source.values) results.add(value);
+  }
   // The constructor for a class that comes from this one can also get a table, before its parameters.
   if (prototype?.proof === "constructor") return { object: 0, parameter: isForBase ? null : 1 };
   const object = scope === "" ? null : 0;
-  if (results.length === 0 || results.includes(flow.start[7]!)) {
+  if (results.size === 0 || results.has(flow.start[7]!)) {
     if (object === null) return readsAfter(0) ? { object, parameter: 1 } : null;
     return readsAfter(1) ? { object: 1, parameter: 2 } : null;
   }
@@ -97,23 +97,29 @@ function findNames({ image, classes, functions }: OpenImage, types: TypeTable): 
     // The first digits can be of something else.
     return Array.from(size, (_, skip) => Number(size.slice(skip))).some((length) => declared.has(encoded.slice(from, from + length)));
   });
-  const encoded = Map.groupBy(image.symbols.filter(({ kind, name, binding, address }) => kind === "function" && name.startsWith("_Z") && !(binding === "local" && OF_ONE_FILE.test(name) && classes.nameAt(address) === null)), ({ address }) => address);
-  // A function that only jumps to another one has nothing of its own to look at.
-  for (const [at, symbols] of encoded) if (functions.realStart(at) !== at || !symbols.some(({ name }) => hasDeclared(name))) encoded.delete(at);
+  /** The class with the function in its table. */
+  const tableOf = (at: Address) => /^(.*)::virtual_\d+$/.exec(classes.nameAt(at) ?? "")?.[1] ?? null;
+  const encoded = Map.groupBy(image.symbols.filter(({ kind, name }) => kind === "function" && name.startsWith("_Z")), ({ address }) => address);
+  for (const [at, symbols] of encoded) {
+    // A function that only jumps to another one has nothing of its own to look at. When the compiler knows all the callers of a function, it can
+    // give it `shape->width` in the place of `shape`, and the symbol keeps its name. One in a table of virtual functions has callers that it does not know.
+    const isOwn = tableOf(at) === null && symbols.some(({ binding, isHidden, name }) => binding === "local" && !isHidden && !name.endsWith(".localalias"));
+    if (isOwn || functions.realStart(at) !== at || !symbols.some(({ name }) => hasDeclared(name))) encoded.delete(at);
+  }
   const prototypes = readPrototypes([...encoded.values()].flat().map(({ name }) => name));
   const found = new Map<Address, Named>();
   for (const [at, symbols] of encoded) {
     const [prototype, ...others] = symbols.flatMap(({ name }) => prototypes.get(name) ?? []);
     // The linker can put functions with equal code at one address.
-    if (prototype && others.every((other) => Bun.deepEquals(other, prototype))) found.set(at, { scope: prototype.scope, isVirtual: classes.nameAt(at) !== null, prototype, isForBase: symbols.every(({ name }) => /CI?2/.test(name)), isLocal: symbols.every(({ binding }) => binding === "local") });
+    if (prototype && others.every((other) => Bun.deepEquals(other, prototype))) found.set(at, { scope: prototype.scope, isVirtual: tableOf(at) === prototype.scope, prototype, isForBase: symbols.every(({ name }) => /CI?[24]/.test(name)) });
   }
   const written = new Set(image.symbols.map(({ address }) => address));
   // When the table of its base is not here, a function of a class can be one of the base.
   const tables = new Map(classes.all.map(({ typeInfo, table }) => [typeInfo, table]));
   const isWhole = new Map(classes.all.map(({ name, bases, base }) => [name, bases.length === 0 || (base !== null && tables.get(base) != null)]));
   for (const { virtual } of classes.all) for (const at of virtual) {
-    const scope = at === null || written.has(at) ? undefined : /^(.*)::virtual_\d+$/.exec(classes.nameAt(at) ?? "")?.[1];
-    if (scope !== undefined && isWhole.get(scope) && declared.has(lastPart(scope))) found.set(at!, { scope, isVirtual: true, prototype: null, isForBase: false, isLocal: false });
+    const scope = at === null || written.has(at) ? null : tableOf(at);
+    if (scope !== null && isWhole.get(scope) && declared.has(lastPart(scope))) found.set(at!, { scope, isVirtual: true, prototype: null, isForBase: false });
   }
   return found;
 }

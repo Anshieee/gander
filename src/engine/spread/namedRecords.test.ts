@@ -17,13 +17,13 @@ async function read(fixture: string) {
 
 const methods = await read("methods.so"); // built from methods.cpp
 
-/** What the functions get when somebody declares only some records, as C does it: with no namespace. `rename`: other names for symbols. */
-function incomingOf({ image, bytes, debug }: typeof methods, records: readonly string[], rename: Record<string, string> = {}) {
+/** What the functions get when somebody declares only some records, as C does it: with no namespace. `rename`: other names for symbols. `known`: how many members to declare. */
+function incomingOf({ image, bytes, debug }: typeof methods, records: readonly string[], { rename = {}, known = Infinity }: { rename?: Record<string, string>; known?: number } = {}) {
   const { types } = debug;
   const plain = (name: string | null) => name && name.replace(/^gfx::|<.*/g, "");
   const declared: TypeTable = {
     ids: [...types.ids].filter((id) => { const type = types.get(id); return type.kind === "struct" && type.name !== null && records.includes(plain(type.name)!); }),
-    get: (id) => { const type = types.get(id); return type.kind === "struct" ? { ...type, name: plain(type.name) } : type; },
+    get: (id) => { const type = types.get(id); return type.kind === "struct" ? { ...type, name: plain(type.name), members: type.members.slice(0, known) } : type; },
   };
   const symbols = image.symbols.map((symbol) => ({ ...symbol, name: rename[symbol.name] ?? symbol.name }));
   const open = analyzeImage(decoder, { ...image, symbols, debugSections: [] }, { ...debug, functions: [], globals: [] }, bytes);
@@ -44,9 +44,10 @@ test("the name of a method gives its object and its parameters the records that 
 test("a hidden place for the result moves the others, and a method that could be static has no object", () => {
   const incoming = incomingOf(methods, ["Shape", "Text"]);
   expect(incoming("gfx::Shape::describe")).toEqual(["rsi: Shape *, from its name"]);
+  expect(incoming("gfx::Shape::copy")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("label")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("jump")).toEqual(["rsi: Shape *, from label"]);
-  for (const name of ["gfx::Shape::smallest", "gfx::Shape::title", "gfx::Shape::chain"]) expect(incoming(name)).toEqual([]);
+  for (const name of ["gfx::Shape::smallest", "gfx::Shape::title", "gfx::Shape::chain", "gfx::Shape::trace"]) expect(incoming(name)).toEqual([]);
 });
 
 test("a constructor with a table for its virtual bases does not take its parameters from the name", () => {
@@ -61,13 +62,23 @@ test("a constructor with a table for its virtual bases does not take its paramet
 test("a record is not the one of a template, or of one of two classes with its name", () => {
   expect(incomingOf(methods, ["Box"])("Box<long>::get")).toEqual([]);
   const other = "_ZNK2ui5Shape4areaEv"; // ui::Shape::area
-  const incoming = incomingOf(methods, ["Shape"], { _ZNK3gfx5Shape4areaEv: other });
+  const incoming = incomingOf(methods, ["Shape"], { rename: { _ZNK3gfx5Shape4areaEv: other } });
   expect([incoming("ui::Shape::area"), incoming("gfx::Shape::grow")]).toEqual([[], []]);
 });
 
 test("the parameters after one of two registers are not known", () => {
   const incoming = incomingOf(methods, ["Shape"]);
   expect([incoming("hold"), incoming("pick")]).toEqual([[], []]);
+});
+
+test("what one branch does with a parameter does not change what the name says", () => {
+  const incoming = incomingOf(methods, ["Shape", "Round"]);
+  expect([incoming("choose"), incoming("peek")]).toEqual([["rdi: Shape *, from its name"], ["rdi: Shape *, from choose"]]);
+});
+
+test("the address of a member that nobody declared is not one of the record", () => {
+  const incoming = incomingOf(methods, ["Shape"], { known: 1 });
+  expect([incoming("tall"), incoming("read_long")]).toEqual([["rdi: Shape *, from its name"], []]);
 });
 
 test("two names at one address must say the same", () => {
@@ -78,7 +89,15 @@ test("two names at one address must say the same", () => {
   }
 });
 
-test("the name of a static function does not say what the compiler gives it", () => {
-  const symbols = methods.image.symbols.map((symbol) => (symbol.name === "_Z7measuredPN3gfx5ShapeE" ? { ...symbol, name: "_ZL7measuredPN3gfx5ShapeE", binding: "local" as const } : symbol));
-  expect(incomingOf({ ...methods, image: { ...methods.image, symbols } }, ["Shape"])("measure")).toEqual([]);
+test("the name of a function that only the compiler knows does not say what it takes, and the linker does not change the others", () => {
+  const measure = (isHidden: boolean) => {
+    const symbols = methods.image.symbols.map((symbol) => (symbol.sourceName === "measure" ? { ...symbol, binding: "local" as const, isHidden } : symbol));
+    return incomingOf({ ...methods, image: { ...methods.image, symbols } }, ["Shape"])("measure");
+  };
+  expect([measure(false), measure(true)]).toEqual([[], ["rdi: Shape *, from its name"]]);
+});
+
+test("the type of a variable on the stack does not go to another call, because two variables can have one place", () => {
+  const incoming = incomingOf(methods, ["Text"]);
+  expect([incoming("write"), incoming("clear")]).toEqual([["rdi: Text *, from its name"], []]);
 });

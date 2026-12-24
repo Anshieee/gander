@@ -11,6 +11,8 @@ export interface ImageSymbol {
   /** "resolver": a function that returns the address of the real one (IFUNC in ELF). */
   kind: "function" | "resolver" | "data" | "unknown";
   binding: "local" | "global" | "weak";
+  /** Only its program or library can use it. The linker then makes it local, and this says that the compiler did not. */
+  isHidden: boolean;
   /** "dynamic": the loader of the system uses it. "static": only for people and debuggers. "go": the table that a program of Go has for its stacks. */
   table: "static" | "dynamic" | "go";
   /** Only a dynamic symbol can have one. */

@@ -71,7 +71,7 @@ export function readGoFunctions(file: ElfFile, sections: readonly ElfSection[], 
     if (!isCode(start) || size <= 0n || about + STACK_CHANGES + 4 > view.byteLength) continue;
     const name = textAt(view, field(format.names) + view.getInt32(about, true));
     if (!name) continue;
-    symbols.push({ name, address: address(start), size, kind: "function", binding: "local", table: "go", version: null });
+    symbols.push({ name, address: address(start), size, kind: "function", binding: "local", isHidden: false, table: "go", version: null });
     if (view.getUint32(about + STACK_CHANGES, true) === 0) continue;
     const traits = format.traits === null ? view.byteLength : about - width + format.traits;
     const [kind, flags] = traits + 2 <= view.byteLength ? [view.getUint8(traits), view.getUint8(traits + 1)] : [0, 0];

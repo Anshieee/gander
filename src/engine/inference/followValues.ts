@@ -6,7 +6,7 @@ import type { Signature } from "../signatures/signatures.ts";
 import { type Convention, conventionAt, type Placed } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
 import { inOrderOfRun, readGraph } from "./graph.ts";
-import { createNode, type Node, offsetOf, type Source } from "./node.ts";
+import { createNode, type Node, offsetOf, readGlobal, type Source } from "./node.ts";
 import { registersRead } from "./registersRead.ts";
 import { RETURN_ADDRESS, stackRuleAt } from "./stackRule.ts";
 import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
@@ -37,6 +37,7 @@ class Follower {
   private readonly results = new Map<Address, Node>();
   private readonly read = new Set<Node>();
   private readonly saved = new Map<number, Register>();
+  private readonly beforeCall = new Map<Node, Node>();
 
   constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
     this.convention = conventionAt(open, entry.address);
@@ -73,9 +74,9 @@ class Follower {
       waiting = new Set(order.filter((i, place) => [...blocks[i]!.before, ...blocks[i]!.throwing].some((block) => changed.has(block) && places.get(block)! >= place)));
     }
     for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
-    const { steps, nodes, stackAddresses, frame, start, read, calls, results, saved } = this;
+    const { steps, nodes, stackAddresses, frame, start, read, calls, beforeCall, results, saved } = this;
     const claimedPlaces = new Map([...stackAddresses].filter(([, { claims }]) => claims.length > 0));
-    return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, calls, results, saved, isSettled: waiting.size === 0 };
+    return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, calls, beforeCall, results, saved, isSettled: waiting.size === 0 };
   }
 
   private atStart(): State {
@@ -132,7 +133,8 @@ class Follower {
       arguments: signature ? this.argumentsAt(state, convention.argumentsOf(signature)) : [],
     };
     this.steps.set(address, step);
-    for (const register of registersRead(operation, operand)) this.read.add(state.registers[register]!);
+    const isSaved = operation.kind === "store" && this.slotOf(state, operation.at) !== null;
+    for (const register of registersRead(isSaved ? { ...operation, from: null } : operation, operand)) this.read.add(state.registers[register]!);
     const { result: own } = this.convention;
     if (flow.kind === "return") own !== null && this.results.set(address, state.registers[own]!);
     else if (flow.kind !== "next") this.calls.set(address, { registers: [...state.registers], result: null });
@@ -145,7 +147,11 @@ class Follower {
     };
     if (flow.kind === "call") {
       this.forgetWhatCallsWrite(state, step);
-      for (const register of convention.changedByCalls) write(register, this.node(`${address} ${register}`));
+      for (const register of convention.changedByCalls) {
+        const after = this.node(`${address} ${register}`);
+        this.beforeCall.set(after, state.registers[register]!);
+        write(register, after);
+      }
       if (convention.result !== null) this.calls.get(address)!.result = state.registers[convention.result]!;
       for (const { place, type } of signature ? convention.resultsOf(signature) : []) {
         if ("register" in place && type) state.registers[place.register]!.claims = [{ ...type, origin: origin! }];
@@ -188,7 +194,7 @@ class Follower {
       }
       case "load": {
         const { to, from, width } = operation;
-        if (from.base === null) return memory === null ? null : made(to, this.readGlobal(memory, width));
+        if (from.base === null) return memory === null ? null : made(to, readGlobal(this.open, memory, width));
         const slot = this.slotOf(state, from);
         if (slot !== null) return { register: to, node: this.readSlot(state, slot, `${address} slot`) };
         return made(to, { kind: "load", base: state.registers[from.base]!, offset: Number(from.displacement), scaled: from.index === null ? null : from.scale, width });
@@ -220,13 +226,6 @@ class Follower {
       }
       default: return null;
     }
-  }
-
-  private readGlobal(at: Address, width: number): Source {
-    const { memory, variables } = this.open;
-    // The linker makes places with the address of a variable, so that the code of a library does not have it.
-    const isFromLinker = memory.hasPointer(at) && variables.at(at) === null;
-    return isFromLinker ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
   }
 
   /** The value of rsp after an instruction that changes it. */

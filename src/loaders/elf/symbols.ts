@@ -5,7 +5,7 @@ import type { ElfFile, StringTable } from "./elfFile.ts";
 
 export const SYMBOL_SIZE = 24;
 
-export interface ElfSymbol { name: string; type: number; binding: number; section: number; value: bigint; size: bigint }
+export interface ElfSymbol { name: string; type: number; binding: number; visibility: number; section: number; value: bigint; size: bigint }
 
 export function readSymbols(file: ElfFile, what: string, offset: bigint, count: bigint, names: StringTable): ElfSymbol[] {
   return file.table({ what, offset, count, entrySize: SYMBOL_SIZE }, (view, at) => {
@@ -14,6 +14,7 @@ export function readSymbols(file: ElfFile, what: string, offset: bigint, count: 
       name: names.at(view.getUint32(at, true)),
       type: info & 15,
       binding: info >> 4,
+      visibility: view.getUint8(at + 5) & 3,
       section: view.getUint16(at + 6, true),
       value: view.getBigUint64(at + 8, true),
       size: view.getBigUint64(at + 16, true),
@@ -23,6 +24,7 @@ export function readSymbols(file: ElfFile, what: string, offset: bigint, count: 
 
 const UNDEFINED_SECTION = 0;
 const ABSOLUTE_SECTION = 0xfff1;
+const INTERNAL = 1, HIDDEN = 2;
 const KINDS: Record<number, ImageSymbol["kind"]> = { 0: "unknown", 1: "data", 2: "function", 10: "resolver" };
 
 export const isUndefined = (symbol: ElfSymbol) => symbol.section === UNDEFINED_SECTION;
@@ -35,11 +37,11 @@ export function describeSymbols(symbols: readonly ElfSymbol[], table: ImageSymbo
   const other: OtherElfSymbol[] = [];
   for (const [index, symbol] of symbols.entries()) {
     if (isUndefined(symbol)) continue;
-    const { name, type, section, value, size } = symbol;
+    const { name, type, section, value, size, visibility } = symbol;
     const kind = symbolKind(symbol);
     if (kind && name !== "" && section !== ABSOLUTE_SECTION) {
       const binding = symbol.binding === 0 ? "local" : isWeak(symbol) ? "weak" : "global";
-      named.push({ name, address: address(value), size, kind, binding, table, version: versionOf(index) });
+      named.push({ name, address: address(value), size, kind, binding, isHidden: visibility === INTERNAL || visibility === HIDDEN, table, version: versionOf(index) });
     } else {
       other.push({ name, table, type, section, value, size });
     }
