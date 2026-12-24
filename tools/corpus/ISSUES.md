@@ -56,9 +56,11 @@ call __libc_start_main
 `df_gcc_-O1`, and Ghidra finds 134. The first argument of `__libc_start_main` is always a function. The same is true for
 other functions of libc that take one, such as `atexit` and `qsort`, and gander has their types.
 
+The numbers of Ghidra here and below are without symbols and without DWARF, which it would read.
+
 ### 5. Functions that nothing calls are not found without `.eh_frame`
 
-`minigzip_gcc17.0.0_O2` has parts of zlib that it does not use: gander finds 69 of 130 functions, and Ghidra 127.
+`minigzip_gcc17.0.0_O2` has parts of zlib that it does not use: gander finds 69 of 130 functions, and Ghidra 72.
 The code that stays between two functions, after the padding, can be a function too.
 
 ### 6. A jump from a `.cold` part makes false functions without `.eh_frame`
@@ -69,7 +71,7 @@ starts, and 58 in Ghidra. With `.eh_frame` there is none.
 
 ### 7. Old Go programs without symbols have one function
 
-In `debian-wheezy/usr/bin/gofmt` gander finds 1 of 2430 functions, and Ghidra 1955. The entry point is
+In `debian-wheezy/usr/bin/gofmt` gander finds 1 of 2430 functions, and Ghidra 1367. The entry point is
 `mov eax, 0x41c675; ...; jmp rax`, and gander does not follow a register with a constant. New Go programs reach 98%.
 The section `.gopclntab` has the address and the name of each function, also without symbols.
 
