@@ -4,11 +4,11 @@ import type { Image } from "../../loaders/index.ts";
 import { resolveInside } from "../project/resolveInside.ts";
 
 /** The program of an image, for QEMU. `places`: where its libraries can be. The first one that has the loader of the program is its system. */
-export async function qemuProgram(image: Image, path: string, places: readonly string[], words = "", input: string | null = null): Promise<QemuProgram> {
+export async function qemuProgram(image: Image, path: string, places: readonly string[], words = "", input: string | null = null, variables: readonly string[] = []): Promise<QemuProgram> {
   const { interpreter } = image.details.elf;
   const loaders = interpreter === null ? [] : await Promise.all(places.map((place) => resolveInside(place, interpreter)));
   const system = places[loaders.findIndex((loader) => typeof loader === "string")];
-  return { path: resolve(path), words, input: input && resolve(input), loader: interpreter, system: system === undefined ? null : resolve(system) };
+  return { path: resolve(path), words, input: input && resolve(input), variables, loader: interpreter, system: system === undefined ? null : resolve(system) };
 }
 
 /** What the user typed: `qemu` with the arguments of the program, or a server. */

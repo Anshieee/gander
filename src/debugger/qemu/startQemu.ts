@@ -11,6 +11,8 @@ export interface QemuProgram {
   words: string;
   /** The file that the program reads from stdin. null: it is empty. */
   input: string | null;
+  /** What its environment has besides the usual, such as `QUERY_STRING=a=1`. */
+  variables: readonly string[];
   /** The loader that the program names. null: a static program. */
   loader: string | null;
   /** A folder with the files of a system, such as the root of a firmware image, for its libraries. null: those of Debian. */
@@ -29,17 +31,17 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, loader, system }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, loader, system }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
     if (process.platform !== "linux" || !Bun.which("qemu-x86_64") || !Bun.which("socat")) return { problem: "QEMU needs Docker or Podman. On Linux, qemu-user and socat are enough" };
-    return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", path, path].map(quote).join(" ")} ${words}`);
+    return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", path, path, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   }
   const image = await prepareImage(container, say);
   if (typeof image !== "string") return image;
   const { options, command } = inContainer({ path, input, system }, process.cwd());
-  return start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", ...options, image, ...command].map(quote).join(" ")} ${words}`);
+  return start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
 }
 
 /** What the container has of this computer, and the words for `start.sh`. `current`: the folder of the user, so the program finds the files that its arguments name. */

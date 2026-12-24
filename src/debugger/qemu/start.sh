@@ -1,9 +1,9 @@
 #!/bin/sh
-# start.sh <libraries> <input> <name> <program> [arguments]: runs a program in QEMU. The name is what the program
-# sees as its own. stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
+# start.sh <libraries> <input> <name> <program> <count> [variables] [arguments]: runs a program in QEMU. The name is what
+# the program sees as its own, and <count> says how many variables such as A=1 its environment gets. stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
 # SIGINT stops the program, which stays under the debugger.
-libraries=$1 input=$2 name=$3 program=$4
-shift 4
+libraries=$1 input=$2 name=$3 program=$4 count=$5
+shift 5
 folder=$(mktemp -d)
 trap 'kill -KILL $screen 2>/dev/null; rm -rf "$folder"' EXIT
 # Waits until $1 is there, while the process $2 lives.
@@ -18,6 +18,19 @@ if [ ! -x "$program" ]; then # a file that came from the network often has no pe
   run=$folder/program
   cp "$program" "$run" && chmod +x "$run" || exit 1
 fi
+# The words of QEMU: `-E A=1` for each variable, the program, and its arguments. Each word goes from the start to the end.
+left=$#
+while [ $count -gt 0 ]; do
+  set -- "$@" -E "$1"
+  shift
+  count=$((count - 1)) left=$((left - 1))
+done
+set -- "$@" "$run"
+while [ $left -gt 0 ]; do
+  set -- "$@" "$1"
+  shift
+  left=$((left - 1))
+done
 exec 3<&0
 # With a terminal, a program writes each line at once. With a pipe it keeps them, and a crash loses them.
 socat -u "PTY,link=$folder/screen,raw,echo=0,wait-slave,pty-interval=0.01" STDERR 3<&- &
@@ -25,7 +38,7 @@ screen=$!
 wait_for "$folder/screen" $screen
 exec 4>"$folder/screen" # the screen ends when nobody has it open
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
-env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$run" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
+env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
 qemu=$!
 # QEMU only looks at the connection while the program does not run. It always takes this signal itself.
 trap 'kill -TRAP $qemu' INT
