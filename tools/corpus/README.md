@@ -31,7 +31,8 @@ bun tools/corpus/main.ts types-update   # write the numbers of now
 ```
 
 Not all the types that are different are wrong. C has casts, such as `(data_string *)du`, and a compiler can also write
-a wrong place for a variable.
+a wrong place for a variable. In the copy constructor of `std::basic_streambuf`, the DWARF says that an argument is in
+`rsi` for the whole function, but the code starts with `add rsi, 0x38`.
 
 `switches` compares the targets of each switch with the table that the compiler wrote. `switches/build.sh` compiles SQLite,
 Lua, tcc, zlib and `odd.c`, which has rare switches, with gcc from 4.7 to 16 and clang from 3.5 to 23. It needs Linux with
@@ -62,6 +63,18 @@ It finds 6220 of the 6225 switches of 216 programs, with the same targets in the
 We chose the files with a census of 7860 programs, libraries and debug files. Together, the ones here have everything
 that the census found: each segment, section, tag, relocation and DWARF form, each compiler, and each problem that
 gander reports in a damaged file.
+
+## Measure well
+
+Mistakes that we made, and that gave numbers that looked good:
+
+- **The answer was in the question.** gander looked right in 100% of the types, because it read the same variable that we
+  compared with. Take away what you compare with, as `withoutLocals` does.
+- **An empty truth passes.** `switches` had 774 of 774 while nobody read the tables of clang 3.5 with `-fPIC`. Look for
+  programs with 0 switches. gcc 16 really has none with `-O0`.
+- **Another tool can read more than you think.** Ghidra read the DWARF of the programs without symbols, and won. Take
+  `debugSections` away for both.
+- **A rule that removes errors can cost more.** Always count what it loses too (see issue 21).
 
 ## Add a file
 

@@ -5,6 +5,26 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
+### 23. Types do not go from one function to another
+
+Without debug information, only the functions of libc have types, and gander deduces the type of 418 of the 42208 pointers
+that `types` measures (1%). With the types of the functions and of the global variables it is 37098 (88%).
+
+```c
+struct tm *t = localtime(&now);
+print_date(t);   // inside print_date, gander does not know that t is a struct tm *
+```
+
+ADR 0003 says that each function publishes a signature, and the roadmap has this step under "Later". Decide first:
+
+- The direction. A signature comes from what the function does inside. Here only the caller knows the type, so the types
+  of the arguments must also go from the callers to the function. ADR 0003 does not say how.
+- What to do when two callers disagree, as for a function that takes a `void *`. ADR 0003 applies a generic function
+  anew at each call.
+- What IDA and Ghidra do. We did not look yet.
+
+`types` says how many types a change wins, and how many are wrong.
+
 ### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 
 Since Go 1.2, `.gopclntab` has the address and the name of each function, and gander reads it. Before, that section only
@@ -32,6 +52,12 @@ gander could show that it is not sure.
 When the compiler knows that the index is valid, the program does not compare it. gander then ends the table at the next
 data that the code uses, and takes a few entries of something else. It is 5 of the 6225 switches of `switches`, all of
 clang. The switch says `inferred` when this can happen.
+
+### 24. One large function of `0pack` is cut into pieces without `.eh_frame`
+
+`LIEF::DEX::File::dex2dex_json_info` in `rizin/elf/0pack` has many false starts inside. There were 6 more when gander
+learned to follow more switches (202 to 208 in the file). They are in code that something jumps to. We did not look for
+the cause.
 
 ## Object files
 
@@ -63,6 +89,7 @@ We broke the loader in 70 random places, and `check` saw 59 of them (84%). Most 
 
 14. **The rest of the engine.** `types` only looks at pointers that the code uses, and nothing compares the places of the
     local variables with another tool. We did not break the engine on purpose to see if a test notices.
+    Of the 222 types that are different with the types of the functions, we only looked at the most frequent ones.
 15. **Core dumps.** The repo has one core dump, and the corpus has few. We compared 83 of nine Linux systems with gdb
     by hand (gcc 4.4 to 16). The calls inside libc were only compared on Debian 12, because the others need its files.
 16. **Logs that we did not make**: KASAN and lockdep of the kernel, UBSan with a stack, and the list of calls that glibc before 2.26 writes.
