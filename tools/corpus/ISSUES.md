@@ -5,6 +5,17 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
+### 4. The use of a function that is not aligned is not shown when its address is only a number
+
+gander takes a number for the address of a function only when it is a multiple of 16, and `gcc -O1` does not align functions:
+
+```
+mov edi, 0x40573e
+call atexit
+```
+
+gander finds the function at `0x40573e` of `df_gcc_-O1`, but `usedBy` is empty. The types of libc say which arguments are functions.
+
 ### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 
 Since Go 1.2, `.gopclntab` has the address and the name of each function, and gander reads it. Before, that section only
