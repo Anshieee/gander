@@ -9,7 +9,7 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
 438 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 8895 of 36383 pointers their type (24%).
+declarations give 9054 of 36383 pointers their type (25%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
@@ -28,12 +28,11 @@ The section `.gosymtab` of these programs has them, and `strip` keeps it.
 
 `valgrind --xml=yes` writes `<frame><ip>0x10920D</ip><fn>put</fn>...`, and gander only reads the text.
 
-### 20. The code that runs after an exception has few types
+### 20. Code that another function jumps to has few types
 
-gander does not keep which calls lead to each `catch` or destructor, so it knows nothing about the registers there.
-In `rizin/elf/libstdc++.so.6` that is most of the 294 pointers that lost their type when gander stopped following the
-code after `__stack_chk_fail`, which had given wrong types too. It does not know `rsp` there either when the rule of
-`.eh_frame` uses `rbp`: 43649 instructions in `stack`. The table `.gcc_except_table` says which calls they are.
+gcc moves code that runs rarely to a part of its own, such as `parse.cold`. gander reads it as another function, so it knows
+where the stack is but not what the registers have. The code after an exception does not have this problem, because it is in the
+same function as its calls.
 
 ### 21. A value from two paths can have the type of only one
 

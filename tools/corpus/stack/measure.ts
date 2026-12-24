@@ -100,7 +100,7 @@ export async function measureStack(path: string): Promise<StackMeasure | null> {
         if (offsets.every((offset) => offset !== null)) return new Set(offsets).size > 1 ? "paths with different offsets" : "?";
         values.forEach((value) => seen.add(value));
       }
-      return "no path from the start";
+      return "a path after `alloca`, or none from the start";
     };
   }
 }

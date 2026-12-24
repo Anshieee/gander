@@ -41,9 +41,9 @@ test("a file without symbols still says where its functions start", () => {
 });
 
 test("unwind records say where functions end, and where an exception continues", async () => {
-  const { codeExtents, landingPads, pointers } = load(await fixture("switches.so"));
+  const { codeExtents, guardedCode, pointers } = load(await fixture("switches.so"));
   expect(codeExtents).toContainEqual({ start: address(0x1730n), size: 9n }); // it has no symbol
-  expect(landingPads).toEqual([address(0x1712n)]);
+  expect(guardedCode).toEqual([{ start: address(0x1706n), size: 5n, landingPad: address(0x1712n) }]);
   expect(pointers).toEqual([{ at: address(0x2780n), to: address(0x1730n), slot: false }]);
   expect(load(await fixture("network.so")).pointers).toContainEqual({ at: address(0x2c00n), to: address(0x1810n), slot: true });
 });

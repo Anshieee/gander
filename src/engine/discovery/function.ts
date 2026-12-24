@@ -1,4 +1,4 @@
-import type { Import } from "../../loaders/index.ts";
+import type { GuardedCode, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 
 export type CallTarget =
@@ -30,6 +30,8 @@ export interface CodeFunction {
   ranges: readonly { address: Address; size: number }[];
   /** Other places inside where it can start running: after an exception, or after a jump from another function. */
   otherEntries: readonly Address[];
+  /** The code whose calls go to one of those places after an exception, in order. */
+  guarded: readonly GuardedCode[];
   /** A jump to another function counts as a call. */
   calls: readonly Call[];
   switches: readonly Switch[];

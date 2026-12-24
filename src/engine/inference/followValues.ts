@@ -53,9 +53,10 @@ class Follower {
     for (let round = 0; round < MAX_ROUNDS && waiting.size > 0; round++) {
       const changed = new Set<number>();
       for (const i of order) {
-        const { first, before, instructions } = blocks[i]!;
-        if (!waiting.has(i) && !before.some((block) => changed.has(block))) continue;
+        const { first, before, throwing, instructions } = blocks[i]!;
+        if (!waiting.has(i) && ![...before, ...throwing].some((block) => changed.has(block))) continue;
         const states = before.flatMap((block) => after[block] ?? []);
+        for (const block of throwing) if (after[block]) states.push(this.atLandingPad(first, blocks[block]!.instructions.at(-1)!.address, after[block]));
         if (first === this.entry.address) states.unshift(this.atStart(instructions[0]!.instruction));
         const state = states.length === 0 ? this.withoutPast(first) : mergeStates(states, (place, values) => this.join(`${first} ${place}`, values));
         for (const { address, instruction } of instructions) this.apply(state, address, instruction);
@@ -63,7 +64,7 @@ class Follower {
         after[i] = state;
       }
       // The blocks at the start of a loop were done before what goes back to them.
-      waiting = new Set(order.filter((i, place) => blocks[i]!.before.some((block) => changed.has(block) && places.get(block)! >= place)));
+      waiting = new Set(order.filter((i, place) => [...blocks[i]!.before, ...blocks[i]!.throwing].some((block) => changed.has(block) && places.get(block)! >= place)));
     }
     for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
     const { steps, nodes, stackAddresses, frame, start, read, calls, results, saved } = this;
@@ -75,7 +76,8 @@ class Follower {
     const { address } = this.entry;
     // gcc puts a `nop` before a part of a function that starts with the code after an exception, and the true rule comes after it.
     const state = this.withoutPast(address, size === 1 && writes === 0 ? address + 1n : address);
-    if (!this.open.callFrames.at(address)) state.registers[RSP] = this.stackAddress(0);
+    // The linker describes its stubs with an expression, and they start as any function.
+    if (!stackRuleAt(this.open.callFrames, address)) state.registers[RSP] = this.stackAddress(0);
     this.start = [...state.registers];
     const signature = this.open.signatures.at(this.entry.address);
     for (const { place, name, type } of signature ? argumentsOf(signature) : []) {
@@ -92,6 +94,19 @@ class Follower {
     const rule = stackRuleAt(this.open.callFrames, ruleAt);
     if (rule) registers[rule.register] = this.stackAddress(rule.offset);
     return { registers, writtenBy: Array.from({ length: REGISTERS }, () => null), stack: new Map() };
+  }
+
+  /** The program goes on there with the registers that a call keeps, and with the exception in `rax`. */
+  private atLandingPad(pad: Address, call: Address, after: State): State {
+    const { registers, writtenBy } = this.withoutPast(pad);
+    const top = offsetOf(after.registers[RSP]!);
+    const taken = Number(this.open.callFrames.at(call)?.argumentsSize ?? 0n);
+    for (let register = 0; register < REGISTERS; register++) {
+      if (CHANGED_BY_CALLS.includes(register) || offsetOf(registers[register]!) !== null) continue;
+      registers[register] = register === RSP && top !== null ? this.stackAddress(top + taken) : after.registers[register]!;
+      writtenBy[register] = after.writtenBy[register]!;
+    }
+    return { registers, writtenBy, stack: new Map(after.stack) };
   }
 
   private apply(state: State, address: Address, instruction: Instruction): void {

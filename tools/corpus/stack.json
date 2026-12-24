@@ -87,7 +87,7 @@
 "rizin/elf/libstdc++.so.6": {"functions":1320,"unsettled":0,"right":55290,"wrong":0,"unknown":0,"incomplete":0,"frame":{"right":3534,"wrong":0,"unknown":0}},
 "rizin/elf/padding_in_func": {"functions":6,"unsettled":0,"right":79,"wrong":0,"unknown":0,"incomplete":10,"frame":{"right":0,"wrong":0,"unknown":0}},
 "rizin/elf/rust": {"functions":225,"unsettled":0,"right":5446,"wrong":0,"unknown":0,"incomplete":9,"frame":{"right":20256,"wrong":0,"unknown":140}},
-"rizin/elf/rust_any": {"functions":506,"unsettled":0,"right":7827,"wrong":0,"unknown":1,"incomplete":7,"frame":{"right":53359,"wrong":0,"unknown":0}},
+"rizin/elf/rust_any": {"functions":506,"unsettled":0,"right":7828,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":53359,"wrong":0,"unknown":0}},
 "rizin/elf/rust_stripped": {"functions":422,"unsettled":0,"right":7341,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":50191,"wrong":0,"unknown":0}},
 "rizin/elf/socket-syscall": {"functions":4,"unsettled":0,"right":44,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":9,"wrong":0,"unknown":0}},
 "rizin/elf/stabs/stabs_hello": {"functions":5,"unsettled":0,"right":17,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":21,"wrong":0,"unknown":0}},
@@ -104,6 +104,6 @@
 "rizin/fuzzed/hang_01.dms": {"functions":7,"unsettled":0,"right":40,"wrong":2,"unknown":0,"incomplete":8,"frame":{"right":10,"wrong":0,"unknown":0}},
 "rizin/fuzzed/id_000019_sig_11_src_002311_time_33421657_op_havoc_rep_8": {"functions":8,"unsettled":0,"right":52,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":44,"wrong":0,"unknown":0}},
 "salwan/elf-NetBSD-x86_64-echo": {"functions":3,"unsettled":0,"right":142,"wrong":0,"unknown":0,"incomplete":0,"frame":{"right":0,"wrong":0,"unknown":0}},
-"termux/data/data/com.termux/files/usr/bin/rg": {"functions":1373,"unsettled":0,"right":103989,"wrong":0,"unknown":1,"incomplete":2,"frame":{"right":18726,"wrong":0,"unknown":0}},
+"termux/data/data/com.termux/files/usr/bin/rg": {"functions":1373,"unsettled":0,"right":103990,"wrong":0,"unknown":0,"incomplete":2,"frame":{"right":18726,"wrong":0,"unknown":0}},
 "termux/data/data/com.termux/files/usr/lib/libz.so.1.4": {"functions":153,"unsettled":0,"right":2287,"wrong":0,"unknown":0,"incomplete":3,"frame":{"right":10853,"wrong":0,"unknown":0}}
 }

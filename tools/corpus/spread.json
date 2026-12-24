@@ -24,6 +24,6 @@
 "rizin/elf/0pack": {"pointers":623,"declared":10,"right":75,"firstMember":24,"wrong":29},
 "rizin/elf/analysis/6921737e-08e3-11e6-998c-a8ddd566ab1c.jpg": {"pointers":23,"declared":1,"right":0,"firstMember":0,"wrong":0},
 "rizin/elf/dlang_pet": {"pointers":10,"declared":1,"right":0,"firstMember":0,"wrong":0},
-"rizin/elf/libstdc++.so.6": {"pointers":19194,"declared":10,"right":2614,"firstMember":0,"wrong":4},
+"rizin/elf/libstdc++.so.6": {"pointers":19194,"declared":10,"right":2773,"firstMember":0,"wrong":4},
 "rizin/elf/rust_any": {"pointers":0,"declared":2,"right":0,"firstMember":0,"wrong":0}
 }

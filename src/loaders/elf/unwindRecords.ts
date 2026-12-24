@@ -1,5 +1,5 @@
 import { type Address, address } from "../../shared/index.ts";
-import type { CodeExtent } from "../image/codeExtent.ts";
+import type { CodeExtent, GuardedCode } from "../image/codeExtent.ts";
 import type { Mapping } from "../image/mapping.ts";
 import { BadData, type Cursor } from "./cursor.ts";
 import type { ElfFile } from "./elfFile.ts";
@@ -10,8 +10,7 @@ export interface UnwindRecords {
   /** Where each piece of code starts. */
   starts: Address[];
   extents: CodeExtent[];
-  /** Where the program continues when an exception passes through a function: `catch` blocks and cleanup. */
-  landingPads: Address[];
+  guardedCode: GuardedCode[];
 }
 
 /** Reads the records in .eh_frame that the table points to. */
@@ -19,7 +18,7 @@ export function readUnwindRecords(file: ElfFile, mappings: readonly Mapping[], e
   const shared = new Map<number, SharedRecord>();
   const starts: Address[] = [];
   const extents: CodeExtent[] = [];
-  const pads = new Set<Address>();
+  const guardedCode: GuardedCode[] = [];
   let failed = 0;
   for (const { start: first, record } of entries) {
     let start = first;
@@ -29,7 +28,7 @@ export function readUnwindRecords(file: ElfFile, mappings: readonly Mapping[], e
       const before = isSignalReturn ? 1n : 0n;
       start = address(first + before);
       extents.push({ start, size: size - before });
-      if (table !== null) for (const pad of readPads(cursorAt(file, mappings, table), start)) pads.add(address(pad));
+      if (table !== null) for (const guarded of readGuarded(cursorAt(file, mappings, table), start)) guardedCode.push(guarded);
     } catch (error) {
       if (!(error instanceof BadData)) throw error;
       failed++;
@@ -37,23 +36,23 @@ export function readUnwindRecords(file: ElfFile, mappings: readonly Mapping[], e
     starts.push(start);
   }
   if (failed > 0) file.report("unwind records", `${failed} of ${entries.length} records cannot be read`);
-  return { starts, extents, landingPads: [...pads] };
+  return { starts, extents, guardedCode };
 }
 
 /** Reads the calls that can throw, and where each one continues. Most languages use this format. */
-function readPads(cursor: Cursor, start: Address): bigint[] {
+function readGuarded(cursor: Cursor, start: Address): GuardedCode[] {
   const base = cursor.pointer(cursor.u8()) ?? start;
   if (cursor.u8() !== 0xff) cursor.uleb(); // where the types of the exceptions are
   const encoding = cursor.u8() & 0x0f;
   const size = Number(cursor.uleb());
   const end = cursor.offset + size;
-  const pads: bigint[] = [];
+  const found: GuardedCode[] = [];
   while (cursor.offset < end) {
-    cursor.value(encoding); // start of the calls
-    cursor.value(encoding); // size
+    const from = cursor.value(encoding);
+    const size = cursor.value(encoding);
     const pad = cursor.value(encoding);
     cursor.uleb(); // what to do with the exception
-    if (pad !== 0n) pads.push(BigInt.asUintN(64, base + pad));
+    if (pad !== 0n) found.push({ start: address(BigInt.asUintN(64, start + from)), size, landingPad: address(BigInt.asUintN(64, base + pad)) });
   }
-  return pads;
+  return found;
 }

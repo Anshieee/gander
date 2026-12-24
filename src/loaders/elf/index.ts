@@ -61,7 +61,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const written = [...fromStatic.named, ...fromDynamic.named];
   const known = new Set(written.map(({ address }) => address));
   const symbols = [...written, ...readGoFunctions(file, elfSections, mappings, relocations).filter(({ address }) => !known.has(address))];
-  const { starts, extents, landingPads } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
+  const { starts, extents, guardedCode } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -75,7 +75,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     imports: withSourceNames(linked?.imports ?? describeImports(dynamicSymbols, relocations, versions.libraryOf)),
     functionHints: collectHints(entry, dynamic, symbols, type === "object" ? labelsOfCode(symbols, mappings) : [], relocations, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
-    landingPads,
+    guardedCode,
     pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations),
     debugSections: describeDebugSections(file, elfSections),
     details: { format: "elf", elf: {

@@ -25,9 +25,11 @@ export interface CallFrame {
   registers: ReadonlyMap<number, RegisterRule>;
   returnRegister: number;
   isSignalReturn: boolean;
+  /** The bytes of arguments on the stack that an exception takes away. */
+  argumentsSize: bigint;
 }
 
-interface State { frameAddress: CallFrame["frameAddress"] | null; registers: Map<number, RegisterRule> }
+interface State { argumentsSize: bigint; frameAddress: CallFrame["frameAddress"] | null; registers: Map<number, RegisterRule> }
 
 /** The rules of a file to go up the stack, which it has for exceptions. */
 export class CallFrames {
@@ -59,12 +61,12 @@ export class CallFrames {
     try {
       const { size, shared, instructions } = readUnwindRecord(this.file, this.mappings, entry.record, this.shared);
       if (address >= entry.start + size) return null;
-      const state: State = { frameAddress: null, registers: new Map() };
+      const state: State = { frameAddress: null, registers: new Map(), argumentsSize: 0n };
       this.run(shared.instructions, shared, state, null, 0n);
       const first = new Map(state.registers);
       this.run(instructions, shared, state, first, address - entry.start);
       const { returnRegister, isSignalReturn } = shared;
-      return state.frameAddress && { frameAddress: state.frameAddress, registers: state.registers, returnRegister, isSignalReturn };
+      return state.frameAddress && { frameAddress: state.frameAddress, registers: state.registers, argumentsSize: state.argumentsSize, returnRegister, isSignalReturn };
     } catch (error) {
       if (!(error instanceof BadData)) throw error;
       return null;
@@ -134,7 +136,7 @@ export class CallFrames {
           case 0x14: set(register(), { kind: "computed", offset: scaled() }); continue;
           case 0x15: set(register(), { kind: "computed", offset: scaledSigned() }); continue;
           case 0x16: set(register(), { kind: "expression", expression: expression() }); continue;
-          case 0x2e: cursor.uleb(); continue; // the size of the arguments, which only exceptions need
+          case 0x2e: state.argumentsSize = cursor.uleb(); continue;
           default: fail();
         }
       }

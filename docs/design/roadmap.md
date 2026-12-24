@@ -50,8 +50,7 @@ of the stack. `gander frame`, the listing and `ctrl+k` show it.
 
 1. The distance is the same as in `.eh_frame` in 1047260 instructions of the corpus, another one in 893, and not known in
    1113: `bun tools/corpus/main.ts stack`.
-2. It is lost in the code after an exception when the rule uses `rbp` (issue 20 of `tools/corpus/ISSUES.md`), after
-   `alloca`, and where two paths meet with different ones. `stack` counts each cause.
+2. It is lost after `alloca`, and where two paths meet with different ones. `stack` counts each cause.
 3. A place without a variable is `var_18`, 0x18 bytes under the return address, as in Binary Ninja and Ghidra. IDA counts
    from `rbp` when the function has it, so its number can be 8 less. In six programs of the corpus without their debug
    information, 1473 of 1480 variables start at a place that gander finds.

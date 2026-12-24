@@ -84,7 +84,7 @@ mov      esi, dword ptr [r14 + 8]          type = addrinfo->ai_socktype
 call     socket
 ```
 
-`domain` is the parameter of the next call that the instruction prepares. When the compiler uses the same place of
+`domain` is the parameter of the next call that the instruction prepares. A `catch`, and the code that destroys the local variables after an exception, know what the registers had at the call that threw. When the compiler uses the same place of
 the stack for two variables, the debug information says in which block of the source each one is. When gander still cannot tell which one it is, it says nothing. A function with more than
 100 KB of code does not have this. In programs with debug information, more than 99% of what gander deduces without
 the variables is the same as what they say.

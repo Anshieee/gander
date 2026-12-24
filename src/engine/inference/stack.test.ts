@@ -33,19 +33,17 @@ async function differences(name: string): Promise<{ compared: number; different:
 }
 
 test("the stack is where .eh_frame says, also in loops and after an exception", async () => {
-  // Code after an exception has a rule for `rbp` here, so `rsp` is not known where that code goes back to the rest.
-  const unknown = { "switches.so": ["catches 0x1711: null"], "shapes.so": [], "crash-asan": [], records: [] };
-  for (const [name, expected] of Object.entries(unknown)) {
+  for (const name of ["switches.so", "shapes.so", "crash-asan", "records"]) {
     const { compared, different } = await differences(name);
     expect(compared).toBeGreaterThan(10);
-    expect(different).toEqual(expected);
+    expect(different).toEqual([]);
   }
 });
 
 test("a block comes after the ones that go to it, also when its address is before", () => {
   // 0 jumps to the condition of the loop in 2, and 1 is its body. Nothing goes to 4, and 5 and 6 only go to each other.
   const before = [[], [2], [0, 1], [2, 4], [], [6], [5]];
-  const blocks = before.map((from, i) => ({ first: BigInt(i) as never, instructions: [], before: from }));
+  const blocks = before.map((from, i) => ({ first: BigInt(i) as never, instructions: [], before: from, throwing: [] }));
   const order = inOrderOfRun(blocks, 0n as never);
   expect(order.toSorted()).toEqual([0, 1, 2, 3, 4, 5, 6]);
   expect([order.indexOf(0) < order.indexOf(2), order.indexOf(2) < order.indexOf(1), order.indexOf(4) < order.indexOf(3)]).toEqual([true, true, true]);
