@@ -10,7 +10,7 @@ import { LocalVariables } from "../../../src/engine/inference/variables.ts";
 import { CallerIndex } from "../../../src/engine/routes/callers.ts";
 import { readLibc } from "../../../src/engine/signatures/libc.ts";
 import { readAllDebugInfo } from "../../../src/engine/storage/splitDebugFiles.ts";
-import { CoreDump, loadImage, readDebugInfo } from "../../../src/loaders/index.ts";
+import { CoreDump, loadImage, readDebugInfo, type TypeTable } from "../../../src/loaders/index.ts";
 import type { Address } from "../../../src/shared/index.ts";
 
 /** How far the types go when somebody declares a few functions of a program without debug information. */
@@ -60,7 +60,10 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
       .map(([at, entry]) => ({ at, entry, callers: callers.of(at).steps.length })).sort((a, b) => b.callers - a.callers || (a.at < b.at ? -1 : 1))[0];
     if (best) declared.set(best.at, { by: "user", function: best.entry });
   }
-  open.declarations.replace("measure", { functions: declared, headers: new Map(), types: debug.types });
+  // Only the chosen records are declared, so the names of C++ functions say nothing about the others.
+  const ids = [...debug.types.ids].filter((id) => chosen.includes(nameOfType({ types: debug.types, id })));
+  const types: TypeTable = { ids, get: (id) => debug.types.get(id) };
+  open.declarations.replace("measure", { functions: declared, headers: new Map(), types });
   for (const _ of spreadDeclarations(open));
 
   const result: SpreadMeasure = { pointers: 0, declared: declared.size, right: 0, firstMember: 0, wrong: 0, problems: [] };

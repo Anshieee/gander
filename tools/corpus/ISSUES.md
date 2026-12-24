@@ -15,6 +15,9 @@ declarations give 10494 of 37203 pointers their type (28%).
   says nothing about `print_date`.
 - `spread` counts 105 wrong types and 386 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
+- The name of a C++ function gives its types only when the code proves that it is a method. `Shape &Shape::add()`, which gives back
+  `this`, looks like a static function with a place for its result, so it has no type. Neither do methods of templates and of
+  other libraries. `draw::line(Shape *)` has none when `draw` is a namespace, because it could be a static method.
 - Global variables do not take part. They would give less than 1% more.
 - A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
 

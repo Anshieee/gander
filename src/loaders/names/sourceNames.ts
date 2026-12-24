@@ -7,6 +7,7 @@ interface Demangler {
   malloc(size: number): number;
   free(at: number): void;
   read_names(at: number, size: number): number;
+  read_prototypes(at: number, size: number): number;
   answer_size(): number;
 }
 
@@ -19,38 +20,80 @@ let demangler: Demangler | null = null;
 
 /** Adds the name in the source to things that have the one of a symbol: `Shape::area` for `_ZNK5Shape4areaEv`. It has no parameters, as in the debug information. */
 export function withSourceNames<Named extends { name: string }>(things: readonly Named[]): (Named & { sourceName: string })[] {
-  const encoded = [...new Set(things.flatMap(({ name }) => (ENCODED.test(name) ? [name] : [])))];
+  const found = readAll(things.map(({ name }) => name), "read_names");
+  return things.map((thing) => ({ ...thing, sourceName: found.get(thing.name) ?? thing.name }));
+}
+
+/** What the name of a function of C++ says about it. It does not say what it returns, and also not that a method is static. */
+export interface Prototype {
+  /** The class or the namespace that it is in, such as `gfx::Shape`. "" for none. */
+  scope: string;
+  /** Only a method of an object can have such a name. "constructor": or a destructor. "method": `const`, `&` or another word is after its parameters. null: the name does not prove it. */
+  proof: "constructor" | "method" | null;
+  /** The types of the parameters, as C++ writes them. */
+  parameters: readonly string[];
+}
+
+/** The prototypes in names of symbols such as `_ZN5Shape5scaleEi`. The names that have none are left out. */
+export function readPrototypes(names: readonly string[]): Map<string, Prototype> {
+  return new Map([...readAll(names, "read_prototypes")].flatMap(([name, text]) => {
+    // `Box<(3 < 2)>`: these are not brackets.
+    if (/ [<>]|->|operator/.test(text)) return [];
+    const [scope, proof, parameters] = text.split("\n") as [string, string, string];
+    return [[name, { scope, proof: proof === "c" ? "constructor" : proof === "q" ? "method" : null, parameters: splitParameters(parameters) }] as const];
+  }));
+}
+
+/** `(int, std::map<int, char> const&)` has two. */
+function splitParameters(text: string): string[] {
+  const all: string[] = [];
+  let [depth, from] = [0, 1];
+  for (let at = 1; at < text.length; at++) {
+    const letter = text[at]!;
+    if (at === text.length - 1 || (letter === "," && depth === 0)) {
+      if (at > from) all.push(text.slice(from, at).trim());
+      from = at + 1;
+    } else if ("<([{".includes(letter)) depth++;
+    else if (">)]}".includes(letter)) depth--;
+  }
+  return all.length === 1 && all[0] === "void" ? [] : all;
+}
+
+type Reader = "read_names" | "read_prototypes";
+
+function readAll(names: readonly string[], reader: Reader): Map<string, string> {
+  const encoded = [...new Set(names.filter((name) => ENCODED.test(name)))];
   const found = new Map<string, string>();
   for (let start = 0; start < encoded.length; start += BATCH) {
     const batch = encoded.slice(start, start + BATCH);
-    for (const [index, text] of read(batch).entries()) if (text !== "") found.set(batch[index]!, text);
+    for (const [index, text] of read(batch, reader).entries()) if (text !== "") found.set(batch[index]!, text);
   }
-  return things.map((thing) => ({ ...thing, sourceName: found.get(thing.name) ?? thing.name }));
+  return found;
 }
 
 /**
  * An empty answer: the name is not one of C++ or Rust. A name can be made to need more stack or memory than there is.
  * Then the module stops, so a new one reads each half, until only that name is left without an answer.
  */
-function read(names: readonly string[]): string[] {
+function read(names: readonly string[], reader: Reader): string[] {
   try {
-    return readTogether(names);
+    return readTogether(names, reader);
   } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError || error instanceof RangeError)) throw error;
     demangler = null;
     if (names.length === 1) return [""];
     const half = names.length >> 1;
-    return [...read(names.slice(0, half)), ...read(names.slice(half))];
+    return [...read(names.slice(0, half), reader), ...read(names.slice(half), reader)];
   }
 }
 
-function readTogether(names: readonly string[]): string[] {
-  const { memory, malloc, free, read_names, answer_size } = (demangler ??= load());
+function readTogether(names: readonly string[], reader: Reader): string[] {
+  const { memory, malloc, free, answer_size, [reader]: readBytes } = (demangler ??= load());
   const bytes = Buffer.from(`${names.join("\0")}\0`);
   const at = malloc(bytes.length);
   if (at === 0) throw new RangeError("no memory");
   new Uint8Array(memory.buffer).set(bytes, at);
-  const answer = read_names(at, bytes.length);
+  const answer = readBytes(at, bytes.length);
   free(at);
   return Buffer.from(memory.buffer, answer, answer_size()).toString().split("\0").slice(0, -1);
 }

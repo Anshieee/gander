@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { withSourceNames } from "./sourceNames.ts";
+import { readPrototypes, withSourceNames } from "./sourceNames.ts";
 
 /** Some of the expected ones come from llvm-cxxfilt and rustfilt, without their parameters. */
 const read = (name: string) => withSourceNames([{ name }])[0]!.sourceName;
@@ -28,6 +28,17 @@ test("a part or a copy of a function does not get the name of the whole one", ()
 
 test("what is not such a name stays as it is", () => {
   for (const name of ["main", "", "_Z", "_ZeroRange", "_Reset", "_ZN", "_ZN5Sha", "_ZN99999999999999999999a17h0123456789abcdefE", "_Z\u00e9", `_Z${"N".repeat(200_000)}`, `_ZN${"1aI".repeat(50_000)}`]) expect(read(name)).toBe(name);
+});
+
+test("the name of a function of C++ says its class and its parameters, and sometimes that it is a method", () => {
+  const prototype = (name: string) => readPrototypes([name]).get(name);
+  expect(prototype("_ZNK5Shape4areaEv")).toEqual({ scope: "Shape", proof: "method", parameters: [] });
+  expect(prototype("_ZN3gfx5ShapeC2EiPKS0_")).toEqual({ scope: "gfx::Shape", proof: "constructor", parameters: ["int", "gfx::Shape const*"] });
+  expect(prototype("_Z4drawR5ShapeSt3mapIicEPFviES_z")).toEqual({ scope: "", proof: null, parameters: ["Shape&", "std::map<int, char>", "void (*)(int)", "Shape", "..."] });
+  expect(prototype("_ZNSs7_M_copyEPcPKcm@GLIBCXX_3.4")).toMatchObject({ scope: "std::string", proof: null });
+  // A copy can have other parameters. The others are not functions of C++, or they first move the object.
+  for (const name of ["_ZN5Shape4growEv.constprop.0", "_ZN5Shape4growEv.cold", "_ZThn16_N6Square4areaEv", "_ZTV5Shape", "_ZN4core3ptr4drop17heed59bc1ee5f3f46E", "main"]) expect(prototype(name)).toBeUndefined();
+  expect(prototype("_Z4tmplILi3EEl3FooIXltT_Li2EEEPN3gfx3RecE")).toBeUndefined(); // `Foo<3 < 2>` has no pair for its bracket
 });
 
 test("a name made to break the demangler does not hide the others", () => {

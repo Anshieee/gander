@@ -130,6 +130,9 @@ What came from another function has a dimmer color, and the title says from whic
 type, and says who says what. `undeclare` and `undo` take it back. On the screen, `y` declares the function in the centre. This
 needs a compiler of C: `zig cc`, or another clang in `GANDER_CC`.
 
+In C++ the names help too. After `struct Shape` alone, `Shape::grow(Text *)` shows `rdi: Shape *, from its name`, and so do the other
+methods that gander can prove are not static.
+
 The struct can also start empty. After `int parse(struct conn *c)` alone, the listing shows `c+0x10` for what `conn` does not say yet. `n` on that row asks
 for the member, and proposes one with the size that the code uses, `long field_10`. On a member that has a name, `n` changes the name.
 The command is `gander field app conn 0x10 "long used"`.

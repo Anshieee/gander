@@ -113,18 +113,37 @@ std::string readName(string_view name) {
   return found.empty() || found.size() > LONGEST ? "" : found.append(name.substr(end));
 }
 
+/// The class or namespace of a function, a mark, and its parameters, with a line between them. The mark says how the name proves
+/// that the function has an object: `c` for a constructor or a destructor, `q` for `const` and others at the end of a method.
+/// Empty: it is not a function of C++, or it is a copy that the compiler can have changed.
+std::string readPrototype(const std::string &name) {
+  std::string own = name.substr(0, name.find('@'));
+  llvm::ItaniumPartialDemangler parts;
+  if (own.compare(0, 2, "_Z") != 0 || suffixOf(own) != own.size() || isOldRust(own) || parts.partialDemangle(own.c_str()) || !parts.isFunction()) return "";
+  std::string found = take(parts.getFunctionDeclContextName(nullptr, nullptr));
+  found += parts.isCtorOrDtor() ? "\nc\n" : parts.hasFunctionQualifiers() ? "\nq\n" : "\n\n";
+  found += take(parts.getFunctionParameters(nullptr, nullptr));
+  return found.size() > LONGEST ? "" : found;
+}
+
 std::string output;
 
 } // namespace
 
 /// Each name ends with a zero, and so does each answer. An empty answer: the name is not of C++ or Rust.
-extern "C" const char *read_names(const char *names, size_t size) {
+const char *readAll(const char *names, size_t size, std::string (*read)(const std::string &)) {
   output.clear();
   for (const char *end = names + size; names < end; names += strlen(names) + 1) {
-    output += readName(names);
+    output += read(names);
     output += '\0';
   }
   return output.data();
 }
+
+extern "C" const char *read_names(const char *names, size_t size) {
+  return readAll(names, size, [](const std::string &name) { return readName(name); });
+}
+
+extern "C" const char *read_prototypes(const char *names, size_t size) { return readAll(names, size, readPrototype); }
 
 extern "C" size_t answer_size() { return output.size(); }

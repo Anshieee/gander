@@ -6,6 +6,8 @@ call, and adds what LLVM leaves out: the old names of Rust, and endings such as 
 
 In 1,567 files, it read 144,441 of 144,880 names in 0.2 s.
 
+A second function of that file splits a name into its class and its parameters, which are a source of types ([ADR 0003](0003-types-from-constraints.md)).
+
 ## Considered options
 
 - **The demangler of GNU** (`c++filt`): its code has the licenses of GNU, which gander does not copy. It also changes some endings, and it could not read 342 names that

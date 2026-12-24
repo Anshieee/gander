@@ -11,6 +11,7 @@ import type { ValueFlow } from "../inference/valueFlow.ts";
 import { LocalVariables } from "../inference/variables.ts";
 import type { OpenImage } from "../openImage.ts";
 import { CallerIndex } from "../routes/callers.ts";
+import { findNamedRecords, type NamedRecord } from "./namedRecords.ts";
 import { Parameters } from "./parameters.ts";
 
 /** In bytes, as in `describeValues.ts`. */
@@ -52,6 +53,8 @@ export class Spread {
   private returned = new Map<string, Decision<Arrival>>();
   /** The functions that always give back one of their parameters, as `memcpy` does. */
   private readonly returnedParameter = new Map<Address, Register>();
+  /** What the names of functions of C++ say about their parameters. */
+  private named: ReadonlyMap<Address, readonly NamedRecord[]> = new Map();
   private readonly parameters = new Parameters((start) => {
     const visited = this.visit(start);
     return visited && { flow: visited.flow, calls: this.callsOf(visited.entry.calls, visited.flow) };
@@ -64,6 +67,8 @@ export class Spread {
 
   /** Works in small steps. */
   *run(): Generator<void, void> {
+    const { types } = this.open.declarations;
+    if (types) this.named = yield* findNamedRecords(this.open, types, (start) => this.visit(start)?.flow ?? null, this.parameters);
     // A type can go on before another one comes and disagrees. So it starts again without the places that disagree,
     // until there are no more of them.
     for (let before = -1; before < this.disagreements.size;) {
@@ -111,6 +116,7 @@ export class Spread {
       for (const step of this.callers.of(start).steps) waiting.add(step.function);
     };
     this.declared.forEach(addWithCallers);
+    for (const start of this.named.keys()) waiting.add(start); // its callers come when it says something to them
     for (const start of waiting) {
       waiting.delete(start); // the set goes on with what is added again, so a function comes back when it has news
       const visited = this.visit(start);
@@ -161,10 +167,11 @@ export class Spread {
     const { arguments: own } = conventionAt(this.open, start);
     for (const register of own) {
       const node = flow.start[register]!;
-      keep(this.needed, register, decideNeeded(neededBy(node, hints.get(node) ?? []).flatMap((each) => {
+      const byName = this.named.get(start)?.filter((each) => each.register === register) ?? [];
+      keep(this.needed, register, decideNeeded([...byName.map(({ target }) => ({ target, origin: { kind: "name" as const, at: start }, through: start })), ...neededBy(node, hints.get(node) ?? []).flatMap((each) => {
         const { target, origin } = each;
         return "at" in origin ? [{ target, origin, through: "through" in each ? each.through as Address : origin.at }] : [];
-      })));
+      })]));
     }
     const results = [...flow.results.values()];
     // What only one caller says about the result is not true for the others. When it is a parameter, each call has its own.

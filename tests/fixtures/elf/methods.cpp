@@ -1,0 +1,58 @@
+/* zig c++ -target x86_64-linux-gnu -shared -fPIC -O2 -g -ffile-prefix-map=$PWD=/src -fno-sanitize=all -fno-exceptions -fno-rtti -nostdlib++ methods.cpp -o methods.so */
+#define KEEP __attribute__((noinline, visibility("default")))
+
+namespace gfx {
+struct Text { char letters[32]; long size; };
+struct Shape {
+  long width, height;
+  Shape *next;
+
+  KEEP Shape(long size);
+  KEEP long area() const;
+  KEEP void grow(int by, const Shape &other, Text *name);
+  KEEP Text describe(int kind);
+  KEEP Shape &chain(Shape *after);
+  KEEP static long smallest(const Shape *first);
+  KEEP static Text title(const Shape &of);
+};
+Shape::Shape(long size) : width(size), height(size), next(nullptr) {}
+long Shape::area() const { return width * height; }
+/* The name does not prove that it is a method. It reads one register more than its parameters. */
+void Shape::grow(int by, const Shape &other, Text *name) { width += by * other.width; name->size = height; }
+/* The caller gives the place for the result in rdi, so the object is in rsi. */
+Text Shape::describe(int kind) { return {{}, width + kind}; }
+/* It gives back its object, so it looks as a function with a place for its result. */
+Shape &Shape::chain(Shape *after) { next = after; return *this; }
+long Shape::smallest(const Shape *first) { return first->width; }
+/* It also reads one register more than its parameters, and it has no object. */
+Text Shape::title(const Shape &of) { return {{}, of.height}; }
+}
+
+/* Not a method, and the name does not say what it returns. */
+KEEP long measure(double scale, gfx::Shape *shape) { return shape->height * (long)scale; }
+KEEP gfx::Text label(gfx::Shape *shape) { return {{}, shape->height}; }
+
+template <typename Item> struct Box { Item item; KEEP long get(long more) { return item + more; } };
+template struct Box<long>;
+
+/* It jumps to `label`, so nothing shows that rdi has the place for the result. */
+KEEP gfx::Text jump(gfx::Shape *shape, int unused) { return label(shape); }
+
+/* A record with a pointer to a function inside, and a pointer to a method, take two registers. */
+template <typename Call> struct Holder { Call call; long more; };
+KEEP long hold(Holder<long (*)(int)> held, gfx::Shape *shape) { return held.more + shape->width; }
+KEEP long pick(void (gfx::Shape::*method)(int, const gfx::Shape &, gfx::Text *), gfx::Shape *shape) { return shape->width + (method != nullptr); }
+
+/* It has no types in its name, and learns from what it calls. */
+extern "C" KEEP long total(gfx::Shape *shape) { return shape->area() + shape->width; }
+
+namespace gfx {
+/* The constructor for a class that comes from this one also gets a table in rsi. */
+struct Layer : virtual Shape {
+  long depth;
+  KEEP Layer(Text *name, int unused) : Shape(1), depth(name->size) {}
+};
+}
+KEEP long stack(gfx::Text *name) { return gfx::Layer(name, 0).depth; }
+struct Page : gfx::Layer { KEEP Page(gfx::Text *name) : gfx::Shape(2), gfx::Layer(name, 0) {} };
+KEEP long book(gfx::Text *name) { return Page(name).depth; }

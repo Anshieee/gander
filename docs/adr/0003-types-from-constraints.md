@@ -44,6 +44,11 @@ void fill(q) { ... }                // q is a conn too, because loop gives one
   itself knows it. A function that gives back its parameter, as `memcpy` does, is applied anew at each call.
 - **Only pointers to records go on.** Many functions take any `char *`, and it says little.
 - **A register is an argument only when the function reads it.** The others have what was there before.
+- **A name of C++ says the types of its function.** `Shape::grow(Text *)` takes a `Shape` in `rdi` and a `Text` in `rsi`, so declaring
+  `struct Shape` is enough for all its methods. The name does not say if a method is static, or if `rdi` has the place for a
+  result. The code must prove both: a method is a constructor, is `const`, is in a table of virtual functions, or reads one register
+  more than its parameters. A function with a place for its result gives it back. When nothing proves it, the name is not used. Static functions of one
+  file are left out too, unless they are virtual: clang can give them `shape->width` in the place of `shape` and keep the name.
 - Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
   middle of 40 random ones, and 0.7 seconds in the worst one.
 
