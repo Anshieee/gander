@@ -16,7 +16,8 @@ import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, Location, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
-import type { Resume, Run, RunView } from "../run/run.ts";
+import type { MemoryView } from "../run/liveMemory.ts";
+import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
 import { describeUse } from "../uses/describeUse.ts";
@@ -213,6 +214,16 @@ export class Session {
   /** Gets the file of a library from the computer of the process that runs. null: it cannot. */
   async getLibrary(name: string): Promise<string | null> {
     return (await this.run)?.getLibrary(name) ?? null;
+  }
+
+  /** Finds an address of what runs: the one of a place of a file, or of text such as "rsp+0x20". */
+  async findInRun(what: Location | string): Promise<FoundInRun> {
+    return (await this.run)?.find(what) ?? { problem: "Nothing runs" };
+  }
+
+  /** The memory of what runs. null: it is not there. */
+  async memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
+    return (await this.run)?.memory(inside, around, margin, width) ?? null;
   }
 
   async selectThread(id: string): Promise<RunView | { problem: string } | null> {

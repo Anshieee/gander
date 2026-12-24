@@ -107,3 +107,20 @@ test("a library that is not here comes from the computer of the process", async 
   await screen.enter();
   await screen.until((text) => title(text).includes("walk") && text.includes("libwalk.so"));
 }, 30_000);
+
+test("a value of the stack goes to the memory of the process, and a pointer in it to the next one", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  screen = await openScreen(PROGRAM, SIZE, null, { server: serverCommand("start-memory-screen", join(folder, "log")) });
+  isOpen = true;
+  await screen.until("it is paused");
+  await screen.alt("m");
+  await screen.until("Memory  [stack]");
+  await screen.click("0x7fffffffe"); // a register or a value that points to the stack
+  await screen.until((text) => /7fffffffe\w+  /.test(text));
+  await screen.type("s");
+  await screen.until("1124<");
+  await screen.alt("m");
+  await screen.until((text) => !text.includes("Memory  "));
+  await screen.alt("m"); // it answers after the questions that the step made
+  await screen.until("Memory  [stack]");
+}, 30_000);

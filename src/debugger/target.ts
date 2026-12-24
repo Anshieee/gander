@@ -1,14 +1,18 @@
-import type { Address, Channel } from "../shared/index.ts";
+import { type Address, address, type Channel } from "../shared/index.ts";
 import { Connection } from "./gdb/connection.ts";
 import { readFile } from "./gdb/files.ts";
 import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
+import { ProcessRegions, type Region } from "./gdb/regions.ts";
 import { readThreads, type Thread } from "./gdb/threads.ts";
 import { parseStop, type Stop } from "./stop.ts";
 
 /** gdbserver ends when an answer would be longer than a packet of it, which has two letters for each byte. */
 const MAX_READ = 0x2000;
 const MAX_WRITE = 2 ** 20;
+
+const PAGE = 0x1000n;
+const pageOf = (at: bigint) => address(at - (at % PAGE));
 
 const hexByte = (value: number) => value.toString(16).padStart(2, "0");
 
@@ -20,6 +24,9 @@ interface Access { read: boolean; write: boolean; execute: boolean }
 
 /** Something that runs and can be controlled. All its addresses are those that the program sees. */
 export class Target {
+  /** What `map` added. */
+  private readonly mapped = new Map<Address, Region>();
+
   private constructor(
     private readonly connection: Connection, private readonly places: readonly RegisterPlace[],
     /** Why the program did not run when the connection started. */
@@ -107,12 +114,25 @@ export class Target {
   /** Adds memory with zeros. Only our emulator can. false: there is something at the address already. */
   async map(at: Address, size: bigint, { read, write, execute }: Access): Promise<boolean> {
     const letters = `${read ? "r" : ""}${write ? "w" : ""}${execute ? "x" : ""}`;
-    return (await this.connection.ask(`QGander.map:${at.toString(16)},${size.toString(16)},${letters}`)) === "OK";
+    const isDone = (await this.connection.ask(`QGander.map:${at.toString(16)},${size.toString(16)},${letters}`)) === "OK";
+    if (isDone) this.mapped.set(pageOf(at), { start: pageOf(at), end: pageOf(at + size + PAGE - 1n), isCode: execute, name: "" });
+    return isDone;
   }
 
   /** Takes away memory that `map` added, in whole pages. */
   async unmap(at: Address, size: bigint): Promise<void> {
+    this.mapped.delete(at);
     await this.connection.ask(`QGander.unmap:${at.toString(16)},${size.toString(16)}`);
+  }
+
+  /** The memory that `map` added and is still there. */
+  get regions(): readonly Region[] {
+    return [...this.mapped.values()];
+  }
+
+  /** The memory of a process of Linux. */
+  regionsOf(process: number): ProcessRegions {
+    return new ProcessRegions(this.connection, process);
   }
 
   async setBreakpoint(at: Address, isOn: boolean): Promise<void> {

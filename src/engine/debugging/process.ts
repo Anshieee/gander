@@ -1,4 +1,4 @@
-import { connectToServer, type Output, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
+import { connectToServer, type Output, type ProcessRegions, type Region, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
 import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -16,6 +16,7 @@ const MAX_INSTRUCTION = 15;
 /** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
   private readonly breakpoints = new Set<Address>();
+  private regionList: ProcessRegions | null = null;
   /** The end of `runTo`. */
   private temporary: Address | null = null;
   /** The thread that the user looks at and steps. null: the one that stopped. */
@@ -169,6 +170,12 @@ export class Process {
     this.target.close();
   }
 
+  /** The memory that the process has now. Empty: the target does not say it. */
+  async regions(): Promise<readonly Region[]> {
+    this.regionList ??= this.target.regionsOf(numberOf(this.stop.thread ?? "0")); // any thread of the process has the same memory
+    return (await this.regionList.read()) ?? [];
+  }
+
   registers(): Promise<RegisterValues> {
     return (this.known ??= this.target.registers());
   }
@@ -211,6 +218,9 @@ export class Process {
     return { pc: address(registerValue(registers, "rip")), stack: address(registerValue(registers, "rsp")) };
   }
 }
+
+/** The number of a thread for the system. The target says it as "p6a1.6a3" or "6a3". */
+export const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
 
 function entryOf(auxv: Uint8Array): bigint {
   for (let at = 0; at + 16 <= auxv.length; at += 16) if (integerOf(auxv.subarray(at)) === BigInt(ENTRY)) return integerOf(auxv.subarray(at + 8));

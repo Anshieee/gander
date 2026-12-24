@@ -33,6 +33,7 @@ export const ACTIONS: readonly Action[] = [
   { title: "Run until something stops it", keys: ["c", "f9"], run: (workspace) => void workspace.project.runner.resume({ kind: "run" }) },
   { title: "Run until the selected row", keys: ["t", "f4"], run: (workspace) => void workspace.project.runner.runToRow() },
   { title: "Put a breakpoint at the selected instruction, or take it away", keys: ["p", "f2"], run: (workspace) => void workspace.project.runner.toggleBreakpoint() },
+  { title: "Show the memory of the code that runs, or hide it", keys: ["alt+m"], run: (workspace) => workspace.project.runner.memory.toggle() },
   { title: "Debug this program in a real process", keys: ["ctrl+d"], run: (workspace) => workspace.project.runner.askServer() },
   { title: "Stop the code that runs, or end it", keys: ["d"], run: (workspace) => workspace.project.runner.stop() },
   { title: "Open a crash log or a core dump, or close the calls at the right", keys: ["l"], run: (workspace) => workspace.project.stacks.toggleCrash() },

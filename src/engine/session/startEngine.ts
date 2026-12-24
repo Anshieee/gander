@@ -23,7 +23,7 @@ export function startEngine(path: string, folders: Folders, onEvent: (event: Eng
   return {
     functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), findPlace: ask("findPlace"), search: ask("search"), searchComments: ask("searchComments"),
     rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), link: ask("link"), findModule: ask("findModule"), crash: ask("crash"), routes: ask("routes"), undo: ask("undo"), redo: ask("redo"),
-    emulate: ask("emulate"), debug: ask("debug"), look: ask("look"), selectThread: ask("selectThread"), getLibrary: ask("getLibrary"), resume: ask("resume"), interrupt: ask("interrupt"), setBreakpoint: ask("setBreakpoint"), stopRun: ask("stopRun"),
+    emulate: ask("emulate"), debug: ask("debug"), look: ask("look"), selectThread: ask("selectThread"), getLibrary: ask("getLibrary"), findInRun: ask("findInRun"), memory: ask("memory"), resume: ask("resume"), interrupt: ask("interrupt"), setBreakpoint: ask("setBreakpoint"), stopRun: ask("stopRun"),
     stop: () => worker.terminate(),
   };
 }

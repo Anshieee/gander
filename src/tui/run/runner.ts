@@ -1,9 +1,10 @@
-import type { Location, Resume, RunView } from "../../engine/index.ts";
+import type { Location, Module, Resume, RunView } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Project } from "../model/project.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 import { Breakpoints } from "./breakpoints.ts";
+import { MemoryPane } from "./memoryPane.ts";
 
 type Question = Asked & ({ kind: "arguments"; file: Workspace; start: Address } | { kind: "result" } | { kind: "debug" });
 
@@ -13,6 +14,7 @@ export class Runner {
   /** null: nothing runs. */
   view: RunView | null = null;
   readonly breakpoints = new Breakpoints();
+  readonly memory: MemoryPane;
   /** The code runs, and `view` is what it was before. */
   isRunning = false;
   /** What the user gave to each function, for the next time. */
@@ -20,9 +22,11 @@ export class Runner {
   /** How the user got to the program the last time. */
   private server = "";
   /** The file whose engine runs the code. */
-  private file: Workspace | null = null;
+  file: Workspace | null = null;
 
-  constructor(private readonly project: Project) {}
+  constructor(private readonly project: Project) {
+    this.memory = new MemoryPane(project);
+  }
 
   /** Something runs, is paused or starts. */
   isActiveIn(file: Workspace): boolean {
@@ -117,6 +121,7 @@ export class Runner {
     const { file } = this;
     this.view = null;
     this.file = null;
+    this.memory.close();
     this.project.changed();
     await file?.engine.stopRun();
   }
@@ -128,9 +133,13 @@ export class Runner {
 
   /** Goes to the code of a call. Without the file of a library, asks where it is. */
   openCall(index: number): void {
-    const { at, module } = this.view!.calls[index]!;
+    this.followCode(this.view!.calls[index]!, () => this.openCall(index));
+  }
+
+  /** Goes to code. Without its file, gets the file first and then does `again`. */
+  followCode({ at, module }: { at: Location | null; module: Module | null }, again: () => void): void {
     if (at) return this.project.openLocation(at);
-    if (module) void this.project.libraries.followModule(this.file!, module, () => void this.look(index));
+    if (module) void this.project.libraries.followModule(this.file!, module, () => void this.look().then((isDone) => isDone && again()));
   }
 
   /** Gets the files of libraries from the computer of the process, and gives those that came. */
@@ -145,15 +154,14 @@ export class Runner {
   }
 
   /** The calls after one of a library need the file of the library. */
-  private async look(index: number): Promise<void> {
+  private async look(): Promise<boolean> {
     const { project, file } = this;
-    if (!file || this.isRunning) return;
+    if (!file || this.isRunning) return false;
     const view = await file.engine.look(project.libraries.places);
-    if (this.file !== file || !view) return;
+    if (this.file !== file || !view) return false;
     this.view = view;
-    const at = view.calls[index]?.at;
-    if (at) project.openLocation(at);
     project.changed();
+    return true;
   }
 
   /** Makes a file the one that runs code, and ends what another one runs. */
@@ -201,6 +209,8 @@ export class Runner {
   private show(view: RunView): void {
     this.view = view;
     if (view.at) this.project.showRunning(view.at);
+    if (view.ended) this.memory.close();
+    else this.memory.refresh();
     this.project.changed();
   }
 }

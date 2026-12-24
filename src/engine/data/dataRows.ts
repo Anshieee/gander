@@ -22,7 +22,7 @@ export interface DataRow {
 }
 
 /** How many rows a mapping has, and the one with an address, when each row has `width` bytes. */
-export function placeOfRow(mapping: Mapping, width: number, at: Address): { index: number; total: number } {
+export function placeOfRow(mapping: Pick<Mapping, "address" | "size">, width: number, at: Address): { index: number; total: number } {
   const start = startOfRow(mapping.address, width);
   const end = mapping.address + mapping.size;
   const inside = at < mapping.address ? mapping.address : at >= end ? end - 1n : at;

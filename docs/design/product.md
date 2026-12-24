@@ -144,7 +144,7 @@ On the screen, `m` emulates the function in the centre and asks for its argument
 and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,
 `o` runs a call to its end, `w` runs until the function returns, `b` goes back, `c` runs until something stops it,
 `t` runs until the selected row, and `d` stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
-The screen cannot change registers or memory yet, and it does not show live memory.
+The screen cannot change registers or memory yet.
 
 ## Debugging
 
@@ -173,6 +173,14 @@ Ninja. A click on one shows its calls and registers, and then the keys step that
 the other keys run all of them. The keys and the breakpoints work in
 all the files, so the process can stop in libc. A breakpoint of a library that the process does not have yet waits
 for a stop where it does.
+
+A click on a register or on a value of the stack goes to what it points to: code in the listing, and anything else in a
+panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as
+`[heap]` and `[stack]`, and a click on a pointer in it goes to the next place. It stays there while the program runs, and the bytes that
+changed since the last stop have another color. `escape` goes back, and from the first place it closes the panel. `alt+m`
+opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
+the code or the variable has in memory, and not those of the file. The value of a variable with a type is still the one of the file.
+All of this also works in the emulator.
 
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
 ran before gander goes on alone when gander ends, without breakpoints. One that gander started ends with it.

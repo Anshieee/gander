@@ -27,8 +27,8 @@ export function RunPanel({ runner, width, height }: { runner: Runner; width: num
         {output === "" ? null : <Output text={output} />}
         {calls.length === 0 ? null : <Calls title={active ? `Calls of ${active.name}` : "Calls"} calls={calls} onOpen={(index) => runner.openCall(index)} />}
         {active ? <Threads threads={threads.filter((thread) => thread !== active)} onOpen={(id) => void runner.openThread(id)} /> : null}
-        <Values title="Registers" values={registers} />
-        <Values title="Stack" values={stack} />
+        <Values title="Registers" values={registers} onOpen={(value) => void runner.memory.follow(value)} />
+        <Values title="Stack" values={stack} onOpen={(value) => void runner.memory.follow(value)} />
       </scrollbox>
     </box>
   );
@@ -80,16 +80,17 @@ function Output({ text }: { text: string }) {
   );
 }
 
-function Values({ title, values }: { title: string; values: readonly LiveValue[] }) {
+/** A click goes to what a value points to. */
+function Values({ title, values, onOpen }: { title: string; values: readonly LiveValue[]; onOpen: (value: string) => void }) {
   return (
     <box flexDirection="column" flexShrink={0} paddingTop={1}>
       <text fg={theme.dim} wrapMode="none" paddingX={1}>{title}</text>
       {values.map(({ label, value, meaning, changed }) => (
-        <box key={label} height={1} flexDirection="row" overflow="hidden" paddingX={1}>
-          <text fg={theme.muted} wrapMode="none" flexShrink={0}>{label.padEnd(LABEL_WIDTH)}</text>
+        <Row key={label} selection="none" onClick={() => { if (value.startsWith("0x")) onOpen(value); }}>
+          <text fg={theme.muted} wrapMode="none" flexShrink={0} paddingLeft={1}>{label.padEnd(LABEL_WIDTH)}</text>
           <text fg={changed ? theme.accent : theme.text} wrapMode="none" flexShrink={0}>{value}</text>
           {meaning === null ? null : <text fg={theme.data} wrapMode="none" truncate paddingLeft={1}>{meaning}</text>}
-        </box>
+        </Row>
       ))}
     </box>
   );

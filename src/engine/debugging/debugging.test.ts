@@ -3,23 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PROGRAM, serverCommand } from "../../debugger/testServer.ts";
-import { openDecoder } from "../../decoder/index.ts";
-import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
-import { analyzeImage, type OpenImage } from "../openImage.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { Resume, RunView } from "../run/run.ts";
 import { DebugSession } from "./debugSession.ts";
 import { LibraryStore } from "./libraryStore.ts";
-
-async function openProgram(path: string): Promise<OpenImage> {
-  const bytes = await Bun.file(path).bytes();
-  const loaded = loadImage(bytes);
-  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
-  return analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes);
-}
-const open = await openProgram(PROGRAM);
-const functionNamed = (name: string) => open.functions.addresses(0, 100).find((start) => open.names.ofFunction(start) === name)!;
+import { functionNamed, inProgram, open, openProgram } from "./testProgram.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 let log = "";
@@ -32,8 +21,6 @@ afterEach(async () => {
 });
 process.on("exit", () => void rm(folder, { recursive: true }));
 
-/** The addresses are those of the program. */
-const inProgram = (at: Address) => ({ path: PROGRAM, address: at });
 const flat = (view: RunView) => ({ ...view, at: view.at && view.at.address });
 const noFiles: FindFile = async () => null;
 const store = new LibraryStore(join(folder, "libraries"));

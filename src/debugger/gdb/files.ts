@@ -5,10 +5,15 @@ const PART_SIZE = 0x2000;
 /** Where the size is in what `fstat` gives, with the most significant byte first. */
 const SIZE_OFFSET = 28;
 
+/** Opens a file of the computer where the process is, and gives how gdbserver calls it. null: it cannot. */
+export async function openFile(connection: Connection, path: string): Promise<string | null> {
+  return /^F([0-9a-f]+)$/.exec(await connection.ask(`vFile:open:${Buffer.from(path).toString("hex")},0,0`))?.[1] ?? null;
+}
+
 /** Reads a file of the computer where the process is. null: gdbserver cannot. */
 export async function readFile(connection: Connection, path: string): Promise<Uint8Array<ArrayBuffer> | null> {
-  const file = /^F([0-9a-f]+)$/.exec(await connection.ask(`vFile:open:${Buffer.from(path).toString("hex")},0,0`))?.[1];
-  if (file === undefined) return null;
+  const file = await openFile(connection, path);
+  if (file === null) return null;
   const about = dataOf(await connection.ask(`vFile:fstat:${file}`));
   const size = about && about.length >= SIZE_OFFSET + 8 ? Number(about.readBigUInt64BE(SIZE_OFFSET)) : 0;
   const answers: Promise<string>[] = [];
@@ -20,7 +25,7 @@ export async function readFile(connection: Connection, path: string): Promise<Ui
 }
 
 /** null: it failed. */
-function dataOf(answer: string): Buffer | null {
+export function dataOf(answer: string): Buffer | null {
   const start = answer.indexOf(";");
   return start < 0 ? null : Buffer.from(answer.slice(start + 1), "latin1");
 }
