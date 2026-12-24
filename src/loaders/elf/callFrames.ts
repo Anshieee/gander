@@ -3,6 +3,7 @@ import { BadData, Cursor } from "./cursor.ts";
 import { ElfFile } from "./elfFile.ts";
 import { type Instructions, readUnwindRecord, type SharedRecord } from "./unwindRecord.ts";
 import { readHeader } from "./header.ts";
+import { readSections } from "./sections.ts";
 import { readMappings, readSegments } from "./segments.ts";
 import { readUnwindTable, type UnwindEntry } from "./unwindTable.ts";
 
@@ -39,7 +40,8 @@ export class CallFrames {
     const file = new ElfFile(bytes);
     const header = readHeader(file);
     const segments = header ? readSegments(file, header) : [];
-    return new CallFrames(file, readMappings(file, segments), readUnwindTable(file, segments));
+    const mappings = readMappings(file, segments);
+    return new CallFrames(file, mappings, readUnwindTable(file, segments, mappings, header ? readSections(file, header) : []));
   }
 
   /** null: the file has no rules for the address, or they cannot be read. */

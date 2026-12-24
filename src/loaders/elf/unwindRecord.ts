@@ -19,7 +19,7 @@ export interface SharedRecord {
 }
 
 /** The record of one piece of code (an FDE). */
-export interface UnwindRecord { size: bigint; exceptionTable: bigint | null; shared: SharedRecord; instructions: Instructions }
+export interface UnwindRecord { start: Address; size: bigint; exceptionTable: bigint | null; shared: SharedRecord; instructions: Instructions }
 
 export function cursorAt(file: ElfFile, mappings: readonly Mapping[], at: bigint): Cursor {
   const found = findInFile(mappings, address(at));
@@ -39,10 +39,21 @@ export function readUnwindRecord(file: ElfFile, mappings: readonly Mapping[], re
   if (sharedAt < 0) throw new BadData();
   let shared = known.get(sharedAt);
   if (!shared) known.set(sharedAt, shared = readShared(new Cursor(file, sharedAt, cursor.address - BigInt(cursor.offset))));
-  cursor.value(shared.codeEncoding & 0x0f); // start of the code
+  const code = address(cursor.pointer(shared.codeEncoding) ?? 0n);
   const size = cursor.value(shared.codeEncoding & 0x0f);
   const start = Number(cursor.uleb()) + cursor.offset; // after the next part
-  return { size, exceptionTable: cursor.pointer(shared.exceptionEncoding), shared, instructions: { start, end } };
+  return { start: code, size, exceptionTable: cursor.pointer(shared.exceptionEncoding), shared, instructions: { start, end } };
+}
+
+/** Goes through the records one after the other, for a file whose index does not have them. The last one has no bytes, or ends at `end`. */
+export function* walkUnwindRecords(file: ElfFile, mappings: readonly Mapping[], first: Address, end: bigint | null): Generator<Address> {
+  for (let at = first; end === null || at < end;) {
+    const cursor = cursorAt(file, mappings, at);
+    const length = cursor.u32();
+    if (length === 0) return;
+    if (cursor.u32() !== 0) yield at; // 0 is a shared record
+    at = address(at + 4n + BigInt(length));
+  }
 }
 
 function readShared(cursor: Cursor): SharedRecord {

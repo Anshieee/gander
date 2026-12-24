@@ -45,7 +45,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const fromStatic = describeSymbols(readStaticSymbols(file, elfSections), "static");
   const fromDynamic = describeSymbols(dynamicSymbols, "dynamic", versions.versionOf);
   const symbols = [...fromStatic.named, ...fromDynamic.named];
-  const { starts, extents, landingPads } = readUnwindRecords(file, mappings, readUnwindTable(file, segments));
+  const { starts, extents, landingPads } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 

@@ -9,27 +9,31 @@ pub fn read<'a>(section: impl Fn(&str) -> &'a [u8], code: &[u64], output: &mut O
     let Ok(dwarf) = Dwarf::load(|id: SectionId| Ok::<_, std::convert::Infallible>(EndianSlice::new(section(id.name()), LittleEndian)));
     let mut contents = Contents::default();
     let mut lines = Lines::default();
-    let (mut count, mut split) = (0, 0);
-    let mut units = dwarf.units();
-    loop {
-        match units.next() {
-            Ok(None) => break,
-            Ok(Some(header)) => {
-                let at = header.offset().0;
-                count += 1;
-                match read_unit(&dwarf, header, code, &mut contents, &mut lines, output) {
-                    Ok(Unit::Whole) => {}
-                    Ok(Unit::Split) => split += 1,
-                    Err(error) => output.problem(format!("the unit at {at:#x} of .debug_info was read only in part: {error}")),
+    let mut read_units = |section: &str, next: &mut dyn FnMut() -> gimli::Result<Option<UnitHeader<Reader<'a>>>>| {
+        let (mut count, mut split) = (0, 0);
+        loop {
+            match next() {
+                Ok(None) => break,
+                Ok(Some(header)) => {
+                    let at = header.offset().0;
+                    count += 1;
+                    match read_unit(&dwarf, header, code, &mut contents, &mut lines, output) {
+                        Ok(Unit::Whole) => {}
+                        Ok(Unit::Split) => split += 1,
+                        Err(error) => output.problem(format!("the unit at {at:#x} of {section} was read only in part: {error}")),
+                    }
+                }
+                Err(error) => {
+                    output.problem(format!("the units of {section} after the first {count} cannot be read: {error}"));
+                    break;
                 }
             }
-            Err(error) => {
-                output.problem(format!("the units of .debug_info after the first {} cannot be read: {error}", count));
-                break;
-            }
         }
-    }
-    if split > 0 { output.problem(format!("{split} of {} units have their functions in a separate .dwo file", count)) }
+        if split > 0 { output.problem(format!("{split} of {count} units have their functions in a separate .dwo file")) }
+    };
+    let (mut units, mut type_units) = (dwarf.units(), dwarf.type_units());
+    read_units(".debug_info", &mut || units.next());
+    read_units(".debug_types", &mut || type_units.next());
     contents.finish(output);
     lines.finish(output);
 }

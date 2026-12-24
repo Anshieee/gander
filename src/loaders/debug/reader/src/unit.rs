@@ -1,4 +1,4 @@
-use crate::attributes::{Entry, link, number};
+use crate::attributes::{Entry, link, number, place};
 use crate::dwarf::Reader;
 use crate::entities::{Entities, Entity};
 use crate::functions::Functions;
@@ -31,15 +31,15 @@ struct Around {
 impl<'a> Contents<'a> {
     pub fn read(&mut self, dwarf: &Dwarf<Reader<'a>>, unit: &Unit<Reader<'a>>, code: &[u64], files: &mut Files, output: &mut Output) -> gimli::Result<()> {
         if let gimli::UnitType::Type { type_signature, type_offset } = unit.header.type_() {
-            if let Some(at) = type_offset.to_debug_info_offset(&unit.header) { self.entities.add_signature(type_signature.0, at.0) }
+            if let Some(at) = place(unit, type_offset) { self.entities.add_signature(type_signature.0, at) }
         }
         let mut open: Vec<(isize, Around)> = Vec::new();
         let mut entries = unit.entries();
         while let Some(entry) = entries.next_dfs()? {
             while open.last().is_some_and(|&(depth, _)| depth >= entry.depth()) { open.pop(); }
             let around = open.last().map_or(Around::default(), |&(_, around)| around);
-            let Some(at) = entry.offset().to_debug_info_offset(&unit.header) else { continue };
-            let inside = self.read_entry(dwarf, unit, at.0, entry, around, code, files, output)?;
+            let Some(at) = place(unit, entry.offset()) else { continue };
+            let inside = self.read_entry(dwarf, unit, at, entry, around, code, files, output)?;
             if entry.has_children() { open.push((entry.depth(), inside)) }
         }
         Ok(())

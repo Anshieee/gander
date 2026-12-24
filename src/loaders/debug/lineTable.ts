@@ -13,6 +13,11 @@ export class LineTable {
    */
   constructor(private readonly starts: BigUint64Array, private readonly lineOf: (row: number) => SourceLine | null) {}
 
+  /** How many rows it has. */
+  get count(): number {
+    return this.starts.length;
+  }
+
   /** null: the address has no line, for example because the compiler added the code. */
   at(address: Address): SourceLine | null {
     let low = 0;

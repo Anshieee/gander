@@ -133,3 +133,23 @@ test("a file with only debug information has the addresses of the code, and does
   expect(details.elf.interpreter).toBeNull();
   expect(diagnostics).toEqual([{ part: "file", problem: "it only has debug information. The code and the data are in the file of the program" }]);
 });
+
+test("the unwind records are found without the table of the index, and without the index", async () => {
+  const file = await fixture("records");
+  const view = new DataView(file.buffer, file.byteOffset);
+  const count = view.getUint16(56, true);
+  const index = Array.from({ length: count }, (_, i) => 64 + i * 56).find((at) => view.getUint32(at, true) === 0x6474e550)!;
+  const withTable = load(file);
+  expect(withTable.codeExtents.length).toBeGreaterThan(0);
+
+  const withoutTable = file.slice();
+  withoutTable.set([0xff, 0xff], Number(view.getBigUint64(index + 8, true)) + 2);
+  const withoutIndex = file.slice();
+  withoutIndex.set([0, 0, 0, 0], index);
+  for (const bytes of [withoutTable, withoutIndex]) {
+    const { functionHints, codeExtents, diagnostics } = load(bytes);
+    expect(diagnostics).toEqual([]);
+    expect(functionHints).toEqual(withTable.functionHints);
+    expect(codeExtents).toEqual(withTable.codeExtents);
+  }
+});
