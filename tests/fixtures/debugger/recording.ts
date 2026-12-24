@@ -1,8 +1,8 @@
 /** What a target answers until the program runs again, by its key. The letters of an answer are its bytes. */
 export interface Stage {
   answers: Record<string, string>;
-  /** What makes the program run, and what the target says when it stops. null: the session ended here. */
-  next: { asked: string; answer: string; interrupted: boolean } | null;
+  /** What makes the program run, and what the target says when it stops, or null when it is gone. null: the session ended here. */
+  next: { asked: string; answer: string | null; interrupted: boolean } | null;
 }
 
 export const runs = (question: string) => /^(c|s|C..|S..|vCont;.*)$/.test(question);

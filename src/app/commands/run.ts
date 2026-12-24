@@ -14,11 +14,11 @@ export const runCommands: Record<string, ProcessCommand> = {
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
     run: async (opened, args, path, places, { at, reads, stops, seconds, input, server }) => {
-      const addresses: Address[] = [];
+      const stopAt: { text: string; address: Address }[] = [];
       for (const text of at) {
         const found = findAddress(opened, text);
         if (typeof found === "object") return found;
-        addresses.push(/^0x/i.test(text) ? found : afterPrologue(opened, found)); // an address means exactly that instruction
+        stopAt.push({ text, address: /^0x/i.test(text) ? found : afterPrologue(opened, found) }); // an address means exactly that instruction
       }
       const wanted: { text: string; size: number }[] = [];
       for (const read of reads) {
@@ -34,7 +34,7 @@ export const runCommands: Record<string, ProcessCommand> = {
         return link?.kind === "found" ? link.path : null;
       };
       const program = server ?? qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
-      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: addresses, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
     },
   },

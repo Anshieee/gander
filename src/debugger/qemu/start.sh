@@ -1,8 +1,9 @@
 #!/bin/sh
-# start.sh <libraries> <input> <program> [arguments]: runs a program in QEMU. stdin and stdout are the connection for the
-# debugger, and what the program writes goes to stderr. SIGINT stops the program, which stays under the debugger.
-libraries=$1 input=$2 program=$3
-shift 3
+# start.sh <libraries> <input> <name> <program> [arguments]: runs a program in QEMU. The name is what the program
+# sees as its own. stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
+# SIGINT stops the program, which stays under the debugger.
+libraries=$1 input=$2 name=$3 program=$4
+shift 4
 folder=$(mktemp -d)
 trap 'kill -KILL $screen 2>/dev/null; rm -rf "$folder"' EXIT
 # Waits until $1 is there, while the process $2 lives.
@@ -24,7 +25,7 @@ screen=$!
 wait_for "$folder/screen" $screen
 exec 4>"$folder/screen" # the screen ends when nobody has it open
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
-env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$program" -g "$folder/gdb" "$run" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
+env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$run" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
 qemu=$!
 # QEMU only looks at the connection while the program does not run. It always takes this signal itself.
 trap 'kill -TRAP $qemu' INT
@@ -34,5 +35,6 @@ connection=$!
 while kill -0 $connection 2>/dev/null; do wait $connection; done # a signal ends one wait
 kill -KILL $qemu 2>/dev/null
 wait $qemu 2>/dev/null
+[ $? = 137 ] && printf '$X09#c1' 2>/dev/null # SIGKILL also ends QEMU, which cannot tell the debugger
 exec 4>&-
 wait $screen 2>/dev/null

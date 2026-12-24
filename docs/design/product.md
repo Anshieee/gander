@@ -166,8 +166,8 @@ gander ./a.out --debug "qemu argument"
 ```
 
 `qemu` runs the program in QEMU, so it works on any computer with Docker or Podman, also with an ARM processor. gander builds
-the image the first time. The container has no network and can only read the folder of the program, but it is not a safe place for
-malware. The libraries are those of Debian, or those of the first folder of `--libraries` that has the loader of the program. Any
+the image the first time. The container has no network. It can only read the folder of the program and the current one, but not
+the home folder or the whole disk when gander starts there. It is not a safe place for malware. The libraries are those of Debian, or those of the first folder of `--libraries` that has the loader of the program. Any
 other server of the protocol of gdb works too, also one that says less than `gdbserver`.
 
 `gander run` does the same without the screen, in one answer, which is what an agent needs:
@@ -178,7 +178,9 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
-Without `--at`, it stops at a crash. After `--seconds` it says where the program was.
+Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
+if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended
+the program, and for each place of `--at` where it never was.
 
 `ctrl+d` asks for the same on the screen. A program that starts now stops at its entry point. The keys are those of
 the emulator: `s`, `o`, `w`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the

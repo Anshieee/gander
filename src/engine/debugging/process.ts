@@ -5,7 +5,7 @@ import type { OpenImage } from "../openImage.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
 import { ProcessModules } from "./modules.ts";
-import { NORMAL_SIGNALS } from "./signals.ts";
+import { NORMAL_SIGNALS, TRAP } from "./signals.ts";
 
 /** The type of the entry of auxv with the first instruction of the program. */
 const ENTRY = 9;
@@ -112,6 +112,7 @@ export class Process {
     // The target did not say why, and more than one instruction ran.
     if (this.stopsAt((await this.place()).pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
     else if (this.isInterrupted) this.stop = { ...this.stop, reason: { kind: "interrupted" } };
+    else this.stop = { ...this.stop, reason: { kind: "signal", signal: TRAP } }; // the program has its own `int3`. It does not get the signal, as in gdb
   }
 
   /** Runs one instruction of the active thread, also when it leaves its file. */

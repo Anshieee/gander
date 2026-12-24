@@ -26,12 +26,13 @@ export class LiveValues {
   /** `readStack` gives the bytes at the top of the stack. */
   async describe(registers: RegisterValues, readStack: (top: Address) => Uint8Array | null | Promise<Uint8Array | null>): Promise<{ registers: LiveValue[]; stack: LiveValue[] }> {
     const entries = await readStack(address(registerValue(registers, "rsp")));
-    const stack = Array.from({ length: Math.floor((entries?.length ?? 0) / 8) }, (_, i) => this.valueOf(`+${(i * 8).toString(16)}`, integerOf(entries!.subarray(i * 8))));
+    const words = Array.from({ length: Math.floor((entries?.length ?? 0) / 8) }, (_, i) => this.valueOf(`+${(i * 8).toString(16)}`, integerOf(entries!.subarray(i * 8))));
     const vectors = Array.from({ length: VECTORS }, (_, i) => `xmm${i}`).filter((name) => registers.get(name)?.some((byte) => byte !== 0));
     const flags = Buffer.from(registers.get("eflags")!).readUInt32LE();
     const general = REGISTERS.map((name) => this.valueOf(name, registerValue(registers, name)));
+    const [known, stack] = await Promise.all([Promise.all(general), Promise.all(words)]); // together, or an end of the connection in the second one has nobody to catch it
     const values = [
-      ...(await Promise.all(general)),
+      ...known,
       { label: "flags", value: FLAGS.filter(([, bit]) => (flags >> bit) & 1).map(([name]) => name).join(" "), meaning: null },
       ...vectors.map((name) => ({ label: name, value: registers.get(name)!.toReversed().toHex(), meaning: null })),
     ];
@@ -39,7 +40,7 @@ export class LiveValues {
     this.before = new Map(values.map(({ label, value }) => [label, value]));
     return {
       registers: values.map((value) => ({ ...value, changed: before.size > 0 && before.get(value.label) !== value.value })),
-      stack: (await Promise.all(stack)).map((value) => ({ ...value, changed: false })),
+      stack: stack.map((value) => ({ ...value, changed: false })),
     };
   }
 

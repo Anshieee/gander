@@ -29,8 +29,8 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
 /** Such as `main+0x12`. */
 export const placeText = ({ where, offset }: Pick<UseText, "where" | "offset">) => (offset === 0 ? where : `${where}+${hex(BigInt(offset))}`);
 
-/** Such as `main+0x12`, for an address in a function. */
+/** Such as `main+0x12`. Code that no function has, such as what comes after `int3`, only has its address. */
 export function codePlaceText({ functions, names }: OpenImage, at: Address): string {
-  const start = functions.startOf(at)!;
-  return placeText({ where: names.ofFunction(start), offset: Number(at - start) });
+  const start = functions.startOf(at);
+  return start === null ? hex(at) : placeText({ where: names.ofFunction(start), offset: Number(at - start) });
 }

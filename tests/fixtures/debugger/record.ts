@@ -27,6 +27,9 @@ const reading = (async () => {
     }
     process.stdout.write(bytes);
   }
+  if (waiting.length === 0 || !runs(waiting[0]!)) return;
+  stages.at(-1)!.next = { asked: waiting[0]!, answer: null, interrupted };
+  await end();
 })();
 for await (const bytes of process.stdin) {
   for (const question of questions.read(bytes)) {
@@ -39,6 +42,10 @@ for await (const bytes of process.stdin) {
 }
 server.stdin.end();
 await Promise.race([reading, Bun.sleep(3000)]); // it does not always end with its input
-await Bun.write(recording, `${JSON.stringify(stages, null, 1)}\n`);
-await Bun.write(log, asked.join("\n"));
-process.exit();
+await end();
+
+async function end(): Promise<never> {
+  await Bun.write(recording, `${JSON.stringify(stages, null, 1)}\n`);
+  await Bun.write(log, asked.join("\n"));
+  process.exit();
+}

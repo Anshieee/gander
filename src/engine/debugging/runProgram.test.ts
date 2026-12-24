@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { qemu, serverCommand, SMALL } from "../../debugger/testServer.ts";
+import { qemu, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
 import { hex } from "../../shared/index.ts";
 import { afterPrologue } from "./afterPrologue.ts";
 import { LibraryStore } from "./libraryStore.ts";
@@ -18,7 +18,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   const small = await openProgram(SMALL);
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
   const ready = afterPrologue(small, start);
-  const places = [start, ready];
+  const places = [{ text: "start", address: start }, { text: "ready", address: ready }];
   const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, reads: [{ text: "rsp", size: 4 }, { text: "nothing", size: 4 }], stops: 9, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   while (!(await Bun.file(log).exists())) await Bun.sleep(20);
@@ -32,7 +32,26 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   expect(first!.calls.slice(0, 2)).toEqual([`twice  ${hex(start)}`, expect.stringMatching(/^_start\+0x/)]);
   expect(first!.registers).toContain("rdi = 0x1");
   expect(first!.memory).toEqual([expect.stringMatching(/^rsp = 0x[0-9a-f]+: (?:[0-9a-f]{2} ){4} .{4}$/), "nothing: it is not a register or an address"]);
-  expect(stops.at(-1)).toMatchObject({ stopped: "it ended with 6", output: expect.arrayContaining(["ready"]) });
+  expect(stops.at(-1)).toMatchObject({ stopped: "it ended with 6", output: expect.arrayContaining(["ready"]), notes: [] });
+});
+
+test("a program goes on after a signal, and one that is gone without a word keeps its stops", async () => {
+  const signals = await openProgram(SIGNALS);
+  const stops = await runProgram(signals, SIGNALS, serverCommand("qemu-signals", join(folder, "signals"), qemu("signals")), async () => null, new LibraryStore(folder), { places: [], reads: [], stops: 9, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  expect(stops.map(({ stopped }) => stopped)).toEqual(["SIGUSR1", "SIGTRAP"]);
+  const [, trap] = stops;
+  expect(trap!.calls[0]).toBe(trap!.at!); // no function has the code after int3
+  expect(trap!.notes).toEqual(["the connection ended after this stop"]);
+});
+
+test("the last stop says why there are no more, and which places the program did not get to", async () => {
+  const small = await openProgram(SMALL);
+  const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
+  const places = [{ text: "twice", address: start }, { text: "later", address: afterPrologue(small, start) }];
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", join(folder, "limit"), qemu("small")), async () => null, new LibraryStore(folder), { places, reads: [], stops: 1, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  expect(stops.map(({ notes }) => notes)).toEqual([["gander ended it at stop 1. --stops gives it more", "it did not get to later"]]);
 });
 
 test("qemu has the arguments of the program, and any other text is a server", () => {

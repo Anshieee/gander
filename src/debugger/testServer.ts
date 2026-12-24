@@ -4,6 +4,8 @@ const FIXTURES = join(import.meta.dir, "../../tests/fixtures/debugger");
 export const PROGRAM = join(FIXTURES, "program");
 /** It has no libc, and its functions write their arguments on the stack first. */
 export const SMALL = join(FIXTURES, "small");
+/** The same, with signals, and it kills itself. */
+export const SIGNALS = join(FIXTURES, "signals");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

@@ -7,6 +7,9 @@ const NAMES: Record<number, string> = {
 
 export const signalName = (signal: number) => NAMES[signal] ?? `signal ${signal}`;
 
+/** The one of `int3`. */
+export const TRAP = 5;
+
 /** Programs use these for normal things, and gdb does not stop for them. */
 export const NORMAL_SIGNALS = [14, 16, 20, 23, 26, 27, 28];
 

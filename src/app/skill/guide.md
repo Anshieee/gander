@@ -139,7 +139,9 @@ gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
-and has the last 4096 letters. `--at` does not stop a child process that the program makes with `fork`. The program can only write in `/tmp`.
+and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
+Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` does not stop a child process that the program makes with `fork`. The program can read its own folder and the
+current one, so a relative file in its arguments works, and it can only write in `/tmp`.
 
 ## Write down what you find
 

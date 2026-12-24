@@ -41,6 +41,8 @@ because QEMU does not look at its connection then. Missing:
 - QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
 - Say on the screen that the image is being built. Only the command says it.
 - System calls (`-strace`).
+- Stop at a function of a library, such as `--at libc.so.6:malloc`, to see who calls it and with what.
+- Stop only sometimes, such as `--if rdi=5`, for a function that runs many times.
 - The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
 - Steps back for programs, with `rr replay`, which has the same protocol.
 
