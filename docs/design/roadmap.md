@@ -24,9 +24,28 @@
 After the first version, work for crashes and manual auditing goes before other new
 features. See [Workflows for security research](research-workflows.md).
 
+Before Windows, first the corrections by hand: a function never returns, a function starts here or does not, and the
+targets of a jump. Then the [stack frame](#stack-frame).
+
 Later: types between functions (see issue 23 in `tools/corpus/ISSUES.md`), recovery of structs, recognition of library functions
 in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, C++
 RTTI, Objective-C and Swift.
+
+## Stack frame
+
+`followValues.ts` already knows how far `rsp` is from its value at the start of the function, on all paths, and which
+value is in each place of the stack. Only the types use it. The work, in this order:
+
+1. Compare that distance with the rules of `.eh_frame` in the corpus, at each instruction where the frame address depends
+   on `rsp`. This says how often it is wrong or not known.
+2. Say where the distance is lost, such as after `alloca`, and where two paths meet with different ones.
+3. Give a name to the places of the stack that have no variable in the debug information, such as `var_18`. Look first at
+   how IDA, Ghidra and Binary Ninja choose the names and the sizes.
+4. Show the frame of a function as a table, and the distance in the listing, also from the command line.
+5. Follow the arguments of a call that are on the stack, from the seventh integer one.
+
+A write through a pointer that is not known does not change what gander remembers of the stack, so a value can be old.
+Measure how often this gives a wrong type before changing it.
 
 ## QEMU
 
