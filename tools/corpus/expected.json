@@ -24,7 +24,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "957c6d1980",
+    "mappings": "eaffcaacd2",
+    "sections": "1705d6bdfa",
+    "symbols": "89c2a0548c",
+    "functionHints": "995ccf9741",
+    "codeExtents": "842a914b78",
+    "debugSections": "2fee7d1b39",
+    "coverage": "8f7be5e5b2",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "6433ff0106",
+    "callFrames": "e8c1ff0e63",
+    "functions": "24d1e7cfa5",
+    "globals": "b51f6f38df",
+    "types": "da4a561f9e",
+    "lines": "32f924c64a"
+   }
   },
   "differences": []
  },
@@ -46,7 +63,20 @@
     "decoded": 19322,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "7f29dba0e8",
+    "mappings": "e9e29f7fd7",
+    "sections": "7541ef2c65",
+    "imports": "1723853ab2",
+    "functionHints": "2244b5129f",
+    "codeExtents": "45aede6048",
+    "landingPads": "3adff2916d",
+    "pointers": "fe974ea629",
+    "coverage": "14dc4d53e9",
+    "relocations": "610aa9b2c2",
+    "callFrames": "87dc274579"
+   }
   },
   "differences": []
  },
@@ -73,7 +103,23 @@
     "decoded": 7976,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "d7493fd052",
+    "mappings": "26f5f057e9",
+    "sections": "17f00a4626",
+    "symbols": "a8a2441e07",
+    "functionHints": "a341ba8fa3",
+    "codeExtents": "968ae23c32",
+    "debugSections": "97757218c5",
+    "coverage": "e4e4483c40",
+    "otherSymbols": "d32fb7bb75",
+    "callFrames": "4a334a34f5",
+    "functions": "c5a71c8927",
+    "globals": "7f6f366140",
+    "types": "fc92eebc1c",
+    "lines": "318d6b7ca9"
+   }
   },
   "differences": []
  },
@@ -95,7 +141,21 @@
     "decoded": 5737,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "9f5112290b",
+    "mappings": "06dad0e5ca",
+    "sections": "a180a3f51c",
+    "symbols": "845a97d7b4",
+    "imports": "49d2cd042e",
+    "functionHints": "0d6b65721b",
+    "codeExtents": "46b3400e5e",
+    "pointers": "1ad4da43be",
+    "coverage": "2e32c41f8a",
+    "relocations": "77f9bc0d41",
+    "otherSymbols": "717fc54a42",
+    "callFrames": "1c26e90339"
+   }
   },
   "differences": []
  },
@@ -122,7 +182,26 @@
     "decoded": 14773,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "dfd6fec164",
+    "mappings": "e282562054",
+    "sections": "b4027668cc",
+    "symbols": "4873657ef4",
+    "imports": "eb9e83e83c",
+    "functionHints": "246ea64ace",
+    "codeExtents": "07d01da06e",
+    "pointers": "f865c439ab",
+    "debugSections": "98378f6ffd",
+    "coverage": "823145da1b",
+    "relocations": "46e3159fd4",
+    "otherSymbols": "8b70cb306b",
+    "callFrames": "939bda85d3",
+    "functions": "0d300bd6ec",
+    "globals": "5f24ea60bd",
+    "types": "70c3db22aa",
+    "lines": "a249053f2d"
+   }
   },
   "differences": []
  },
@@ -149,7 +228,25 @@
     "decoded": 20787,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "323353dd31",
+    "mappings": "22a69852bd",
+    "sections": "c4c71530e2",
+    "symbols": "9cfdbbcdb1",
+    "imports": "752d0867b3",
+    "functionHints": "3ef456957f",
+    "codeExtents": "0747a3eede",
+    "debugSections": "7e487e0324",
+    "coverage": "7bd6037b4c",
+    "relocations": "d4293d6342",
+    "otherSymbols": "634456c2e5",
+    "callFrames": "c8f71d52f7",
+    "functions": "c4eb7b0e3a",
+    "globals": "a6fea1f88a",
+    "types": "1dc325ee21",
+    "lines": "6f2427d1f9"
+   }
   },
   "differences": []
  },
@@ -171,7 +268,21 @@
     "decoded": 6018,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "cac16f6dbb",
+    "mappings": "d81b9fd94a",
+    "sections": "9f5a82ce0d",
+    "symbols": "43e33eb30f",
+    "imports": "ef271d55f6",
+    "functionHints": "9f61fbe844",
+    "codeExtents": "89433a520d",
+    "pointers": "119c087af3",
+    "coverage": "b84aa4e717",
+    "relocations": "181942f56f",
+    "otherSymbols": "b2a51bb433",
+    "callFrames": "5629180eb1"
+   }
   },
   "differences": []
  },
@@ -193,7 +304,18 @@
     "decoded": 1806,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "98829ef2a8",
+    "mappings": "76bf6adb71",
+    "sections": "e97b127efc",
+    "symbols": "a1cd0ba9d6",
+    "functionHints": "bd60fec889",
+    "codeExtents": "659920b217",
+    "coverage": "c7403b4e51",
+    "otherSymbols": "c4e45cbac8",
+    "callFrames": "ce94fb30f2"
+   }
   },
   "differences": []
  },
@@ -220,7 +342,26 @@
     "decoded": 20342,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb85f866f",
+    "mappings": "fe467fd07e",
+    "sections": "3d4f630da8",
+    "symbols": "417f4e6c39",
+    "imports": "b80eb68df8",
+    "functionHints": "58e5feecdc",
+    "codeExtents": "7f459452e6",
+    "pointers": "6a248eec82",
+    "debugSections": "298f4e121d",
+    "coverage": "42e5afa91c",
+    "relocations": "c76d670516",
+    "otherSymbols": "407299a786",
+    "callFrames": "f46dde9d30",
+    "functions": "283933187d",
+    "globals": "528e4de100",
+    "types": "43fbc2c156",
+    "lines": "d158662b40"
+   }
   },
   "differences": []
  },
@@ -242,7 +383,23 @@
     "decoded": 808454,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "74d8ac1fec",
+    "mappings": "987724bc66",
+    "sections": "d338254417",
+    "symbols": "4b21e279a7",
+    "imports": "8b2ae99ab9",
+    "functionHints": "8e063844a4",
+    "codeExtents": "efb4760280",
+    "landingPads": "94243eb8be",
+    "pointers": "f8f2d52d34",
+    "debugSections": "1bc9023d8c",
+    "coverage": "0e3d5ff809",
+    "relocations": "8a61287bab",
+    "otherSymbols": "7424d2e5bf",
+    "callFrames": "40ac79a6ef"
+   }
   },
   "differences": []
  },
@@ -269,7 +426,26 @@
     "decoded": 107664,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "db75e472a9",
+    "mappings": "954b50c303",
+    "sections": "bd21ce06a3",
+    "symbols": "2a5d60d5e1",
+    "imports": "a3b6d133bb",
+    "functionHints": "6efce3f54c",
+    "codeExtents": "134bba6424",
+    "pointers": "9450b62fca",
+    "debugSections": "48e960891f",
+    "coverage": "b9b4fb102c",
+    "relocations": "98ffcb65b4",
+    "otherSymbols": "6aefe6718f",
+    "callFrames": "093085ecab",
+    "functions": "83c1f1553f",
+    "globals": "4a62fb2166",
+    "types": "57df69a4e9",
+    "lines": "e0efc2c9b6"
+   }
   },
   "differences": []
  },
@@ -291,7 +467,20 @@
     "decoded": 30077,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "d1c2dc77d0",
+    "mappings": "e3971e39f8",
+    "sections": "92ee1ba1ff",
+    "symbols": "d73ff35557",
+    "imports": "a3c4e22f5e",
+    "functionHints": "ef3f865bb1",
+    "codeExtents": "1d0d620164",
+    "coverage": "5a92c75463",
+    "relocations": "78eb6fdd41",
+    "otherSymbols": "ea9c37ad04",
+    "callFrames": "d55164872f"
+   }
   },
   "differences": []
  },
@@ -318,7 +507,25 @@
     "decoded": 23118,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "770cb4961d",
+    "mappings": "85e6707a9f",
+    "sections": "c00e5edbdf",
+    "symbols": "288a4c78e8",
+    "imports": "50bdbe7e40",
+    "functionHints": "1d152d1bd5",
+    "codeExtents": "609d81f60c",
+    "pointers": "a458fa9493",
+    "debugSections": "791b34ecac",
+    "coverage": "f7f92a4697",
+    "relocations": "2ed4c37c04",
+    "otherSymbols": "c2e235aeef",
+    "callFrames": "2dd4c83321",
+    "functions": "6f1c90e4c1",
+    "types": "9396470e1f",
+    "lines": "6ca92da494"
+   }
   },
   "differences": []
  },
@@ -357,7 +564,23 @@
     "decoded": 119100,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "9c99693c2d",
+    "mappings": "8dbeedd15d",
+    "sections": "4a7c8fe7b0",
+    "symbols": "901c8290e9",
+    "functionHints": "b2312203bd",
+    "codeExtents": "31e5bb509f",
+    "debugSections": "0d8ef8ea15",
+    "coverage": "5db34018d7",
+    "otherSymbols": "7adfae6a7a",
+    "callFrames": "01f053e1a0",
+    "functions": "2d3fa0e973",
+    "globals": "864c57970e",
+    "types": "97e95b1234",
+    "lines": "0b1cecb1c6"
+   }
   },
   "differences": []
  },
@@ -384,7 +607,23 @@
     "decoded": 169682,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "e197e2d5b0",
+    "mappings": "2cf61b260f",
+    "sections": "85e9de2fe3",
+    "symbols": "61881a7e53",
+    "functionHints": "f0700cef9b",
+    "codeExtents": "96dc067a25",
+    "debugSections": "7aa929b822",
+    "coverage": "025c6752f7",
+    "otherSymbols": "7adfae6a7a",
+    "callFrames": "4091604bee",
+    "functions": "60d3bb3e38",
+    "globals": "5e85841419",
+    "types": "38bbb9eb29",
+    "lines": "ea9f5e646b"
+   }
   },
   "differences": []
  },
@@ -406,7 +645,15 @@
     "decoded": 1201,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "f6e641703f",
+    "mappings": "2cd9181913",
+    "sections": "6e47ad2ddc",
+    "functionHints": "f07463e8c6",
+    "coverage": "774c856e54",
+    "callFrames": "d0ca3afac7"
+   }
   },
   "differences": []
  },
@@ -428,7 +675,20 @@
     "decoded": 5360,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "88600672ac",
+    "mappings": "bb181bdf0b",
+    "sections": "0910990d20",
+    "symbols": "b16b9493c7",
+    "imports": "1513444e35",
+    "functionHints": "db9d3a175e",
+    "codeExtents": "6fc8b12473",
+    "coverage": "eae77c73fc",
+    "relocations": "1466ec9397",
+    "otherSymbols": "688ad9248f",
+    "callFrames": "09c538d0d4"
+   }
   },
   "differences": []
  },
@@ -450,7 +710,21 @@
     "decoded": 5923,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c93dcd0a64",
+    "mappings": "de43e06c05",
+    "sections": "8d615f2dd1",
+    "symbols": "738931e103",
+    "imports": "6456beb127",
+    "functionHints": "f586d1ffc9",
+    "codeExtents": "7cadfee333",
+    "pointers": "ed446bb43a",
+    "coverage": "75b621f0e3",
+    "relocations": "5caaa5adfc",
+    "otherSymbols": "588f665486",
+    "callFrames": "857359912f"
+   }
   },
   "differences": []
  },
@@ -472,7 +746,20 @@
     "decoded": 5702,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "e875d3b354",
+    "mappings": "3f4ad67e10",
+    "sections": "570a760355",
+    "symbols": "15df85389b",
+    "imports": "1bad22ee8a",
+    "functionHints": "6de35efbab",
+    "codeExtents": "37dcc3a661",
+    "coverage": "3901c9b525",
+    "relocations": "74e38c96fc",
+    "otherSymbols": "03f7a86b15",
+    "callFrames": "30db343bb5"
+   }
   },
   "differences": []
  },
@@ -494,7 +781,21 @@
     "decoded": 5750,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "35827e8365",
+    "mappings": "07db7b629b",
+    "sections": "c7e2422cd2",
+    "symbols": "96c21dd4c7",
+    "imports": "bb5dcc172a",
+    "functionHints": "ff5ed771d1",
+    "codeExtents": "550a98297b",
+    "pointers": "437a7d2940",
+    "coverage": "55a8143b6d",
+    "relocations": "8c840f5a20",
+    "otherSymbols": "6abcfb7add",
+    "callFrames": "3ba0da5cbd"
+   }
   },
   "differences": []
  },
@@ -521,7 +822,24 @@
     "decoded": 237943,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c304b5f79f",
+    "mappings": "eeb3b511bb",
+    "sections": "a9961fdd29",
+    "symbols": "87d6c4ac67",
+    "functionHints": "734b2ec4f1",
+    "codeExtents": "a5a8908f3b",
+    "landingPads": "66b3576ba1",
+    "pointers": "b5f6175981",
+    "debugSections": "e7bf0638f0",
+    "coverage": "a64c472376",
+    "relocations": "20eed1b618",
+    "otherSymbols": "1c0b38f722",
+    "callFrames": "6289cbb981",
+    "functions": "4ad42a77e0",
+    "lines": "e9ce3d8c8a"
+   }
   },
   "differences": []
  },
@@ -548,7 +866,25 @@
     "decoded": 94316,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "5b2b28d621",
+    "mappings": "a00720a89f",
+    "sections": "4f69a242f8",
+    "symbols": "712818be9a",
+    "imports": "3f20bcd1f1",
+    "functionHints": "9399fd3cf6",
+    "codeExtents": "4a5c9c78dd",
+    "debugSections": "0eec82dff6",
+    "coverage": "7a4bb47893",
+    "relocations": "4b61cd0014",
+    "otherSymbols": "b39384ac65",
+    "callFrames": "b99dee9bfc",
+    "functions": "ae0beff6b3",
+    "globals": "8900f4cc81",
+    "types": "6e5eaa46a9",
+    "lines": "ccd05e5a8b"
+   }
   },
   "differences": []
  },
@@ -570,7 +906,20 @@
     "decoded": 5709,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "963c99941b",
+    "mappings": "5f4ab137b3",
+    "sections": "44586746cc",
+    "symbols": "ded538bcb3",
+    "imports": "cb56f047b8",
+    "functionHints": "08af65a7e5",
+    "codeExtents": "e2dad2ce0b",
+    "coverage": "4c2227cfde",
+    "relocations": "60a2dffcb0",
+    "otherSymbols": "17fa382d67",
+    "callFrames": "f0d12af108"
+   }
   },
   "differences": []
  },
@@ -597,7 +946,25 @@
     "decoded": 15619,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "4da905c9c5",
+    "mappings": "1f7c457340",
+    "sections": "d5e1bef7da",
+    "symbols": "c6a90acafe",
+    "imports": "61e1f72690",
+    "functionHints": "5c17244978",
+    "codeExtents": "140985df12",
+    "debugSections": "30a17fe133",
+    "coverage": "5d74a9f839",
+    "relocations": "dacc2646bd",
+    "otherSymbols": "f4a117438d",
+    "callFrames": "cef718aff9",
+    "functions": "def30db000",
+    "globals": "5e1fe191eb",
+    "types": "4d4005c149",
+    "lines": "9a9712b357"
+   }
   },
   "differences": []
  },
@@ -624,7 +991,26 @@
     "decoded": 44477,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "fb98def796",
+    "mappings": "f9d74f34af",
+    "sections": "88faacf486",
+    "symbols": "ee79af401a",
+    "imports": "2c31d39243",
+    "functionHints": "10fbb61811",
+    "codeExtents": "e7caccaad6",
+    "pointers": "95bf15da6c",
+    "debugSections": "e6e30531e2",
+    "coverage": "4f9c17d16a",
+    "relocations": "d34a164736",
+    "otherSymbols": "503a1abb18",
+    "callFrames": "5340f517d8",
+    "functions": "5e128b90c3",
+    "globals": "224e9330b5",
+    "types": "ab4f2d961d",
+    "lines": "e16a8a0e16"
+   }
   },
   "differences": []
  },
@@ -646,7 +1032,20 @@
     "decoded": 80560,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "a4b62e9f55",
+    "mappings": "08fba00619",
+    "sections": "e7c8ed935a",
+    "imports": "3d81d294ea",
+    "functionHints": "0e7a09801b",
+    "codeExtents": "a4f742232b",
+    "landingPads": "06319e9b00",
+    "pointers": "7dd7ff6477",
+    "coverage": "9feea32dc9",
+    "relocations": "f2645a0520",
+    "callFrames": "12b5f94feb"
+   }
   },
   "differences": []
  },
@@ -673,7 +1072,25 @@
     "decoded": 79847,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "4c6dad0eaf",
+    "mappings": "c3dd3152ca",
+    "sections": "c8e96b38ce",
+    "symbols": "814ade8c73",
+    "imports": "fad17bdab1",
+    "functionHints": "72ab5f2157",
+    "codeExtents": "ab47c00883",
+    "landingPads": "eb17f4813d",
+    "pointers": "df12d64c8a",
+    "debugSections": "c6fb4b6a47",
+    "coverage": "63973a33a2",
+    "relocations": "210776a6ae",
+    "otherSymbols": "3e131bbba6",
+    "callFrames": "e0e9d26144",
+    "functions": "bcdceaf6e7",
+    "lines": "b747e39c43"
+   }
   },
   "differences": []
  },
@@ -700,7 +1117,25 @@
     "decoded": 96676,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "45b60cf6bf",
+    "mappings": "f0e0630bca",
+    "sections": "d86af83049",
+    "symbols": "5c79333125",
+    "imports": "0e5d7b5e05",
+    "functionHints": "fad143af1d",
+    "codeExtents": "104aa7ec60",
+    "landingPads": "33bcc7d677",
+    "pointers": "bc18929a61",
+    "debugSections": "d805ce470c",
+    "coverage": "4caeeb3adc",
+    "relocations": "512ad97442",
+    "otherSymbols": "8869d35855",
+    "callFrames": "ed9b163665",
+    "functions": "66cb0fa79f",
+    "lines": "19809cfa4c"
+   }
   },
   "differences": []
  },
@@ -727,7 +1162,25 @@
     "decoded": 234706,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ec67bb93a3",
+    "mappings": "9ae2c369b6",
+    "sections": "74ae572956",
+    "symbols": "0ebf5efa30",
+    "imports": "7ba3b0c3de",
+    "functionHints": "48e2b2cd27",
+    "codeExtents": "017609b0e7",
+    "landingPads": "2dcac48fe8",
+    "pointers": "72271a36ae",
+    "debugSections": "04c5a403b5",
+    "coverage": "b1319cad49",
+    "relocations": "3132f201a1",
+    "otherSymbols": "ec493d0072",
+    "callFrames": "2ae9cf9e7c",
+    "functions": "0fb8d6a32c",
+    "lines": "d4b741372e"
+   }
   },
   "differences": []
  },
@@ -749,7 +1202,20 @@
     "decoded": 5623,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "653f6bedef",
+    "mappings": "b3ba314815",
+    "sections": "40c780eda2",
+    "symbols": "8ed7495b12",
+    "imports": "09014569f7",
+    "functionHints": "98bdb4a2c3",
+    "codeExtents": "d1f23307e3",
+    "coverage": "b76d20f32f",
+    "relocations": "74e38c96fc",
+    "otherSymbols": "07f95cb7dc",
+    "callFrames": "2b8a14f43d"
+   }
   },
   "differences": []
  },
@@ -771,7 +1237,21 @@
     "decoded": 6037,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c5b23e156f",
+    "mappings": "2c1283b302",
+    "sections": "8b1b1c2fa4",
+    "symbols": "a14585ca72",
+    "imports": "c21dc6e682",
+    "functionHints": "13a13229a0",
+    "codeExtents": "f5f093e897",
+    "pointers": "13f711ecda",
+    "coverage": "5fa04d6527",
+    "relocations": "8b18a17acc",
+    "otherSymbols": "21bf770619",
+    "callFrames": "b43efd455d"
+   }
   },
   "differences": []
  },
@@ -793,7 +1273,21 @@
     "decoded": 10436,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ea7dad5b89",
+    "mappings": "661ae3006d",
+    "sections": "3750a6cd2a",
+    "symbols": "aa3069f039",
+    "imports": "4c68f3bc26",
+    "functionHints": "42b24c9cbe",
+    "codeExtents": "4d0a53373d",
+    "pointers": "0969020296",
+    "coverage": "9a5acfbb79",
+    "relocations": "661641b7ae",
+    "otherSymbols": "c7eb6217ef",
+    "callFrames": "a18751896b"
+   }
   },
   "differences": []
  },
@@ -815,7 +1309,21 @@
     "decoded": 12172,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bdae1a7c8",
+    "mappings": "a3a4ea590e",
+    "sections": "63dafdd925",
+    "symbols": "f82e3694fe",
+    "imports": "1ecd438a07",
+    "functionHints": "ef4f16ad24",
+    "codeExtents": "2d91acd445",
+    "pointers": "a71b271f59",
+    "coverage": "8d9e173f17",
+    "relocations": "1007b1d351",
+    "otherSymbols": "5604f3aeae",
+    "callFrames": "33449456e4"
+   }
   },
   "differences": []
  },
@@ -844,7 +1352,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "958fba83c0",
+    "mappings": "cf74d68512",
+    "sections": "537d6cbd91",
+    "symbols": "7129d388a9",
+    "functionHints": "32b62e7b37",
+    "codeExtents": "29af083ff4",
+    "debugSections": "abe9955ec8",
+    "coverage": "463c493fb6",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "ed1f63933c",
+    "callFrames": "9055e11954",
+    "functions": "6c20a5f557",
+    "globals": "6c7147b489",
+    "types": "81577cbea4",
+    "lines": "937cac9413"
+   }
   },
   "differences": []
  },
@@ -866,7 +1391,21 @@
     "decoded": 10836,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ec6999ed29",
+    "mappings": "fa4946f3b6",
+    "sections": "3f0fb100b5",
+    "symbols": "d86b84e118",
+    "imports": "5a55ee66ca",
+    "functionHints": "5fe2a8b3cb",
+    "codeExtents": "febdde45fe",
+    "pointers": "d1fc3d187c",
+    "coverage": "202bcdeee2",
+    "relocations": "1e608d9666",
+    "otherSymbols": "5d815001c8",
+    "callFrames": "7efab1b618"
+   }
   },
   "differences": []
  },
@@ -895,7 +1434,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "52894934d9",
+    "mappings": "79b7c4a629",
+    "sections": "7080b220e0",
+    "symbols": "9fe98a886f",
+    "functionHints": "a00b8df6d7",
+    "codeExtents": "b03557c3e1",
+    "debugSections": "051f2753ea",
+    "coverage": "6cf4a27043",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "4fd7ef8072",
+    "callFrames": "8ee1bc6aed",
+    "functions": "eb505d7cdb",
+    "globals": "a433d1afaa",
+    "types": "90454bf710",
+    "lines": "951882c4a5"
+   }
   },
   "differences": []
  },
@@ -924,7 +1480,20 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "c5fa86f29b",
+    "mappings": "8b532808c6",
+    "sections": "ac01555f47",
+    "symbols": "96ea2634d5",
+    "functionHints": "95c92e5158",
+    "debugSections": "06f0f3d72e",
+    "coverage": "fd81751824",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "e19554bd4b",
+    "callFrames": "2d0ccb0c08",
+    "types": "09a180764f"
+   }
   },
   "differences": []
  },
@@ -953,7 +1522,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "763e22e54e",
+    "mappings": "b4950ea6a6",
+    "sections": "2523abc633",
+    "symbols": "d3e5a76a8f",
+    "functionHints": "60050f88da",
+    "codeExtents": "ec6cead026",
+    "debugSections": "66ccdcfe97",
+    "coverage": "e13ddb5e5d",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "d0685b2614",
+    "callFrames": "9d2ee7ea2b",
+    "functions": "1630b3b41a",
+    "globals": "cffa8a3e14",
+    "types": "6aff686e0b",
+    "lines": "f09e408a7b"
+   }
   },
   "differences": []
  },
@@ -982,7 +1568,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "2930458ef8",
+    "mappings": "6bd232a791",
+    "sections": "63dc6fb9e1",
+    "symbols": "3ec27ebfc9",
+    "functionHints": "3a30eb6cd1",
+    "codeExtents": "a976f70b7c",
+    "debugSections": "993ecf0b48",
+    "coverage": "c82674d864",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "86a0134707",
+    "callFrames": "5d398d0e6a",
+    "functions": "69aabf0ddf",
+    "globals": "0966be1761",
+    "types": "b290b278bb",
+    "lines": "bc81b102be"
+   }
   },
   "differences": []
  },
@@ -1011,7 +1614,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "77003ef7b8",
+    "mappings": "a7844a0b46",
+    "sections": "39109ede1d",
+    "symbols": "deccfbf81e",
+    "functionHints": "0d91ac9f64",
+    "codeExtents": "a1f38b2ee0",
+    "debugSections": "2431db5654",
+    "coverage": "76862a932c",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "d6be8f918d",
+    "callFrames": "90e29188b6",
+    "functions": "96b10059c5",
+    "globals": "8ddae5799f",
+    "types": "58d174f7cf",
+    "lines": "67c699c416"
+   }
   },
   "differences": []
  },
@@ -1040,7 +1660,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "139023e662",
+    "mappings": "f8a8f51184",
+    "sections": "c6ea0d6656",
+    "symbols": "c1b20d2009",
+    "functionHints": "d1eb7a5898",
+    "codeExtents": "2ec1804533",
+    "debugSections": "8a037f52b5",
+    "coverage": "58c631ae8c",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "b8587e641c",
+    "callFrames": "cafc9a5abd",
+    "functions": "1cb3546a48",
+    "globals": "1b81b5f310",
+    "types": "1e5bfbc72c",
+    "lines": "4799e086ea"
+   }
   },
   "differences": []
  },
@@ -1069,7 +1706,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "1aac0741bb",
+    "mappings": "72d9536dfb",
+    "sections": "c8e19e874a",
+    "symbols": "e07476cd8b",
+    "functionHints": "caac6f2c3a",
+    "codeExtents": "f8dc486a33",
+    "debugSections": "366afe6b8f",
+    "coverage": "001a95c4d3",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "7c3b265f39",
+    "callFrames": "1a9bd51a38",
+    "functions": "0b070f0fb1",
+    "globals": "343f613a9d",
+    "types": "af301d6845",
+    "lines": "f52eb7f67d"
+   }
   },
   "differences": []
  },
@@ -1098,7 +1752,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "bd18b9741e",
+    "mappings": "c6ba8a3c7e",
+    "sections": "eb18b378d7",
+    "symbols": "41d16a9e26",
+    "functionHints": "3a84619123",
+    "codeExtents": "94c2b99bbf",
+    "debugSections": "1291c35328",
+    "coverage": "1093ec2268",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "79cfaeefa0",
+    "callFrames": "b2af1ed6fd",
+    "functions": "08af8110bf",
+    "globals": "62272a600a",
+    "types": "f2b0a4925d",
+    "lines": "d4e22a9be6"
+   }
   },
   "differences": []
  },
@@ -1127,7 +1798,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "6db42e7b26",
+    "mappings": "9179768622",
+    "sections": "1b4cd86b2e",
+    "symbols": "9cc5e599e8",
+    "functionHints": "2631e74445",
+    "codeExtents": "cae31835cb",
+    "debugSections": "9001020d06",
+    "coverage": "9414683736",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "60b3e08943",
+    "callFrames": "fd23fbb2dc",
+    "functions": "59431e7f5c",
+    "globals": "c249a32780",
+    "types": "302032803f",
+    "lines": "a3fd4463ae"
+   }
   },
   "differences": []
  },
@@ -1156,7 +1844,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "7316e8ed23",
+    "mappings": "d994d9e59c",
+    "sections": "7848f73823",
+    "symbols": "2bbf4c929c",
+    "functionHints": "77ae3157fd",
+    "codeExtents": "a33fa18a6a",
+    "debugSections": "c130f83abc",
+    "coverage": "a9523e05b2",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "dc356b3463",
+    "callFrames": "72ebf4f82b",
+    "functions": "8786d105f7",
+    "globals": "bc34ec7fc1",
+    "types": "c664d0f6ca",
+    "lines": "1cc0d8ca8b"
+   }
   },
   "differences": []
  },
@@ -1185,7 +1890,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "07a26a3933",
+    "mappings": "7eb650a5f8",
+    "sections": "0315d304c8",
+    "symbols": "d7844b868f",
+    "functionHints": "4281ca246e",
+    "codeExtents": "cfab341c6c",
+    "debugSections": "d2cff0ea98",
+    "coverage": "6221fd6b97",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "8adddeff87",
+    "callFrames": "18687f469f",
+    "functions": "5ba51f1ac2",
+    "globals": "a6eb4e58b5",
+    "types": "7f088dc7cb",
+    "lines": "4870594569"
+   }
   },
   "differences": []
  },
@@ -1214,7 +1936,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "84bebff93e",
+    "mappings": "02fdd7ffa3",
+    "sections": "37bc723849",
+    "symbols": "808e489618",
+    "functionHints": "16fdac1f30",
+    "codeExtents": "a1c0470dd4",
+    "debugSections": "4fa3a3a75f",
+    "coverage": "c51e584ef0",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "d4bea2e436",
+    "callFrames": "ad4c4beb00",
+    "functions": "85dfd220d2",
+    "globals": "c31353526c",
+    "types": "2f46151b5a",
+    "lines": "ad55657b01"
+   }
   },
   "differences": []
  },
@@ -1243,7 +1982,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "65f5ae85e7",
+    "mappings": "d5c168c083",
+    "sections": "6896d064c8",
+    "symbols": "188642d55f",
+    "functionHints": "57cdb03835",
+    "codeExtents": "1686f186cd",
+    "debugSections": "2e2f0cfde8",
+    "coverage": "f28459cdbd",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "ccc909f4c8",
+    "callFrames": "d695665c1a",
+    "functions": "1d143d634b",
+    "globals": "5528725128",
+    "types": "d74485a2e3",
+    "lines": "7e95627d04"
+   }
   },
   "differences": []
  },
@@ -1272,7 +2028,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "ba43ebcca6",
+    "mappings": "83f7aacdd6",
+    "sections": "c0d21d2773",
+    "symbols": "278f05d4d6",
+    "functionHints": "3a6d8ad1a3",
+    "codeExtents": "a1ad5f2cf9",
+    "debugSections": "706bb84149",
+    "coverage": "998ff00127",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "20f2d56258",
+    "callFrames": "8c406c7770",
+    "functions": "11b6d43c35",
+    "globals": "fbc14f70ca",
+    "types": "10588dddf1",
+    "lines": "13e35cd1a8"
+   }
   },
   "differences": []
  },
@@ -1301,7 +2074,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "9547142724",
+    "mappings": "be927cbb78",
+    "sections": "d244ec1635",
+    "symbols": "cbc67c2b59",
+    "functionHints": "56e5dc7baf",
+    "codeExtents": "08d947eb6f",
+    "debugSections": "b81c239003",
+    "coverage": "6f2645bb1d",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "98d6490167",
+    "callFrames": "96ff4c2d29",
+    "functions": "a436e3834e",
+    "globals": "d7d9fda271",
+    "types": "f11ad402a4",
+    "lines": "fd8c715f20"
+   }
   },
   "differences": []
  },
@@ -1330,7 +2120,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "7a649ed6c1",
+    "mappings": "3060bc269f",
+    "sections": "0703f831c2",
+    "symbols": "509beaf092",
+    "functionHints": "7b69c1b5e3",
+    "codeExtents": "79b0b9cd34",
+    "debugSections": "1c16224cb1",
+    "coverage": "99d3f86f6c",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "bb93bb3ffe",
+    "callFrames": "724f510e26",
+    "functions": "05039fde8e",
+    "globals": "44cbc3aaf9",
+    "types": "732cc9360d",
+    "lines": "2e1ea92303"
+   }
   },
   "differences": []
  },
@@ -1352,7 +2159,15 @@
     "decoded": 1133,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "6a81de1985",
+    "mappings": "49cefcf13a",
+    "sections": "3b5de7c4a2",
+    "functionHints": "02c4634a0a",
+    "coverage": "e17eb0a163",
+    "callFrames": "4ba0aa564a"
+   }
   },
   "differences": []
  },
@@ -1374,7 +2189,21 @@
     "decoded": 7628,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ef2b143e75",
+    "mappings": "b5aae5e31f",
+    "sections": "8f4e5e6906",
+    "symbols": "e1ac4d70e9",
+    "imports": "610ed8c380",
+    "functionHints": "10c263a997",
+    "codeExtents": "e30f6bc010",
+    "pointers": "704a488d77",
+    "coverage": "c2cda0dffb",
+    "relocations": "8488b1ceae",
+    "otherSymbols": "8ed8affa92",
+    "callFrames": "2e7603ea32"
+   }
   },
   "differences": []
  },
@@ -1396,7 +2225,21 @@
     "decoded": 5104,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "bb53004999",
+    "mappings": "7f1df38079",
+    "sections": "9fcdbda7c9",
+    "symbols": "3662c4c4de",
+    "imports": "f546d2001e",
+    "functionHints": "63460d6bc6",
+    "codeExtents": "16e8c9e6a7",
+    "pointers": "863d464161",
+    "coverage": "d53d2856d6",
+    "relocations": "ff613760e0",
+    "otherSymbols": "607d2040f8",
+    "callFrames": "6971d3cd9b"
+   }
   },
   "differences": []
  },
@@ -1418,7 +2261,21 @@
     "decoded": 10125,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c2c8ef9149",
+    "mappings": "c7c3fadb2e",
+    "sections": "6872af0157",
+    "symbols": "fc3bc012b9",
+    "imports": "92483f1a0c",
+    "functionHints": "742ba17564",
+    "codeExtents": "1258930952",
+    "pointers": "57154afb91",
+    "coverage": "c06165bb01",
+    "relocations": "8fd96dee95",
+    "otherSymbols": "c70d7f8999",
+    "callFrames": "26b1e25164"
+   }
   },
   "differences": []
  },
@@ -1447,7 +2304,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "e943ce9ed6",
+    "mappings": "17af509e7a",
+    "sections": "549690a205",
+    "symbols": "3d8b3e1920",
+    "functionHints": "09201ae253",
+    "codeExtents": "2744155d77",
+    "debugSections": "58c8d83795",
+    "coverage": "0a3dafb929",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "115df42c84",
+    "callFrames": "e072ab29d8",
+    "functions": "ce188fa97c",
+    "globals": "1f4bfc2dad",
+    "types": "4b7cabb084",
+    "lines": "2401f1414e"
+   }
   },
   "differences": []
  },
@@ -1476,7 +2350,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "1dceb3b8d0",
+    "mappings": "8bc82f1ca8",
+    "sections": "6eeff5d4f1",
+    "symbols": "201a2dd2b3",
+    "functionHints": "688211ccc8",
+    "codeExtents": "03ea609146",
+    "debugSections": "adbfd74670",
+    "coverage": "ce2eb5b90c",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "ffa921116d",
+    "callFrames": "c85e604363",
+    "functions": "b0740e31d9",
+    "globals": "445da4f247",
+    "types": "81d5caa6ff",
+    "lines": "5d814ab365"
+   }
   },
   "differences": []
  },
@@ -1503,7 +2394,21 @@
     "decoded": 163040,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "fb5cfe35ef",
+    "mappings": "769a5d84eb",
+    "sections": "20077dad6b",
+    "symbols": "ace53c70f1",
+    "functionHints": "b8c8a2c4c2",
+    "codeExtents": "6db45d2a4b",
+    "debugSections": "5b60064d21",
+    "coverage": "95320d51af",
+    "callFrames": "eff278ba86",
+    "functions": "01624db26f",
+    "types": "4db4f2b45e",
+    "lines": "ef2e382f8c"
+   }
   },
   "differences": []
  },
@@ -1532,7 +2437,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "0128233171",
+    "mappings": "b8c9aa091e",
+    "sections": "1beb2af2b2",
+    "symbols": "ab11dfc97b",
+    "functionHints": "15f4477571",
+    "codeExtents": "e2dd2f8570",
+    "debugSections": "fd48e4760f",
+    "coverage": "78da5cce91",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "0a733297c2",
+    "callFrames": "fd245e3720",
+    "functions": "cb253f5276",
+    "globals": "82bb5400db",
+    "types": "0cb5f045b9",
+    "lines": "12bf4f837b"
+   }
   },
   "differences": []
  },
@@ -1561,7 +2483,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "cf80c55036",
+    "mappings": "61b37a3839",
+    "sections": "32047b1f9c",
+    "symbols": "51c881b49a",
+    "functionHints": "f470468140",
+    "codeExtents": "bbb01ec019",
+    "debugSections": "a09fd3d39b",
+    "coverage": "7a3bc2a65e",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "9c52391d50",
+    "callFrames": "12aa2b8e08",
+    "functions": "89997f8551",
+    "globals": "f4314daa8a",
+    "types": "7e6d61c337",
+    "lines": "3919266d4e"
+   }
   },
   "differences": []
  },
@@ -1585,7 +2524,16 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "a6a31e74d9",
+    "mappings": "5e1d53c020",
+    "sections": "008d46c950",
+    "functionHints": "f0670ba75d",
+    "coverage": "5109cfa5bd",
+    "diagnostics": "0229e1013c",
+    "callFrames": "93358d82ac"
+   }
   },
   "differences": []
  },
@@ -1607,7 +2555,21 @@
     "decoded": 9418,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "085276b4d5",
+    "mappings": "e928b4ae48",
+    "sections": "ce40946409",
+    "symbols": "7c3eebe30a",
+    "imports": "1ed6d0f294",
+    "functionHints": "46822366b6",
+    "codeExtents": "d36beba396",
+    "pointers": "8b4cbbfb93",
+    "coverage": "647952ddc1",
+    "relocations": "1f4334f315",
+    "otherSymbols": "03e29c825c",
+    "callFrames": "349810efda"
+   }
   },
   "differences": []
  },
@@ -1631,7 +2593,16 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "336dbf808f",
+    "mappings": "bd84725775",
+    "sections": "ca2516a4e5",
+    "functionHints": "f0670ba75d",
+    "coverage": "8b02e1f739",
+    "diagnostics": "0229e1013c",
+    "callFrames": "93358d82ac"
+   }
   },
   "differences": []
  },
@@ -1653,7 +2624,21 @@
     "decoded": 9331,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "69b0c604fd",
+    "mappings": "75be696d06",
+    "sections": "12d1e4e758",
+    "symbols": "4d9ae09a0c",
+    "imports": "1c1a3a248a",
+    "functionHints": "9aac2def5f",
+    "codeExtents": "85356c60cf",
+    "pointers": "2068dddbd0",
+    "coverage": "fea758eb3d",
+    "relocations": "9718889043",
+    "otherSymbols": "5e61c0a2b1",
+    "callFrames": "269e1497eb"
+   }
   },
   "differences": []
  },
@@ -1682,7 +2667,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "af8f7c9177",
+    "mappings": "c384531fa4",
+    "sections": "6b29ad9123",
+    "symbols": "15b82ea023",
+    "functionHints": "d920e54fc4",
+    "codeExtents": "d0c3a3c433",
+    "debugSections": "4f75d85695",
+    "coverage": "7201e6bc59",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "e15f765fdb",
+    "callFrames": "3effaea1f9",
+    "functions": "0e6ceafedb",
+    "globals": "e6d0b2c3c0",
+    "types": "0c2a5159cd",
+    "lines": "5ac0865285"
+   }
   },
   "differences": []
  },
@@ -1709,7 +2711,26 @@
     "decoded": 19367,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "1485384a2b",
+    "mappings": "25fd3fa1f3",
+    "sections": "57e656bfc6",
+    "symbols": "6a8960eb2b",
+    "imports": "20e205aa38",
+    "functionHints": "daaadcde33",
+    "codeExtents": "47a4086faf",
+    "pointers": "befa095252",
+    "debugSections": "03370ff79d",
+    "coverage": "e2ee19ba68",
+    "relocations": "d655f1669b",
+    "otherSymbols": "4d055a4eaa",
+    "callFrames": "bd32e10ba0",
+    "functions": "b5e2a922d6",
+    "globals": "b2195aae20",
+    "types": "86b1ce4d69",
+    "lines": "ba40490881"
+   }
   },
   "differences": []
  },
@@ -1731,7 +2752,21 @@
     "decoded": 9490,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "9d62fefc57",
+    "mappings": "efcaf28ef8",
+    "sections": "ea18e474ff",
+    "symbols": "94952d65c3",
+    "imports": "6c553ae05b",
+    "functionHints": "676d26705e",
+    "codeExtents": "db5999ee2e",
+    "pointers": "227ad1cbf6",
+    "coverage": "9c556999d3",
+    "relocations": "66b9ed4354",
+    "otherSymbols": "1890dc5f48",
+    "callFrames": "38c0bf4292"
+   }
   },
   "differences": []
  },
@@ -1760,7 +2795,24 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "be8febc166",
+    "mappings": "cd2762a552",
+    "sections": "c8ef02f303",
+    "symbols": "ca5fb3d904",
+    "functionHints": "2aa91377fd",
+    "codeExtents": "1c5234764d",
+    "debugSections": "0ce08f9f23",
+    "coverage": "b0a95c3385",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "47241252db",
+    "callFrames": "d36c70281f",
+    "functions": "635a350781",
+    "globals": "af7f4b4653",
+    "types": "8da35609ba",
+    "lines": "f87a67b08e"
+   }
   },
   "differences": []
  },
@@ -1784,7 +2836,16 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "5541c22ec5",
+    "mappings": "45a8e92278",
+    "sections": "6028328e33",
+    "functionHints": "132898ed93",
+    "coverage": "1b89144548",
+    "diagnostics": "0229e1013c",
+    "callFrames": "09c0752357"
+   }
   },
   "differences": []
  },
@@ -1806,7 +2867,17 @@
     "decoded": 2376,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "16f28a851c",
+    "mappings": "4bf25e5f32",
+    "sections": "1b04a7e3ac",
+    "functionHints": "b340fb2e34",
+    "codeExtents": "8ec67166ca",
+    "landingPads": "1db7a37642",
+    "coverage": "13f7795174",
+    "callFrames": "0a47be7896"
+   }
   },
   "differences": []
  },
@@ -1828,7 +2899,20 @@
     "decoded": 3719,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "2bdeab11b0",
+    "mappings": "36c238f981",
+    "sections": "43aed0037f",
+    "symbols": "dc8377444a",
+    "imports": "abba125f4c",
+    "functionHints": "34a9c56859",
+    "codeExtents": "d83140dc7e",
+    "coverage": "7e1573453b",
+    "relocations": "28615529e7",
+    "otherSymbols": "abf9e5c533",
+    "callFrames": "c5994b5273"
+   }
   },
   "differences": []
  },
@@ -1850,7 +2934,21 @@
     "decoded": 3552,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "383620eb76",
+    "mappings": "2a56c9ea22",
+    "sections": "e4a455a604",
+    "symbols": "927f000443",
+    "imports": "9e99381d02",
+    "functionHints": "5588a4f5a4",
+    "codeExtents": "0b439c9419",
+    "pointers": "007c67a5db",
+    "coverage": "8f5b28a636",
+    "relocations": "c66b11b5d6",
+    "otherSymbols": "27f8b9319c",
+    "callFrames": "de30608ca8"
+   }
   },
   "differences": []
  },
@@ -1872,7 +2970,19 @@
     "decoded": 8097,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3cd3d30ef5",
+    "mappings": "f07766827b",
+    "sections": "455fc9e941",
+    "symbols": "3035fe2df5",
+    "imports": "5958980f05",
+    "functionHints": "b0ebfb4ed9",
+    "codeExtents": "c9ab6384dd",
+    "coverage": "aefbe801a8",
+    "relocations": "574280bde9",
+    "callFrames": "dc404b26af"
+   }
   },
   "differences": []
  },
@@ -1894,7 +3004,21 @@
     "decoded": 2862,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3fbbdec0c1",
+    "mappings": "0dc94c045e",
+    "sections": "d7dcff34fd",
+    "symbols": "630207c241",
+    "imports": "9203fae76c",
+    "functionHints": "9a17ed8f2d",
+    "codeExtents": "f4ca733654",
+    "pointers": "61bf5bcc28",
+    "coverage": "9b03c3552f",
+    "relocations": "3d93aebfc6",
+    "otherSymbols": "b6bc3b1807",
+    "callFrames": "927f63b824"
+   }
   },
   "differences": []
  },
@@ -1921,7 +3045,25 @@
     "decoded": 5307,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "7410746acc",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "7412bbf1e6",
+    "coverage": "dbbda37f8a",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "d06ba1b8af",
+    "types": "af252251b4",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -1948,7 +3090,26 @@
     "decoded": 5061,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "db35c99a08",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "8d6cdf3f45",
+    "coverage": "2ddaa79617",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "b1933679dd",
+    "globals": "6f3883a53e",
+    "types": "a4b6d92ccc",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -1975,7 +3136,26 @@
     "decoded": 5061,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "7f484b7684",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "c4d0a541ed",
+    "coverage": "87eefb8e81",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "b1933679dd",
+    "globals": "6f3883a53e",
+    "types": "026c9faf8e",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -2002,7 +3182,26 @@
     "decoded": 5061,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "2ecb2ab461",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "1d7d50de69",
+    "coverage": "8b578d6a0e",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "c9897666b5",
+    "globals": "965e7f0320",
+    "types": "1f5e3fdade",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -2029,7 +3228,25 @@
     "decoded": 5307,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "fde317dc2c",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "b0ab067318",
+    "coverage": "e2c803426b",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "251a9cf3f0",
+    "types": "7cf60e51d1",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -2056,7 +3273,25 @@
     "decoded": 5307,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "3e08713911",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "17be900887",
+    "coverage": "93795278bd",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "251a9cf3f0",
+    "types": "7cf60e51d1",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -2078,7 +3313,20 @@
     "decoded": 2778,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8f878bd842",
+    "mappings": "1f76f4eec8",
+    "sections": "b1685abf75",
+    "symbols": "ff4ad3a686",
+    "imports": "0af5965cea",
+    "functionHints": "81224c1624",
+    "codeExtents": "26d0af6b77",
+    "coverage": "50398f9a01",
+    "relocations": "b71ab54301",
+    "otherSymbols": "4666c3de96",
+    "callFrames": "968003e9e8"
+   }
   },
   "differences": []
  },
@@ -2100,7 +3348,20 @@
     "decoded": 2718,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "f1aa2e8518",
+    "mappings": "58211708c6",
+    "sections": "c7182b2e75",
+    "symbols": "ff4ad3a686",
+    "imports": "28fbb32fcf",
+    "functionHints": "81224c1624",
+    "codeExtents": "26d0af6b77",
+    "coverage": "91b5fdb962",
+    "relocations": "1037abdd87",
+    "otherSymbols": "533ff58991",
+    "callFrames": "968003e9e8"
+   }
   },
   "differences": []
  },
@@ -2122,7 +3383,17 @@
     "decoded": 1831,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "bbc7628f88",
+    "mappings": "9274662a53",
+    "sections": "22736c41ce",
+    "symbols": "dc69e3609f",
+    "functionHints": "5757e60226",
+    "codeExtents": "979bd286cc",
+    "coverage": "ad773a5fd2",
+    "callFrames": "9f3b2d9f50"
+   }
   },
   "differences": []
  },
@@ -2144,7 +3415,19 @@
     "decoded": 2125,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "symbols": "4ac36f137e",
+    "imports": "1d528351f5",
+    "functionHints": "8a9987b9b8",
+    "codeExtents": "4c4e0946e1",
+    "pointers": "318ce7bb1e",
+    "coverage": "36998898b4",
+    "relocations": "6410bcb83e",
+    "callFrames": "c0d3ad7e3d"
+   }
   },
   "differences": [
    "relocations: LLVM 0, gander 19"
@@ -2173,7 +3456,25 @@
     "decoded": 5185,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c3882f8d0f",
+    "mappings": "d1659dbcd7",
+    "sections": "db2b7b8d48",
+    "symbols": "3123eec6a1",
+    "imports": "11a50ae2a3",
+    "functionHints": "d2e3d15eec",
+    "codeExtents": "94c8c4babe",
+    "pointers": "28c10af354",
+    "debugSections": "fb2a81d286",
+    "coverage": "e6413d343c",
+    "relocations": "1358de3260",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "569417f770",
+    "functions": "59b58711bf",
+    "types": "7cf60e51d1",
+    "lines": "5bf54aad6b"
+   }
   },
   "differences": []
  },
@@ -2195,7 +3496,19 @@
     "decoded": 3943,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "6ac9aeed45",
+    "mappings": "f15259076e",
+    "sections": "c23749d4b1",
+    "symbols": "780c6cb93f",
+    "imports": "a4d11a1d66",
+    "functionHints": "aa2f143f8e",
+    "codeExtents": "5abe823d25",
+    "coverage": "d30265b2d3",
+    "relocations": "99d7682284",
+    "callFrames": "84dc6a3457"
+   }
   },
   "differences": []
  },
@@ -2217,7 +3530,16 @@
     "decoded": 1967,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "89da7a7e40",
+    "mappings": "14f0ee4c65",
+    "sections": "516ed3fb34",
+    "symbols": "c1c6c4ec46",
+    "pointers": "38d0e5aed6",
+    "coverage": "1f729480be",
+    "relocations": "9c6431b7ca"
+   }
   },
   "differences": []
  },
@@ -2239,7 +3561,20 @@
     "decoded": 2145,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "80cef80885",
+    "mappings": "7843b8a983",
+    "sections": "4e411d7047",
+    "symbols": "5bf25432a3",
+    "imports": "ad593dc4ce",
+    "functionHints": "ef6435e169",
+    "codeExtents": "f2e397319e",
+    "coverage": "931fdbc955",
+    "relocations": "e691804226",
+    "otherSymbols": "db8b13cf49",
+    "callFrames": "7ea7908bc5"
+   }
   },
   "differences": []
  },
@@ -2266,7 +3601,26 @@
     "decoded": 5138,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "554d1c820c",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "98fcc8c7ca",
+    "coverage": "fdb2c338dc",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "28b74fad61",
+    "globals": "846b25bd95",
+    "types": "8a83642689",
+    "lines": "21190bab45"
+   }
   },
   "differences": []
  },
@@ -2293,7 +3647,25 @@
     "decoded": 5384,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8bb6e0eff7",
+    "mappings": "2ddc8be667",
+    "sections": "ed45d304ac",
+    "symbols": "7f6fecba6a",
+    "imports": "1d528351f5",
+    "functionHints": "8ff2f93ebc",
+    "codeExtents": "df8890e4f2",
+    "pointers": "318ce7bb1e",
+    "debugSections": "8cf2d372dc",
+    "coverage": "a6005b5647",
+    "relocations": "6410bcb83e",
+    "otherSymbols": "f992af5fe5",
+    "callFrames": "d9fc9e7ee1",
+    "functions": "b7c3d53040",
+    "types": "f565b70b89",
+    "lines": "d71c272ee1"
+   }
   },
   "differences": []
  },
@@ -2337,7 +3709,21 @@
     "decoded": 6834,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "eda4bbe47d",
+    "mappings": "8c953915ef",
+    "sections": "1c2f33dd93",
+    "symbols": "04c37e0de2",
+    "imports": "93aaed3216",
+    "functionHints": "7cfbcf14c3",
+    "codeExtents": "70f6afb03e",
+    "pointers": "72cfc1c694",
+    "coverage": "b051ebdab2",
+    "relocations": "b61eda92b3",
+    "otherSymbols": "1f4cc2b685",
+    "callFrames": "c981937422"
+   }
   },
   "differences": []
  },
@@ -2359,7 +3745,21 @@
     "decoded": 6671,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "844c589e18",
+    "mappings": "d78938b901",
+    "sections": "22dd919f73",
+    "symbols": "a279f26718",
+    "imports": "3d58ee4f21",
+    "functionHints": "2396c36c0e",
+    "codeExtents": "02d32ff872",
+    "pointers": "4f1cb16c3d",
+    "coverage": "91873b25fe",
+    "relocations": "839e7caaa4",
+    "otherSymbols": "b749b4134c",
+    "callFrames": "d66944cd5e"
+   }
   },
   "differences": []
  },
@@ -2381,7 +3781,20 @@
     "decoded": 11860,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "fdcdae6ce3",
+    "mappings": "ef3bbfda6b",
+    "sections": "2ec0b73261",
+    "symbols": "0a08bb2b33",
+    "imports": "3625b20dda",
+    "functionHints": "529623c307",
+    "codeExtents": "28fd862e39",
+    "pointers": "5a4c169c7d",
+    "coverage": "1f699408c9",
+    "relocations": "9057738cd9",
+    "callFrames": "33b001e8f8"
+   }
   },
   "differences": []
  },
@@ -2408,7 +3821,26 @@
     "decoded": 6060,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8a91191137",
+    "mappings": "06e1d2f82a",
+    "sections": "957856c41c",
+    "symbols": "0942260e2e",
+    "imports": "a36370a7f8",
+    "functionHints": "ac0d0b49e8",
+    "codeExtents": "6cf66b4b17",
+    "pointers": "d0bf6af3c0",
+    "debugSections": "35184d3e25",
+    "coverage": "ecd9e4e049",
+    "relocations": "20bf980b9a",
+    "otherSymbols": "1ccd78fc69",
+    "callFrames": "c906cb1827",
+    "functions": "a22660c475",
+    "globals": "26c7d25b75",
+    "types": "d042e53fc8",
+    "lines": "db85a0da8f"
+   }
   },
   "differences": []
  },
@@ -2435,7 +3867,25 @@
     "decoded": 6302,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3005a4e88f",
+    "mappings": "06e1d2f82a",
+    "sections": "c68bc7e8b8",
+    "symbols": "0942260e2e",
+    "imports": "a36370a7f8",
+    "functionHints": "ac0d0b49e8",
+    "codeExtents": "6cf66b4b17",
+    "pointers": "d0bf6af3c0",
+    "debugSections": "886155b07e",
+    "coverage": "097cb42436",
+    "relocations": "20bf980b9a",
+    "otherSymbols": "1ccd78fc69",
+    "callFrames": "c906cb1827",
+    "functions": "a22660c475",
+    "types": "d042e53fc8",
+    "lines": "db85a0da8f"
+   }
   },
   "differences": []
  },
@@ -2464,7 +3914,22 @@
    },
    "problems": [
     "debug information: 1 of 1 units have their functions in a separate .dwo file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "d000fb84d5",
+    "mappings": "06e1d2f82a",
+    "sections": "48090fa9be",
+    "symbols": "0942260e2e",
+    "imports": "a36370a7f8",
+    "functionHints": "ac0d0b49e8",
+    "codeExtents": "6cf66b4b17",
+    "pointers": "d0bf6af3c0",
+    "debugSections": "87089052df",
+    "coverage": "0bb1d9d0e7",
+    "relocations": "20bf980b9a",
+    "otherSymbols": "1ccd78fc69",
+    "callFrames": "c906cb1827"
+   }
   },
   "differences": []
  },
@@ -2491,7 +3956,25 @@
     "decoded": 5811,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "f17522e7e0",
+    "mappings": "ef93ee6cc1",
+    "sections": "6bd01f40a9",
+    "symbols": "24e8bbde30",
+    "imports": "85bb856413",
+    "functionHints": "d0b55787ab",
+    "codeExtents": "028894acc2",
+    "pointers": "9f31943595",
+    "debugSections": "d87cd56ef1",
+    "coverage": "85ccde4832",
+    "relocations": "a08ae38e37",
+    "otherSymbols": "9198b99c9a",
+    "callFrames": "e42e9a94a1",
+    "functions": "f50393d3f4",
+    "types": "dfb3cc52c5",
+    "lines": "e61f0ace69"
+   }
   },
   "differences": []
  },
@@ -2517,7 +4000,21 @@
     "decoded": 7528,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "eb646600ef",
+    "mappings": "09c955be3b",
+    "sections": "c47d54af20",
+    "symbols": "8901717197",
+    "imports": "a436a7121f",
+    "functionHints": "56a1205ad6",
+    "codeExtents": "73665429fc",
+    "pointers": "e53e5a17f2",
+    "coverage": "2004a7a3f4",
+    "relocations": "e5a40414d0",
+    "otherSymbols": "15a920acfe",
+    "callFrames": "a79dce1ce4"
+   }
   },
   "differences": []
  },
@@ -2543,7 +4040,21 @@
     "decoded": 5205,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "2dbe63cf4c",
+    "mappings": "fc12128bc5",
+    "sections": "574365854e",
+    "symbols": "63bab11ae0",
+    "imports": "1928a83fff",
+    "functionHints": "9f160820ed",
+    "codeExtents": "59bf3ce4c9",
+    "pointers": "1913c51d18",
+    "coverage": "a4803be91a",
+    "relocations": "8ecd7e60db",
+    "otherSymbols": "e8de9532a4",
+    "callFrames": "847fc5e8d6"
+   }
   },
   "differences": []
  },
@@ -2565,7 +4076,19 @@
     "decoded": 4521,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "55183bc7be",
+    "mappings": "a40fd45841",
+    "sections": "73c0a81242",
+    "symbols": "5e4da6bef0",
+    "imports": "0827aa1e10",
+    "functionHints": "a745fc6728",
+    "codeExtents": "2b7394304f",
+    "coverage": "d9ccfae38a",
+    "relocations": "f65fa62350",
+    "callFrames": "a020ea7705"
+   }
   },
   "differences": []
  },
@@ -2587,7 +4110,20 @@
     "decoded": 3899,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "32e2dab7b9",
+    "mappings": "573bdc4588",
+    "sections": "11acd48c81",
+    "symbols": "a2258c4068",
+    "imports": "df9359469c",
+    "functionHints": "7b6aeae00b",
+    "codeExtents": "b0215b9399",
+    "coverage": "902657341a",
+    "relocations": "3244652740",
+    "otherSymbols": "0903a0b19d",
+    "callFrames": "875bb982ae"
+   }
   },
   "differences": []
  },
@@ -2609,7 +4145,19 @@
     "decoded": 7044,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "8a918fe0a5",
+    "mappings": "83e0dbad23",
+    "sections": "62933f7227",
+    "symbols": "fe09e4b2d3",
+    "imports": "f5c41fbdb4",
+    "functionHints": "f8f2a3cefb",
+    "codeExtents": "4446fc32d1",
+    "coverage": "52759230c9",
+    "relocations": "8db4282124",
+    "callFrames": "a0685e240b"
+   }
   },
   "differences": []
  },
@@ -2631,7 +4179,20 @@
     "decoded": 10014,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "81efb81055",
+    "mappings": "8943a6ef01",
+    "sections": "f6f20d173b",
+    "symbols": "6632397bc3",
+    "imports": "de2831ae82",
+    "functionHints": "f710ab545b",
+    "codeExtents": "8cc0ddff72",
+    "pointers": "92583a523a",
+    "coverage": "d6886c5d50",
+    "relocations": "83a85784fd",
+    "callFrames": "7c5b11866b"
+   }
   },
   "differences": []
  },
@@ -2660,7 +4221,22 @@
    },
    "problems": [
     "debug information: 1 of 1 units have their functions in a separate .dwo file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "e9989575c5",
+    "mappings": "cf20c4f558",
+    "sections": "3ef8b7b7e9",
+    "symbols": "38259e2c25",
+    "imports": "9bd9a4f306",
+    "functionHints": "8fefc4f5c5",
+    "codeExtents": "b143999dc7",
+    "pointers": "f102c4c70c",
+    "debugSections": "99576dab74",
+    "coverage": "6c9a57b833",
+    "relocations": "ff792c074b",
+    "otherSymbols": "9e32521f9c",
+    "callFrames": "93f6b3bf8b"
+   }
   },
   "differences": []
  },
@@ -2687,7 +4263,27 @@
     "decoded": 1388029,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "9d93bdc27d",
+    "mappings": "324be272d1",
+    "sections": "ee927cf6ec",
+    "symbols": "66c484de2a",
+    "imports": "5728f10fc6",
+    "functionHints": "fb69360aa0",
+    "codeExtents": "c685d008a4",
+    "landingPads": "c6b8f68f7e",
+    "pointers": "794686d050",
+    "debugSections": "1618253f18",
+    "coverage": "f672137504",
+    "relocations": "8599128176",
+    "otherSymbols": "35b1651dd0",
+    "callFrames": "256f25d2bd",
+    "functions": "938fb0ab0a",
+    "globals": "d13b2876c9",
+    "types": "0e592c3d80",
+    "lines": "dc2c06502c"
+   }
   },
   "differences": []
  },
@@ -2709,7 +4305,20 @@
     "decoded": 5442,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "19db4db3af",
+    "mappings": "29db1e54f7",
+    "sections": "9d5299ad72",
+    "symbols": "09e6e06c28",
+    "imports": "a0d73a0530",
+    "functionHints": "1baee3c1fc",
+    "codeExtents": "59525f6665",
+    "coverage": "a043c61d12",
+    "relocations": "90fd5eb4e2",
+    "otherSymbols": "dd6df7aa52",
+    "callFrames": "07adbd85de"
+   }
   },
   "differences": []
  },
@@ -2736,7 +4345,26 @@
     "decoded": 21813,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "74f69e976e",
+    "mappings": "5634bb538e",
+    "sections": "6d39a3bf1d",
+    "symbols": "b036c0fdf2",
+    "imports": "840339caa2",
+    "functionHints": "950a5d452e",
+    "codeExtents": "4094806f2f",
+    "pointers": "ba3fba1153",
+    "debugSections": "9f001cf620",
+    "coverage": "83aed15ed7",
+    "relocations": "fa9673388f",
+    "otherSymbols": "d27da7f85f",
+    "callFrames": "9459f8b102",
+    "functions": "a93ace37c3",
+    "globals": "07d3203900",
+    "types": "835550d4de",
+    "lines": "1679af2d2a"
+   }
   },
   "differences": []
  },
@@ -2758,7 +4386,21 @@
     "decoded": 5713,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "bb619adb0f",
+    "mappings": "6871117ec4",
+    "sections": "298e2597cd",
+    "symbols": "61ee0145b6",
+    "imports": "98f8875e1f",
+    "functionHints": "0e76c2cbe1",
+    "codeExtents": "2fc667cba6",
+    "pointers": "e781f37f0c",
+    "coverage": "603b074f1c",
+    "relocations": "393fb4d566",
+    "otherSymbols": "09b1d34c37",
+    "callFrames": "2a2e276c99"
+   }
   },
   "differences": []
  },
@@ -2787,7 +4429,26 @@
    },
    "problems": [
     "needed versions: 1 of 1 entries are outside the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "31c64e73b0",
+    "mappings": "114e21f5a1",
+    "sections": "ec508d3751",
+    "symbols": "09e830675d",
+    "imports": "e3cd610ad3",
+    "functionHints": "830099a33d",
+    "codeExtents": "0d7382d09d",
+    "debugSections": "c716348235",
+    "coverage": "ca9d9d8040",
+    "diagnostics": "597de871c2",
+    "relocations": "b101eef2d0",
+    "otherSymbols": "3a47d85c9f",
+    "callFrames": "511323f7db",
+    "functions": "b46ec0e184",
+    "globals": "a2910208f9",
+    "types": "1e9272f171",
+    "lines": "c7eadf11d4"
+   }
   },
   "differences": []
  },
@@ -2795,7 +4456,12 @@
   "kind": "core",
   "threads": 1,
   "modules": 4,
-  "signal": 11
+  "signal": 11,
+  "fingerprints": {
+   "threads": "86545cf9d0",
+   "modules": "b47ca4b9ad",
+   "signal": "02116b2f57"
+  }
  },
  "rizin/elf/analysis/elf_overlapped": {
   "kind": "program",
@@ -2815,7 +4481,20 @@
     "decoded": 5872,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "32517fa066",
+    "mappings": "d55b83604b",
+    "sections": "33310865ae",
+    "symbols": "3e7e6af75a",
+    "imports": "dc96142663",
+    "functionHints": "c0b76c0b82",
+    "codeExtents": "6b8e46589b",
+    "coverage": "acdd5d64e5",
+    "relocations": "081a0635f3",
+    "otherSymbols": "3c3e7b882d",
+    "callFrames": "2b7e86c0bc"
+   }
   },
   "differences": []
  },
@@ -2837,7 +4516,20 @@
     "decoded": 3311,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "eaa9a4f847",
+    "mappings": "f7a79cbe98",
+    "sections": "2e3f10f3b6",
+    "symbols": "86f52c6a64",
+    "imports": "7816a070bf",
+    "functionHints": "a499905116",
+    "codeExtents": "de60e561c5",
+    "coverage": "8a23f8118d",
+    "relocations": "478a69db85",
+    "otherSymbols": "7accc10df0",
+    "callFrames": "15f609f241"
+   }
   },
   "differences": []
  },
@@ -2859,7 +4551,17 @@
     "decoded": 1481,
     "unknown": 6282
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "a71a2d059d",
+    "mappings": "c5565920c4",
+    "imports": "6092a78e03",
+    "functionHints": "33f9ca53f1",
+    "codeExtents": "5b8f78ce57",
+    "coverage": "f0e69ba788",
+    "relocations": "7589cf87cf",
+    "callFrames": "54bb711a5f"
+   }
   },
   "differences": [
    "relocations: LLVM 0, gander 4"
@@ -2883,7 +4585,18 @@
     "decoded": 3653,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "59655a2ea8",
+    "mappings": "512bb0cd83",
+    "sections": "acbb2b413b",
+    "functionHints": "05dd6e5d01",
+    "codeExtents": "535718cd78",
+    "landingPads": "405523e7d0",
+    "coverage": "44d562b70b",
+    "relocations": "ee2c6233f9",
+    "callFrames": "6e9521d268"
+   }
   },
   "differences": []
  },
@@ -2910,7 +4623,27 @@
     "decoded": 96082,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "929d1cb483",
+    "mappings": "36e67ab6a4",
+    "sections": "6aee0adca9",
+    "symbols": "e763305847",
+    "imports": "1ecbfc862c",
+    "functionHints": "63ffa65e35",
+    "codeExtents": "da066c383f",
+    "landingPads": "0931b3536f",
+    "pointers": "d91f3a5970",
+    "debugSections": "1694900808",
+    "coverage": "157ba19278",
+    "relocations": "4135724dcb",
+    "otherSymbols": "3e77b21f37",
+    "callFrames": "2c7db207dc",
+    "functions": "8afe657bdf",
+    "globals": "598ed32897",
+    "types": "2ab04015ca",
+    "lines": "a32d3de9f6"
+   }
   },
   "differences": []
  },
@@ -2932,7 +4665,18 @@
     "decoded": 3523,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "9fb7918e32",
+    "mappings": "c2671ea839",
+    "sections": "1a4e03a255",
+    "imports": "a78e811dc6",
+    "functionHints": "b4ad40ed28",
+    "codeExtents": "24c409d74c",
+    "coverage": "30be388a27",
+    "relocations": "ab102f8c4a",
+    "callFrames": "a07497cc1b"
+   }
   },
   "differences": []
  },
@@ -2954,7 +4698,20 @@
     "decoded": 129819,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "49ef4ef116",
+    "mappings": "05870fa11d",
+    "sections": "e94d1754bd",
+    "symbols": "b909c73b48",
+    "imports": "758dddad53",
+    "functionHints": "ff7168211c",
+    "codeExtents": "22e470b59b",
+    "pointers": "0fbd6bb080",
+    "coverage": "185c224254",
+    "relocations": "5ea2194818",
+    "callFrames": "44e2cac6b9"
+   }
   },
   "differences": []
  },
@@ -2966,7 +4723,12 @@
   "kind": "core",
   "threads": 1,
   "modules": 3,
-  "signal": 11
+  "signal": 11,
+  "fingerprints": {
+   "threads": "99c8f60410",
+   "modules": "c117bd0a8d",
+   "signal": "02116b2f57"
+  }
  },
  "rizin/elf/dlang_pet": {
   "kind": "program",
@@ -2991,7 +4753,26 @@
     "decoded": 492884,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "0cd2cd3029",
+    "mappings": "affeaeab99",
+    "sections": "aba03967ed",
+    "symbols": "4e252f7cae",
+    "imports": "f6094ac157",
+    "functionHints": "2faa872036",
+    "codeExtents": "723d9369c4",
+    "landingPads": "89bf0ed45c",
+    "pointers": "0edefb16f5",
+    "debugSections": "c049e5aa54",
+    "coverage": "b933e70895",
+    "relocations": "bb0f5594c6",
+    "otherSymbols": "e41b409f50",
+    "callFrames": "e9489802b6",
+    "functions": "3c9dc55317",
+    "types": "b6388e8ddf",
+    "lines": "bf7d43210a"
+   }
   },
   "differences": []
  },
@@ -3018,7 +4799,25 @@
     "decoded": 6427,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "538a4df398",
+    "mappings": "19f807ac4d",
+    "sections": "e2d7c3c51f",
+    "symbols": "5731e558bc",
+    "imports": "aa25f1ad50",
+    "functionHints": "4bb6b895ce",
+    "codeExtents": "df7861c190",
+    "pointers": "03b94f5812",
+    "debugSections": "ebd9dc51d8",
+    "coverage": "ccdbef1d96",
+    "relocations": "7b8946a460",
+    "otherSymbols": "18e8f86970",
+    "callFrames": "5a56649ce3",
+    "functions": "c76324367d",
+    "types": "bd3c7b59b6",
+    "lines": "3a477e0beb"
+   }
   },
   "differences": []
  },
@@ -3054,7 +4853,20 @@
     "symbol versions: the address 0x4d6 has no bytes in the file",
     "unwind table: 1 of 1 entries are outside the file",
     "debug information: the unit at 0x0 of .debug_info was read only in part: unsigned LEB128 overflow"
-   ]
+   ],
+   "fingerprints": {
+    "header": "cb094b8180",
+    "mappings": "07b8079a38",
+    "sections": "64b4869fa9",
+    "symbols": "fdf1cb4319",
+    "functionHints": "be9e84dc0f",
+    "codeExtents": "45bffd3b15",
+    "debugSections": "3d8f6dbb0b",
+    "coverage": "162a7aa981",
+    "diagnostics": "dc3b8d9b43",
+    "otherSymbols": "25ef392d7b",
+    "callFrames": "5b111aae42"
+   }
   },
   "differences": [
    "relocations: LLVM 8, gander 0",
@@ -3079,7 +4891,18 @@
     "decoded": 3628,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "c7fcdf8df5",
+    "mappings": "1ff5f6b8d2",
+    "sections": "0398fc0ed6",
+    "imports": "72a6c33322",
+    "functionHints": "9218d571d0",
+    "codeExtents": "5b0f14d012",
+    "coverage": "665f753c3d",
+    "relocations": "081942595d",
+    "callFrames": "805c3fbe68"
+   }
   },
   "differences": []
  },
@@ -3106,7 +4929,25 @@
     "decoded": 6519,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "7b09c0860d",
+    "mappings": "7e10f4107d",
+    "sections": "036e00f1d6",
+    "symbols": "f6379f396e",
+    "imports": "c1158142d6",
+    "functionHints": "543ad32739",
+    "codeExtents": "25d6dbedcd",
+    "debugSections": "a21364d836",
+    "coverage": "c4d2880a33",
+    "relocations": "e8b9620fd8",
+    "otherSymbols": "3ce8cf54b9",
+    "callFrames": "cbb4b18136",
+    "functions": "bff46258f0",
+    "globals": "920b877f87",
+    "types": "5dc83f8834",
+    "lines": "f3280eafdf"
+   }
   },
   "differences": []
  },
@@ -3135,7 +4976,23 @@
    },
    "problems": [
     "file: it only has debug information. The code and the data are in the file of the program"
-   ]
+   ],
+   "fingerprints": {
+    "header": "90958a9d28",
+    "mappings": "78df3b96d8",
+    "sections": "c6f106f0eb",
+    "symbols": "51a8f41f0a",
+    "functionHints": "16715b38c4",
+    "codeExtents": "1016e4b34e",
+    "debugSections": "fba4c3db80",
+    "coverage": "5d80d4dbfc",
+    "diagnostics": "0229e1013c",
+    "otherSymbols": "54500dba6c",
+    "callFrames": "d8378c0d4a",
+    "functions": "1cfd1fdaab",
+    "types": "a7636f4b2f",
+    "lines": "7464dd9ea4"
+   }
   },
   "differences": []
  },
@@ -3162,7 +5019,25 @@
     "decoded": 5619,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "6499fb8886",
+    "mappings": "8284143387",
+    "sections": "4dc46c61b8",
+    "symbols": "116c53c423",
+    "imports": "f5ffcfdbe6",
+    "functionHints": "7d034ecf0e",
+    "codeExtents": "384a1ceb0f",
+    "debugSections": "f43383bf2d",
+    "coverage": "e3c3d40dff",
+    "relocations": "1ac4eea844",
+    "otherSymbols": "d12cf71155",
+    "callFrames": "637ac738f9",
+    "functions": "f4646588c6",
+    "globals": "c14008dd42",
+    "types": "25ff229744",
+    "lines": "8003b86122"
+   }
   },
   "differences": []
  },
@@ -3184,7 +5059,20 @@
     "decoded": 28561,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "5602a9af07",
+    "mappings": "ecbaa056a7",
+    "sections": "7e91111107",
+    "symbols": "23cdff24a7",
+    "functionHints": "853d9160f6",
+    "codeExtents": "281345393b",
+    "pointers": "ffe15ea763",
+    "coverage": "0fbccb1dc7",
+    "relocations": "34613e3ca0",
+    "otherSymbols": "6cba2f7981",
+    "callFrames": "2fcc618f02"
+   }
   },
   "differences": []
  },
@@ -3211,7 +5099,27 @@
     "decoded": 1072042,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "69ef73b37e",
+    "mappings": "625eec1910",
+    "sections": "94c4870fb5",
+    "symbols": "53137e2a36",
+    "imports": "f63b9f3fbc",
+    "functionHints": "5b6bdf1f93",
+    "codeExtents": "534d7fd75f",
+    "landingPads": "f6c825aa22",
+    "pointers": "8184a502e8",
+    "debugSections": "f902c9d636",
+    "coverage": "eb29b4f63e",
+    "relocations": "d75fc06f7a",
+    "otherSymbols": "46536ff9e1",
+    "callFrames": "1c690c1aca",
+    "functions": "5e75feb620",
+    "globals": "9e19b40528",
+    "types": "1680340619",
+    "lines": "5781210fed"
+   }
   },
   "differences": []
  },
@@ -3233,7 +5141,20 @@
     "decoded": 5566,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "46d1af9274",
+    "mappings": "d6c2f48a54",
+    "sections": "7da7ffefa2",
+    "symbols": "45529b6a90",
+    "imports": "545d73c783",
+    "functionHints": "2a7d9ba91c",
+    "codeExtents": "f4a66c7544",
+    "coverage": "96a4fb83b6",
+    "relocations": "e1ae25f55f",
+    "otherSymbols": "3170da2c7e",
+    "callFrames": "5218396344"
+   }
   },
   "differences": []
  },
@@ -3255,7 +5176,22 @@
     "decoded": 59757,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "e2916fe63b",
+    "mappings": "8b1d88e3f7",
+    "sections": "759684fa13",
+    "symbols": "68eccabb3b",
+    "imports": "7a9e1c33ab",
+    "functionHints": "e64804110d",
+    "codeExtents": "fcdebb4720",
+    "landingPads": "6d5ca40047",
+    "pointers": "d0bc122731",
+    "coverage": "ac01715b14",
+    "relocations": "cf248d4880",
+    "otherSymbols": "fb60a57199",
+    "callFrames": "e2658530e3"
+   }
   },
   "differences": []
  },
@@ -3282,7 +5218,27 @@
     "decoded": 127814,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "b6998b8def",
+    "mappings": "67927edbd9",
+    "sections": "63907fd30f",
+    "symbols": "fafd179a58",
+    "imports": "13bf0a3832",
+    "functionHints": "53cb6abfe9",
+    "codeExtents": "0ca2a74cba",
+    "landingPads": "a9685a154c",
+    "pointers": "d4bdcd5c5d",
+    "debugSections": "d524bbdce0",
+    "coverage": "7bd6ef67f5",
+    "relocations": "3e1ee4b876",
+    "otherSymbols": "3db40388a3",
+    "callFrames": "7684d93ec1",
+    "functions": "eb6bf93c66",
+    "globals": "eaca48bf7c",
+    "types": "cddb5afc24",
+    "lines": "6a27802dad"
+   }
   },
   "differences": []
  },
@@ -3304,7 +5260,20 @@
     "decoded": 21424,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "b0b43835c6",
+    "mappings": "2c6d9b7861",
+    "sections": "761d44c22e",
+    "imports": "c061432f8a",
+    "functionHints": "3338b83123",
+    "codeExtents": "32ec1fa274",
+    "landingPads": "caac2fb9ee",
+    "pointers": "1856852e40",
+    "coverage": "a7621f718f",
+    "relocations": "a4bfda9202",
+    "callFrames": "3f9d53bf7e"
+   }
   },
   "differences": []
  },
@@ -3326,7 +5295,21 @@
     "decoded": 5685,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "a710bc199b",
+    "mappings": "e4d280844c",
+    "sections": "88cc2d16f4",
+    "symbols": "38292e655e",
+    "imports": "ef271d55f6",
+    "functionHints": "1b00801ed7",
+    "codeExtents": "76df435ec9",
+    "pointers": "505cc535ce",
+    "coverage": "7519ec6a3b",
+    "relocations": "1cda9f9816",
+    "otherSymbols": "59248a9d24",
+    "callFrames": "b696d24824"
+   }
   },
   "differences": []
  },
@@ -3348,7 +5331,20 @@
     "decoded": 5393,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3dddae1233",
+    "mappings": "74b599ecb5",
+    "sections": "1644bcad12",
+    "symbols": "bc7a755aad",
+    "imports": "60c4452574",
+    "functionHints": "dacc240f8b",
+    "codeExtents": "56d7340d16",
+    "coverage": "9a9b764fe8",
+    "relocations": "8d5052a5d3",
+    "otherSymbols": "d4e9845905",
+    "callFrames": "fb2f866e0a"
+   }
   },
   "differences": []
  },
@@ -3370,7 +5366,20 @@
     "decoded": 5504,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ab73f73e74",
+    "mappings": "0f39e31380",
+    "sections": "a0c88d3d25",
+    "symbols": "77d7ba0500",
+    "imports": "15756e0ac0",
+    "functionHints": "133f29684f",
+    "codeExtents": "ab684e0572",
+    "coverage": "a2cd60ee36",
+    "relocations": "1466ec9397",
+    "otherSymbols": "d67aabccbf",
+    "callFrames": "adf6723870"
+   }
   },
   "differences": []
  },
@@ -3392,7 +5401,20 @@
     "decoded": 6198,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "ab61e1209d",
+    "mappings": "f18eeee259",
+    "sections": "9ec2699601",
+    "symbols": "c365910d97",
+    "imports": "820beec31c",
+    "functionHints": "c1957b910b",
+    "codeExtents": "8232086f64",
+    "coverage": "b986cf79a9",
+    "relocations": "a73c340861",
+    "otherSymbols": "30861b1d63",
+    "callFrames": "ffffa67eda"
+   }
   },
   "differences": []
  },
@@ -3445,7 +5467,19 @@
     "section headers: 137438914228 bytes of  are outside the file",
     "section headers: 137438914228 bytes of  are outside the file",
     "import relocations: the address 0xd0000000fb0 has no bytes in the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "4fc998b3f1",
+    "mappings": "567913bbc6",
+    "sections": "8b1a770524",
+    "symbols": "9cb4bb892d",
+    "imports": "0b3b8149c6",
+    "functionHints": "4815027ba1",
+    "codeExtents": "e7101c8f49",
+    "coverage": "d8f4635c82",
+    "diagnostics": "d2e8a07409",
+    "callFrames": "66cbca528b"
+   }
   },
   "differences": [
    "llvm-readelf cannot read the file"
@@ -3469,7 +5503,21 @@
     "decoded": 5269,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "e2095121f2",
+    "mappings": "cbe481e3a0",
+    "sections": "f163dfdb02",
+    "symbols": "09cae77051",
+    "imports": "6508bad41a",
+    "functionHints": "02d10a2916",
+    "codeExtents": "dcc92fcae8",
+    "pointers": "6dea84794d",
+    "coverage": "a9ee86c4c1",
+    "relocations": "8f171c4562",
+    "otherSymbols": "a05f57954a",
+    "callFrames": "5f42cdba72"
+   }
   },
   "differences": []
  },
@@ -3496,7 +5544,25 @@
     "decoded": 5566,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "0002bd48f8",
+    "mappings": "05907a0420",
+    "sections": "16062f5fa3",
+    "symbols": "d3d4e32168",
+    "imports": "98f8875e1f",
+    "functionHints": "af92a02299",
+    "codeExtents": "688e8c46da",
+    "pointers": "e781f37f0c",
+    "debugSections": "7795901a41",
+    "coverage": "2f16113a31",
+    "relocations": "393fb4d566",
+    "otherSymbols": "c5864ab9dd",
+    "callFrames": "8e14077727",
+    "functions": "5d51716262",
+    "types": "3cd64aa394",
+    "lines": "ea05909bd5"
+   }
   },
   "differences": []
  },
@@ -3518,7 +5584,21 @@
     "decoded": 5717,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "2e78770a55",
+    "mappings": "5b4f86cf56",
+    "sections": "de6545ac20",
+    "symbols": "ac234f7163",
+    "imports": "9534998a6f",
+    "functionHints": "05abd98240",
+    "codeExtents": "70ef3c66cc",
+    "pointers": "9fae502307",
+    "coverage": "1a84a0398c",
+    "relocations": "8db43088ce",
+    "otherSymbols": "917730eb07",
+    "callFrames": "a4ccaa08f3"
+   }
   },
   "differences": []
  },
@@ -3540,7 +5620,17 @@
     "decoded": 1393,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3d1ff48d26",
+    "mappings": "c44ae16136",
+    "sections": "885502d1fa",
+    "functionHints": "4bb2d344d3",
+    "pointers": "0d2d33f027",
+    "coverage": "e7cfb8515f",
+    "relocations": "47d81cd51c",
+    "callFrames": "7f202d3aaa"
+   }
   },
   "differences": [
    "dynamic function symbols: LLVM 1, gander 0"
@@ -3573,7 +5663,22 @@
     "section headers: 28 bytes of .strtab are outside the file",
     "symbol names: 28 of 571 bytes are outside the file",
     "debug information: the unit at 0x0 of .debug_info was read only in part: invalid attribute name: zero"
-   ]
+   ],
+   "fingerprints": {
+    "header": "019310a11d",
+    "mappings": "67c39f9adb",
+    "sections": "f0e40d425f",
+    "symbols": "fc7f6a7b17",
+    "imports": "4c7532543e",
+    "functionHints": "737528e647",
+    "codeExtents": "7855c637f3",
+    "debugSections": "3ac49ebbb3",
+    "coverage": "16daccae35",
+    "diagnostics": "e6999e433f",
+    "relocations": "a691958b13",
+    "otherSymbols": "f0358b23b8",
+    "callFrames": "11a79ee50f"
+   }
   },
   "differences": []
  },
@@ -3597,7 +5702,14 @@
    },
    "problems": [
     "program headers: an entry has 8 bytes, and it needs 56"
-   ]
+   ],
+   "fingerprints": {
+    "header": "1356d0be43",
+    "functionHints": "ad9d315175",
+    "coverage": "8581dee18e",
+    "diagnostics": "8ee3d9edb4",
+    "callFrames": "db81a46087"
+   }
   },
   "differences": []
  },
@@ -3619,7 +5731,21 @@
     "decoded": 6536,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "3b54a2efc1",
+    "mappings": "3696d07cd6",
+    "sections": "c069be3b6d",
+    "symbols": "ec8f0f6756",
+    "imports": "fa0608c9c2",
+    "functionHints": "7f6196be11",
+    "codeExtents": "b81adf81bf",
+    "pointers": "daf42c1853",
+    "coverage": "cf5c9b84fc",
+    "relocations": "d26b59eb93",
+    "otherSymbols": "310f54fae6",
+    "callFrames": "d3f9bb9e27"
+   }
   },
   "differences": [
    "relocations: LLVM 13, gander 52"
@@ -3651,7 +5777,22 @@
     "needed versions: 1 of 1 entries are outside the file",
     "needed versions: 1 of 1 entries are outside the file",
     "interpreter: 152660 of 262172 bytes are outside the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "5d34149d1e",
+    "mappings": "4cd3b007a0",
+    "sections": "782f28f07d",
+    "symbols": "a04db1f5a4",
+    "imports": "bcb69b6c14",
+    "functionHints": "b68ba7b971",
+    "codeExtents": "202cabf021",
+    "pointers": "044d6ddcfb",
+    "coverage": "ea5ee8d0f2",
+    "diagnostics": "c9632d7f18",
+    "relocations": "173ceb8253",
+    "otherSymbols": "0b386ad739",
+    "callFrames": "a76d7f5c10"
+   }
   },
   "differences": [
    "relocations: LLVM 7, gander 4349",
@@ -3681,7 +5822,20 @@
     "import relocations: the address 0x10004016e8 has no bytes in the file",
     "unwind records: 7 of 228 records cannot be read",
     "notes: 1 of 1 entries are outside the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "d9c5f38733",
+    "mappings": "4cd3b007a0",
+    "sections": "4acf8bfa63",
+    "symbols": "29f61e7b32",
+    "imports": "67a2ab5832",
+    "functionHints": "f08b833893",
+    "codeExtents": "44d5861427",
+    "coverage": "a55e4e6bbd",
+    "diagnostics": "069c4534b3",
+    "otherSymbols": "72ac806dd8",
+    "callFrames": "ef47ebe446"
+   }
   },
   "differences": [
    "relocations: LLVM 7, gander 0",
@@ -3722,7 +5876,17 @@
     "section headers: 4915200 bytes of  are outside the file",
     "section headers: 5044031583258935296 bytes of  are outside the file",
     "unwind table: the format 0x80 is not supported"
-   ]
+   ],
+   "fingerprints": {
+    "header": "286f99633c",
+    "mappings": "5d9fc1e4ff",
+    "sections": "5fc559b0a2",
+    "functionHints": "7071720440",
+    "coverage": "b5b52d9c11",
+    "diagnostics": "67d10d1df0",
+    "otherSymbols": "ba01866ac2",
+    "callFrames": "d5b48ce941"
+   }
   },
   "differences": [
    "llvm-readelf cannot read the file"
@@ -3771,7 +5935,19 @@
     "section headers: 576460752303423504 bytes of ELF\u0002\u0001\u0001 are outside the file",
     "section headers: 2594073385365405712 bytes of ELF\u0002\u0001\u0001 are outside the file",
     "section headers: 281474976700912 bytes of ELF\u0002\u0001\u0001 are outside the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "019310a11d",
+    "mappings": "67c39f9adb",
+    "sections": "f2fae3a1ff",
+    "imports": "4c7532543e",
+    "functionHints": "a614601a52",
+    "codeExtents": "cd6130c585",
+    "coverage": "1009a80840",
+    "diagnostics": "978b5fdd48",
+    "relocations": "95e5c7b0fb",
+    "callFrames": "d09c1f2627"
+   }
   },
   "differences": [
    "relocations: LLVM 0, gander 4"
@@ -3805,7 +5981,24 @@
     ".debug_str: 1 of 1 entries are outside the file",
     "debug information: the unit at 0x6e of .debug_info was read only in part: invalid abbreviation children: 0x8",
     "debug information: the unit at 0x90 of .debug_info was read only in part: unexpected end of input"
-   ]
+   ],
+   "fingerprints": {
+    "header": "a37558d595",
+    "mappings": "53b5bcc154",
+    "sections": "17c2b59ff3",
+    "symbols": "9938173991",
+    "imports": "65afe138ff",
+    "functionHints": "2005cca75a",
+    "codeExtents": "8ac96e9673",
+    "debugSections": "e32c6a4707",
+    "coverage": "42622da387",
+    "diagnostics": "ae9e8a8d59",
+    "relocations": "7bde45d320",
+    "otherSymbols": "172d46600a",
+    "callFrames": "31076135a2",
+    "globals": "78beee483d",
+    "types": "79901a87ce"
+   }
   },
   "differences": [
    "unwind records: LLVM 0, gander 8"
@@ -3832,7 +6025,14 @@
    "problems": [
     "section headers: 1 of 1 entries are outside the file",
     "program headers: 215 of 257 entries are outside the file"
-   ]
+   ],
+   "fingerprints": {
+    "header": "7d77766316",
+    "functionHints": "8df9f1580f",
+    "coverage": "6ed45cd93d",
+    "diagnostics": "f34e3d8858",
+    "callFrames": "285425e376"
+   }
   },
   "differences": [
    "llvm-readelf cannot read the file"
@@ -3860,7 +6060,21 @@
     "decoded": 6429,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "be23ddc98b",
+    "mappings": "6c98f27643",
+    "sections": "0c9bd265a5",
+    "symbols": "98a6291539",
+    "imports": "63b839f808",
+    "functionHints": "df43376376",
+    "codeExtents": "364bcaef11",
+    "pointers": "03a9a4b6de",
+    "coverage": "1a2b5ce068",
+    "relocations": "41be45d379",
+    "otherSymbols": "543f67cb4b",
+    "callFrames": "7627acbe3b"
+   }
   },
   "differences": []
  },
@@ -3882,7 +6096,20 @@
     "decoded": 618406,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "64988b6898",
+    "mappings": "761bf911ef",
+    "sections": "57ba9a4913",
+    "imports": "d082216de6",
+    "functionHints": "5752105002",
+    "codeExtents": "d9b2dcc51e",
+    "landingPads": "661d4d1972",
+    "pointers": "bf3036b636",
+    "coverage": "be2c44a278",
+    "relocations": "61f0eee289",
+    "callFrames": "30f2a02035"
+   }
   },
   "differences": []
  },
@@ -3904,7 +6131,20 @@
     "decoded": 11233,
     "unknown": 0
    },
-   "problems": []
+   "problems": [],
+   "fingerprints": {
+    "header": "f4dcaebe6e",
+    "mappings": "65110f9372",
+    "sections": "105725bc02",
+    "symbols": "a6ed1028b7",
+    "imports": "cf8f1bcbd9",
+    "functionHints": "79a34061a8",
+    "codeExtents": "a9bb589e6a",
+    "pointers": "1d0b6efda2",
+    "coverage": "41dd4b40a7",
+    "relocations": "38236f18f9",
+    "callFrames": "e01ac8139f"
+   }
   },
   "differences": []
  }

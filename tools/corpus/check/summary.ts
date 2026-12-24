@@ -1,7 +1,7 @@
-import { type Image, type LoadResult, loadImage, readDebugInfo } from "../../../src/loaders/index.ts";
-import { hex } from "../../../src/shared/index.ts";
+import { type DebugInfo, type Image, type LoadResult, loadImage, readDebugInfo } from "../../../src/loaders/index.ts";
+import { contentsOf, fingerprintsOf } from "./contents.ts";
 
-/** What gander reads in a file, as numbers that a person can compare. */
+/** What gander reads in a file. The numbers are for a person. */
 export interface Summary {
   relocations: number;
   needed: number;
@@ -14,9 +14,11 @@ export interface Summary {
   /** The part of the file that gander reads, and the bytes that nothing describes. */
   coverage: { decoded: number; unknown: number };
   problems: string[];
+  /** Of each part of what gander reads. The numbers do not say when a name or an address is wrong, and these do. */
+  fingerprints: Record<string, string>;
 }
 
-export interface Reading { summary: Summary; image: Image; /** Where each function of the debug information starts. */ debugStarts: ReadonlySet<string> }
+export interface Reading { summary: Summary; image: Image; contents: Record<string, readonly unknown[]>; functions: DebugInfo["functions"] }
 
 export async function readFile(bytes: Uint8Array): Promise<Reading | Extract<LoadResult, { kind: "unsupported" }>> {
   const result = loadImage(bytes);
@@ -27,9 +29,9 @@ export async function readFile(bytes: Uint8Array): Promise<Reading | Extract<Loa
   const sum = (kind: string) => Number(image.coverage.filter((range) => range.kind === kind).reduce((total, { size }) => total + size, 0n));
   const functions = (table: string) => image.symbols.filter((symbol) => symbol.table === table && (symbol.kind === "function" || symbol.kind === "resolver")).length;
   const { elf } = image.details;
+  const contents = contentsOf(image, info, bytes);
   return {
-    image,
-    debugStarts: new Set(info?.functions.flatMap(({ ranges }) => ranges.map(({ start }) => hex(start)))),
+    image, contents, functions: info?.functions ?? [],
     summary: {
       relocations: elf.relocations.length,
       needed: elf.needed.length,
@@ -41,6 +43,7 @@ export async function readFile(bytes: Uint8Array): Promise<Reading | Extract<Loa
       debug: info && { functions: info.functions.length, types: [...info.types.ids].length, lines: info.lines.count, globals: info.globals.length },
       coverage: { decoded: sum("decoded"), unknown: sum("unknown") },
       problems: [...image.diagnostics, ...(info?.diagnostics ?? [])].map(({ part, problem }) => `${part}: ${problem}`),
+      fingerprints: fingerprintsOf(contents),
     },
   };
 }

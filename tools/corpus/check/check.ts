@@ -17,12 +17,20 @@ export async function check(filter: string | undefined, update: boolean): Promis
   for (const [{ name }, result] of results) {
     if (Bun.deepEquals(result, expected[name])) continue;
     changed++;
-    if (!update) console.log(`${name}\n  expected ${JSON.stringify(expected[name])}\n  now      ${JSON.stringify(result)}`);
+    if (!update) console.log(`${name}\n${changesOf(expected[name], result).map((change) => `  ${change}`).join("\n")}`);
     else expected[name] = result;
   }
   if (update) await Bun.write(EXPECTED, `${JSON.stringify(Object.fromEntries(Object.entries(expected).sort(([a], [b]) => (a < b ? -1 : 1))), null, 1)}\n`);
   console.log(`${results.size} files checked, ${changed} ${update ? "updated" : "with another result"}, ${problems.size} not checked`);
   return changed > 0 && !update ? 1 : 0;
+}
+
+/** Such as `summary.relocations: 5, and now 4`. */
+function changesOf(before: unknown, now: unknown, path: readonly string[] = []): string[] {
+  if (Bun.deepEquals(before, now)) return [];
+  const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+  if (!isRecord(before) || !isRecord(now)) return [`${path.join(".")}: ${JSON.stringify(before)}, and now ${JSON.stringify(now)}`];
+  return [...new Set([...Object.keys(before), ...Object.keys(now)])].flatMap((key) => changesOf(before[key], now[key], [...path, key]));
 }
 
 /** Each file has a process of its own, so one that crashes gander does not stop the others. */
