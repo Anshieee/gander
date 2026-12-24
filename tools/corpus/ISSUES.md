@@ -5,31 +5,11 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
-### 4. A function that is not aligned is not found when its address is only a number
-
-gander takes a number for a function only when it is a multiple of 16, and `gcc -O1` does not align functions:
-
-```
-mov edi, 0x40573e
-call atexit
-```
-
-gander knows that `main` is an argument of `__libc_start_main`, but not the arguments of `atexit`, `qsort` and others.
-Without symbols and `.eh_frame`, it finds 106 of the 179 functions of `df_gcc_-O1`, and Ghidra finds 134.
-The types of libc say which arguments are functions.
-
-The numbers of Ghidra here and below are without symbols and without DWARF, which it would read.
-
-### 5. Functions that nothing calls are not found without `.eh_frame`
-
-`minigzip_gcc17.0.0_O2` has parts of zlib that it does not use: gander finds 69 of 130 functions, and Ghidra 72.
-The code that stays between two functions, after the padding, can be a function too.
-
-### 7. Programs of Go 1.0 and 1.1 lose most functions without symbols
+### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 
 Since Go 1.2, `.gopclntab` has the address and the name of each function, and gander reads it. Before, that section only
-has lines. In `debian-wheezy/usr/bin/gofmt` (Go 1.0) gander finds 237 of 2430 functions, and Ghidra 1367.
-The section `.gosymtab` of these programs has the names, and `strip` keeps it.
+has lines. In `debian-wheezy/usr/bin/gofmt` (Go 1.0) gander finds 2428 of the 2430 functions, but not their names.
+The section `.gosymtab` of these programs has them, and `strip` keeps it.
 
 ### 8. Valgrind in XML gives no stack
 

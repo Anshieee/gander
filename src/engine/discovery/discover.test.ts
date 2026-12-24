@@ -1,37 +1,7 @@
 import { expect, test } from "bun:test";
-import { openDecoder } from "../../decoder/index.ts";
 import type { Image } from "../../loaders/index.ts";
-import { address, fileOffset } from "../../shared/index.ts";
-import { Code } from "../code/code.ts";
-import { Memory } from "../memory.ts";
-import { Functions } from "./functions.ts";
-
-const decoder = await openDecoder();
-const BASE = 0x1000n;
-const at = (offset: number) => address(BASE + BigInt(offset));
-
-/** Discovers functions in code at 0x1000, with data at 0x2000. The first byte is the entry point. */
-function discover(hex: string, {
-  fixedAddress = false, imports = [], codeExtents = [], pointers = [], sections = [], functionHints = [{ address: at(0), origin: "entry" }],
-}: Partial<Image> = {}, data = new BigUint64Array()) {
-  const code = Uint8Array.fromHex(hex.replaceAll(/\s/g, ""));
-  const bytes = new Uint8Array([...code, ...new Uint8Array(data.buffer)]);
-  const map = (at: bigint, from: number, length: number, execute: boolean) => ({
-    address: address(at), size: BigInt(length), source: { offset: fileOffset(BigInt(from)), size: BigInt(length) }, permissions: { read: true, write: false, execute },
-  });
-  const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
-  const image: Image = {
-    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints, debugSections: [],
-    details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
-  };
-  const open = () => new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
-  const functions = open();
-  for (const _ of functions.discover());
-  const restored = open();
-  restored.restore(functions.result!);
-  expect([...restored]).toEqual([...functions]);
-  return [...functions];
-}
+import { address } from "../../shared/index.ts";
+import { at, discover } from "./testDiscover.ts";
 
 const code = { kind: "code", otherEntries: [], calls: [], switches: [], computedJumps: [], invalid: [] } as const;
 
@@ -87,9 +57,9 @@ test("a function never returns when all its paths end, and gander knows how", ()
 });
 
 test("a call through a stub or a slot can also go to a function that never returns", () => {
-  // 0: call 16; 5: jmp 24; 7: call [0x2000]; 13: jmp 24; 15: int3; 16: jmp [0x2000]; 22: ud2; 24: ret. Nothing gets to the last one.
-  const found = discover("e80b000000 eb11 ff15f30f0000 eb09 cc ff25ea0f0000 0f0b c3", {
-    functionHints: [at(0), at(7)].map((address) => ({ address, origin: "entry" })), pointers: [{ at: address(0x2000n), to: at(22), slot: true }],
+  // 0: call 48; 5: jmp 56; 32: call [0x2000]; 38: jmp 56; 48: jmp [0x2000]; 54: ud2; 56: not an instruction, which nothing gets to.
+  const found = discover(`e82b000000 eb31 ${"cc".repeat(25)} ff15da0f0000 eb10 ${"cc".repeat(8)} ff25ca0f0000 0f0b 06`, {
+    functionHints: [at(0), at(32)].map((address) => ({ address, origin: "entry" })), pointers: [{ at: address(0x2000n), to: at(54), slot: true }],
   }, new BigUint64Array(1));
   expect(found).toMatchObject([{ ranges: [{ size: 5 }] }, { ranges: [{ size: 6 }] }, { kind: "stub" }, { ranges: [{ size: 2 }] }]);
 });
@@ -185,8 +155,8 @@ test("a jump to a register goes to the address that the function put there", () 
 });
 
 test("in an image that never moves, a number can be the address of a function", () => {
-  // 0: mov edi, 0x1010; 5: ret; int3 until 16; 16: ret; int3 until 32; 32: ret; int3 until 48; 48: ret; int3 until 63; 63: ret; 64: ret
-  const hex = `bf10100000 c3 ${"cc".repeat(10)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(14)} c3 c3`;
+  // 0: mov edi, 0x1010; 5: ret; 63: ret; 64: ret. At 16, 32 and 48 there are bytes that are not code, so nothing else finds them.
+  const hex = `bf10100000 c3 ${"cc".repeat(10)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(14)} c3 c3`;
   // 40 is not aligned, and 64 has no padding before it. The slot of the import is not a pointer.
   const data = BigUint64Array.of(at(32), at(40), at(48), at(64));
   const imports: Image["imports"] = [{ name: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2010n)] }];

@@ -6,6 +6,9 @@ import type { SlotTarget, Stub } from "./function.ts";
 /** endbr64: a mark for indirect jumps that does nothing here. */
 const ENDBR64 = "f30f1efa";
 
+/** push [rip + ...]; jmp [rip + ...] */
+const FIRST_STUB = /^ff35.{8}(?:f2)?ff25/;
+
 type FoundStub = Pick<Stub, "to" | "size">;
 
 /** Knows what a piece of code reaches through a stub or a slot. */
@@ -55,6 +58,17 @@ export class StubFinder {
   /** The slots with the address of a function of the image. */
   slotsOf(start: Address): readonly Address[] {
     return this.slots.get(start) ?? [];
+  }
+
+  /**
+   * The part of a stub that runs only the first time, when the system has not written the address yet: `push 3; jmp first`. All
+   * of them go to the same place: `push [rip + 8]; jmp [rip + 16]`.
+   */
+  isLazyPart(position: number): boolean {
+    return this.code.block(position).some(({ flow }) => {
+      const to = flow.kind === "jump" && flow.to !== null ? this.code.positionOf(flow.to) : position;
+      return to !== null && FIRST_STUB.test(this.code.bytes(to, 9).toHex());
+    });
   }
 
   private readStub(position: number): FoundStub | null {

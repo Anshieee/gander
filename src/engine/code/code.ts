@@ -51,6 +51,18 @@ export class Code {
     return before !== undefined && PADDING.has(before); // nothing is before the header of the file
   }
 
+  /** Where the file has instructions, in order. */
+  places(): { start: number; end: number }[] {
+    return this.ranges.flatMap(({ start, end }) => {
+      const first = this.positionOf(start);
+      return first === null ? [] : [{ start: first, end: Math.min(first + Number(end - start), this.regionEnd(first)) }];
+    }).sort((a, b) => a.start - b.start);
+  }
+
+  isAligned(position: number): boolean {
+    return this.addressOf(position) % FUNCTION_ALIGNMENT === 0n;
+  }
+
   addressOf(position: number): Address {
     const { start, first } = this.regionOf(position);
     return address(start + BigInt(position - first));

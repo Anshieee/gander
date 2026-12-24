@@ -1,10 +1,12 @@
 import type { DebugFunction, Image } from "../../loaders/index.ts";
-import { type Address, address } from "../../shared/index.ts";
+import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
+import { findNext, isInRanges, sortAddresses } from "./closest.ts";
 import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
+import { findGaps, functionsIn } from "./gaps.ts";
 import { type Reference, referencesBetween, sortReferences } from "./references.ts";
 import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
@@ -70,6 +72,7 @@ export class Walker {
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
     yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
     if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.image));
+    yield* this.fillGaps();
     const walks = [...this.walks].sort(([a], [b]) => a - b);
     this.finish({
       starts: this.starts.sorted,
@@ -129,6 +132,36 @@ export class Walker {
       yield* this.follow(changed);
       yield* this.closeTables();
     }
+  }
+
+  /** Finds the functions that nothing calls, in the code that nothing reached. */
+  private *fillGaps(): Generator<void, void> {
+    const functions = [...this.starts].filter((start) => !this.stubs.stubAt(start));
+    const isPacked = functions.filter((start) => this.code.isAligned(start)).length < functions.length / 2;
+    const reached = [...this.walks.values()].flatMap(({ ranges }) => ranges);
+    const entries = SortedPositions.from(this.entries);
+    const found: number[] = [];
+    for (const gap of findGaps(reached, this.code.places())) {
+      found.push(...functionsIn(gap, this.code, isPacked, (position) => {
+        if (this.extents.hasInside(position) || this.stubs.isLazyPart(position)) return null;
+        const walk = this.walk(position, entries);
+        return this.isWholeFunction(walk) ? walk : null;
+      }));
+      yield;
+    }
+    yield* this.follow(this.add(found, "call"));
+    yield* this.closeTables();
+    yield* this.followPointers([]); // what the new code points to
+  }
+
+  /** All of it is instructions that nothing else has, and it does not go to the middle of other functions. */
+  private isWholeFunction({ ranges, exits, invalid }: Walk): boolean {
+    if (invalid.length > 0 || ranges.some(({ start, end }) => this.isReached(start) || this.isReached(end - 1))) return false;
+    return exits.every(({ to }) => {
+      if (to === null) return true;
+      const position = this.code.positionOf(to);
+      return position !== null && (this.known.has(position) || !this.isReached(position));
+    });
   }
 
   /** Walks these functions, and then what they lead to. */
@@ -254,31 +287,4 @@ export class Walker {
   private positions(addresses: readonly Address[]): number[] {
     return addresses.map((at) => this.code.positionOf(at)).filter((position) => position !== null);
   }
-}
-
-const sortAddresses = (addresses: Iterable<Address>) => BigUint64Array.from(addresses).sort();
-
-/** The last range that starts before a position has it, and belongs to the function that starts at `first`. */
-function isInRanges(ranges: Int32Array, first: number, position: number): boolean {
-  let low = 0;
-  let high = ranges.length / 2;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (ranges[2 * middle]! <= position) low = middle + 1;
-    else high = middle;
-  }
-  return low > 0 && ranges[2 * low - 2]! >= first && position < ranges[2 * low - 1]!;
-}
-
-function findNext(sorted: BigUint64Array): (after: Address) => Address | null {
-  return (after) => {
-    let low = 0;
-    let high = sorted.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (sorted[middle]! <= after) low = middle + 1;
-      else high = middle;
-    }
-    return low < sorted.length ? address(sorted[low]!) : null;
-  };
 }
