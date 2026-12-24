@@ -1,0 +1,51 @@
+linux-user/strace: show the address of connect, the result of wait4, and AT_FDCWD
+
+wait4 only wrote its result when it could not read the status, and a 32-bit AT_FDCWD was -100.
+
+
+diff --git a/linux-user/strace.c b/linux-user/strace.c
+index 04464abded2da49ea55d11f3460521552c271149..899f215dfeaed4a18293101eb92cd709ab4bdabc 100644
+--- a/linux-user/strace.c
++++ b/linux-user/strace.c
+@@ -1609,7 +1609,7 @@ static void
+ print_at_dirfd(abi_long dirfd, int last)
+ {
+ #ifdef AT_FDCWD
+-    if (dirfd == AT_FDCWD) {
++    if ((int)dirfd == AT_FDCWD) {
+         qemu_log("AT_FDCWD%s", get_comma(last));
+         return;
+     }
+@@ -4512,12 +4512,13 @@ static void print_ret_wstatus(abi_long ret, abi_long wstatus_addr)
+ {
+     int wstatus;
+ 
+-    if (!print_syscall_err(ret)
+-        && wstatus_addr
+-        && get_user_s32(wstatus, wstatus_addr)) {
+-        qemu_log(TARGET_ABI_FMT_ld " (wstatus=", ret);
+-        print_wstatus(wstatus);
+-        qemu_log(")");
++    if (!print_syscall_err(ret)) {
++        qemu_log(TARGET_ABI_FMT_ld, ret);
++        if (ret && wstatus_addr && !get_user_s32(wstatus, wstatus_addr)) {
++            qemu_log(" (wstatus=");
++            print_wstatus(wstatus);
++            qemu_log(")");
++        }
+     }
+     qemu_log("\n");
+ }
+diff --git a/linux-user/strace.list b/linux-user/strace.list
+index 21a4519c04ad6d70bed8d59b49e3356c6949506e..a42b332f824f2c28eb83260f1e272b4b4a59217d 100644
+--- a/linux-user/strace.list
++++ b/linux-user/strace.list
+@@ -110,7 +110,7 @@
+ { TARGET_NR_close_range, "close_range" , "%s(%u,%u,%u)", NULL, NULL },
+ #endif
+ #ifdef TARGET_NR_connect
+-{ TARGET_NR_connect, "connect" , "%s(%d,%#x,%d)", NULL, NULL },
++{ TARGET_NR_connect, "connect" , NULL, print_bind, NULL },
+ #endif
+ #ifdef TARGET_NR_creat
+ { TARGET_NR_creat, "creat" , NULL, print_creat, NULL },

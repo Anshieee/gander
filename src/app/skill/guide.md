@@ -149,6 +149,7 @@ gander run ./a.out --at parse_header --stdin input.bin      # its variables and 
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
+gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
 gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer
@@ -187,6 +188,24 @@ other number of times     0x1240   sub_1220+0x20  8      1
 Change one thing at a time between the two runs. Here the loop goes on while the letters of the key are right, so `sub_1220` compares it.
 `times` counts how many times the function started. For a library, give its file: `gander ran ./libc.so.6 bad.run`. Code that the program
 makes or unpacks in memory is not there. A function with a loop that a limit ended has the number of that moment.
+
+### What it asked the system for
+
+The same recording has the system calls, as strace writes them:
+
+```sh
+gander syscalls ./a.out bad.run
+```
+
+```
+process  thread  call                                          result
+8        8       openat(AT_FDCWD,"/etc/server.key",O_RDONLY)   -1 errno=2 (No such file or directory)
+8        8       exit_group(1)                                 -
+```
+
+Start here when a program fails and does not say why: the last calls before it ends often have the file that is missing or the address that does not
+answer. Then `--at syscall:openat` gives the functions that lead to the call, and the file is in `rsi`. A `-` is a call that did not come back.
+`Interrupted system call` in the last calls is most times gander, which stopped the program at the end of its time. Long texts are cut.
 
 ## Write down what you find
 

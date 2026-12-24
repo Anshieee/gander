@@ -1,0 +1,225 @@
+linux-user: record the system calls
+
+With GANDER_RECORD, each call is there as strace writes it, with a line when it starts and another one when it ends. So a call that never ends is there too.
+
+
+diff --git a/accel/tcg/user-exec.c b/accel/tcg/user-exec.c
+index d980f526f3c14200c6e9ac475ef3bce53024192c..fbe2398a88ff874dccbf60c24f6fc00b3b38de19 100644
+--- a/accel/tcg/user-exec.c
++++ b/accel/tcg/user-exec.c
+@@ -40,47 +40,82 @@
+ /*
+  * It counts how many times each block of code of a file runs, in the folder of
+  * GANDER_RECORD that `relay.c` made. All processes add to the same memory, so what they did stays when a signal ends them.
+- *   blocks: the number of places that have something, with this head in the first one. Then each block with its file.
++ *   blocks: a RecordedHead, and then each block with its file.
++ *   calls: two lines for each system call, one when it starts and one when it ends, as record_call_line writes them.
+  *   files: one line for each file and each process that saw it: its number, its size, the SHA-256 of its start, and its path.
+  */
+ #include "qemu/selfmap.h"
+ 
+-enum { RECORD_PLACES = 1 << 24, RECORD_HEAD = 4096 };
++enum { RECORD_PLACES = 1 << 24, RECORD_HEAD = 4096, RECORD_CALLS = 1 << 27 };
+ 
+ typedef struct { uint64_t file, offset, size, times; } RecordedBlock;
++/* In the first place. `calls` counts all of them, also those that did not fit in the `call_bytes` that are there. */
++typedef struct { uint64_t blocks, calls, call_bytes, unused; } RecordedHead;
+ /* What the program has at some addresses. file 0: memory without a file, such as the code that a JIT makes. */
+ typedef struct { target_ulong start, last; uint64_t file, offset; } RecordedRange;
+ 
+ static RecordedBlock *recorded; /* NULL: nobody wants it */
++static char *recorded_calls;
+ static GHashTable *recorded_places, *recorded_files;
+ static GArray *recorded_ranges;
+ 
++static void *map_record(const char *name, size_t size)
++{
++    g_autofree char *path = g_build_filename(getenv("GANDER_RECORD"), name, NULL);
++    int fd = open(path, O_RDWR | O_CLOEXEC);
++    void *at = fd < 0 ? MAP_FAILED : mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE, fd, 0);
++
++    if (fd >= 0) {
++        close(fd);
++    }
++    return at == MAP_FAILED ? NULL : at;
++}
++
++/* The first block of the program does this, before it has threads. */
+ static bool start_recording(void)
+ {
+     static bool is_ready;
+-    const char *folder = getenv("GANDER_RECORD");
+ 
+-    if (is_ready || !folder) {
++    if (is_ready || !getenv("GANDER_RECORD")) {
+         return recorded != NULL;
+     }
+     is_ready = true;
+-    g_autofree char *name = g_build_filename(folder, "blocks", NULL);
+-    int fd = open(name, O_RDWR | O_CLOEXEC);
+-    void *at = fd < 0 ? MAP_FAILED : mmap(NULL, RECORD_PLACES * sizeof(RecordedBlock), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE, fd, 0);
+-
+-    if (fd >= 0) {
+-        close(fd);
+-    }
+-    if (at == MAP_FAILED) {
++    recorded_calls = map_record("calls", RECORD_CALLS);
++    recorded = recorded_calls ? map_record("blocks", RECORD_PLACES * sizeof(RecordedBlock)) : NULL;
++    if (!recorded) {
+         return false;
+     }
+-    recorded = at;
+     recorded_places = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+     recorded_files = g_hash_table_new_full(g_int64_hash, g_int64_equal, g_free, NULL);
+     recorded_ranges = g_array_new(false, false, sizeof(RecordedRange));
+     return true;
+ }
+ 
++/* The number of a system call that starts now. 0: nobody wants it. */
++uint64_t record_call(void);
++uint64_t record_call(void)
++{
++    return recorded ? qatomic_fetch_add(&((RecordedHead *)recorded)->calls, 1) + 1 : 0;
++}
++
++void record_call_line(uint64_t call, const char *kind, const char *text);
++/* Adds a line, such as `12 start 7 8 close(3)`. The text can have any letters, so those that would end the line are changed. */
++void record_call_line(uint64_t call, const char *kind, const char *text)
++{
++    g_autofree char *line = g_strdup_printf("%" PRIu64 " %s %s", call, kind, text);
++    size_t size = strlen(line) + 1;
++    uint64_t at = qatomic_fetch_add(&((RecordedHead *)recorded)->call_bytes, size);
++
++    if (at + size > RECORD_CALLS) {
++        return;
++    }
++    for (char *each = line; *each; each++) {
++        *each = *each == '\n' ? ' ' : *each;
++    }
++    line[size - 1] = '\n';
++    memcpy(recorded_calls + at, line, size);
++}
++
+ /* The number of a file is the same in all processes, because it comes from its path. */
+ static uint64_t record_file(const char *path)
+ {
+@@ -171,7 +206,7 @@ uint64_t *recorded_times(vaddr pc, uint64_t size)
+     RecordedBlock *block = g_hash_table_lookup(recorded_places, key);
+ 
+     if (!block) {
+-        uint64_t place = qatomic_fetch_add(&recorded[0].file, 1) + 1;
++        uint64_t place = qatomic_fetch_add(&((RecordedHead *)recorded)->blocks, 1) + 1;
+ 
+         if (place >= RECORD_PLACES) {
+             return NULL;
+diff --git a/include/qemu/log.h b/include/qemu/log.h
+index 60da703e670cc80f170179e8b48c4c468d261274..c22655811c9374a271923705572887393c374d7e 100644
+--- a/include/qemu/log.h
++++ b/include/qemu/log.h
+@@ -43,6 +43,7 @@ bool qemu_log_separate(void);
+ 
+ FILE *qemu_log_trylock(void) G_GNUC_WARN_UNUSED_RESULT;
+ void qemu_log_unlock(FILE *fd);
++FILE *qemu_log_to(FILE *file);
+ 
+ /* Logging functions: */
+ 
+diff --git a/include/user/syscall-trace.h b/include/user/syscall-trace.h
+index 9bd7ca19c846511b76a1ef682d3c041a69edbcef..c00a1dcc359029d016b67be10c80139a13a68d4e 100644
+--- a/include/user/syscall-trace.h
++++ b/include/user/syscall-trace.h
+@@ -21,6 +21,10 @@
+  * could potentially unify the -strace code here as well.
+  */
+ 
++/* In accel/tcg/user-exec.c, for GANDER_RECORD. */
++uint64_t record_call(void);
++void record_call_line(uint64_t call, const char *kind, const char *text);
++
+ static inline void record_syscall_start(CPUState *cpu, int num,
+                                         abi_long arg1, abi_long arg2,
+                                         abi_long arg3, abi_long arg4,
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index a06221c79cd406cc76868415fc7da54c0280254d..047e21c7185014fde2fb83ed511538003b65984a 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -14513,6 +14513,26 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+     return ret;
+ }
+ 
++/* Records what strace says about a call. `ret` NULL: it starts now. */
++static void record_strace(CPUArchState *cpu_env, uint64_t call, int num, const abi_long *ret, const abi_long *args)
++{
++    g_autofree char *line = NULL;
++    char *text = NULL;
++    size_t size;
++    FILE *file = open_memstream(&text, &size), *before = qemu_log_to(file);
++
++    if (ret) {
++        print_syscall_ret(cpu_env, num, *ret, args[0], args[1], args[2], args[3], args[4], args[5]);
++    } else {
++        print_syscall(cpu_env, num, args[0], args[1], args[2], args[3], args[4], args[5]);
++    }
++    qemu_log_to(before);
++    fclose(file);
++    line = ret ? g_strdup(text) : g_strdup_printf("%d %s", getpid(), text); /* strace starts with the thread */
++    record_call_line(call, ret ? "end" : "start", line);
++    free(text);
++}
++
+ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+                     abi_long arg2, abi_long arg3, abi_long arg4,
+                     abi_long arg5, abi_long arg6, abi_long arg7,
+@@ -14538,6 +14558,13 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+     record_syscall_start(cpu, num, arg1,
+                          arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+ 
++    uint64_t call = record_call();
++    const abi_long args[] = { arg1, arg2, arg3, arg4, arg5, arg6 };
++    pid_t process = getpid();
++    if (call) {
++        record_strace(cpu_env, call, num, NULL, args);
++    }
++
+     if (unlikely(qemu_loglevel_mask(LOG_STRACE))) {
+         print_syscall(cpu_env, num, arg1, arg2, arg3, arg4, arg5, arg6);
+     }
+@@ -14550,6 +14577,9 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+                           arg3, arg4, arg5, arg6);
+     }
+ 
++    if (call && process == getpid()) { /* a child of fork also comes back from the call */
++        record_strace(cpu_env, call, num, &ret, args);
++    }
+     record_syscall_return(cpu, num, ret);
+     return ret;
+ }
+diff --git a/util/log.c b/util/log.c
+index adab3149b111648b9889dab150ad7863d2462c74..6b69ccfe00d3d75431de462e10e2c012b26b8ff6 100644
+--- a/util/log.c
++++ b/util/log.c
+@@ -127,6 +127,15 @@ static FILE *qemu_log_trylock_with_err(Error **errp)
+     return logfile;
+ }
+ 
++/* What this thread logs goes to a file, until it is NULL. The answer is the one before. */
++FILE *qemu_log_to(FILE *file)
++{
++    FILE *before = thread_file;
++
++    thread_file = file;
++    return before;
++}
++
+ FILE *qemu_log_trylock(void)
+ {
+     return qemu_log_trylock_with_err(NULL);
+@@ -137,7 +146,7 @@ void qemu_log_unlock(FILE *logfile)
+     if (logfile) {
+         fflush(logfile);
+         qemu_funlockfile(logfile);
+-        if (!log_per_thread) {
++        if (!log_per_thread && logfile != thread_file) {
+             rcu_read_unlock();
+         }
+     }

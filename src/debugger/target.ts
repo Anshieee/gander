@@ -54,6 +54,11 @@ export class Target {
     await this.connection.ask(`QPassSignals:${signals.map((signal) => signal.toString(16)).join(";")}`);
   }
 
+  /** Stops before and after these system calls, by their numbers. false: the target cannot. */
+  async stopAtCalls(calls: Iterable<number>): Promise<boolean> {
+    return (await this.connection.ask(`QCatchSyscalls:${[1, ...calls].map((call) => call.toString(16)).join(";")}`)) === "OK";
+  }
+
   /** Bytes that the target has about the process, such as "auxv" and "siginfo". They are empty when it does not have them. */
   async about(kind: "auxv" | "siginfo" | "libraries-svr4"): Promise<Uint8Array> {
     return Buffer.from(await readObject(this.connection, kind), "latin1");

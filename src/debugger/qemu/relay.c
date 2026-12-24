@@ -3,7 +3,7 @@
  * pair of pipes. Each message starts with a letter, the number of the process, and the size of the data that follows:
  *   out: `o` a new process, with its number in the system   `d` data   `e` it ended the connection. For the first
  *        process, the data is the signal that ended it, or nothing
- *        `f` and `b` at the end, with GANDER_RECORD: a piece of each file where QEMU counts the blocks
+ *        `f`, `b` and `c` at the end, with GANDER_RECORD: a piece of each file where QEMU writes what the program did
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
  * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
@@ -142,36 +142,38 @@ static int has_ended(void)
     return qemu_ended;
 }
 
-/* The files where QEMU counts the blocks. They are open here, because the program can remove all that is in /tmp. */
-static int recorded_files = -1, recorded_blocks = -1;
+/* The files where QEMU writes what the program did. They are open here, because the program can remove all that is in /tmp. */
+enum { FILES, BLOCKS, CALLS, RECORDS };
+static const struct { char kind; const char *name; off_t size; } records[] = {
+    [FILES] = { 'f', "files", 0 }, [BLOCKS] = { 'b', "blocks", 32L << 24 }, [CALLS] = { 'c', "calls", 1L << 27 },
+};
+static int recorded[RECORDS];
 
 static int make_record(const char *folder)
 {
-    char path[PATH_MAX];
-    snprintf(path, sizeof(path), "%s/files", folder);
-    recorded_files = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    snprintf(path, sizeof(path), "%s/blocks", folder);
-    recorded_blocks = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    /* It only takes the memory that has something: 2^24 places of 32 bytes. */
-    return recorded_files >= 0 && recorded_blocks >= 0 && ftruncate(recorded_blocks, 32L << 24) == 0 && setenv("GANDER_RECORD", folder, 1) == 0;
+    for (int i = 0; i < RECORDS; i++) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "%s/%s", folder, records[i].name);
+        recorded[i] = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (recorded[i] < 0 || ftruncate(recorded[i], records[i].size) < 0) return 0; /* it only takes the memory that has something */
+    }
+    return setenv("GANDER_RECORD", folder, 1) == 0;
 }
 
-static void say_file(char kind, int fd, uint64_t at, uint64_t end)
+static void say_file(int record, uint64_t end)
 {
     static char data[MAX_DATA];
     ssize_t got;
-    while (at < end && (got = pread(fd, data, end - at < MAX_DATA ? end - at : MAX_DATA, at)) > 0) {
-        say(kind, 0, data, got);
-        at += got;
-    }
+    for (uint64_t at = 0; at < end && (got = pread(recorded[record], data, end - at < MAX_DATA ? end - at : MAX_DATA, at)) > 0; at += got) say(records[record].kind, 0, data, got);
 }
 
 static void say_record(void)
 {
-    uint64_t used = 0;
-    if (recorded_blocks < 0 || pread(recorded_blocks, &used, sizeof(used), 0) != sizeof(used)) return;
-    say_file('f', recorded_files, 0, UINT64_MAX);
-    say_file('b', recorded_blocks, 32, (used + 1) * 32);
+    struct { uint64_t blocks, calls, call_bytes, unused; } head; /* RecordedHead of QEMU, in the place of a block */
+    if (!recorded[BLOCKS] || pread(recorded[BLOCKS], &head, sizeof(head), 0) != sizeof(head)) return;
+    say_file(FILES, UINT64_MAX);
+    say_file(BLOCKS, (head.blocks + 1) * sizeof(head));
+    say_file(CALLS, head.call_bytes);
 }
 
 /* 0: nobody can write to it any more. */

@@ -11,13 +11,52 @@ export interface RecordedFile {
   blocks: RecordedBlock[];
 }
 
+/** One system call. */
+export interface RecordedCall {
+  /** The numbers of the system. The first thread of a process has the same one. */
+  process: number;
+  thread: number;
+  /** As strace writes it, such as `close(3)`. */
+  text: string;
+  /** Such as `-1 errno=2 (No such file or directory)`. null: it did not come back, for example because it ended the program. */
+  result: string | null;
+}
+
+/** What all the processes of a program did. */
+export interface Recorded {
+  files: RecordedFile[];
+  /** In the order in which they started. */
+  calls: RecordedCall[];
+  /** How many more there were when the recording was full. */
+  lostCalls: number;
+}
+
 /** RECORD_HEAD of our QEMU. It has the headers of the file, and most times its build ID. */
 export const HEAD_SIZE = 4096;
-/** The number of its file, the offset, the size and the times. */
+/** The number of its file, the offset, the size and the times. The first place has the number of calls instead, in its second part. */
 const BLOCK_SIZE = 32;
 
-/** Reads what our QEMU wrote. Each process can have the same file and the same block. */
-export function readRecorded(files: string, blocks: Uint8Array): RecordedFile[] {
+/** Reads the three files that our QEMU wrote. */
+export function readRecorded(files: string, blocks: Uint8Array, calls: string): Recorded {
+  const all = blocks.length < BLOCK_SIZE ? 0 : Number(new DataView(blocks.buffer, blocks.byteOffset).getBigUint64(8, true));
+  const read = readCalls(calls);
+  return { files: readFiles(files, blocks.subarray(BLOCK_SIZE)), calls: read, lostCalls: all - read.length };
+}
+
+function readCalls(text: string): RecordedCall[] {
+  const calls = new Map<number, RecordedCall>();
+  for (const line of text.split("\n")) {
+    const [, start, process, thread, call] = /^(\d+) start (\d+) (\d+) (.+)$/.exec(line) ?? [];
+    if (start !== undefined) calls.set(Number(start), { process: Number(process), thread: Number(thread), text: call!.trimEnd(), result: null });
+    const [, end, result] = /^(\d+) end\s+= (.+)$/.exec(line) ?? [];
+    const ended = calls.get(Number(end));
+    if (ended) ended.result = result!.trim();
+  }
+  return [...calls].sort(([a], [b]) => a - b).map(([, call]) => call);
+}
+
+/** Each process can have the same file and the same block. */
+function readFiles(files: string, blocks: Uint8Array): RecordedFile[] {
   const byNumber = new Map<string, RecordedFile>();
   for (const line of files.split("\n")) {
     const [, number, size, head, path] = /^(\w+) (\d+) (\w+) (.+)$/.exec(line) ?? [];

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { imageName } from "../../debugger/qemu/startQemu.ts";
 import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
-import type { RecordedFile } from "../../debugger/index.ts";
+import type { Recorded, RecordedFile } from "../../debugger/index.ts";
 import { LibraryStore } from "../debugging/libraryStore.ts";
 import { qemuProgram } from "../debugging/qemuServer.ts";
 import { runProgram } from "../debugging/runProgram.ts";
@@ -29,7 +29,7 @@ test("a recording keeps the file that it is about, under any name", async () => 
   const path = join(folder, "a.run");
   const bytes = await Bun.file(FORKS).bytes();
   const file: RecordedFile = { path: "/other/name", size: bytes.length, head: new Bun.CryptoHasher("sha256").update(bytes.subarray(0, 4096)).digest("hex"), blocks: [{ offset: 1, size: 2, times: 3 }] };
-  await writeRecording(path, { files: [file] });
+  await writeRecording(path, { files: [file], calls: [], lostCalls: 0 });
   const read = await readRecording(path);
   if ("problem" in read) throw new Error(read.problem);
   expect(await findRecorded(read, bytes)).toEqual(file);
@@ -37,20 +37,26 @@ test("a recording keeps the file that it is about, under any name", async () => 
   expect(await readRecording(FORKS)).toMatchObject({ problem: expect.stringContaining("is not a recording") });
 });
 
-/** How many times each function started, in a program that runs until its end or 2 seconds. */
+/** How many times each function started, and the system calls, in a program that runs until its end or 2 seconds. */
 async function record(program: string, words: string) {
   const open = await openProgram(program);
-  let files: RecordedFile[] = [];
-  const server = await qemuProgram(open.image, program, [], { words, record: (recorded) => { files = recorded; } });
+  let recorded: Recorded = { files: [], calls: [], lostCalls: 0 };
+  const server = await qemuProgram(open.image, program, [], { words, record: (all) => { recorded = all; } });
   const stops = await runProgram(open, program, server, async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 2 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
-  const ran = new Ran(open.image.mappings, (await findRecorded({ files }, await Bun.file(program).bytes()))!.blocks);
-  return Object.fromEntries(findRan(open, [ran]).map(({ function: { address }, blocks }) => [open.names.ofFunction(address), blocks[0]!.times[0]]));
+  const ran = new Ran(open.image.mappings, (await findRecorded(recorded, await Bun.file(program).bytes()))!.blocks);
+  const times = Object.fromEntries(findRan(open, [ran]).map(({ function: { address }, blocks }) => [open.names.ofFunction(address), blocks[0]!.times[0]]));
+  return { times, calls: recorded.calls };
 }
 
 test.skipIf(!hasQemu)("a recording has all the processes, also after a crash, after exec and when the time ends them", async () => {
   const [crash, late, exec] = await Promise.all([record(FORKS, "c"), record(FORKS, "w"), record(STARTER, "c")]);
-  expect(crash).toMatchObject({ main: 1, work: 3 });
-  expect(late).toMatchObject({ main: 1, work: 2 });
-  expect(exec).toMatchObject({ main: 2, work: 2 });
+  expect(crash.times).toMatchObject({ main: 1, work: 3 });
+  expect(late.times).toMatchObject({ main: 1, work: 2 });
+  expect(exec.times).toMatchObject({ main: 2, work: 2 });
+  const writes = crash.calls.filter(({ text }) => text === 'write(1,"work\\n",5)');
+  expect(writes.map(({ result }) => result)).toEqual(["5", "5", "5"]);
+  expect(new Set(writes.map(({ process }) => process)).size).toBe(3);
+  expect(crash.calls.at(-1)).toMatchObject({ text: "exit_group(6)", result: null });
+  expect(late.calls.filter(({ text }) => text.startsWith("pause("))).toHaveLength(2);
 }, 30_000);

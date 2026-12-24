@@ -87,7 +87,7 @@ test("two recordings show only what is not the same", async () => {
   const code = { address: BigInt(mapping.address), offset: Number(mapping.fileOffset) };
   const write = async (name: string, blocks: number[][]) => {
     const head = new Bun.CryptoHasher("sha256").update(bytes.subarray(0, 4096)).digest("hex");
-    await writeFile(join(folder, name), JSON.stringify({ gander: "recording", version: 1, files: [{ path: "/a", size: bytes.length, head, blocks }] }));
+    await writeFile(join(folder, name), JSON.stringify({ gander: "recording", version: 2, calls: [], lostCalls: 0, files: [{ path: "/a", size: bytes.length, head, blocks }] }));
     return join(folder, name);
   };
   const good = await write("good.run", [[offsetOf("main"), 1, 1], [offsetOf("put"), 1, 7], [offsetOf("tell"), 1, 1]]);

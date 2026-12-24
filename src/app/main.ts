@@ -44,7 +44,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate and run can take. Without it, 5
-  --at <place>                      where run stops: a name, an address, or a function of a library such as malloc or libc:malloc. It can be there many times
+  --at <place>                      where run stops: a name, an address, a function of a library such as malloc or libc:malloc, or a system call such as syscall:connect. It can be there many times
   --if <condition>                  only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello
   --stops <number>                  how many times run stops at most. Without it, 10
   --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8. It can be there many times

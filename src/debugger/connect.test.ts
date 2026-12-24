@@ -28,3 +28,12 @@ test("a command that does not end is over soon after goodbye, with all that it s
   channel.close();
   await ended; // the second sleep has the output open too
 }, 10_000);
+
+test("a command can say a lot after goodbye", async () => {
+  const { channel, ended } = runCommand("sh -c 'cat > /dev/null; for i in 1 2 3 4 5 6 7 8; do sleep 0.5; echo $i; done'");
+  let said = "";
+  channel.listen((bytes) => { said += new TextDecoder().decode(bytes); }, () => {});
+  channel.close();
+  await ended;
+  expect(said).toBe("1\n2\n3\n4\n5\n6\n7\n8\n");
+}, 10_000);

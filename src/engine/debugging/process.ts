@@ -6,7 +6,7 @@ import { registerValue } from "../run/liveValues.ts";
 import { returnOfCallAt } from "./callAt.ts";
 import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
-import { isOfProgram, NORMAL_SIGNALS, TRAP } from "./signals.ts";
+import { isNormalSignal, isOfProgram, NORMAL_SIGNALS, TRAP } from "./signals.ts";
 import { Interruption } from "./interruption.ts";
 import type { LoadedProgram } from "./loadedProgram.ts";
 import { startTarget } from "./startTarget.ts";
@@ -32,7 +32,9 @@ export class Process {
   private readonly places = new Map<string | null, Address>();
   /** Where the threads were that another one interrupted in the middle of a step. They stop once more, there or after the instruction. */
   private readonly unfinished = new Map<string | null, Address>();
-  /** Which stops at breakpoints the user wants. null: all of them. */
+  /** The numbers of the system calls where the user wants to stop. */
+  private systemCalls: readonly number[] = [];
+  /** Which stops at breakpoints and system calls the user wants. null: all of them. */
   condition: Condition | null = null;
   /** How many stops `condition` did not want. */
   skipped = 0;
@@ -71,6 +73,7 @@ export class Process {
     this.regionList = null;
     this.modules = new ProcessModules(this.target, [module]);
     if ((await this.place()).pc !== ready) await this.runTo(ready);
+    await this.stopAtCalls(this.systemCalls);
     if (this.stop.reason.kind === "breakpoint") this.isBecause(reason);
   }
 
@@ -86,6 +89,7 @@ export class Process {
     made.condition = this.condition;
     await made.stopped(target.start);
     for (const at of this.breakpoints) await made.setBreakpoint(at, true);
+    await made.stopAtCalls(this.systemCalls);
     return made;
   }
 
@@ -103,21 +107,22 @@ export class Process {
     await this.target.setBreakpoint(at, isOn);
   }
 
+  /** false: the target cannot. */
+  async stopAtCalls(calls: readonly number[]): Promise<boolean> {
+    this.systemCalls = calls;
+    return calls.length === 0 || this.target.stopAtCalls(calls);
+  }
+
   /** Runs until something stops the process that the user wants to know about. */
   async run(): Promise<void> {
     while (!(await this.goOn()) || !(await this.isWanted()));
   }
 
-  /** Not every target passes these without a stop. */
-  private get isNormalSignal(): boolean {
-    const { reason } = this.stop;
-    return reason.kind === "signal" && NORMAL_SIGNALS.includes(reason.signal);
-  }
-
   private async isWanted(): Promise<boolean> {
     const { reason } = this.stop;
-    if (reason.kind === "signal") return !this.isNormalSignal;
-    if (reason.kind !== "breakpoint" || this.temporary !== null || this.condition === null) return true;
+    if (reason.kind === "signal") return !isNormalSignal(reason); // not every target passes them without a stop
+    if (reason.kind === "leavesSystem") return false; // the user wants the arguments
+    if ((reason.kind !== "breakpoint" && reason.kind !== "entersSystem") || this.temporary !== null || this.condition === null) return true;
     const isWanted = await this.condition(await this.registers(), (at, size) => this.target.read(at, size));
     if (!isWanted) this.skipped++;
     return isWanted;
@@ -135,8 +140,10 @@ export class Process {
     this.signals.clear();
     this.places.clear();
     await this.stopped(await this.target.run(signals));
-    if (this.isNormalSignal) this.places.delete(this.stop.thread); // a breakpoint there did not stop it yet
-    return this.stop.reason.kind !== "step" || this.explain();
+    // A breakpoint there did not stop it yet.
+    const { reason } = this.stop;
+    if (isNormalSignal(reason) || reason.kind === "entersSystem" || reason.kind === "leavesSystem") this.places.delete(this.stop.thread);
+    return reason.kind !== "step" || this.explain();
   }
 
   /** Runs the instruction of a breakpoint. A signal that comes first, such as the one of a timer, waits until after it. If not, its function would return to the breakpoint, which would stop again. */
@@ -147,7 +154,7 @@ export class Process {
       const { reason } = this.stop;
       if (thread === null || this.stop.thread !== thread || this.interruption.isAsked) break;
       if (reason.kind === "step" && waiting !== null && (await this.place()).pc === pc) continue; // the signal ended the step of QEMU too early
-      if (reason.kind !== "signal" || !this.isNormalSignal || (waiting ?? reason.signal) !== reason.signal) break;
+      if (reason.kind !== "signal" || !isNormalSignal(reason) || (waiting ?? reason.signal) !== reason.signal) break;
       waiting = reason.signal;
       this.signals.delete(thread);
     }
@@ -234,12 +241,7 @@ export class Process {
       this.target.kill();
     }
     this.target.close();
-    await endsSoon(this.connected.ended, MAX_WAIT); // the last output can come late
-  }
-
-  /** Leaves a server that does not answer, for example because it only looks at the connection when the process stops. */
-  abandon(): void {
-    this.target.close();
+    await (this.connected.recorded ?? endsSoon(this.connected.ended, MAX_WAIT)); // the last output can come late
   }
 
   /** The memory that the process has now. Empty: the target does not say it. */

@@ -4,6 +4,9 @@ import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import type { Row } from "../output.ts";
 
+/** How many letters of a call the text has. The arguments can have a whole file. */
+const MAX_CALL = 200;
+
 export const ranCommands: Record<string, CodeCommand> = {
   ran: {
     needs: "code",
@@ -22,6 +25,19 @@ export const ranCommands: Record<string, CodeCommand> = {
       }
       const all = findRan(opened, recordings);
       return recordings.length === 1 ? all.map((ran) => describe(opened, ran)) : compare(opened, all, paths);
+    },
+  },
+  syscalls: {
+    needs: "code",
+    summary: "The system calls in a recording of run --record, with what each one gave back: the files, the network and the other processes",
+    args: "<recording>",
+    run: async (_opened, [recording], _author, { path }) => {
+      if (recording === undefined) return { problem: "say which recording. gander run --record makes them" };
+      const read = await readRecording(recording);
+      if ("problem" in read) return read;
+      if ((await findRecorded(read, await Bun.file(path).bytes())) === null) return { problem: `${recording} is not of this file` };
+      const rows: Row[] = read.calls.map(({ process, thread, text, result }) => ({ process, thread, call: text.length > MAX_CALL ? `${text.slice(0, MAX_CALL)}...` : text, result }));
+      return read.lostCalls === 0 ? rows : [...rows, { process: null, thread: null, call: `(${read.lostCalls} more did not fit in the recording)`, result: null }];
     },
   },
 };

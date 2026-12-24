@@ -1,6 +1,7 @@
 import { hex } from "../../shared/index.ts";
 import { integerOf } from "../run/integers.ts";
 import type { Process } from "./process.ts";
+import { systemCallName } from "./systemCalls.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
 
 /** Where siginfo has the address of the memory. */
@@ -17,6 +18,7 @@ export async function stopText({ stop: { reason, thread }, thread: active, targe
       return `${signalName(reason.signal)}${about && about.length >= SIGNAL_ADDRESS + 8 ? ` at ${hex(integerOf(about.subarray(SIGNAL_ADDRESS)))}` : ""}`;
     }
     case "exec": return `it started ${reason.path}`;
+    case "entersSystem": return `it calls ${systemCallName(reason.call)} of the system`;
     case "interrupted": return "it was stopped while it ran";
     default: return "it is paused";
   }

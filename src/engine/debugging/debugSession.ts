@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { ConnectionEnded, numberOf, type QemuProgram } from "../../debugger/index.ts";
+import { ConnectionEnded, numberOf, type QemuProgram, type StopReason } from "../../debugger/index.ts";
 import { readLoadedFile } from "../../loaders/index.ts";
 import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
@@ -169,14 +169,14 @@ export class DebugSession implements Run {
     return { problem: modules.length === 0 ? `the program has no library ${library ?? ""}`.trim() : `there is no function ${name} in ${modules.map(({ path }) => basename(path)).join(", ")}` };
   }
 
-  /** Only stops at a breakpoint when this is true. */
-  setCondition(condition: Condition): void {
+  /** Also stops before these system calls. Those and the breakpoints only stop it when `condition` is true. false: the server cannot. */
+  async stopAt(systemCalls: readonly number[], condition: Condition | null): Promise<boolean> {
     this.process.condition = condition;
+    return this.process.stopAtCalls(systemCalls);
   }
 
-  /** The user stopped it, or its time ended. */
-  get wasInterrupted(): boolean {
-    return this.process.stop.reason.kind === "interrupted";
+  get reason(): StopReason {
+    return this.process.stop.reason;
   }
 
   /** How many stops at breakpoints the condition did not want. */
@@ -208,7 +208,7 @@ export class DebugSession implements Run {
   async stop(): Promise<void> {
     if (this.running) {
       this.interrupt();
-      if (!(await endsSoon(this.running, MAX_WAIT))) return this.process.abandon();
+      if (!(await endsSoon(this.running, MAX_WAIT))) return this.process.target.close(); // a server can look at the connection only when the process stops
     }
     try {
       await this.process.close();

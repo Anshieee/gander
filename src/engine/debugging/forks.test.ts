@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { imageName } from "../../debugger/qemu/startQemu.ts";
 import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
 import { afterPrologue } from "./afterPrologue.ts";
+import { type Condition, parseCondition } from "./condition.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram } from "./qemuServer.ts";
 import { runProgram } from "./runProgram.ts";
+import { systemCallNumber } from "./systemCalls.ts";
 import { openProgram } from "./testProgram.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
@@ -17,10 +19,10 @@ afterAll(() => rm(folder, { recursive: true }));
 const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
 
 /** Each stop, with the number of its process from the first one that is there. */
-async function run(words: string, stops: number, seconds: number, program = FORKS, inLibrary: string | null = null) {
+async function run(words: string, stops: number, seconds: number, program = FORKS, inLibrary: string | null = null, systemCalls: readonly number[] = [], condition: Condition | null = null) {
   const open = await openProgram(program);
-  const places = inLibrary === null ? [{ text: "work", address: afterPrologue(open, open.names.find("work")[0]!) }] : [{ text: inLibrary, address: null }];
-  const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, condition: null, reads: [], stops, seconds }, () => {});
+  const places = systemCalls.length > 0 ? [] : inLibrary === null ? [{ text: "work", address: afterPrologue(open, open.names.find("work")[0]!) }] : [{ text: inLibrary, address: null }];
+  const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, systemCalls, condition, reads: [], stops, seconds }, () => {});
   if ("problem" in found) throw new Error(found.problem);
   const numbers = [...new Set(found.map(({ process }) => process))];
   return found.map(({ process, stopped, variables, threads, notes }) => ({ process: numbers.indexOf(process), stopped, variables: variables.filter((text) => text.startsWith("number")), threads: threads.length, notes }));
@@ -93,4 +95,14 @@ test.skipIf(!hasQemu)("a program gets its own signals, also those that the debug
 test.skipIf(!hasQemu)("a process that ends while another thread of it stops does not wait for ever", async () => {
   const stops = await run("r", 200, 25, SERVICE);
   expect(stops.slice(-2).map(({ stopped, variables }) => variables[0] ?? stopped)).toEqual(["number = 6", "it ended with 0"]);
+}, 30_000);
+
+test.skipIf(!hasQemu)("run stops before a system call in all the processes, also after exec, and only when the condition is true", async () => {
+  const call = (name: string) => [systemCallNumber(name)!];
+  const isFive = parseCondition("rdx=5") as Condition;
+  const [forks, exec, none] = await Promise.all([run("c", 9, 20, FORKS, null, call("write"), isFive), run("e", 9, 20, STARTER, null, call("write"), isFive), run("e", 9, 20, STARTER, null, call("connect"))]);
+  const writes = (stops: typeof forks) => stops.filter(({ stopped }) => stopped === "it calls write of the system").length;
+  expect([writes(forks), new Set(forks.map(({ process }) => process)).size]).toEqual([3, 3]);
+  expect(writes(exec)).toBe(2);
+  expect(none.at(-1)!.notes).toContain("it did not get to syscall:connect");
 }, 30_000);

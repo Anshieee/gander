@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type Connected, runCommand } from "../connect.ts";
 import { splitProcesses } from "./processes.ts";
-import type { RecordedFile } from "./recorded.ts";
+import type { Recorded } from "./recorded.ts";
 
 /** Who talks with a program through the network, which has only that program. `serve`: it answers each connection to the port with the file. `send`: it connects to the port and sends the file. */
 export interface Peer { kind: "serve" | "send"; port: number; file: string }
@@ -23,8 +23,8 @@ export interface QemuProgram {
   loader: string | null;
   /** A folder with the files of a system, such as the root of a firmware image, for its libraries. null: those of Debian. */
   system: string | null;
-  /** Gets the code that ran, when all ended. null: nobody wants it, and the program is a bit faster. */
-  record: ((files: RecordedFile[]) => void) | null;
+  /** Gets what the program did, when all ended. null: nobody wants it, and the program is a bit faster. */
+  record: ((recorded: Recorded) => void) | null;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";

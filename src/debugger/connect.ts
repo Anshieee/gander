@@ -2,7 +2,7 @@ import type { Channel } from "../shared/index.ts";
 
 /** How much of the output to keep. */
 const MAX_OUTPUT = 4096;
-/** How long a command can live after gander leaves it, in milliseconds. */
+/** How long a command can say nothing after gander leaves it, in milliseconds. */
 const MAX_GOODBYE = 3000;
 
 /** The last thing that a command wrote, which is what gdbserver and the program say. */
@@ -13,6 +13,8 @@ export interface Connected {
   output: Output;
   /** When nothing else will come. */
   ended: Promise<void>;
+  /** When what the program did is here, which can be long after the program ended. Only for who asked for it. */
+  recorded?: Promise<void>;
   /** Stops the program that runs. null: the server does it when the connection asks. */
   interrupt: (() => void) | null;
   /** Gets a connection for each process that the program makes with `fork`, which waits there. Without it they go on alone. Only the QEMU of gander has them. */
@@ -74,6 +76,7 @@ export function runCommand(command: string): Connected & { process: Bun.Subproce
   const process = Bun.spawn(["/bin/sh", "-c", `exec ${command}`], { stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
   const output: Output = { text: "" };
   const ended = Promise.withResolvers<void>();
+  let goodbye: Timer | null = null;
   const reading = (async () => {
     const decoder = new TextDecoder();
     for await (const bytes of process.stderr) output.text = (output.text + decoder.decode(bytes, { stream: true })).slice(-MAX_OUTPUT);
@@ -89,14 +92,17 @@ export function runCommand(command: string): Connected & { process: Bun.Subproce
         process.stdin.flush();
       },
       async listen(onBytes, onEnd) {
-        for await (const bytes of process.stdout) onBytes(bytes);
+        for await (const bytes of process.stdout) {
+          goodbye?.refresh();
+          onBytes(bytes);
+        }
         await reading; // it can say why it ended
         onEnd();
         ended.resolve();
       },
       close() {
         process.stdin.end();
-        const timer = setTimeout(() => endGroup(process.pid), MAX_GOODBYE); // a command that does not end would keep gander alive
+        const timer = (goodbye = setTimeout(() => endGroup(process.pid), MAX_GOODBYE)); // a command that does not end would keep gander alive
         timer.unref();
         ended.promise.then(() => clearTimeout(timer));
       },

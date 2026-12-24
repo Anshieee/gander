@@ -47,7 +47,7 @@ the **Project**.
 An **Image** and an address in it.
 
 **Recording**:
-What a program did in one run, in a file, for questions after it: which blocks ran, in which file, and how many times.
+What a program did in one run, in a file, for questions after it: which blocks ran, in which file, and how many times, and its system calls.
 _Avoid_: trace (a trace has the order), coverage (what gander knows about the bytes of a file)
 
 **Function hint**:

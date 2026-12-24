@@ -9,7 +9,7 @@ WORKDIR /source/qemu
 RUN git init -q && git fetch -q --depth 1 https://gitlab.com/qemu-project/qemu.git $QEMU && git checkout -q FETCH_HEAD
 COPY patches /source/patches
 RUN git apply /source/patches/*.patch
-RUN ./configure --target-list=x86_64-linux-user --without-default-features --disable-system --disable-tools --disable-docs --disable-install-blobs >/dev/null && ninja -C build qemu-x86_64 >/dev/null
+RUN ./configure --target-list=x86_64-linux-user --without-default-features --disable-system --disable-tools --disable-docs --disable-install-blobs >/dev/null && { ninja -C build qemu-x86_64 >/log || { tail -30 /log; exit 1; }; }
 COPY relay.c /source/
 RUN gcc -O2 -Wall -Werror -o /source/gander-relay /source/relay.c
 

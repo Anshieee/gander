@@ -232,7 +232,8 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
 A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
-leaves out the stops where it is not true. When a signal or the time stops the program, `threads` has the calls of the other
+leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
+static program without names. When a signal or the time stops the program, `threads` has the calls of the other
 threads, which shows who waits for whom.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
@@ -255,7 +256,11 @@ recording, as with `drcov` and Lighthouse. The file has its own format because t
 QEMU adds a counter to each block that it translates, in memory that all the processes share. So the numbers are exact, also
 with threads and after `SIGKILL`. Node takes 40% more time with it. The offsets are those of the file, so it does not matter where a library was.
 
-The image has QEMU 10.0.13 with eight changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+The recording also has the system calls, and `gander syscalls` lists them as strace does: `openat(AT_FDCWD,"/etc/server.key",O_RDONLY)` and its
+result. A call that never came back has no result. When its 128 MB are full, the list says how many are missing. It does not say which function
+made the call, because that is most times one of libc: `--at syscall:` gives all the callers.
+
+The image has QEMU 10.0.13 with eleven changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
 Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
 The connection stays when a daemon closes all its descriptors. gander can ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own

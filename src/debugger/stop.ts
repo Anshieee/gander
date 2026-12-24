@@ -19,6 +19,8 @@ export type StopReason =
   | { kind: "exited"; code: number }
   /** The process runs another program now, from its first instruction. */
   | { kind: "exec"; path: string }
+  /** The program asks the system for something, or comes back from it. `call`: the number of what it asks. Only with `Target.stopAtCalls`. */
+  | { kind: "entersSystem" | "leavesSystem"; call: number }
   /** A signal ended the program. */
   | { kind: "killed"; signal: number };
 
@@ -63,6 +65,10 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
   }
   const program = fields.get("exec");
   if (program !== undefined) return { kind: "exec", path: Buffer.from(program, "hex").toString() };
+  for (const [field, kind] of [["syscall_entry", "entersSystem"], ["syscall_return", "leavesSystem"]] as const) {
+    const call = fields.get(field);
+    if (call !== undefined) return { kind, call: parseInt(call, 16) };
+  }
   if (fields.has("swbreak") || fields.has("hwbreak")) return { kind: "breakpoint" };
   return signal === TRAP || signal === 0 ? { kind: "step" } : signal === INTERRUPT ? { kind: "interrupted" } : { kind: "signal", signal };
 }

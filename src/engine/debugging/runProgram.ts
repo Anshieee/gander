@@ -9,6 +9,7 @@ import type { Condition } from "./condition.ts";
 import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
+import { systemCallName } from "./systemCalls.ts";
 
 /** A moment when the program did not run. */
 export interface ProgramStop {
@@ -35,7 +36,9 @@ export interface ProgramStop {
 export interface RunLimits {
   /** Where to stop, and what the user called it. `address` null: a function of a library, such as `malloc` or `libc:malloc`. `isImport`: the address is only the code that jumps to the library. Without any, only a signal or the end stops it. */
   places: readonly { text: string; address: Address | null; isImport?: boolean }[];
-  /** Which stops at `places` to give. null: all of them. */
+  /** The system calls where to stop, by their numbers. */
+  systemCalls?: readonly number[];
+  /** Which stops at `places` and `systemCalls` to give. null: all of them. */
   condition: Condition | null;
   /** What to read at each stop, such as `rsi:32` or `rsp+0x20:8`. */
   reads: readonly { text: string; size: number }[];
@@ -79,7 +82,9 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       missing.set(keyOf(at), text);
       await run.setBreakpoint(at, true);
     }
-    if (limits.condition) run.setCondition(limits.condition);
+    const { systemCalls = [] } = limits;
+    if (!(await run.stopAt(systemCalls, limits.condition))) return { problem: "this server cannot stop at system calls" };
+    for (const call of systemCalls) missing.set(callKey(call), `syscall:${systemCallName(call)}`);
     timers.push(setTimeout(() => { isLate = true; processes.interrupt(); }, limits.seconds * 1000));
     timers.push(setTimeout(() => silent.resolve("silent"), limits.seconds * 1000 + MAX_SILENCE));
     while (stops.length < limits.stops && end === null) {
@@ -92,6 +97,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if ("problem" in found) return found;
       const { view } = found;
       if (view?.at) missing.delete(keyOf(view.at));
+      if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
         if (view === null && process === run && stops.length === 0) return { problem: `the connection ended${run.output === "" ? "" : `: ${run.output.trim()}`}` };
@@ -148,9 +154,11 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   if (view === null) return { view };
   if ("problem" in view) return view;
   const stop = await describe(run, await withNames(run, view, findFile), limits);
-  if (!view.ended && (view.isBad || run.wasInterrupted)) stop.threads = await otherThreads(run, view);
+  if (!view.ended && (view.isBad || run.reason.kind === "interrupted")) stop.threads = await otherThreads(run, view);
   return { view, stop };
 }
+
+const callKey = (call: number) => `system call ${call}`;
 
 const keyOf = ({ path, address }: Location) => `${path} ${address}`;
 

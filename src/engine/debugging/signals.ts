@@ -1,3 +1,5 @@
+import type { StopReason } from "../../debugger/index.ts";
+
 /** The names of the signals, by the numbers of GDB. */
 const NAMES: Record<number, string> = {
   1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 8: "SIGFPE", 9: "SIGKILL", 10: "SIGBUS", 11: "SIGSEGV", 12: "SIGSYS",
@@ -14,6 +16,8 @@ export const TRAP = 5;
 
 /** Programs use these for normal things, and gdb does not stop for them. */
 export const NORMAL_SIGNALS = [14, 16, 20, 23, 26, 27, 28];
+
+export const isNormalSignal = (reason: StopReason) => reason.kind === "signal" && NORMAL_SIGNALS.includes(reason.signal);
 
 /** Those with the address of the memory that the instruction used. */
 export const MEMORY_SIGNALS: ReadonlySet<number> = new Set([10, 11]);

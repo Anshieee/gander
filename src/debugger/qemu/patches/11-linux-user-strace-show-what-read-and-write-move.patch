@@ -1,0 +1,152 @@
+linux-user/strace: show what read and write move
+
+Only the address was there. Also a bit more of each buffer, and \n as such.
+
+
+diff --git a/linux-user/strace.c b/linux-user/strace.c
+index 899f215dfeaed4a18293101eb92cd709ab4bdabc..ee0d32e19b01b8374f0040b80a3537930ed27ad0 100644
+--- a/linux-user/strace.c
++++ b/linux-user/strace.c
+@@ -1686,7 +1686,7 @@ print_string(abi_long addr, int last)
+     }
+ }
+ 
+-#define MAX_PRINT_BUF 40
++#define MAX_PRINT_BUF 200
+ static void
+ print_buf(abi_long addr, abi_long len, int last)
+ {
+@@ -1697,7 +1697,9 @@ print_buf(abi_long addr, abi_long len, int last)
+     if (s) {
+         qemu_log("\"");
+         for (i = 0; i < MAX_PRINT_BUF && i < len; i++) {
+-            if (isprint(s[i])) {
++            if (s[i] == '\n' || s[i] == '\r' || s[i] == '\t') {
++                qemu_log("\\%c", s[i] == '\n' ? 'n' : s[i] == '\r' ? 'r' : 't');
++            } else if (isprint(s[i])) {
+                 qemu_log("%c", s[i]);
+             } else {
+                 qemu_log("\\%o", s[i]);
+@@ -4524,6 +4526,60 @@ static void print_ret_wstatus(abi_long ret, abi_long wstatus_addr)
+ }
+ #endif
+ 
++/* write and pwrite64. */
++static void
++print_write(CPUArchState *cpu_env, const struct syscallname *name,
++            abi_long arg0, abi_long arg1, abi_long arg2,
++            abi_long arg3, abi_long arg4, abi_long arg5)
++{
++    print_syscall_prologue(name);
++    print_raw_param("%d", arg0, 0);
++    print_buf(arg1, arg2, 0);
++    print_raw_param(TARGET_ABI_FMT_ld, arg2, 1);
++    print_syscall_epilogue(name);
++}
++
++static void
++print_writev(CPUArchState *cpu_env, const struct syscallname *name,
++             abi_long arg0, abi_long arg1, abi_long arg2,
++             abi_long arg3, abi_long arg4, abi_long arg5)
++{
++    struct target_iovec *vec = arg2 > 0 && arg2 <= IOV_MAX ? lock_user(VERIFY_READ, arg1, arg2 * sizeof(*vec), 1) : NULL;
++
++    print_syscall_prologue(name);
++    print_raw_param("%d", arg0, 0);
++    if (vec) {
++        qemu_log("[");
++        for (int i = 0; i < arg2; i++) {
++            print_buf(tswapal(vec[i].iov_base), tswapal(vec[i].iov_len), i == arg2 - 1);
++        }
++        qemu_log("],");
++        unlock_user(vec, arg1, 0);
++    } else {
++        print_pointer(arg1, 0);
++    }
++    print_raw_param(TARGET_ABI_FMT_ld, arg2, 1);
++    print_syscall_epilogue(name);
++}
++
++/* What read, pread64 and recvfrom put in the memory of arg1. */
++static void
++print_syscall_ret_read(CPUArchState *cpu_env, const struct syscallname *name,
++                       abi_long ret, abi_long arg0, abi_long arg1,
++                       abi_long arg2, abi_long arg3, abi_long arg4,
++                       abi_long arg5)
++{
++    if (!print_syscall_err(ret)) {
++        qemu_log(TARGET_ABI_FMT_ld, ret);
++        if (ret > 0) {
++            qemu_log(" (");
++            print_buf(arg1, ret, 1);
++            qemu_log(")");
++        }
++    }
++    qemu_log("\n");
++}
++
+ #ifdef TARGET_NR_wait4
+ static void
+ print_syscall_ret_wait4(CPUArchState *cpu_env,
+diff --git a/linux-user/strace.list b/linux-user/strace.list
+index a42b332f824f2c28eb83260f1e272b4b4a59217d..0ac094751153b5ec47c44ad5f4fcf4f48c5a12f9 100644
+--- a/linux-user/strace.list
++++ b/linux-user/strace.list
+@@ -7,7 +7,7 @@
+ { TARGET_NR_accept, "accept" , NULL, print_accept, NULL },
+ #endif
+ #ifdef TARGET_NR_accept4
+-{ TARGET_NR_accept4, "accept4" , NULL, NULL, NULL },
++{ TARGET_NR_accept4, "accept4" , NULL, print_accept, NULL },
+ #endif
+ #ifdef TARGET_NR_access
+ { TARGET_NR_access, "access" , NULL, print_access, NULL },
+@@ -1071,7 +1071,7 @@
+ { TARGET_NR_prctl, "prctl" , NULL, NULL, NULL },
+ #endif
+ #ifdef TARGET_NR_pread64
+-{ TARGET_NR_pread64, "pread64" , NULL, print_pread64, NULL },
++{ TARGET_NR_pread64, "pread64" , NULL, print_pread64, print_syscall_ret_read },
+ #endif
+ #ifdef TARGET_NR_preadv
+ { TARGET_NR_preadv, "preadv" , NULL, NULL, NULL },
+@@ -1102,7 +1102,7 @@
+ { TARGET_NR_putpmsg, "putpmsg" , NULL, NULL, NULL },
+ #endif
+ #ifdef TARGET_NR_pwrite64
+-{ TARGET_NR_pwrite64, "pwrite64" , NULL, print_pread64, NULL },
++{ TARGET_NR_pwrite64, "pwrite64" , NULL, print_write, NULL },
+ #endif
+ #ifdef TARGET_NR_pwritev
+ { TARGET_NR_pwritev, "pwritev" , NULL, NULL, NULL },
+@@ -1114,7 +1114,7 @@
+ { TARGET_NR_quotactl, "quotactl" , NULL, NULL, NULL },
+ #endif
+ #ifdef TARGET_NR_read
+-{ TARGET_NR_read, "read" , "%s(%d,%p,%d)", NULL, NULL },
++{ TARGET_NR_read, "read" , "%s(%d,%p,%d)", NULL, print_syscall_ret_read },
+ #endif
+ #ifdef TARGET_NR_readahead
+ { TARGET_NR_readahead, "readahead" , NULL, NULL, NULL },
+@@ -1138,7 +1138,7 @@
+ { TARGET_NR_recv, "recv" , "%s(%d,%p,%u,%d)", NULL, NULL },
+ #endif
+ #ifdef TARGET_NR_recvfrom
+-{ TARGET_NR_recvfrom, "recvfrom" , NULL, print_recvfrom, NULL },
++{ TARGET_NR_recvfrom, "recvfrom" , NULL, print_recvfrom, print_syscall_ret_read },
+ #endif
+ #ifdef TARGET_NR_recvmmsg
+ { TARGET_NR_recvmmsg, "recvmmsg" , NULL, NULL, NULL },
+@@ -1674,10 +1674,10 @@
+                      print_syscall_ret_waitpid },
+ #endif
+ #ifdef TARGET_NR_write
+-{ TARGET_NR_write, "write" , "%s(%d,%p,%d)", NULL, NULL },
++{ TARGET_NR_write, "write" , NULL, print_write, NULL },
+ #endif
+ #ifdef TARGET_NR_writev
+-{ TARGET_NR_writev, "writev" , "%s(%d,%p,%#x)", NULL, NULL },
++{ TARGET_NR_writev, "writev" , NULL, print_writev, NULL },
+ #endif
+ #ifdef TARGET_NR_utimensat
+ { TARGET_NR_utimensat, "utimensat", NULL, print_utimensat, NULL },
