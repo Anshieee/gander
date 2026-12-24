@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { ConnectionEnded } from "../../debugger/index.ts";
+import { readLoadedFile } from "../../loaders/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import { instructionOf } from "../crash/findCrash.ts";
@@ -11,6 +12,7 @@ import { integerOf } from "../run/integers.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
 import type { Resume, Run, RunView } from "../run/run.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
+import type { LibraryStore } from "./libraryStore.ts";
 import { Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
 import { takeSnapshot } from "./snapshot.ts";
@@ -29,7 +31,7 @@ export class DebugSession implements Run {
   /** The breakpoints of libraries that are not in memory yet. */
   private readonly waiting = new Map<string, Location>();
 
-  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private files: ModuleFiles) {
+  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, private files: ModuleFiles) {
     this.values = new LiveValues(process.target, (value) => {
       const name = this.nameOf(value);
       return { name, text: name === null && value >= FIRST_PAGE };
@@ -37,11 +39,11 @@ export class DebugSession implements Run {
   }
 
   /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
-  static async start(open: OpenImage, path: string, how: string, breakpoints: readonly Location[], findFile: FindFile): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
+  static async start(open: OpenImage, path: string, how: string, breakpoints: readonly Location[], findFile: FindFile, store: LibraryStore): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
     try {
       const process = await Process.start(open, path, how);
       if ("problem" in process) return process;
-      const run = new DebugSession(open, path, process, filesOf(path, findFile));
+      const run = new DebugSession(open, path, process, store, filesOf(path, findFile, store));
       for (const at of breakpoints) run.waiting.set(keyOf(at), at);
       return { run, view: await run.describe() };
     } catch (error) {
@@ -69,7 +71,7 @@ export class DebugSession implements Run {
   }
 
   async look(findFile: FindFile): Promise<RunView | null> {
-    this.files = filesOf(this.path, findFile);
+    this.files = filesOf(this.path, findFile, this.store);
     return this.goOn(async () => {});
   }
 
@@ -77,6 +79,19 @@ export class DebugSession implements Run {
     let isThere = true;
     const view = await this.goOn(async () => { isThere = await this.process.select(id); });
     return isThere ? view : { problem: `The thread ${id} ended` };
+  }
+
+  async getLibrary(name: string): Promise<string | null> {
+    const module = this.process.modules.list.slice(1).find(({ path }) => basename(path) === name);
+    if (!module || this.running) return null; // gdbserver does not answer while the process runs
+    const known = this.store.find(module);
+    if (known !== null) return known;
+    const bytes = await this.process.target.readFile(module.path).catch(() => null);
+    // The file on the disk can be newer than the one that the process has.
+    if (!bytes || readLoadedFile(bytes)?.buildId !== module.buildId) return null;
+    const file = await this.store.keep(module, bytes).catch(() => null); // the disk can be full
+    if (file !== null) await this.files.loadAgain(module);
+    return file;
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
@@ -188,7 +203,8 @@ export class DebugSession implements Run {
 }
 
 /** The file of the program is the one that is open. */
-const filesOf = (path: string, findFile: FindFile) => new ModuleFiles(async (module) => (module.path === path ? path : findFile(module)));
+const filesOf = (path: string, findFile: FindFile, store: LibraryStore) =>
+  new ModuleFiles(async (module) => (module.path === path ? path : ((await findFile(module)) ?? store.find(module))));
 
 /** Such as "p6a1.6a3" or "6a3". */
 const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);

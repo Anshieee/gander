@@ -21,6 +21,8 @@
   binary from another system. With two candidates, it asks. The folder of the program is
   searched too, but not the folders in it. A symbolic link never leaves its search folder:
   in a firmware image, `/lib/libc.so.6` means the one of the image.
+- **Libraries of a process.** While a process runs, a library that is not in those folders comes from the
+  computer of the process. It must have the build ID that the process has in memory. It is kept in `~/.cache/gander/libraries`.
 - **Which library has an import.** gander follows glibc: the program and its libraries,
   first those that the program names and then those that they name, and the first one that
   has the name with its version. A library that is not found does not stop the search, so a

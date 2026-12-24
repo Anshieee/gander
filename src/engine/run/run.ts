@@ -58,6 +58,8 @@ export interface Run {
   interrupt(): void;
   /** Describes it again, with files that gander did not find before. null: the program that runs it is gone. */
   look(findFile: FindFile): Promise<RunView | null>;
+  /** Gets the file of a library from the computer of the process, by its name such as `libc.so.6`. null: it cannot. */
+  getLibrary(name: string): Promise<string | null>;
   /** Describes another thread, which is the one that the next steps run. */
   selectThread(id: string): Promise<RunView | { problem: string } | null>;
   /** The code does not run now. false: its memory does not have the file yet. */

@@ -1,5 +1,6 @@
 import type { Address, Channel } from "../shared/index.ts";
 import { Connection } from "./gdb/connection.ts";
+import { readFile } from "./gdb/files.ts";
 import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
 import { readThreads, type Thread } from "./gdb/threads.ts";
@@ -57,6 +58,11 @@ export class Target {
   /** Leaves the program, which goes on without anyone. */
   async detach(): Promise<void> {
     await this.connection.ask("D");
+  }
+
+  /** Reads a file of the computer where the process is. null: the target cannot. */
+  readFile(path: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    return readFile(this.connection, path);
   }
 
   threads(): Promise<Thread[]> {

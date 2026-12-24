@@ -82,6 +82,10 @@ export class EmulationSession implements Run {
     return { problem: "The emulator has only one thread" };
   }
 
+  async getLibrary(): Promise<null> {
+    return null;
+  }
+
   interrupt(): void {
     this.emulation.interrupt();
   }

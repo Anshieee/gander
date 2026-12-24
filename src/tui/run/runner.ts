@@ -133,6 +133,17 @@ export class Runner {
     if (module) void this.project.libraries.followModule(this.file!, module, () => void this.look(index));
   }
 
+  /** Gets the files of libraries from the computer of the process, and gives those that came. */
+  async getLibraries(names: readonly string[]): Promise<string[]> {
+    const { file, project: { active: { editor } } } = this;
+    if (!file || this.view?.kind !== "process" || this.isRunning) return [];
+    editor.say(`Getting ${names.join(" and ")} from the computer of the process`);
+    this.project.changed();
+    const paths = await Promise.all(names.map((name) => file.engine.getLibrary(name)));
+    editor.clearMessage();
+    return paths.filter((path) => path !== null);
+  }
+
   /** The calls after one of a library need the file of the library. */
   private async look(index: number): Promise<void> {
     const { project, file } = this;

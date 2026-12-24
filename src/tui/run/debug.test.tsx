@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PROGRAM, serverCommand } from "../../debugger/testServer.ts";
@@ -91,4 +91,19 @@ test("a click on another thread shows its calls", async () => {
   expect(await screen.until("1246<")).toMatch(/Calls of threads \d+[^]*worker\+0x16[^]*Other threads[^]*a<sleeper>/);
   await screen.click("a<sleeper>", "main");
   await screen.until((text) => /another thread stopped, in\s+libc.so.6[^]*Calls of a<sleeper> \d+[^]*sleeper\+0x/.test(text));
+}, 30_000);
+
+test("a library that is not here comes from the computer of the process", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  const program = join(folder, "program");
+  await copyFile(join(PROGRAM, "../../core/program"), program);
+  screen = await openScreen(program, SIZE, null, { server: serverCommand("library-remote-screen", join(folder, "log"), "env -i gdbserver - ./fx/program") });
+  isOpen = true;
+  await screen.until("it is paused");
+  await screen.type("g");
+  await screen.typeAndEnter("sub_1080");
+  await screen.until((text) => title(text).includes("sub_1080"));
+  await screen.click("call     walk");
+  await screen.enter();
+  await screen.until((text) => title(text).includes("walk") && text.includes("libwalk.so"));
 }, 30_000);

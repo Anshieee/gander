@@ -10,6 +10,7 @@ import { analyzeImage, type OpenImage } from "../openImage.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { Resume, RunView } from "../run/run.ts";
 import { DebugSession } from "./debugSession.ts";
+import { LibraryStore } from "./libraryStore.ts";
 
 async function openProgram(path: string): Promise<OpenImage> {
   const bytes = await Bun.file(path).bytes();
@@ -35,10 +36,11 @@ process.on("exit", () => void rm(folder, { recursive: true }));
 const inProgram = (at: Address) => ({ path: PROGRAM, address: at });
 const flat = (view: RunView) => ({ ...view, at: view.at && view.at.address });
 const noFiles: FindFile = async () => null;
+const store = new LibraryStore(join(folder, "libraries"));
 
 /** Starts a session whose name starts with the argument of the program. */
 async function start(session: string, breakpoints: readonly Address[] = [], remote?: string) {
-  const started = await DebugSession.start(open, PROGRAM, serverCommand(session, log, remote), breakpoints.map(inProgram), noFiles);
+  const started = await DebugSession.start(open, PROGRAM, serverCommand(session, log, remote), breakpoints.map(inProgram), noFiles, store);
   if ("problem" in started) throw new Error(started.problem);
   run = started.run;
   return flat(started.view);
@@ -168,7 +170,7 @@ test("the user can look at another thread and step it, and the first one does no
   const path = join(PROGRAM, "../threads");
   const at = (offset: bigint) => ({ path, address: address(offset) });
   const work = at(0x1246n);
-  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads", log, "env -i gdbserver - ./threads"), [work], noFiles);
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads", log, "env -i gdbserver - ./threads"), [work], noFiles, store);
   if ("problem" in started) throw new Error(started.problem);
   run = started.run;
   const first = await go("run");
@@ -192,7 +194,7 @@ test("the user can look at another thread and step it, and the first one does no
 test("a step out is of the thread that the user looks at", async () => {
   const path = join(PROGRAM, "../threads");
   const createsWorker = { path, address: address(0x12ebn) };
-  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads-out", log, "env -i gdbserver - ./threads"), [], noFiles);
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads-out", log, "env -i gdbserver - ./threads"), [], noFiles, store);
   if ("problem" in started) throw new Error(started.problem);
   run = started.run;
   const { threads } = await go({ kind: "runTo", at: createsWorker });
@@ -214,8 +216,8 @@ test("a process that ran before goes on alone, without breakpoints", async () =>
 
 test("a process of another file, and a command that is not gdbserver, are problems", async () => {
   const other = await openProgram(join(PROGRAM, "../../core/program"));
-  expect(await DebugSession.start(other, "other", serverCommand("start-other", log), [], noFiles)).toEqual({ problem: "the process is of another file" });
-  expect(await DebugSession.start(open, PROGRAM, "echo no such machine >&2", [], noFiles)).toEqual({ problem: "there is no gdbserver there: no such machine" });
+  expect(await DebugSession.start(other, "other", serverCommand("start-other", log), [], noFiles, store)).toEqual({ problem: "the process is of another file" });
+  expect(await DebugSession.start(open, PROGRAM, "echo no such machine >&2", [], noFiles, store)).toEqual({ problem: "there is no gdbserver there: no such machine" });
 });
 
 test("the calls go through a library, and a step in it works as in the program", async () => {
@@ -223,7 +225,7 @@ test("the calls go through a library, and a step in it works as in the program",
   const [path, library] = [join(folder, "program"), join(folder, "libwalk.so")];
   const afterCall = { path: library, address: address(0x1035n) };
   let files: FindFile = noFiles;
-  const started = await DebugSession.start(await openProgram(path), path, serverCommand("library", log, "env -i gdbserver - ./fx/program"), [afterCall], (module) => files(module));
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("library", log, "env -i gdbserver - ./fx/program"), [afterCall], (module) => files(module), store);
   if ("problem" in started) throw new Error(started.problem);
   run = started.run;
   const inVisit = { path, address: address(0x1040n) };
@@ -239,4 +241,33 @@ test("the calls go through a library, and a step in it works as in the program",
   await run.resume({ kind: "runTo", at: { path: library, address: address(0x1032n) } });
   await run.setBreakpoint(inVisit, false);
   expect(((await run.resume({ kind: "stepOver" })) as RunView).stopped).toBe("SIGSEGV at 0x10");
+});
+
+test("a library that is only in the computer of the process comes from there, and only once", async () => {
+  const path = join(PROGRAM, "../../core/program");
+  const image = await openProgram(path);
+  const startAgain = async (session: string) => {
+    const started = await DebugSession.start(image, path, serverCommand(session, log, "env -i gdbserver - ./fx/program"), [{ path, address: address(0x1040n) }], noFiles, store);
+    if ("problem" in started) throw new Error(started.problem);
+    run = started.run;
+    return (await run.resume({ kind: "run" })) as RunView;
+  };
+  expect((await startAgain("library-remote")).calls[1]).toMatchObject({ at: null, where: "libwalk.so" });
+  expect(await run!.getLibrary("libother.so")).toBeNull();
+  const file = (await run!.getLibrary("libwalk.so"))!;
+  expect(await Bun.file(file).bytes()).toEqual(await Bun.file(join(path, "../libwalk.so")).bytes());
+  expect(await run!.setBreakpoint({ path: file, address: address(0x1035n) }, true)).toBe(true);
+  expect(((await run!.resume({ kind: "run" })) as RunView).at).toEqual({ path: file, address: address(0x1035n) });
+  await run!.stop();
+  expect((await startAgain("library-kept")).calls[1]).toMatchObject({ at: { path: file }, where: "walk" });
+});
+
+test("a library that changed on the disk after the process started is not the one of the process", async () => {
+  const path = join(PROGRAM, "../../core/program");
+  const change = "rm -rf changed && cp -r fx changed && { (sleep 4; cp program changed/new; mv changed/new changed/libwalk.so) > /dev/null 2>&1 < /dev/null & }";
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("library-changed", log, `${change}; exec env -i gdbserver - ./changed/program`), [], noFiles, new LibraryStore(join(folder, "empty")));
+  if ("problem" in started) throw new Error(started.problem);
+  run = started.run;
+  if (process.env.GANDER_RECORD !== undefined) await Bun.sleep(5000);
+  expect(await run.getLibrary("libwalk.so")).toBeNull();
 });
