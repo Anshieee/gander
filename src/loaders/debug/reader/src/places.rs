@@ -5,7 +5,12 @@ use gimli::{Expression, Operation, Register};
 
 /// What `DW_AT_frame_base` says: the places of variables count from here.
 #[derive(Clone, Copy)]
-pub enum FrameBase { Register(u16), CallFrame, Unknown }
+pub enum FrameBase {
+    Register(u16),
+    /// This far from the value of rsp before the call. Clang gives a number other than 0 for code without rbp.
+    CallFrame(i64),
+    Unknown,
+}
 
 /// The numbers are the kinds in ../../readVariables.ts.
 #[derive(Clone, Copy)]
@@ -57,7 +62,8 @@ pub fn only_register<'a>(source: &Source<'a, '_>, expression: Expression<Reader<
 pub fn frame_base<'a>(source: &Source<'a, '_>, expression: Expression<Reader<'a>>) -> FrameBase {
     match steps(source, expression).as_deref() {
         Some([(Operation::Register { register }, _)]) => FrameBase::Register(register.0),
-        Some([(Operation::CallFrameCFA, _)]) => FrameBase::CallFrame,
+        Some([(Operation::CallFrameCFA, _)]) => FrameBase::CallFrame(0),
+        Some([(Operation::CallFrameCFA, _), (Operation::SignedConstant { value }, _), (Operation::Plus, _)]) => FrameBase::CallFrame(*value),
         _ => FrameBase::Unknown,
     }
 }
@@ -85,7 +91,7 @@ fn simple<'a>(source: &Source<'a, '_>, steps: &[Step<'a>], base: FrameBase, outp
         [(Operation::RegisterOffset { register, offset, base_type }, _)] if base_type.0 == 0 => place(Kind::Memory, register.0, *offset),
         [(Operation::FrameOffset { offset }, _)] => match base {
             FrameBase::Register(register) => place(Kind::Memory, register, *offset),
-            FrameBase::CallFrame => place(Kind::CallFrame, 0, *offset),
+            FrameBase::CallFrame(start) => place(Kind::CallFrame, 0, start.wrapping_add(*offset)),
             FrameBase::Unknown => OTHER,
         },
         [(Operation::ImplicitValue { data }, _)] => { let (start, size) = output.keep(data.slice()); Place { kind: Kind::Bytes as u32, register: size, value: start } }
@@ -108,7 +114,7 @@ fn compute<'a>(source: &Source<'a, '_>, steps: &[Step<'a>], base: FrameBase, kin
         match step {
             Operation::FrameOffset { offset } => match base {
                 FrameBase::Register(register) if register < 32 => { all.push(gimli::DW_OP_breg0.0 + register as u8); all.extend(sleb(*offset)) }
-                FrameBase::CallFrame => { all.extend([gimli::DW_OP_call_frame_cfa.0, gimli::DW_OP_consts.0]); all.extend(sleb(*offset)); all.push(gimli::DW_OP_plus.0) }
+                FrameBase::CallFrame(start) => { all.extend([gimli::DW_OP_call_frame_cfa.0, gimli::DW_OP_consts.0]); all.extend(sleb(start.wrapping_add(*offset))); all.push(gimli::DW_OP_plus.0) }
                 _ => return OTHER,
             },
             Operation::AddressIndex { index } => match source.dwarf.address(source.unit, *index) {
