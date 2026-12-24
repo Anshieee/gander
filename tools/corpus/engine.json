@@ -128,7 +128,7 @@
 "rizin/elf/analysis/hello-freebsd-x86_64": {"kind":"analyzed","functions":12,"switches":0,"computedJumps":1,"invalid":0,"hidden":null},
 "rizin/elf/analysis/main_nosect": {"kind":"analyzed","functions":19,"switches":0,"computedJumps":2,"invalid":3,"hidden":null},
 "rizin/elf/analysis/pid_stripped": {"kind":"analyzed","functions":3608,"switches":229,"computedJumps":78,"invalid":0,"hidden":null},
-"rizin/elf/analysis/rust_full": {"kind":"analyzed","functions":551,"switches":19,"computedJumps":15,"invalid":0,"hidden":{"real":471,"stripped":{"found":465,"wrong":0},"withoutUnwind":{"found":391,"wrong":0}}},
+"rizin/elf/analysis/rust_full": {"kind":"analyzed","functions":551,"switches":20,"computedJumps":14,"invalid":0,"hidden":{"real":471,"stripped":{"found":465,"wrong":0},"withoutUnwind":{"found":391,"wrong":0}}},
 "rizin/elf/analysis/zigs_stripped": {"kind":"analyzed","functions":15,"switches":0,"computedJumps":2,"invalid":0,"hidden":null},
 "rizin/elf/bash": {"kind":"analyzed","functions":1573,"switches":35,"computedJumps":9,"invalid":0,"hidden":null},
 "rizin/elf/dlang_pet": {"kind":"analyzed","functions":1760,"switches":17,"computedJumps":3,"invalid":0,"hidden":{"real":1656,"stripped":{"found":1537,"wrong":0},"withoutUnwind":{"found":1536,"wrong":3}}},

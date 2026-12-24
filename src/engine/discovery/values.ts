@@ -5,6 +5,8 @@ import { type Address, address } from "../../shared/index.ts";
 export type Value =
   | { kind: "unknown"; id: number }
   | { kind: "address"; at: Address }
+  /** The address of one entry of a table. The table is at 0 until the code adds its address. */
+  | { kind: "entryAddress"; table: Address; index: Value; scale: number }
   /** One entry of a table. */
   | { kind: "entry"; table: Address; index: Value; width: number }
   /** An entry plus a fixed address. */
@@ -18,14 +20,19 @@ let nextId = 0;
 /** "checked": the program compares it. "masked": it only keeps the low bits, so the real limit can be lower. */
 export interface Limit { below: bigint; from: "checked" | "masked" }
 
+/** A place in memory: a fixed distance from a value that does not change. */
+interface Place { key: string; base: Value | null; displacement: bigint; width: number }
+
+const NOWHERE = address(0n);
+const move = (at: Address, distance: bigint) => address(BigInt.asUintN(64, at + distance));
 const unknown = (): Value => ({ kind: "unknown", id: nextId++ });
 
 /** The values on one path through a function. */
 export class PathValues {
   private constructor(
     private readonly registers: Value[],
-    /** What the program read from memory since the last write, by place. */
-    private readonly loads: Map<string, Value>,
+    /** What is in the places of memory that the program used, as far as no other write can have changed it. */
+    private readonly loads: Map<string, Place & { value: Value }>,
     private readonly limits: Map<Value, Limit>,
     /** The low bits of a value, by value and mask. Two copies with the same mask are the same value. */
     private readonly masked: Map<string, Value>,
@@ -54,10 +61,14 @@ export class PathValues {
     const result = "to" in operation ? { register: operation.to, value: this.resultOf(operation) } : null;
     if (writesFlags) this.compared = null;
     if (operation.kind === "compareRegister") this.compared = { value: this.register(operation.register), with: operation.with };
-    if (operation.kind === "compareMemory") this.compared = { value: this.load(operation.operand, 0), with: operation.with };
+    if (operation.kind === "compareMemory") this.compared = { value: this.load(operation.operand, operation.width), with: operation.with };
+    if (operation.kind === "addNumber" && operation.isSubtraction && operation.number < 0n) this.compared = { value: this.register(operation.register), with: -operation.number };
+    const stored = operation.kind === "store" && operation.from !== null && operation.width >= 4 ? this.register(operation.from) : null;
+    const place = operation.kind === "store" ? this.placeOf(operation.at, operation.width) : null;
     const changed = flow.kind === "call" ? CHANGED_BY_CALLS : writes;
     for (let register = 0; changed >> register; register++) if ((changed >> register) & 1) this.registers[register] = unknown();
-    if (writesMemory || flow.kind === "call") this.loads.clear();
+    if (writesMemory || flow.kind === "call") this.forget(place);
+    if (place && stored) this.loads.set(place.key, { ...place, value: stored });
     if (result) this.registers[result.register] = result.value;
   }
 
@@ -71,17 +82,38 @@ export class PathValues {
 
   /** The value at a place in memory. */
   load(from: Operand, width: number): Value {
-    const base = from.base === null ? null : this.register(from.base);
-    if (from.index !== null) {
-      if (base !== null && base.kind !== "address") return unknown();
-      const table = address(BigInt.asUintN(64, (base?.at ?? 0n) + from.displacement));
-      return from.scale === width ? { kind: "entry", table, index: this.register(from.index), width } : unknown();
+    const at = this.locate(from);
+    if (at.kind === "entryAddress") return at.scale === width ? { kind: "entry", table: at.table, index: at.index, width } : unknown();
+    const place = this.placeOf(from, width);
+    if (!place) return unknown();
+    let known = this.loads.get(place.key);
+    if (!known) this.loads.set(place.key, known = { ...place, value: unknown() });
+    return known.value;
+  }
+
+  /** null: the address depends on an index, or on something that the code computed. */
+  private placeOf({ base: register, index, displacement }: Operand, width: number): Place | null {
+    const base = register === null ? null : this.register(register);
+    if (index !== null || (base !== null && base.kind !== "unknown")) return null;
+    return { key: `${base?.id ?? ""}+${displacement}`, base, displacement, width };
+  }
+
+  /** After a write, only the places next to it, at a distance from the same value, are sure to be as before. */
+  private forget(written: Place | null): void {
+    for (const [key, { base, displacement: start, width }] of this.loads) {
+      const isApart = written?.base === base && (start >= written.displacement + BigInt(written.width) || written.displacement >= start + BigInt(width));
+      if (!isApart) this.loads.delete(key);
     }
-    if (base !== null && base.kind !== "unknown") return unknown();
-    const place = `${base?.id ?? ""}+${from.displacement}`;
-    let value = this.loads.get(place);
-    if (!value) this.loads.set(place, value = unknown());
-    return value;
+  }
+
+  /** The address that an operand computes. */
+  private locate({ base, index, scale, displacement }: Operand): Value {
+    const start: Value = base === null ? { kind: "address", at: NOWHERE } : this.register(base);
+    const step = index === null ? null : this.register(index);
+    const at = step === null ? start : this.add(start, scale === 1 ? step : { kind: "entryAddress", table: NOWHERE, index: step, scale });
+    if (displacement === 0n) return at;
+    if (at.kind === "address") return { kind: "address", at: move(at.at, displacement) };
+    return at.kind === "entryAddress" ? { ...at, table: move(at.table, displacement) } : unknown();
   }
 
   private resultOf(operation: Extract<Operation, { to: Register }>): Value {
@@ -90,13 +122,7 @@ export class PathValues {
       case "load": return this.load(operation.from, operation.width);
       case "add": return this.add(this.register(operation.to), this.register(operation.from));
       case "mask": return operation.with < 0n ? unknown() : this.mask(this.register(operation.to), operation.with);
-      case "address": {
-        const { base, index, scale, displacement } = operation.of;
-        if (index !== null) return base !== null && scale === 1 && displacement === 0n ? this.add(this.register(base), this.register(index)) : unknown();
-        if (base === null) return { kind: "address", at: address(displacement) };
-        const value = this.register(base);
-        return value.kind === "address" ? { kind: "address", at: address(BigInt.asUintN(64, value.at + displacement)) } : unknown();
-      }
+      case "address": return this.locate(operation.of);
     }
   }
 
@@ -112,8 +138,9 @@ export class PathValues {
   }
 
   private add(a: Value, b: Value): Value {
-    if (a.kind === "address" && b.kind === "entry") return { kind: "sum", base: a.at, entry: b };
-    if (b.kind === "address" && a.kind === "entry") return { kind: "sum", base: b.at, entry: a };
-    return unknown();
+    if (b.kind === "address" && a.kind !== "address") return this.add(b, a);
+    if (a.kind !== "address") return unknown();
+    if (b.kind === "entry") return { kind: "sum", base: a.at, entry: b };
+    return b.kind === "entryAddress" ? { ...b, table: move(b.table, a.at) } : unknown();
   }
 }

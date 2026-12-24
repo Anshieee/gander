@@ -77,10 +77,10 @@ function readOperation(view: DataView, at: number): Operation {
     case 3: return { kind: "address", to, of: readOperand(view, at) };
     case 4: return { kind: "add", to, from };
     case 5: return { kind: "compareRegister", register: to, with: immediate };
-    case 6: return { kind: "compareMemory", operand: readOperand(view, at), with: immediate };
+    case 6: return { kind: "compareMemory", operand: readOperand(view, at), with: immediate, width: view.getUint8(at + 43) };
     case 7: return { kind: "mask", to, with: immediate };
     case 8: return { kind: "store", at: readOperand(view, at), from: readRegister(view, at + 45), width: view.getUint8(at + 43) };
-    case 9: return { kind: "addNumber", register: to, number: immediate };
+    case 9: case 13: return { kind: "addNumber", register: to, number: immediate, isSubtraction: operation === 13 };
     case 10: return { kind: "push", from: readRegister(view, at + 45) };
     case 11: return { kind: "pop", register: from };
     case 12: return { kind: "leave" };

@@ -33,13 +33,14 @@ export type Operation =
   /** Also a fixed number, which has no registers in the operand. */
   | { kind: "address"; to: Register; of: Operand }
   | { kind: "add"; to: Register; from: Register }
+  /** Also a subtraction of fewer than 8 bytes, which changes the register too. */
   | { kind: "compareRegister"; register: Register; with: bigint }
-  | { kind: "compareMemory"; operand: Operand; with: bigint }
+  | { kind: "compareMemory"; operand: Operand; with: bigint; width: number }
   | { kind: "mask"; to: Register; with: bigint }
   /** `from`: null is a fixed number. */
   | { kind: "store"; at: Operand; from: Register | null; width: number }
-  /** Also a subtraction, with a negative number. */
-  | { kind: "addNumber"; register: Register; number: bigint }
+  /** A subtraction has a negative number, and it also compares the register with the number that it takes away. */
+  | { kind: "addNumber"; register: Register; number: bigint; isSubtraction: boolean }
   /** `from`: null is a number, or a value in memory. */
   | { kind: "push"; from: Register | null }
   | { kind: "pop"; register: Register }

@@ -44,6 +44,10 @@ test("the instructions of a switch say what they do with the registers", () => {
   expect(load("31c0 8903 64488b042528000000").block(0).map(({ operation, writes, writesMemory }) => [operation.kind, writes, writesMemory])).toEqual([
     ["other", 1, false], ["store", 0, true], ["other", 1, false],
   ]);
+  // sub ecx, 0x1f compares before it changes the register.
+  expect(load("83e91f").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "compareRegister", register: 1, with: 0x1fn }, 2]]);
+  // cdqe is movsxd rax, eax.
+  expect(load("4898").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "copy", to: 0, from: 0 }, 1]]);
   // mov eax, ds; mov cr0, rax: these registers are not general. mov ecx, 0x2000 is a fixed address.
   expect(load("8cd8 0f22c0 b900200000").block(0).map(({ operation }) => operation)).toEqual([
     { kind: "other" }, { kind: "other" }, { kind: "address", to: 1, of: { base: null, index: null, scale: 0, displacement: 0x2000n } },
@@ -55,9 +59,9 @@ test("the instructions that move the stack and use memory say how", () => {
   const code = load("53 4883ec18 897c2408 807c4bff03 488d4308 5b c9");
   expect(code.block(0).slice(0, 7).map(({ operation, access }) => [operation, access])).toEqual([
     [{ kind: "push", from: 3 }, null],
-    [{ kind: "addNumber", register: 4, number: -0x18n }, null],
+    [{ kind: "addNumber", register: 4, number: -0x18n, isSubtraction: true }, null],
     [{ kind: "store", at: { base: 4, index: null, scale: 1, displacement: 8n }, from: 7, width: 4 }, { base: 4, index: null, scale: 1, displacement: 8n, width: 4 }],
-    [{ kind: "compareMemory", operand: { base: 3, index: 1, scale: 2, displacement: -1n }, with: 3n }, { base: 3, index: 1, scale: 2, displacement: -1n, width: 1 }],
+    [{ kind: "compareMemory", operand: { base: 3, index: 1, scale: 2, displacement: -1n }, with: 3n, width: 1 }, { base: 3, index: 1, scale: 2, displacement: -1n, width: 1 }],
     [{ kind: "address", to: 0, of: { base: 3, index: null, scale: 1, displacement: 8n } }, null],
     [{ kind: "pop", register: 3 }, null],
     [{ kind: "leave" }, null],

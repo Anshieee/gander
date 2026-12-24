@@ -7,7 +7,7 @@
 enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
 enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16 };
 // What gander needs to follow a value into a jump table, or to know its type.
-enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE };
+enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER };
 enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE };
 enum { NO_REGISTER = 0xff };
 
@@ -79,6 +79,8 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
     case X86_INS_LEA: return a->size == 8 ? ADDRESS : OTHER;
     case X86_INS_ADD: case X86_INS_SUB:
       if (a->type == X86_OP_REG && a->size == 8 && b->type == X86_OP_IMM) return ADD_NUMBER;
+      // It cannot make an address, but it compares. `writes` says that the register changes.
+      if (in->id == X86_INS_SUB && holds_value(a) && b->type == X86_OP_IMM) return COMPARE_REGISTER;
       return in->id == X86_INS_ADD && holds_value(a) && a->size == 8 && holds_value(b) ? ADD : OTHER;
     case X86_INS_CMP:
       if (b->type != X86_OP_IMM) return OTHER;
@@ -113,7 +115,10 @@ static void describe_operands(const cs_insn *in, Record *r) {
     const cs_x86_op *a = &x86->operands[0], *b = &x86->operands[1];
     r->operation = known ? operation_of(in, a, b) : OTHER;
     if (a->type == X86_OP_REG) r->to = general(a->reg);
-    if (r->operation == ADD_NUMBER && in->id == X86_INS_SUB) r->immediate = -r->immediate;
+    if (r->operation == ADD_NUMBER && in->id == X86_INS_SUB) {
+      r->operation = SUBTRACT_NUMBER;
+      r->immediate = -r->immediate;
+    }
     // mov ecx, 0x2000 gives the same value as lea rcx, [0x2000].
     if (r->operation == ADDRESS && b->type == X86_OP_IMM) r->displacement = b->imm;
     if (b->type == X86_OP_REG) r->from = general(b->reg);
@@ -125,6 +130,11 @@ static void describe_operands(const cs_insn *in, Record *r) {
   }
   if (in->id == X86_INS_PUSH) r->operation = PUSH;
   if (in->id == X86_INS_LEAVE) r->operation = LEAVE;
+  // cdqe is movsxd rax, eax, but it has no operands.
+  if (in->id == X86_INS_CDQE) {
+    r->operation = COPY;
+    r->to = r->from = 0;
+  }
   cs_regs read, write;
   uint8_t reads, writes;
   if (cs_regs_access(handle, in, read, &reads, write, &writes)) return;
