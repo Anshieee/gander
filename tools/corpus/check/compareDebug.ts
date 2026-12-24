@@ -7,16 +7,21 @@ const LARGEST_DEBUG_INFO = 24n * 1024n * 1024n;
 /** An entry of the debug information, as LLVM writes it. `origin`: the one that it completes. */
 interface Entry { name: string | null; origin: string | null }
 
-/** Compares where the functions of the debug information start, and their names. */
-export async function compareFunctions(path: string, { image, summary, functions }: Reading, llvm: string): Promise<string[]> {
+/** Compares where the functions of the debug information start, their names, and where the variables with an address are. */
+export async function compareDebugInfo(path: string, { image, summary, functions, globals }: Reading, llvm: string): Promise<string[]> {
   const size = image.debugSections.reduce((total, section) => total + (section.compression?.size ?? section.size), 0n);
   if (!summary.debug || size > LARGEST_DEBUG_INFO) return [];
   const code = findCodeRanges(image);
   const entries = new Map<string, Entry>();
   const starts = new Map<string, string>(); // where each function starts, and its entry
+  const variables = new Set<string>();
   const text = await run([`${llvm}/llvm-dwarfdump`, "--debug-info", "--debug-types", path]);
   for (const entry of text.split(/\n(?=0x[0-9a-f]+: )/)) {
     const [, at, tag] = /^(0x[0-9a-f]+): +DW_TAG_(\w+)/.exec(entry) ?? [];
+    if (tag === "variable") {
+      const place = /DW_AT_location\s+\(DW_OP_addrx? (0x[0-9a-f]+)\)/.exec(entry)?.[1];
+      if (place && image.sections.some(({ address, size }) => address !== null && BigInt(place) >= address && BigInt(place) < address + size)) variables.add(number(place));
+    }
     if (tag !== "subprogram") continue;
     entries.set(at!, {
       name: /DW_AT_name\s+\("(.*)"\)/.exec(entry)?.[1]?.replace(/(?:\\[0-7]{3})+/g, (codes) => Buffer.from(codes.slice(1).split("\\").map((code) => parseInt(code, 8))).toString()).replace(/\\(["\\])/g, "$1") ?? null,
@@ -40,11 +45,15 @@ export async function compareFunctions(path: string, { image, summary, functions
     const found = names.get(start);
     return !theirs || !found || found.some(({ name }) => name === theirs || name?.endsWith(`::${theirs}`)) ? [] : [`${found[0]!.name}, and LLVM ${theirs}`];
   });
+  // The static variables of a function are with it.
+  const ourVariables = new Set([...globals, ...functions.flatMap(({ locals }) => locals)].flatMap(({ places }) => places.flatMap(({ place }) => (place.kind === "address" ? [number(place.address)] : []))));
+  const missingVariables = [...variables].filter((at) => !ourVariables.has(at));
   const missing = [...starts.keys()].filter((start) => !ours.has(start));
   const extra = [...ours].filter((start) => !starts.has(start));
   return [
     ...(missing.length > 0 ? [`functions of the debug information that only LLVM has: ${missing.length}, such as 0x${missing[0]}`] : []),
     ...(extra.length > 0 ? [`functions of the debug information that only gander has: ${extra.length}, such as 0x${extra[0]}`] : []),
+    ...(missingVariables.length > 0 ? [`variables that only LLVM has: ${missingVariables.length}, such as 0x${missingVariables[0]}`] : []),
     ...(others.length > 0 ? [`functions of the debug information with another name: ${others.length}, such as ${others[0]}`] : []),
   ];
 }

@@ -34,3 +34,13 @@ link dwarf64.so dwarf64.o
 link debug-names.so --debug-names names.o
 link no-sections.so -z nosectionheader dwarf5.o
 link old-hash.so --hash-style=sysv dwarf5.o
+# Version 4 has a .dwo file for each unit, and version 5 has both units in a .dwp file.
+cp split.cpp "$objects"
+for version in 4 5; do
+  (cd "$objects" && for unit in FIRST OTHER; do
+    "$LLVM/clang" --target=x86_64-linux-gnu -ffreestanding -fdebug-compilation-dir=/src -O1 -fPIC -g -gdwarf-$version -fdebug-types-section -gsplit-dwarf -D$unit -c split.cpp -o split-$version.$unit.o
+  done)
+  link split-$version.so split-$version.FIRST.o split-$version.OTHER.o
+done
+mv "$objects"/split-4.*.dwo .
+"$LLVM/llvm-dwp" -o split-5.so.dwp "$objects"/split-5.FIRST.dwo "$objects"/split-5.OTHER.dwo

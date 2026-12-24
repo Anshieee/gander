@@ -18,11 +18,16 @@ export interface DebugFunction {
   locals: readonly DebugVariable[];
 }
 
+/** A .dwo file, where the compiler wrote it. */
+export interface SplitFile { folder: string; name: string }
+
 /** What the compiler wrote about the program for debuggers. */
 export interface DebugInfo {
   functions: readonly DebugFunction[];
   lines: LineTable;
   types: TypeTable;
   globals: readonly DebugVariable[];
+  /** The .dwo files with the rest of the debug information, that `readDebugInfo` did not have. */
+  missingFiles: readonly SplitFile[];
   diagnostics: readonly Diagnostic[];
 }

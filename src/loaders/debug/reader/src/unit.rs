@@ -1,12 +1,11 @@
-use crate::attributes::{Entry, link, number, place};
-use crate::dwarf::Reader;
+use crate::attributes::{Entry, Source, number};
 use crate::entities::{Entities, Entity};
 use crate::functions::Functions;
 use crate::lines::Files;
 use crate::output::{NONE, Output};
 use crate::types::{Types, is_type};
 use crate::variables::{FrameBase, Variables, frame_base};
-use gimli::{AttributeValue, Dwarf, DwTag, Unit};
+use gimli::{AttributeValue, DebugTypeSignature, DwTag, UnitType};
 
 /// What the entries of all units say.
 #[derive(Default)]
@@ -29,32 +28,35 @@ struct Around {
 }
 
 impl<'a> Contents<'a> {
-    pub fn read(&mut self, dwarf: &Dwarf<Reader<'a>>, unit: &Unit<Reader<'a>>, code: &[u64], files: &mut Files, output: &mut Output) -> gimli::Result<()> {
-        if let gimli::UnitType::Type { type_signature, type_offset } = unit.header.type_() {
-            if let Some(at) = place(unit, type_offset) { self.entities.add_signature(type_signature.0, at) }
+    pub fn read(&mut self, source: &Source<'a, '_>, code: &[u64], files: &mut Files, output: &mut Output) -> gimli::Result<()> {
+        if let UnitType::Type { type_signature, type_offset } | UnitType::SplitType { type_signature, type_offset } = source.unit.header.type_() {
+            if let Some(at) = source.place(type_offset) { self.entities.add_signature(type_signature.0, at) }
         }
         let mut open: Vec<(isize, Around)> = Vec::new();
-        let mut entries = unit.entries();
+        let mut entries = source.unit.entries();
         while let Some(entry) = entries.next_dfs()? {
             while open.last().is_some_and(|&(depth, _)| depth >= entry.depth()) { open.pop(); }
             let around = open.last().map_or(Around::default(), |&(_, around)| around);
-            let Some(at) = place(unit, entry.offset()) else { continue };
-            let inside = self.read_entry(dwarf, unit, at, entry, around, code, files, output)?;
+            let Some(at) = source.place(entry.offset()) else { continue };
+            let inside = self.read_entry(source, at, entry, around, code, files, output)?;
             if entry.has_children() { open.push((entry.depth(), inside)) }
         }
         Ok(())
     }
 
+    /// The type of a unit was read, because several .dwo files can have the same one.
+    pub fn has_type(&self, signature: DebugTypeSignature) -> bool { self.entities.has_signature(signature.0) }
+
     /// Reads one entry, and says what is around the ones inside it.
     #[allow(clippy::too_many_arguments)]
     fn read_entry(
-        &mut self, dwarf: &Dwarf<Reader<'a>>, unit: &Unit<Reader<'a>>, at: usize, entry: &Entry<'a>, around: Around, code: &[u64], files: &mut Files, output: &mut Output,
+        &mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, around: Around, code: &[u64], files: &mut Files, output: &mut Output,
     ) -> gimli::Result<Around> {
         let tag = entry.tag();
         let mut inside = Around { owner: None, ..around };
         if is_scope(tag) { inside.scope = Some(at) }
         if is_type(tag) || is_scope(tag) || matches!(tag, gimli::DW_TAG_member | gimli::DW_TAG_inheritance | gimli::DW_TAG_enumerator | gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable) {
-            self.entities.add(at, describe(dwarf, unit, entry, around.scope, files, output));
+            self.entities.add(at, describe(source, entry, around.scope, files, output));
         }
         if let Some(owner) = around.owner { self.types.add_child(owner, at, entry) }
         match tag {
@@ -62,37 +64,39 @@ impl<'a> Contents<'a> {
             // The alternatives of a Rust enum are members too.
             gimli::DW_TAG_variant_part | gimli::DW_TAG_variant => inside.owner = around.owner,
             gimli::DW_TAG_subprogram => {
-                let function = self.functions.add(dwarf, unit, at, entry, code)?;
-                inside.function = function.map(|function| (function, frame_base(unit.encoding(), entry)));
+                let function = self.functions.add(source, at, entry, code)?;
+                inside.function = function.map(|function| (function, frame_base(source.unit.encoding(), entry)));
             }
             // Its variables belong to another function, whose code the compiler copied here.
             gimli::DW_TAG_inlined_subroutine => inside.function = None,
             gimli::DW_TAG_unspecified_parameters => if let Some((function, _)) = around.function { self.functions.set_variadic(function) },
-            gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => self.variables.add(dwarf, unit, at, entry, around.function, code)?,
+            gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => self.variables.add(source, at, entry, around.function, code)?,
             _ => {}
         }
         Ok(inside)
     }
 
     /// Names and types can be in any unit, so they are only known at the end.
-    pub fn finish(self, output: &mut Output) {
+    pub fn finish(mut self, output: &mut Output) {
+        self.types.keep_whole(&self.entities);
         self.types.finish(&self.entities, output);
         self.functions.finish(&self.entities, &self.types, output);
         self.variables.finish(&self.entities, &self.types, output);
     }
 }
 
-fn describe<'a>(dwarf: &Dwarf<Reader<'a>>, unit: &Unit<Reader<'a>>, entry: &Entry<'a>, parent: Option<usize>, files: &mut Files, output: &mut Output) -> Entity<'a> {
+fn describe<'a>(source: &Source<'a, '_>, entry: &Entry<'a>, parent: Option<usize>, files: &mut Files, output: &mut Output) -> Entity<'a> {
     let file = match entry.attr_value(gimli::DW_AT_decl_file) {
         Some(AttributeValue::FileIndex(index)) => Some(index),
         value => value.and_then(|value| value.udata_value()),
     };
     Entity {
         tag: entry.tag(),
-        name: entry.attr_value(gimli::DW_AT_name).and_then(|name| dwarf.attr_string(unit, name).ok()).map(|name| name.slice()),
+        name: entry.attr_value(gimli::DW_AT_name).and_then(|name| source.dwarf.attr_string(source.unit, name).ok()).map(|name| name.slice()),
         parent,
-        declaration: link(unit, entry, gimli::DW_AT_specification).or_else(|| link(unit, entry, gimli::DW_AT_abstract_origin)),
-        kind: link(unit, entry, gimli::DW_AT_type),
+        declaration: source.link(entry, gimli::DW_AT_specification).or_else(|| source.link(entry, gimli::DW_AT_abstract_origin)),
+        whole: source.link(entry, gimli::DW_AT_signature),
+        kind: source.link(entry, gimli::DW_AT_type),
         file: file.map_or(NONE, |index| files.path(index, output)),
         line: number(entry, gimli::DW_AT_decl_line).unwrap_or(0) as u32,
     }

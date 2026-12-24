@@ -13,6 +13,8 @@ pub struct Entity<'a> {
     pub parent: Option<usize>,
     /// The entry that describes the same thing, when this one only adds the code or the place.
     pub declaration: Option<Link>,
+    /// The type in a unit of its own, when this entry only announces it.
+    pub whole: Option<Link>,
     pub kind: Option<Link>, // its type
     pub file: u32,
     pub line: u32,
@@ -30,6 +32,8 @@ impl<'a> Entities<'a> {
 
     pub fn add_signature(&mut self, signature: u64, at: usize) { self.by_signature.insert(signature, at); }
 
+    pub fn has_signature(&self, signature: u64) -> bool { self.by_signature.contains_key(&signature) }
+
     pub fn place_of(&self, link: Link) -> Option<usize> {
         match link {
             Link::Place(at) => Some(at),
@@ -44,8 +48,12 @@ impl<'a> Entities<'a> {
     }
 
     pub fn type_of(&self, at: usize) -> Option<usize> {
-        self.chain(at).find_map(|entity| entity.kind).and_then(|link| self.place_of(link))
+        let at = self.chain(at).find_map(|entity| entity.kind).and_then(|link| self.place_of(link))?;
+        Some(self.whole(at).unwrap_or(at))
     }
+
+    /// The type that an entry only announces, when it is in one of the files.
+    pub fn whole(&self, at: usize) -> Option<usize> { self.place_of(self.by_place.get(&at)?.whole?) }
 
     /// The name without what is around it.
     pub fn own_name(&self, at: usize, output: &mut Output) -> u32 {
@@ -62,7 +70,7 @@ impl<'a> Entities<'a> {
 
     fn write_name(&self, at: usize, depth: usize, name: &mut Vec<u8>) {
         // The declaration is inside the class, and the code can be outside.
-        let Some(entity) = self.chain(at).last().filter(|_| depth > 0) else { return };
+        let Some(entity) = self.chain(self.whole(at).unwrap_or(at)).last().filter(|_| depth > 0) else { return };
         if let Some(parent) = entity.parent { self.write_name(parent, depth - 1, name) }
         let nameless = (entity.tag == gimli::DW_TAG_namespace).then_some(&b"(anonymous namespace)"[..]);
         let Some(own) = entity.name.or(nameless) else { return };

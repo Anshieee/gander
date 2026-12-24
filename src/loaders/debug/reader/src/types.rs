@@ -83,6 +83,12 @@ impl Types {
         }
     }
 
+    /// Leaves out the entries that only point to a type in a unit of its own.
+    pub fn keep_whole(&mut self, entities: &Entities) {
+        self.all.retain(|open| entities.whole(open.at).is_none());
+        self.by_place = self.all.iter().enumerate().map(|(index, open)| (open.at, index as u32)).collect();
+    }
+
     pub fn index_of(&self, place: Option<usize>) -> u32 { place.and_then(|at| self.by_place.get(&at)).copied().unwrap_or(NONE) }
 
     pub fn finish(&self, entities: &Entities, output: &mut Output) {

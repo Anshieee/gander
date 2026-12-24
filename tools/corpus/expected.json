@@ -501,7 +501,7 @@
     "functions": 111,
     "types": 1019,
     "lines": 2729,
-    "globals": 0
+    "globals": 244
    },
    "coverage": {
     "decoded": 23118,
@@ -523,6 +523,7 @@
     "otherSymbols": "c2e235aeef",
     "callFrames": "2dd4c83321",
     "functions": "6f1c90e4c1",
+    "globals": "4881c14fa4",
     "types": "9396470e1f",
     "lines": "6ca92da494"
    }
@@ -3039,7 +3040,7 @@
     "functions": 6,
     "types": 38,
     "lines": 12,
-    "globals": 0
+    "globals": 7
    },
    "coverage": {
     "decoded": 5307,
@@ -3061,6 +3062,7 @@
     "otherSymbols": "f992af5fe5",
     "callFrames": "d9fc9e7ee1",
     "functions": "d06ba1b8af",
+    "globals": "60ed8bcce0",
     "types": "af252251b4",
     "lines": "d71c272ee1"
    }
@@ -3222,7 +3224,7 @@
     "functions": 6,
     "types": 40,
     "lines": 12,
-    "globals": 0
+    "globals": 7
    },
    "coverage": {
     "decoded": 5307,
@@ -3244,6 +3246,7 @@
     "otherSymbols": "f992af5fe5",
     "callFrames": "d9fc9e7ee1",
     "functions": "251a9cf3f0",
+    "globals": "d71ae166b5",
     "types": "7cf60e51d1",
     "lines": "d71c272ee1"
    }
@@ -3267,7 +3270,7 @@
     "functions": 6,
     "types": 40,
     "lines": 12,
-    "globals": 0
+    "globals": 7
    },
    "coverage": {
     "decoded": 5307,
@@ -3289,6 +3292,7 @@
     "otherSymbols": "f992af5fe5",
     "callFrames": "d9fc9e7ee1",
     "functions": "251a9cf3f0",
+    "globals": "d71ae166b5",
     "types": "7cf60e51d1",
     "lines": "d71c272ee1"
    }
@@ -3450,7 +3454,7 @@
     "functions": 6,
     "types": 40,
     "lines": 12,
-    "globals": 0
+    "globals": 7
    },
    "coverage": {
     "decoded": 5185,
@@ -3472,6 +3476,7 @@
     "otherSymbols": "f992af5fe5",
     "callFrames": "569417f770",
     "functions": "59b58711bf",
+    "globals": "ed985a30b7",
     "types": "7cf60e51d1",
     "lines": "5bf54aad6b"
    }
@@ -3511,6 +3516,108 @@
    }
   },
   "differences": []
+ },
+ "made/split-4.FIRST.dwo": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
+ },
+ "made/split-4.OTHER.dwo": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
+ },
+ "made/split-4.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1,
+   "needed": 0,
+   "sections": 22,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2,
+    "dynamic": 2
+   },
+   "hints": 4,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 2,
+    "types": 8,
+    "lines": 6,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 2872,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "a4cc47c85f",
+    "mappings": "965fc03e64",
+    "sections": "46ea0557aa",
+    "symbols": "65b7e363ba",
+    "functionHints": "45b95718b8",
+    "codeExtents": "b39b8db6e8",
+    "pointers": "dfa05ae86d",
+    "debugSections": "60d4574f1e",
+    "coverage": "65fe79477c",
+    "relocations": "5431f0e20c",
+    "otherSymbols": "56848f588f",
+    "callFrames": "103211636b",
+    "functions": "f6bbf62e87",
+    "globals": "ba0e5aca34",
+    "types": "d848aedf76",
+    "lines": "c87d19763f"
+   }
+  },
+  "differences": []
+ },
+ "made/split-5.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1,
+   "needed": 0,
+   "sections": 24,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2,
+    "dynamic": 2
+   },
+   "hints": 4,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 2,
+    "types": 8,
+    "lines": 6,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 3035,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "a4cc47c85f",
+    "mappings": "965fc03e64",
+    "sections": "b12a5adc3d",
+    "symbols": "65b7e363ba",
+    "functionHints": "45b95718b8",
+    "codeExtents": "b39b8db6e8",
+    "pointers": "dfa05ae86d",
+    "debugSections": "e2eaa560aa",
+    "coverage": "dcb11180ca",
+    "relocations": "5431f0e20c",
+    "otherSymbols": "56848f588f",
+    "callFrames": "103211636b",
+    "functions": "72f98aa7b7",
+    "globals": "ba0e5aca34",
+    "types": "37e05d1209",
+    "lines": "c87d19763f"
+   }
+  },
+  "differences": []
+ },
+ "made/split-5.so.dwp": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
  },
  "made/textrel.so": {
   "kind": "program",
@@ -3593,7 +3700,7 @@
    "unwindRecords": 6,
    "debug": {
     "functions": 6,
-    "types": 58,
+    "types": 47,
     "lines": 84,
     "globals": 7
    },
@@ -3616,9 +3723,9 @@
     "relocations": "6410bcb83e",
     "otherSymbols": "f992af5fe5",
     "callFrames": "d9fc9e7ee1",
-    "functions": "28b74fad61",
-    "globals": "846b25bd95",
-    "types": "8a83642689",
+    "functions": "e14346cf48",
+    "globals": "f650d4944b",
+    "types": "aa39cb78a3",
     "lines": "21190bab45"
    }
   },
@@ -3639,9 +3746,9 @@
    "unwindRecords": 6,
    "debug": {
     "functions": 6,
-    "types": 60,
+    "types": 49,
     "lines": 84,
-    "globals": 0
+    "globals": 7
    },
    "coverage": {
     "decoded": 5384,
@@ -3662,8 +3769,9 @@
     "relocations": "6410bcb83e",
     "otherSymbols": "f992af5fe5",
     "callFrames": "d9fc9e7ee1",
-    "functions": "b7c3d53040",
-    "types": "f565b70b89",
+    "functions": "34115306bf",
+    "globals": "4958004408",
+    "types": "1754d495ba",
     "lines": "d71c272ee1"
    }
   },
@@ -3861,7 +3969,7 @@
     "functions": 3,
     "types": 14,
     "lines": 17,
-    "globals": 0
+    "globals": 3
    },
    "coverage": {
     "decoded": 6302,
@@ -3883,6 +3991,7 @@
     "otherSymbols": "1ccd78fc69",
     "callFrames": "c906cb1827",
     "functions": "a22660c475",
+    "globals": "26c7d25b75",
     "types": "d042e53fc8",
     "lines": "db85a0da8f"
    }
@@ -3903,18 +4012,16 @@
    "hints": 19,
    "unwindRecords": 6,
    "debug": {
-    "functions": 0,
-    "types": 0,
+    "functions": 3,
+    "types": 19,
     "lines": 17,
-    "globals": 0
+    "globals": 3
    },
    "coverage": {
     "decoded": 6150,
     "unknown": 0
    },
-   "problems": [
-    "debug information: 1 of 1 units have their functions in a separate .dwo file"
-   ],
+   "problems": [],
    "fingerprints": {
     "header": "d000fb84d5",
     "mappings": "06e1d2f82a",
@@ -3928,10 +4035,118 @@
     "coverage": "0bb1d9d0e7",
     "relocations": "20bf980b9a",
     "otherSymbols": "1ccd78fc69",
-    "callFrames": "c906cb1827"
+    "callFrames": "c906cb1827",
+    "functions": "279ad0797b",
+    "globals": "26c7d25b75",
+    "types": "d7a2fb56f3",
+    "lines": "db85a0da8f"
    }
   },
   "differences": []
+ },
+ "object/dwarf/base-clang-split-v4-base.dwo": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
+ },
+ "object/dwarf/base-clang-split-v5": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 4,
+   "sections": 38,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 3,
+    "types": 19,
+    "lines": 17,
+    "globals": 3
+   },
+   "coverage": {
+    "decoded": 6313,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "d563b6e8c6",
+    "mappings": "06e1d2f82a",
+    "sections": "982792be0c",
+    "symbols": "0942260e2e",
+    "imports": "a36370a7f8",
+    "functionHints": "ac0d0b49e8",
+    "codeExtents": "6cf66b4b17",
+    "pointers": "d0bf6af3c0",
+    "debugSections": "78bf33a346",
+    "coverage": "f2d81c46aa",
+    "relocations": "20bf980b9a",
+    "otherSymbols": "1ccd78fc69",
+    "callFrames": "c906cb1827",
+    "functions": "279ad0797b",
+    "globals": "26c7d25b75",
+    "types": "d7a2fb56f3",
+    "lines": "db85a0da8f"
+   }
+  },
+  "differences": []
+ },
+ "object/dwarf/base-clang-split-v5.dwp": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
+ },
+ "object/dwarf/base-gcc-split": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 1,
+   "sections": 40,
+   "imports": 6,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 7,
+   "debug": {
+    "functions": 3,
+    "types": 12,
+    "lines": 17,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 6592,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "496eba3606",
+    "mappings": "2e6e4e2c8d",
+    "sections": "c83c80f11f",
+    "symbols": "804975397c",
+    "imports": "a0dfa5038a",
+    "functionHints": "68c7bb5847",
+    "codeExtents": "f40899166b",
+    "pointers": "6616bb7182",
+    "debugSections": "a8ba972db4",
+    "coverage": "c41fc22d7c",
+    "relocations": "004b10791a",
+    "otherSymbols": "1cb053c511",
+    "callFrames": "066729da02",
+    "functions": "a948e49d21",
+    "globals": "6c0f3cbd32",
+    "types": "b7aad59e2d",
+    "lines": "982f89af1c"
+   }
+  },
+  "differences": []
+ },
+ "object/dwarf/base-gcc-split.dwp": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
  },
  "object/dwarf/tombstone-loc-addend": {
   "kind": "program",
@@ -4210,18 +4425,16 @@
    "hints": 11,
    "unwindRecords": 4,
    "debug": {
-    "functions": 0,
-    "types": 0,
+    "functions": 1,
+    "types": 8,
     "lines": 4,
-    "globals": 0
+    "globals": 3
    },
    "coverage": {
     "decoded": 5901,
     "unknown": 0
    },
-   "problems": [
-    "debug information: 1 of 1 units have their functions in a separate .dwo file"
-   ],
+   "problems": [],
    "fingerprints": {
     "header": "e9989575c5",
     "mappings": "cf20c4f558",
@@ -4235,10 +4448,18 @@
     "coverage": "6c9a57b833",
     "relocations": "ff792c074b",
     "otherSymbols": "9e32521f9c",
-    "callFrames": "93f6b3bf8b"
+    "callFrames": "93f6b3bf8b",
+    "functions": "3fda0f9c1c",
+    "globals": "3a6d1c8809",
+    "types": "1d321f8706",
+    "lines": "6df0fed807"
    }
   },
   "differences": []
+ },
+ "rizin/dwarf/demo_dwo-demo.dwo": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
  },
  "rizin/elf/0pack": {
   "kind": "program",
@@ -4793,7 +5014,7 @@
     "functions": 3,
     "types": 17,
     "lines": 14,
-    "globals": 0
+    "globals": 3
    },
    "coverage": {
     "decoded": 6427,
@@ -4814,7 +5035,8 @@
     "relocations": "7b8946a460",
     "otherSymbols": "18e8f86970",
     "callFrames": "5a56649ce3",
-    "functions": "c76324367d",
+    "functions": "7ea4a77d20",
+    "globals": "4d21932e6c",
     "types": "bd3c7b59b6",
     "lines": "3a477e0beb"
    }

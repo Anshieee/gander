@@ -1,9 +1,9 @@
-use crate::attributes::Entry;
+use crate::attributes::{Entry, Source};
 use crate::dwarf::{Reader, is_code};
 use crate::entities::Entities;
 use crate::output::{Location, NONE, Output, Variable};
 use crate::types::Types;
-use gimli::{AttributeValue, DW_AT_location, Dwarf, Encoding, Expression, Operation, Unit};
+use gimli::{AttributeValue, DW_AT_location, Encoding, Expression, Operation};
 
 /// What `DW_AT_frame_base` says: the places of variables count from here.
 #[derive(Clone, Copy)]
@@ -20,15 +20,15 @@ pub struct Variables { all: Vec<Found> }
 
 impl Variables {
     /// `function` is its number and where its places count from. Without it, only a fixed address matters.
-    pub fn add<'a>(&mut self, dwarf: &Dwarf<Reader<'a>>, unit: &Unit<Reader<'a>>, at: usize, entry: &Entry<'a>, function: Option<(usize, FrameBase)>, code: &[u64]) -> gimli::Result<()> {
+    pub fn add<'a>(&mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, function: Option<(usize, FrameBase)>, code: &[u64]) -> gimli::Result<()> {
         let base = function.map_or(FrameBase::Unknown, |(_, base)| base);
         let mut locations = Vec::new();
         match entry.attr_value(DW_AT_location) {
-            Some(AttributeValue::Exprloc(expression)) => locations.push(describe(unit.encoding(), expression, base, 0, u64::MAX)),
-            Some(value) => if let Some(mut list) = dwarf.attr_locations(unit, value)? {
+            Some(AttributeValue::Exprloc(expression)) => locations.push(describe(source, expression, base, 0, u64::MAX)),
+            Some(value) => if let Some(mut list) = source.dwarf.attr_locations(source.unit, value)? {
                 while let Some(entry) = list.next()? {
                     if entry.range.begin < entry.range.end && is_code(code, entry.range.begin) {
-                        locations.push(describe(unit.encoding(), entry.data, base, entry.range.begin, entry.range.end));
+                        locations.push(describe(source, entry.data, base, entry.range.begin, entry.range.end));
                     }
                 }
             },
@@ -67,10 +67,12 @@ pub fn frame_base(encoding: Encoding, entry: &Entry) -> FrameBase {
 }
 
 /// Most places are one operation. Others, such as a value in two registers, are not described.
-fn describe(encoding: Encoding, expression: Expression<Reader>, base: FrameBase, start: u64, end: u64) -> Location {
+fn describe<'a>(source: &Source<'a, '_>, expression: Expression<Reader<'a>>, base: FrameBase, start: u64, end: u64) -> Location {
+    let encoding = source.unit.encoding();
     let (kind, register, value) = match operations(encoding, expression) {
         (Some(operation), None) => match operation {
             Operation::Address { address } => (Place::Address, 0, address as i64),
+            Operation::AddressIndex { index } => source.dwarf.address(source.unit, index).map_or((Place::Other, 0, 0), |address| (Place::Address, 0, address as i64)),
             Operation::Register { register } => (Place::Register, register.0, 0),
             Operation::RegisterOffset { register, offset, .. } => (Place::Memory, register.0, offset),
             Operation::FrameOffset { offset } => match base {

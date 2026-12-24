@@ -1,13 +1,13 @@
-import { compareFunctions } from "./compareDebug.ts";
+import { compareDebugInfo } from "./compareDebug.ts";
 import { number, run } from "./llvm.ts";
 import type { Reading } from "./summary.ts";
 
 /** LLVM writes these when it cannot read a name or its version. */
 const NO_NAME = /^<\?>$|<corrupt>/;
 
-/** What gander and LLVM say differently about a file. `llvm`: the folder of its programs. */
-export async function compareWithLlvm(path: string, reading: Reading, llvm: string): Promise<string[]> {
-  return (await Promise.all([compareTables(path, reading, llvm), compareUnwindRecords(path, reading, llvm), compareFunctions(path, reading, llvm)])).flat();
+/** What gander and LLVM say differently about a file. `llvm`: the folder of its programs. LLVM does not read the other files of a split one. */
+export async function compareWithLlvm(path: string, reading: Reading, llvm: string, isSplit: boolean): Promise<string[]> {
+  return (await Promise.all([compareTables(path, reading, llvm), compareUnwindRecords(path, reading, llvm), isSplit ? [] : compareDebugInfo(path, reading, llvm)])).flat();
 }
 
 async function compareTables(path: string, { image, summary }: Reading, llvm: string): Promise<string[]> {

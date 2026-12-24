@@ -8,35 +8,49 @@ import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable } from "./lineTable.ts";
 import type { TypeTable } from "./types.ts";
 import type { DebugVariable } from "./variables.ts";
-import { readModule, SECTIONS } from "./readModule.ts";
+import { PACKAGE_SECTIONS, readModule, SECTIONS, type Sections } from "./readModule.ts";
+import { readSplitSections } from "../elf/debugSections.ts";
 
 const NO_TYPES: TypeTable = { ids: [], get: () => { throw new Error("there are no types"); } };
 
 /** More than this does not fit in the memory of the reader. */
 const MAX_SIZE = 2n ** 31n;
 
-/** Reads the DWARF of an image. An image without it gives an empty result. */
-export async function readDebugInfo(image: Image, bytes: Uint8Array): Promise<DebugInfo> {
+/**
+ * Reads the DWARF of an image. An image without it gives an empty result. `splitFiles`: the bytes of its .dwo
+ * and .dwp files. The result says which .dwo files are missing.
+ */
+export async function readDebugInfo(image: Image, bytes: Uint8Array, splitFiles: readonly Uint8Array[] = []): Promise<DebugInfo> {
   const diagnostics: Diagnostic[] = [];
-  const nothing = () => ({ functions: [], lines: LineTable.empty, types: NO_TYPES, globals: [], diagnostics });
-  const sections = new Map<string, Uint8Array>();
+  const nothing = () => ({ functions: [], lines: LineTable.empty, types: NO_TYPES, globals: [], missingFiles: [], diagnostics });
   let total = 0n;
-  for (const section of image.debugSections) {
-    if (!SECTIONS.includes(section.name)) continue;
-    total += section.compression?.size ?? section.size;
-    if (total > MAX_SIZE) {
-      diagnostics.push({ part: "debug information", problem: `it has more than ${hex(MAX_SIZE)} bytes, and gander cannot read that much` });
-      return nothing();
+  const unpackAll = (described: readonly DebugSection[], bytes: Uint8Array): Sections | null => {
+    const sections = new Map<string, Uint8Array>();
+    for (const section of described) {
+      if (!SECTIONS.includes(section.name)) continue;
+      total += section.compression?.size ?? section.size;
+      if (total > MAX_SIZE) {
+        diagnostics.push({ part: "debug information", problem: `it has more than ${hex(MAX_SIZE)} bytes, and gander cannot read that much` });
+        return null;
+      }
+      try {
+        sections.set(section.name, unpack(section, bytes));
+      } catch (error) {
+        diagnostics.push({ part: section.name, problem: `the compressed bytes cannot be read: ${(error as Error).message}` });
+      }
     }
-    try {
-      sections.set(section.name, unpack(section, bytes));
-    } catch (error) {
-      diagnostics.push({ part: section.name, problem: `the compressed bytes cannot be read: ${(error as Error).message}` });
-    }
+    return sections;
+  };
+  const sections = unpackAll(image.debugSections.filter(({ name }) => !PACKAGE_SECTIONS.includes(name)), bytes);
+  if (!sections?.has(".debug_info")) return nothing();
+  const files = [sections];
+  for (const file of splitFiles) {
+    const split = unpackAll(readSplitSections(file), file);
+    if (!split) break;
+    files.push(split);
   }
-  if (!sections.has(".debug_info")) return nothing();
   try {
-    const info = await readModule(sections, findCodeRanges(image));
+    const info = await readModule(files, findCodeRanges(image));
     return { ...info, globals: info.globals.filter((variable) => !isRemoved(image, variable)), diagnostics: [...diagnostics, ...info.diagnostics] };
   } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError)) throw error;

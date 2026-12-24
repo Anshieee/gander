@@ -6,6 +6,7 @@ mod entities;
 mod functions;
 mod lines;
 mod output;
+mod split;
 mod types;
 mod unit;
 mod variables;
@@ -13,33 +14,54 @@ mod variables;
 use output::Output;
 use std::cell::RefCell;
 
-/// The sections in the order that TypeScript uses. The one after them has the ranges of code.
-const SECTIONS: [&str; 13] = [
+/// The sections in the order that TypeScript uses.
+const SECTIONS: [&str; 17] = [
     ".debug_info", ".debug_abbrev", ".debug_str", ".debug_line", ".debug_line_str", ".debug_str_offsets",
     ".debug_addr", ".debug_ranges", ".debug_rnglists", ".debug_aranges", ".debug_types", ".debug_loc", ".debug_loclists",
+    ".debug_cu_index", ".debug_tu_index", ".debug_macinfo", ".debug_macro",
 ];
 
-thread_local! {
-    static INPUT: RefCell<Vec<Vec<u8>>> = RefCell::new(vec![Vec::new(); SECTIONS.len() + 1]);
+type Sections = [Vec<u8>; SECTIONS.len()];
+
+#[derive(Default)]
+struct Input {
+    /// The program, and then its .dwo and .dwp files.
+    files: Vec<Sections>,
+    /// Pairs of the start and the end of each range of code.
+    code: Vec<u8>,
 }
 
-/// Gives the place where the bytes of a section go.
+thread_local! {
+    static INPUT: RefCell<Input> = RefCell::default();
+}
+
+/// Gives the place where the bytes of a section of a file go.
 #[unsafe(no_mangle)]
-pub extern "C" fn allocate(section: usize, size: usize) -> *mut u8 {
+pub extern "C" fn allocate(file: usize, section: usize, size: usize) -> *mut u8 {
+    INPUT.with_borrow_mut(|Input { files, .. }| {
+        if files.len() <= file { files.resize_with(file + 1, Sections::default) }
+        files[file][section] = vec![0; size];
+        files[file][section].as_mut_ptr()
+    })
+}
+
+/// Gives the place where the ranges of code go.
+#[unsafe(no_mangle)]
+pub extern "C" fn allocate_code(size: usize) -> *mut u8 {
     INPUT.with_borrow_mut(|input| {
-        input[section] = vec![0; size];
-        input[section].as_mut_ptr()
+        input.code = vec![0; size];
+        input.code.as_mut_ptr()
     })
 }
 
 /// Reads everything. The result is a list of tables, each one with its place and its size in bytes.
 #[unsafe(no_mangle)]
 pub extern "C" fn read() -> *const u32 {
-    INPUT.with_borrow(|input| {
+    INPUT.with_borrow(|Input { files, code }| {
         let mut output = Output::default();
-        let code = input[SECTIONS.len()].chunks_exact(8).map(|bytes| u64::from_le_bytes(bytes.try_into().unwrap())).collect::<Vec<_>>();
-        let section = |name: &str| SECTIONS.iter().position(|known| *known == name).map_or(&[][..], |index| &input[index]);
-        dwarf::read(section, &code, &mut output);
+        let code = code.chunks_exact(8).map(|bytes| u64::from_le_bytes(bytes.try_into().unwrap())).collect::<Vec<_>>();
+        let files = files.iter().map(|sections| dwarf::File { sections }).collect::<Vec<_>>();
+        if let [program, split @ ..] = &files[..] { dwarf::read(program, split, &code, &mut output) }
         output.finish()
     })
 }

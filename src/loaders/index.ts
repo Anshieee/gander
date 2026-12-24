@@ -1,5 +1,5 @@
 export type { Coverage, CoverageKind, CoverageRange } from "./coverage/coverage.ts";
-export type { DebugFunction, DebugInfo } from "./debug/debugInfo.ts";
+export type { DebugFunction, DebugInfo, SplitFile } from "./debug/debugInfo.ts";
 export { readCrashLog, type Stack } from "./crash/crashLog.ts";
 export { CoreDump, type CoreModule, type CoreThread } from "./crash/core/coreDump.ts";
 export type { Signal } from "./crash/core/coreNotes.ts";

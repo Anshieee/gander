@@ -9,16 +9,17 @@ export type Result =
   | { kind: "core"; threads: number; modules: number; signal: number | null; fingerprints: Record<string, string> }
   | { kind: "unsupported"; reason: string };
 
-export async function checkFile(path: string, llvm: string): Promise<Result> {
+/** `needs`: the paths of the files with the rest of its debug information. */
+export async function checkFile(path: string, llvm: string, needs: readonly string[]): Promise<Result> {
   const bytes = await Bun.file(path).bytes();
   if (CoreDump.isCore(bytes)) {
     const core = CoreDump.read(bytes);
     if ("problem" in core) return { kind: "unsupported", reason: core.problem };
     return { kind: "core", threads: core.threads.length, modules: core.modules.length, signal: core.signal?.number ?? null, fingerprints: fingerprintsOf(coreContents(core)) };
   }
-  const reading = await readFile(bytes);
+  const reading = await readFile(bytes, await Promise.all(needs.map((path) => Bun.file(path).bytes())));
   if ("reason" in reading) return reading;
-  return { kind: "program", summary: reading.summary, differences: await compareWithLlvm(path, reading, llvm) };
+  return { kind: "program", summary: reading.summary, differences: await compareWithLlvm(path, reading, llvm, needs.length > 0) };
 }
 
 /** Writes everything that gander reads in a file, one thing in each line. `diff` can compare two versions of gander with it. */

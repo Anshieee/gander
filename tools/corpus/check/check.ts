@@ -7,7 +7,8 @@ const LLVM = process.env.LLVM_BIN ?? "/opt/homebrew/opt/llvm/bin";
 
 /** Compares what gander reads in each file with expected.json. With `update` it writes that file. Gives the exit code. */
 export async function check(filter: string | undefined, update: boolean): Promise<number> {
-  const entries = (await readEntries()).filter(({ name }) => !filter || name.includes(filter));
+  const all = await readEntries();
+  const entries = all.filter(({ name }) => !filter || name.includes(filter) || all.some((other) => other.name.includes(filter) && other.needs?.includes(name)));
   const problems = await fetchMissing(entries);
   for (const [{ name }, problem] of problems) console.log(`not checked: ${name}: ${problem}`);
   const results = await runAll(entries.filter((entry) => !problems.has(entry)));
@@ -37,9 +38,10 @@ function changesOf(before: unknown, now: unknown, path: readonly string[] = []):
 async function runAll(entries: readonly Entry[]): Promise<Map<Entry, Result | { kind: "failed"; error: string }>> {
   const results = new Map<Entry, Result | { kind: "failed"; error: string }>();
   const left = [...entries];
+  const places = new Map(entries.map((entry) => [entry.name, pathOf(entry)]));
   await Promise.all(Array.from({ length: Math.max(2, availableParallelism() - 2) }, async () => {
     for (let entry = left.pop(); entry; entry = left.pop()) {
-      const child = Bun.spawn(["bun", `${import.meta.dir}/worker.ts`, pathOf(entry), LLVM], { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+      const child = Bun.spawn(["bun", `${import.meta.dir}/worker.ts`, pathOf(entry), LLVM, ...(entry.needs ?? []).flatMap((name) => places.get(name) ?? [])], { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
       const [text, error] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
       results.set(entry, child.exitCode === 0 ? JSON.parse(text) : { kind: "failed", error: error.slice(0, 500) });
     }

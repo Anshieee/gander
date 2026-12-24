@@ -40,7 +40,7 @@ export class Table {
 }
 
 /** The numbers of fields must match `Output::finish` in reader/src/output.rs, and so must the order. */
-const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 8, children: 7, variables: 6, locations: 8, text: 0, textStarts: 1, problems: 1 };
+const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 8, children: 7, variables: 6, locations: 8, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
 
 export class Tables {
   readonly functions: Table;
@@ -51,6 +51,7 @@ export class Tables {
   readonly variables: Table;
   readonly locations: Table;
   readonly problems: Table;
+  readonly splitFiles: Table;
   private readonly textStarts: Table;
   private readonly text: Uint8Array;
   private readonly known = new Map<number, string>();
@@ -73,6 +74,7 @@ export class Tables {
     this.variables = table("variables");
     this.locations = table("locations");
     this.problems = table("problems");
+    this.splitFiles = table("splitFiles");
     this.textStarts = table("textStarts");
     this.text = new Uint8Array(copy("text"));
   }

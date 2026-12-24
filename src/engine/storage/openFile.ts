@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
-import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { loadImage } from "../../loaders/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
 import { analysisOf, type OpenImage, openImage, restoreAnalysis } from "../openImage.ts";
 import { readAnalysis, writeAnalysis } from "./analysisFile.ts";
@@ -9,6 +9,7 @@ import { Edits } from "../edits/edits.ts";
 import { readLibc } from "../signatures/libc.ts";
 import type { Folders } from "./folders.ts";
 import { hashOf } from "./hash.ts";
+import { readAllDebugInfo } from "./splitDebugFiles.ts";
 
 /** The analysis of less code than this takes less than half a second, so it is not worth a file. */
 const MIN_CODE = 2 ** 20;
@@ -28,7 +29,7 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const hashing = hashOf(bytes);
   const loaded = loadImage(bytes);
   if (loaded.kind === "unsupported") return { problem: loaded.reason };
-  const debug = await readDebugInfo(loaded.image, bytes);
+  const debug = await readAllDebugInfo(path, loaded.image, bytes);
   const decoder = await openDecoder();
   const hash = await hashing;
   const image = openImage(decoder, loaded.image, debug, bytes, {

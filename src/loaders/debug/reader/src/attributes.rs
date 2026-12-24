@@ -1,5 +1,5 @@
 use crate::dwarf::Reader;
-use gimli::{AttributeValue, DebuggingInformationEntry, DwAt, Unit, UnitOffset};
+use gimli::{AttributeValue, DebuggingInformationEntry, DwAt, Dwarf, Unit, UnitOffset};
 
 pub type Entry<'a> = DebuggingInformationEntry<Reader<'a>>;
 
@@ -7,24 +7,38 @@ pub type Entry<'a> = DebuggingInformationEntry<Reader<'a>>;
 /// this module at most this many bytes.
 const TYPES_SECTION: usize = 1 << 31;
 
-/// The number of an entry, which no other entry of any unit has.
-pub fn place(unit: &Unit<Reader>, offset: UnitOffset) -> Option<usize> {
-    let in_info = offset.to_debug_info_offset(&unit.header).map(|offset| offset.0);
-    in_info.or_else(|| offset.to_debug_types_offset(&unit.header).map(|offset| TYPES_SECTION + offset.0))
+/// A unit, and what it needs to be read.
+pub struct Source<'a, 'u> {
+    pub dwarf: &'u Dwarf<Reader<'a>>,
+    pub unit: &'u Unit<Reader<'a>>,
+    /// How many bytes of .debug_info and of .debug_types the files before this one have.
+    pub before: Before,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Before { pub info: usize, pub types: usize }
+
+impl Source<'_, '_> {
+    /// The number of an entry, which no other entry of any file has.
+    pub fn place(&self, offset: UnitOffset) -> Option<usize> {
+        let header = &self.unit.header;
+        let in_info = offset.to_debug_info_offset(header).map(|offset| self.before.info + offset.0);
+        in_info.or_else(|| offset.to_debug_types_offset(header).map(|offset| TYPES_SECTION + self.before.types + offset.0))
+    }
+
+    pub fn link(&self, entry: &Entry, name: DwAt) -> Option<Link> {
+        match entry.attr_value(name)? {
+            AttributeValue::UnitRef(offset) => self.place(offset).map(Link::Place),
+            AttributeValue::DebugInfoRef(offset) => Some(Link::Place(self.before.info + offset.0)),
+            AttributeValue::DebugTypesRef(signature) => Some(Link::Signature(signature.0)),
+            _ => None,
+        }
+    }
 }
 
 /// How an entry points to another one.
 #[derive(Clone, Copy)]
 pub enum Link { Place(usize), Signature(u64) }
-
-pub fn link(unit: &Unit<Reader>, entry: &Entry, name: DwAt) -> Option<Link> {
-    match entry.attr_value(name)? {
-        AttributeValue::UnitRef(offset) => place(unit, offset).map(Link::Place),
-        AttributeValue::DebugInfoRef(offset) => Some(Link::Place(offset.0)),
-        AttributeValue::DebugTypesRef(signature) => Some(Link::Signature(signature.0)),
-        _ => None,
-    }
-}
 
 pub fn number(entry: &Entry, name: DwAt) -> Option<u64> { entry.attr_value(name)?.udata_value() }
 

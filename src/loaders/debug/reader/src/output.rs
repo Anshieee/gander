@@ -26,6 +26,8 @@ pub struct Output {
     pub children: Vec<Child>,
     pub variables: Vec<Variable>,
     pub locations: Vec<Location>,
+    /// The folder and the name of each .dwo file that is missing.
+    pub split_files: Vec<(u32, u32)>,
     text: Vec<u8>,
     /// The start of each string, and at the end the end of the last one.
     starts: Vec<u32>,
@@ -63,6 +65,7 @@ impl Output {
             self.text,
             words(&self.starts, |&start| [start]),
             words(&self.problems, |&problem| [problem]),
+            words(&self.split_files, |&(folder, name)| [folder, name]),
         ];
         let places = tables.map(|table| { let table = table.leak(); [table.as_ptr() as u32, table.len() as u32] });
         Box::leak(Box::new(places)).as_flattened().as_ptr()

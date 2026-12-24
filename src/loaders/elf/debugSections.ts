@@ -1,7 +1,8 @@
 import { fileOffset } from "../../shared/index.ts";
 import type { DebugSection } from "../image/debugSection.ts";
-import type { ElfFile } from "./elfFile.ts";
-import type { ElfSection } from "./sections.ts";
+import { ElfFile } from "./elfFile.ts";
+import { readHeader } from "./header.ts";
+import { type ElfSection, readSections } from "./sections.ts";
 
 const COMPRESSED = 0x800n;
 /** Go before 1.19 and old versions of the GNU tools compress a section like this. */
@@ -25,6 +26,14 @@ export function describeDebugSections(file: ElfFile, sections: readonly ElfSecti
     const headerSize = BigInt(HEADER_SIZE);
     return [{ name, offset: fileOffset(offset + headerSize), size: size > headerSize ? size - headerSize : 0n, compression: { format, size: header.size } }];
   });
+}
+
+/** The debug information of a .dwo or a .dwp file. The names are the ones of a program, such as .debug_info and not .debug_info.dwo. */
+export function readSplitSections(bytes: Uint8Array): DebugSection[] {
+  const file = new ElfFile(bytes);
+  const header = readHeader(file);
+  const sections = header ? describeDebugSections(file, readSections(file, header)) : [];
+  return sections.flatMap((section) => (section.name.endsWith(".dwo") ? [{ ...section, name: section.name.slice(0, -4) }] : section.name.endsWith("_index") ? [section] : []));
 }
 
 /** The text ZLIB, the size with the highest byte first, and then the compressed bytes. */

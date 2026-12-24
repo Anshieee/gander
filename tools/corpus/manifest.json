@@ -859,6 +859,55 @@
    "DW_AT_GNU_addr_base",
    "DW_AT_GNU_dwo_id",
    "DW_AT_GNU_dwo_name"
+  ],
+  "needs": [
+   "object/dwarf/base-clang-split-v4-base.dwo"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-split-v4-base.dwo",
+  "sha256": "5a0e3173eeb0de00675828ddf70a84515aa01a3c2a1816e96983ecdb974d7f26",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-split-v4-base.dwo",
+  "why": [
+   "the other part of a program with split DWARF"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-split-v5",
+  "sha256": "c339188b4e67e5ac5fbfc0bb96c3ef42cb3009a1b4ac4942f128204e2686d1b7",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-split-v5",
+  "why": [
+   "a program with its debug information in a .dwp file"
+  ],
+  "needs": [
+   "object/dwarf/base-clang-split-v5.dwp"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-split-v5.dwp",
+  "sha256": "5cc82545a2b3e621a4a19a2aa07a48e1f16d34fdf938794f0e36d69f69882f41",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-split-v5.dwp",
+  "why": [
+   "the other part of a program with split DWARF"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-gcc-split",
+  "sha256": "976ac8575e86552b8c6da9bfbc664f674d17c31ff88b0d98b6de10de40af98f1",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-gcc-split",
+  "why": [
+   "a program with its debug information in a .dwp file"
+  ],
+  "needs": [
+   "object/dwarf/base-gcc-split.dwp"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-gcc-split.dwp",
+  "sha256": "fc7721edc455190fe3464582eac642e96f1c06f7efcdaf70d9786bd42b42f1e5",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-gcc-split.dwp",
+  "why": [
+   "the other part of a program with split DWARF"
   ]
  },
  {
@@ -961,6 +1010,17 @@
    "compiler: GCC: 13.3",
    "compiler: Linker: LLD 18",
    "compiler: clang version 18"
+  ],
+  "needs": [
+   "rizin/dwarf/demo_dwo-demo.dwo"
+  ]
+ },
+ {
+  "name": "rizin/dwarf/demo_dwo-demo.dwo",
+  "sha256": "af4e97558bc8ba9d2952321970eb046a0a1e9742b9bdcf11d5a34c752e2724fb",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/dwarf/demo_dwo-demo.dwo",
+  "why": [
+   "the other part of a program with split DWARF"
   ]
  },
  {
