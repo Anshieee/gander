@@ -13,8 +13,14 @@ export const ARGUMENTS = 0x7e00_0000_0000n;
 export const ARGUMENT_SPACING = 0x1_0000_0000n;
 /** The argument that an address is of, also when it is before or after its memory. null: it is of none. */
 export const argumentIndex = (at: bigint): number | null => (at >= ARGUMENTS && at < IMPORTS ? Number((at - ARGUMENTS) / ARGUMENT_SPACING) : null);
-/** What is in the bytes after an argument, up to a multiple of 16. The function can write them, and then they change. */
-export const AFTER_ARGUMENT = 0xa5;
+/**
+ * What is in the bytes after an argument or memory of malloc, up to a multiple of 16. The memory starts at such
+ * a multiple, so the function can write these bytes, and then they change.
+ */
+const AFTER = 0xa5;
+export const bytesAfter = (size: number): Uint8Array => new Uint8Array(-size & 15).fill(AFTER);
+/** The first of these bytes that changed. -1: none. */
+export const findChangeAfter = (bytes: Uint8Array): number => bytes.findIndex((byte) => byte !== AFTER);
 
 /** Nothing is here. Each import has some addresses, and using one stops the program. */
 export const IMPORTS = 0x7f00_0000_0000n;

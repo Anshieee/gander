@@ -17,8 +17,8 @@ export interface ImageCommand extends Help { needs: "image"; run(image: Image): 
 /** A command that needs the functions of the file and its debug information. */
 export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Rows | Problem }
 
-/** `results`: such as `getpid=5`, for the imports that gander does not know. */
-export interface RunOptions { seconds: number; results: readonly string[] }
+/** `results`: such as `getpid=5`, for the imports that gander does not know. `settings`: such as `count=3`, for what is in the image. */
+export interface RunOptions { seconds: number; results: readonly string[]; settings: readonly string[] }
 
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Row[] | Problem> }

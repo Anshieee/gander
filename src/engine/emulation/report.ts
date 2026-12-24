@@ -4,10 +4,10 @@ import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
-import { addressText, findPlace, offsetText, registerValue, stopText, textIn } from "./describe.ts";
-import { type Emulation, sizeAfter } from "./emulation.ts";
+import { addressText, afterText, findPlace, offsetText, registerValue, stopText, textIn } from "./describe.ts";
+import type { Emulation } from "./emulation.ts";
 import { integerOf } from "./integers.ts";
-import { AFTER_ARGUMENT } from "./layout.ts";
+import { bytesAfter, findChangeAfter } from "./layout.ts";
 
 /** Something that the function did. */
 export interface Effect { what: string; value: string }
@@ -29,10 +29,14 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   const parameters = open.signatures.at(start)?.function.parameters;
   for (const { index, at, bytes } of emulation.memory) {
     const name = parameters?.[index]?.name ?? `argument ${index + 1}`;
-    const now = (await emulation.target.read(at, bytes.length + sizeAfter(bytes)))!;
+    const now = (await emulation.target.read(at, bytes.length + bytesAfter(bytes.length).length))!;
     effects.push(...changesOf(open, emulation, name, bytes, now.subarray(0, bytes.length)));
-    const after = now.subarray(bytes.length).findIndex((byte) => byte !== AFTER_ARGUMENT);
+    const after = findChangeAfter(now.subarray(bytes.length));
     if (after >= 0) effects.push({ what: "over the end", value: `it wrote ${name}${offsetText(BigInt(bytes.length + after))}, and ${name} has ${bytes.length} bytes` });
+  }
+  // `free` already told about the one that stopped the function.
+  for (const { address, size } of await emulation.tools.heap.findAllWrittenAfter()) {
+    if (emulation.stop.kind !== "writtenAfter" || emulation.stop.address !== address) effects.push({ what: "over the end", value: afterText(addressText(open, emulation, address), size) });
   }
   return [...effects, ...(await findChanges(open, emulation))];
 }

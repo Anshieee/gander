@@ -8,6 +8,7 @@ import { parseArgument, splitArguments } from "./argument.ts";
 import { Emulation } from "./emulation.ts";
 import { integerOf } from "./integers.ts";
 import { describeEmulation } from "./report.ts";
+import { parseSetting } from "./setting.ts";
 
 // Built from emulate.c.
 const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/emulate.so")).bytes();
@@ -21,18 +22,23 @@ if (isBuilt) channel.close();
 /** The emulator is a program in Rust, which is not needed for the rest of gander. */
 const emulatorTest = test.skipIf(!isBuilt);
 
-async function start(name: string, texts: readonly string[], results: Record<string, bigint> = {}) {
+async function start(name: string, texts: readonly string[], results: Record<string, bigint> = {}, settingTexts: readonly string[] = []) {
   const given = texts.map((text) => {
     const argument = parseArgument(text, open.names);
     if ("problem" in argument) throw new Error(argument.problem);
     return argument;
   });
-  return Emulation.start(open, open.names.find(name)[0]!, given, new Map(Object.entries(results)));
+  const settings = settingTexts.map((text) => {
+    const setting = parseSetting(open, text);
+    if ("problem" in setting) throw new Error(setting.problem);
+    return setting;
+  });
+  return Emulation.start(open, open.names.find(name)[0]!, given, { results: new Map(Object.entries(results)), settings });
 }
 
 /** What a function did, without how many instructions it ran. */
-async function emulate(name: string, texts: readonly string[], { results = {}, seconds = 20 }: { results?: Record<string, bigint>; seconds?: number } = {}) {
-  const emulation = await start(name, texts, results);
+async function emulate(name: string, texts: readonly string[], { results = {}, settings = [], seconds = 20 }: { results?: Record<string, bigint>; settings?: string[]; seconds?: number } = {}) {
+  const emulation = await start(name, texts, results, settings);
   if ("problem" in emulation) return emulation.problem;
   await emulation.run(seconds);
   const effects = await describeEmulation(open, open.names.find(name)[0]!, emulation);
@@ -71,6 +77,25 @@ emulatorTest("a function that uses memory in a wrong way stops there", async () 
   expect((await emulate("free_twice", []))[0]).toMatch(/^stopped: free writes 0x\w+ \(malloc\)/);
   expect((await emulate("constant", []))[0]).toBe('stopped: strcpy writes "constant", and it cannot');
   expect((await emulate("divide", ["1", "0"]))[0]).toMatch(/^stopped: it divides by zero/);
+});
+
+emulatorTest("a write after memory of malloc is told, also when it does not stop the function", async () => {
+  const text = /it wrote 0x7f8\w+5 \(malloc\), after the 5 bytes that malloc gave$/;
+  expect(await emulate("clear", ["5", "5", "1"])).toEqual(["stopped: it returned"]);
+  expect(await emulate("clear", ["5", "5", "0"])).toEqual(["stopped: it returned"]);
+  expect(await emulate("clear", ["5", "6", "1"])).toEqual([expect.stringMatching(/^stopped: free finds that it wrote 0x7f8\w+5 /)]);
+  expect(await emulate("clear", ["5", "6", "0"])).toEqual(["stopped: it returned", expect.stringMatching(text)]);
+});
+
+emulatorTest("the user can give the variables of the file a value", async () => {
+  // They are not changes that the function made.
+  expect(await emulate("read_it", ["last"], { settings: ["last=-7"] })).toEqual(["stopped: it returned", "result: -7"]);
+  expect(await emulate("follow", [], { settings: ["where=last", "last=bytes:0201"] })).toEqual(["stopped: it returned", "result: 258"]);
+  expect(await emulate("follow", [], { settings: ["last=zeros:1000000"] })).toMatch(/^1000000 bytes do not fit at 0x/);
+  const problemOf = (text: string) => parseSetting(open, text);
+  expect(problemOf("last=4294967296")).toEqual({ problem: "4294967296 does not fit in last" });
+  expect(problemOf("follow=1")).toEqual({ problem: "the file does not say that follow is a whole number. Give its bytes, such as follow=bytes:0300" });
+  expect(problemOf("nothing=1")).toEqual({ problem: "there is nothing at nothing" });
 });
 
 emulatorTest("an import that gander does not know stops the function, unless the user gives its result", async () => {

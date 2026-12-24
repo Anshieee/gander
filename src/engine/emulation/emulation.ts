@@ -1,15 +1,16 @@
 import { type Stop as TargetStop, type StopReason, Target } from "../../debugger/index.ts";
 import { startEmulator } from "../../emulator/index.ts";
 import type { Import } from "../../loaders/index.ts";
-import { type Address, address } from "../../shared/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Argument } from "./argument.ts";
 import { prepareCall } from "./call.ts";
-import { Heap } from "./heap.ts";
+import { Heap, WrittenAfter } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "./integers.ts";
-import { AFTER_ARGUMENT, ARGUMENT_SPACING, ARGUMENTS, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
+import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
 import { loadProgram } from "./loadProgram.ts";
+import type { Setting } from "./setting.ts";
 import { BadAccess, ProgramMemory } from "./programMemory.ts";
 
 /** Why an emulated function does not run now. */
@@ -17,11 +18,19 @@ export type EmulationStop =
   | { kind: "returned" }
   /** It needs something from another library, which is not here. */
   | { kind: "import"; import: Import; how: "call" | "data" }
+  /** `by` finds that the function wrote over the end of `size` bytes of malloc, at `address`. */
+  | { kind: "writtenAfter"; address: Address; size: bigint; by: string }
   /** `by`: the function of libc that gander does in the place of the real one. */
   | (StopReason & { by?: string });
 
 /** Memory that the user gave as an argument. */
 export interface GivenMemory { index: number; at: Address; bytes: Uint8Array }
+
+export interface EmulationOptions {
+  /** The results that the user gives to the imports, by their name. */
+  results?: ReadonlyMap<string, bigint>;
+  settings?: readonly Setting[];
+}
 
 /** The longest time that a timer takes, 24 days. */
 const MAX_TIMER = 2 ** 31 - 1;
@@ -32,7 +41,7 @@ export class Emulation {
   /** The user asked to stop, which must also work between two imports. */
   private isInterrupted = false;
   stop: EmulationStop = { kind: "step" };
-  private readonly tools: Tools;
+  readonly tools: Tools;
 
   private constructor(
     private readonly open: OpenImage, readonly target: Target, private readonly base: bigint,
@@ -48,7 +57,7 @@ export class Emulation {
   }
 
   /** Gets a function ready to run its first instruction. */
-  static async start(open: OpenImage, start: Address, given: readonly Argument[], results: ReadonlyMap<string, bigint>): Promise<Emulation | { problem: string }> {
+  static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [] }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
     const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index, argument.bytes.length), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
     const call = prepareCall(open.signatures.at(start), given, (i) => {
@@ -65,7 +74,13 @@ export class Emulation {
     }
     for (const { at, bytes } of memory) {
       await target.map(at, BigInt(bytes.length), { read: true, write: true, execute: false });
-      await target.write(at, Buffer.concat([bytes, Buffer.alloc(sizeAfter(bytes), AFTER_ARGUMENT)]));
+      await target.write(at, Buffer.concat([bytes, bytesAfter(bytes.length)]));
+    }
+    for (const setting of settings) {
+      const bytes = setting.kind === "bytes" ? setting.bytes : integerBytes(setting.to + base);
+      if (await target.write(address(setting.at + base), bytes)) continue;
+      target.close();
+      return { problem: `${bytes.length} bytes do not fit at ${hex(setting.at)}` };
     }
     // The address to return to is 8 bytes before a multiple of 16, as after a call.
     const entries = [RETURN, ...call.stack];
@@ -162,6 +177,10 @@ export class Emulation {
       await this.returnFromImport(result, stack);
       return true;
     } catch (error) {
+      if (error instanceof WrittenAfter) {
+        this.stop = { kind: "writtenAfter", address: error.address, size: error.size, by: name };
+        return false;
+      }
       if (!(error instanceof BadAccess)) throw error;
       this.stop = { kind: "badAccess", how: error.how, address: error.address, by: name };
       return false;
@@ -187,9 +206,6 @@ export class Emulation {
     return found ? { kind: "import", import: found, how: reason.how === "execute" ? "call" : "data" } : reason;
   }
 }
-
-/** How many bytes the function can use after an argument, because the memory starts at a multiple of 16. */
-export const sizeAfter = (bytes: Uint8Array): number => -bytes.length & 15;
 
 /** The end is where the memory ends, so going one byte over it stops the program. The start is a multiple of 16, as in malloc. */
 function placeOf(index: number, size: number): Address {

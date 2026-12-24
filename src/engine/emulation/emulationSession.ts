@@ -56,7 +56,7 @@ export class EmulationSession {
       if ("problem" in argument) return argument;
       given.push(argument);
     }
-    const emulation = await Emulation.start(this.open, start, given, new Map());
+    const emulation = await Emulation.start(this.open, start, given);
     if ("problem" in emulation) return emulation;
     this.stop();
     this.current = { emulation, start };

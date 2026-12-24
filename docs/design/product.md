@@ -106,7 +106,8 @@ clients       0x7f8000000fd0 (malloc)
 ```
 
 The answer has only the words of an argument that changed, such as `argument 1+0x48`. It also tells when the function
-wrote in the few bytes between the end of an argument and the next multiple of 16.
+wrote in the few bytes between the end of an argument, or of memory of malloc, and the next multiple of 16.
+`--set count=3` or `--set 0x4020=bytes:00ff` gives a global variable a value before the function runs.
 
 An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.
 gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the

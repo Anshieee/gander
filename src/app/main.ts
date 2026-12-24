@@ -31,9 +31,10 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate can run. Without it, 5
   --returns <name>=<number>         what an import gives back in emulate, such as getpid=5. It can be there many times
+  --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -72,7 +73,7 @@ async function main(): Promise<number> {
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
-    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [] }) : command.run(file.image, args, author);
+    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : command.run(file.image, args, author);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);

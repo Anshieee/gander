@@ -54,6 +54,7 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
     case "returned": return "it returned";
     case "import": return stop.how === "call" ? `it calls the import ${stop.import.name}` : `it uses the import ${stop.import.name}`;
     case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, and it cannot`;
+    case "writtenAfter": return `${stop.by} finds that ${afterText(text(stop.address), stop.size)}`;
     case "division": return "it divides by zero, or the result does not fit";
     case "interrupted": return "it was stopped while it ran";
     case "systemCall": return "it makes a system call";
@@ -63,5 +64,8 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
     case "signal": return `signal ${stop.signal}`;
   }
 }
+
+/** `at`: the first byte that the function wrote after memory of malloc. */
+export const afterText = (at: string, size: bigint) => `it wrote ${at}, after the ${size} bytes that malloc gave`;
 
 export const registerValue = (registers: ReadonlyMap<string, Uint8Array>, name: string): bigint => integerOf(registers.get(name)!);

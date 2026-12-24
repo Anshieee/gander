@@ -63,18 +63,19 @@ gander emulate ./a.out checksum text:hello 5
 gander emulate ./a.out parse_header bytes:7f454c46 4
 gander emulate ./a.out fill zeros:64 100              # does it write over the end of 64 bytes?
 gander emulate ./a.out session --returns getpid=5
+gander emulate ./a.out next_token --set position=3 --set 0x4020=text:hello    # global variables
 ```
 
 An argument is a number, `text:...`, `bytes:<hex>`, `zeros:<size>` or a name in the file. Put `--`
 before negative numbers. Each piece of memory is alone, and its size is rounded up to 16 bytes. The function stops
-when it goes over that, and `over the end` tells when it wrote in the bytes between. What `malloc` gives is
-rounded up too, but nothing tells about its bytes between, so choose sizes that are a multiple of 16. Memory
-cannot be used after `free`. gander does not see one member of a struct written over another: compare
+when it goes over that, and `over the end` tells when it wrote in the bytes between. The same is true for what
+`malloc` gives, and `free` also stops when something wrote after the end. Memory cannot be used after `free`. gander does not see one member of a struct written over another: compare
 the offsets that changed with the members. The answer has only the parts of an argument that changed, such as
 `argument 1+0x48`. It says why the function stopped:
 
 - `it returned`, with the result and what it changed.
 - `it reads 0x0, and it cannot`: a bad access, and `at` says where.
+- `free finds that it wrote ...`: it wrote after the end of memory of `malloc`, some time before.
 - `it uses the import stderr`: data of another library, which is not here.
 - `it calls the import getpid`: gander does not know that function. Give its result with `--returns`.
   The function then only gets the number: an import that also writes memory did not write it.
@@ -101,6 +102,6 @@ says so.
 
 ## What gander does not do yet
 
-It cannot fill global variables or give a file to `fread` before it emulates, so give what a function reads as an argument.
+It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
 It does not read PE or Mach-O, follow calls into another library, debug a process, or list strings. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.

@@ -14,6 +14,7 @@ export type { Edits } from "./edits/edits.ts";
 export { type OpenFile, openFile, readEdits } from "./storage/openFile.ts";
 export { type Folders, userFolders } from "./storage/folders.ts";
 export { type Argument, parseArgument } from "./emulation/argument.ts";
+export { parseSetting, type Setting } from "./emulation/setting.ts";
 export { Emulation } from "./emulation/emulation.ts";
 export type { EmulationView, LiveValue, Resume } from "./emulation/emulationSession.ts";
 export { describeEmulation } from "./emulation/report.ts";

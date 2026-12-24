@@ -45,3 +45,12 @@ void use_libc(char *out) {
   memcpy(out + 16, copy, 16); memcpy(out + 32, part, 2); memcpy(out + 34, b, 6);
   free(copy); free(part); free(b); free(0);
 }
+
+int *where;
+int follow(void) { return *where; }
+/* Asks malloc for `size` bytes, writes `count` zeros, and can free them. */
+void clear(int size, int count, int frees) {
+  volatile char *bytes = malloc(size);
+  for (int i = 0; i < count; i++) bytes[i] = 0;
+  if (frees) free((void *)bytes);
+}

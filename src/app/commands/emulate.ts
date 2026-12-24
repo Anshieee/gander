@@ -1,4 +1,4 @@
-import { type Argument, describeEmulation, Emulation, parseArgument } from "../../engine/index.ts";
+import { type Argument, describeEmulation, Emulation, parseArgument, parseSetting, type Setting } from "../../engine/index.ts";
 import type { RunCommand } from "./command.ts";
 import { findFunctionByText } from "./findFunction.ts";
 
@@ -7,7 +7,7 @@ export const emulateCommands: Record<string, RunCommand> = {
     needs: "emulator",
     summary: "Run one function in an emulator, away from the system: its result and what it changed",
     args: "<function> [arguments]",
-    run: async (opened, [name, ...texts], { seconds, results: resultTexts }) => {
+    run: async (opened, [name, ...texts], { seconds, results: resultTexts, settings: settingTexts }) => {
       const entry = findFunctionByText(opened, name);
       if ("problem" in entry) return entry;
       const given: Argument[] = [];
@@ -25,7 +25,13 @@ export const emulateCommands: Record<string, RunCommand> = {
         if (imported.kind === "data") return { problem: `${importName} is data and not a function, so it gives nothing back` };
         results.set(importName, BigInt(value!));
       }
-      const emulation = await Emulation.start(opened, entry.address, given, results);
+      const settings: Setting[] = [];
+      for (const text of settingTexts) {
+        const setting = parseSetting(opened, text);
+        if ("problem" in setting) return setting;
+        settings.push(setting);
+      }
+      const emulation = await Emulation.start(opened, entry.address, given, { results, settings });
       if ("problem" in emulation) return { problem: `${name}: ${emulation.problem}` };
       try {
         await emulation.run(seconds);
