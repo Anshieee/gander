@@ -77,6 +77,7 @@ export class Session {
     return {
       name: names.ofFunction(start),
       signature: signatures.textAt(start),
+      neverReturns: this.opened.functions.neverReturns({ kind: "function", address: start }),
       declared: described?.declared ?? null,
       mark: markAt(edits, start),
       first, total: rows.length,

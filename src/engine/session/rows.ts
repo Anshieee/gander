@@ -24,6 +24,7 @@ export type ListingLine = ListingRow & { goesTo: Target | null };
 export interface FunctionListing extends Rows<ListingLine> {
   name: string;
   signature: string | null;
+  neverReturns: boolean;
   declared: SourceLine | null;
   mark: FunctionMark | null;
 }

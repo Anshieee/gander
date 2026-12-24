@@ -9,6 +9,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
 afterAll(() => rm(folder, { recursive: true }));
 const NETWORK = join(import.meta.dir, "../../tests/fixtures/elf/network.so");
 const RECORDS = join(import.meta.dir, "../../tests/fixtures/elf/records");
+const CRASH = join(import.meta.dir, "../../tests/fixtures/elf/crash");
 
 async function gander(...args: string[]) {
   const run = Bun.spawn([process.execPath, join(import.meta.dir, "main.ts"), ...args], {
@@ -29,6 +30,13 @@ test("one command has what is needed to understand a function", async () => {
   expect(dial.calls).toContain("import int socket(int domain, int type, int protocol)");
   expect(dial.code).toContain("0x1869  mov edi, dword ptr [r14 + 4]                ; addrinfo->ai_family; domain");
   expect(dial.code).toContain(`0x187c  test eax, eax                               ; comment: "no socket"`);
+});
+
+test("a function that never returns says so, and so does each call to one", async () => {
+  const [tell] = JSON.parse((await gander("function", CRASH, "tell", "--json")).out).function;
+  expect(tell.returns).toBe("never");
+  expect(tell.code.filter((line: string) => line.includes("never returns"))).toEqual([tell.code.at(-1)]);
+  expect(JSON.parse((await gander("function", CRASH, "put", "--json")).out).function[0].returns).toBeNull();
 });
 
 test("data without a name is there too", async () => {

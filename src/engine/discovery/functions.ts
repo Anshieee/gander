@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
+import { importNeverReturns } from "./noReturn.ts";
 import type { AnalysisResult } from "./result.ts";
 import type { Reference } from "./references.ts";
 import { StubFinder } from "./stubs.ts";
@@ -72,6 +73,11 @@ export class Functions {
   /** A function starts at the address. */
   has(address: Address): boolean {
     return this.startAt(address) !== null;
+  }
+
+  /** The code after a call to it does not run. */
+  neverReturns(target: CallTarget): boolean {
+    return target.kind === "import" ? importNeverReturns(target.import) : target.kind === "function" && this.walker.neverReturns(target.address);
   }
 
   /** The import that the function at an address jumps to, when it is a stub. */
