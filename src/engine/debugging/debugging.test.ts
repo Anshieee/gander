@@ -204,7 +204,7 @@ test("a process that ran before goes on alone, without breakpoints", async () =>
 test("a process of another file, and a command that is not gdbserver, are problems", async () => {
   const other = await openProgram(join(PROGRAM, "../../core/program"));
   expect(await DebugSession.start(other, "other", serverCommand("start-other", log), [], noFiles, store)).toEqual({ problem: "the process is of another file" });
-  expect(await DebugSession.start(open, PROGRAM, "echo no such machine >&2", [], noFiles, store)).toEqual({ problem: "there is no gdbserver there: no such machine" });
+  expect(await DebugSession.start(open, PROGRAM, "echo no such machine >&2", [], noFiles, store)).toEqual({ problem: "there is no debugger there: no such machine" });
 });
 
 test("the calls go through a library, and a step in it works as in the program", async () => {

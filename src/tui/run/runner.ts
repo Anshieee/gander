@@ -5,6 +5,7 @@ import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 import { Breakpoints } from "./breakpoints.ts";
 import { MemoryPane } from "./memoryPane.ts";
+import { Stopping } from "./stopping.ts";
 import { VariablesPane } from "./variablesPane.ts";
 
 type Question = Asked & ({ kind: "arguments"; file: Workspace; start: Address } | { kind: "result" } | { kind: "debug" });
@@ -23,8 +24,9 @@ export class Runner {
   isRunning = false;
   /** What the user gave to each function, for the next time. */
   private readonly given = new Map<string, string>();
+  private readonly stopping = new Stopping();
   /** How the user got to the program the last time. */
-  private server = "";
+  private server = "qemu";
   /** The call in the centre. */
   call = 0;
   /** The file whose engine runs the code. */
@@ -149,7 +151,11 @@ export class Runner {
 
   /** Stops the code while it runs, or ends it when it does not. */
   stop(): void {
-    if (this.isRunning) return void this.file?.engine.interrupt();
+    if (this.isRunning && !this.stopping.isStuck) {
+      this.stopping.wait(() => this.project.active.editor.say("The program does not stop. d again ends it"));
+      return void this.file?.engine.interrupt();
+    }
+    if (this.isRunning) return void this.end();
     if (!this.view) return;
     void this.end();
   }
@@ -241,7 +247,7 @@ export class Runner {
   }
 
   private askServerAgain(problem: string | null): void {
-    this.ask({ kind: "debug", title: "Debug with host:port, or with a command such as ssh box gdbserver - ./a.out", text: this.server, problem });
+    this.ask({ kind: "debug", title: "Debug with qemu, host:port, or a command such as ssh box gdbserver - ./a.out", text: this.server, problem });
   }
 
   private ask(question: Question): void {
@@ -259,12 +265,13 @@ export class Runner {
     this.question = null;
     this.project.changed();
     const view = await answer;
+    this.stopping.end();
     this.isRunning = false;
     if (view === null) {
       const isProcess = this.view?.kind === "process";
       this.view = null;
       this.project.refreshValues();
-      return this.project.active.editor.say(isProcess ? "The connection with gdbserver ended" : "The emulator ended because of a bug in it");
+      return this.project.active.editor.say(isProcess ? "The connection with the debugger ended" : "The emulator ended because of a bug in it");
     }
     if (!("problem" in view)) return this.show(view);
     if (question) this.ask({ ...question, ...view });

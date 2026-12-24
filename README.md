@@ -37,6 +37,13 @@ On the screen, `--libraries` lets a click on a call to an import open its librar
 bun src/app/main.ts ./a.out --debug "ssh box gdbserver - ./a.out"
 ```
 
+`run` runs the whole program in QEMU, on any computer with Docker, and says where it stops:
+
+```sh
+bun src/app/main.ts run ./a.out --at parse --stdin input.bin -- argument
+bun src/app/main.ts ./a.out --debug qemu    # the same on the screen, step by step
+```
+
 An LLM agent uses the same commands. `skill` prints the guide for it, and `skill setup` installs a skill for Claude Code that leads to the guide:
 
 ```sh

@@ -61,17 +61,19 @@ export class CallVariables {
     if (!debug) return Promise.resolve(null);
     // The paths count also the variables of the blocks where the code is not now, so they stay the same after a step.
     const isThere = ({ scope }: DebugVariable) => !scope || scope.some(({ start, end }) => at! >= start && at! < end);
-    return this.memory.settle((regions) => [...debug.parameters, ...debug.locals].flatMap((variable, i) => !isThere(variable) ? [] : this.rowsOf(variable, at!, state, regions, String(i), opened, columns, `${debug.ranges[0]!.start} ${state.frameAddress}`)));
+    return this.memory.settle((regions) => [...debug.parameters, ...debug.locals].flatMap((variable, i) => !isThere(variable) ? [] : this.rowsOf(variable, at!, at === debug.ranges[0]!.start, state, regions, String(i), opened, columns, `${debug.ranges[0]!.start} ${state.frameAddress}`)));
   }
 
   /** `owner`: the function and the place of its part of the stack, because another call to it has other variables. */
-  private rowsOf(variable: DebugVariable, at: Address, state: CallState, regions: readonly Region[], path: string, opened: readonly string[], columns: number, owner: string): VariableRow[] {
+  private rowsOf(variable: DebugVariable, at: Address, isStart: boolean, state: CallState, regions: readonly Region[], path: string, opened: readonly string[], columns: number, owner: string): VariableRow[] {
     const { types } = this.open.debug;
     const shape = shapeOf(types, variable.type);
     const size = sizeOf(types, shape) ?? 0;
     const found = variable.places.find(({ range }) => !range || (at >= range.start && at < range.end));
     const isKept = !found?.range || at + 1n < found.range.end;
-    const value = placeValue(found?.place ?? null, size, state, isKept, this.places);
+    // Without optimization the function writes its arguments on the stack first, and until then the place has old bytes.
+    const isEarly = isStart && isAlwaysOnStack(variable);
+    const value: PlaceValue = isEarly ? { kind: "pieces", pieces: [{ size, missing: "(not set yet)" }] } : placeValue(found?.place ?? null, size, state, isKept, this.places);
     const bytes = value.kind === "pieces" ? new PieceBytes(value) : null;
     const start = address(value.kind === "pieces" ? 0n : value.at);
     const toRun = (at: Address) => (value.kind === "pieces" ? null : value.kind === "file" ? this.file.toRun(at) : at);
@@ -113,6 +115,9 @@ export class CallVariables {
     return before !== undefined && before !== value;
   }
 }
+
+/** A compiler that optimizes says from which instruction on a place is right, and one that does not gives one place for all the function. */
+export const isAlwaysOnStack = ({ places }: DebugVariable) => places.some(({ range, place }) => range === null && (place.kind === "callFrame" || place.kind === "memory"));
 
 /** The bytes of a variable that is not in memory, from the address 0. */
 class PieceBytes {

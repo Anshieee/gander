@@ -1,0 +1,50 @@
+import { basename, join } from "node:path";
+import { afterPrologue, LibraryStore, LinkScope, parseCondition, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
+import type { Address } from "../../shared/index.ts";
+import type { ProcessCommand } from "./command.ts";
+import { findAddress } from "./findAddress.ts";
+
+/** How many bytes `--read` gives without a size. */
+const READ_SIZE = 32;
+const MAX_READ = 4096;
+
+export const runCommands: Record<string, ProcessCommand> = {
+  run: {
+    needs: "process",
+    summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
+    args: "[-- arguments]",
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, server }) => {
+      const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
+      for (const text of at) {
+        if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
+          stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
+          continue;
+        }
+        const found = findAddress(opened, text);
+        if (typeof found === "object") return found;
+        if (/^0x/i.test(text)) stopAt.push({ text, address: found, isImport: false });
+        else if (opened.functions.startOf(found) === null) stopAt.push({ text, address: null, isImport: true }); // only the place of its address, which is not code
+        else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
+      }
+      const wants = condition === null ? null : parseCondition(condition);
+      if (wants !== null && "problem" in wants) return wants;
+      if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
+      const wanted: { text: string; size: number }[] = [];
+      for (const read of reads) {
+        const [, text, size] = /^([^:]+)(?::(\d+))?$/.exec(read) ?? [];
+        if (text === undefined || Number(size) > MAX_READ) return { problem: `${read} is not something to read. It can be rsi:32 or rsp+0x20:8, with at most ${MAX_READ} bytes` };
+        wanted.push({ text, size: Number(size ?? READ_SIZE) });
+      }
+      if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
+      if (server !== null && (args.length > 0 || input !== null)) return { problem: "with --debug, the arguments and the input of the program go in the command of the server" };
+      const scope = await LinkScope.open(path, places);
+      const findFile = async (module: Parameters<LinkScope["findModule"]>[0]) => {
+        const link = "problem" in scope ? null : await scope.findModule(module);
+        return link?.kind === "found" ? link.path : null;
+      };
+      const program = server ?? qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
+    },
+  },
+};

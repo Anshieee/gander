@@ -1,4 +1,4 @@
-import type { Address } from "../../shared/index.ts";
+import { type Address, address } from "../../shared/index.ts";
 
 /** A line of source code. The first line is 1. */
 export interface SourceLine { file: string; line: number }
@@ -20,6 +20,17 @@ export class LineTable {
 
   /** null: the address has no line, for example because the compiler added the code. */
   at(address: Address): SourceLine | null {
+    const next = this.rowAfter(address);
+    return next === 0 ? null : this.lineOf(next - 1);
+  }
+
+  /** The start of the next row. null: there is none. */
+  nextAfter(at: Address): Address | null {
+    const start = this.starts[this.rowAfter(at)];
+    return start === undefined ? null : address(start);
+  }
+
+  private rowAfter(address: Address): number {
     let low = 0;
     let high = this.starts.length;
     while (low < high) {
@@ -27,6 +38,6 @@ export class LineTable {
       if (this.starts[middle]! <= address) low = middle + 1;
       else high = middle;
     }
-    return low === 0 ? null : this.lineOf(low - 1);
+    return low;
   }
 }

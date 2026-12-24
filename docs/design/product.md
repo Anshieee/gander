@@ -183,7 +183,31 @@ another machine. It is a command that runs it, or `host:port`:
 gander ./a.out --debug "ssh box gdbserver - ./a.out argument"
 gander ./a.out --debug "ssh box sudo gdbserver --attach - 1234"
 gander ./a.out --debug box:5000
+gander ./a.out --debug "qemu argument"
 ```
+
+`qemu` runs the program in QEMU, so it works on any computer with Docker or Podman, also with an ARM processor. gander builds
+the image the first time. The container has no network. It can only read the folder of the program and the current one, but not
+the home folder or the whole disk when gander starts there. It is not a safe place for malware. The libraries are those of Debian, or those of the first folder of `--libraries` that has the loader of the program. Any
+other server of the protocol of gdb works too, also one that says less than `gdbserver`.
+
+`gander run` does the same without the screen, in one answer, which is what an agent needs:
+
+```sh
+$ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
+```
+
+It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
+name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
+A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
+leaves out the stops where it is not true. When a signal or the time stops the program, `threads` has the calls of the other
+threads, which shows who waits for whom.
+
+The image has the QEMU of Debian with one change, `oneThread.c`. Without it, two threads that stop at the same moment mix
+their answers, and gander waits for ever.
+Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
+if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended
+the program, and for each place of `--at` where it never was.
 
 `ctrl+d` asks for the same on the screen. A program that starts now stops at its entry point. The keys are those of
 the emulator: `s`, `o`, `w`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
@@ -219,8 +243,8 @@ the caller gave, as gdb does with `@entry`. `(optimized out)` is a variable that
 register that the next function could change: gdb shows what the register has now, which can be of another variable, and
 gander shows it only when the debug information says that the variable is still there after the call. lldb never shows it.
 The calls in a library have theirs too, when its file has debug information. The variables of functions that the compiler copied into another one are not there yet.
-At the first instruction of a function that was not optimized, its arguments are still in registers and the place where they will be has old bytes, as with
-`break *function` in gdb.
+At the first instruction of a function that was not optimized, its arguments are still in registers, and the variables say
+`(not set yet)`. gdb shows the old bytes of the stack there after `break *function`.
 
 A click on a register or on a value of the stack goes to what it points to: code in the listing, and anything else in a
 panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as

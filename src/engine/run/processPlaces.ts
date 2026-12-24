@@ -77,7 +77,8 @@ export class ProcessPlaces {
 
   /** The memory at a small number, or at one that already has a name, is not text for the user. */
   meaningOf(value: bigint): Meaning {
-    const name = this.nameOf(value);
+    const found = this.nameOf(value);
+    const name = found === hex(value) ? null : found; // a place without a name, in a file that did not move
     return { name, text: name === null && value >= FIRST_PAGE };
   }
 

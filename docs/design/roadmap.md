@@ -62,17 +62,21 @@ Measure how often this gives a wrong type before changing it.
 QEMU has a server for the protocol of gdb, so it is one more target of `--debug` and not another engine. Icicle stays
 the emulator for one function. A trial on 2026-12-24 with QEMU 8.2 (user) and 11.1 (system) found this work.
 
-First, a bug that is not only of QEMU: gander reads the registers inside XML comments of the target description. With QEMU,
-`ss_base`, `ds_base` and `es_base` are in a comment, so `fs_base` and all the registers after it, also `xmm`, have wrong values.
+**User mode** works: `gander run` and `--debug qemu`. It starts QEMU in a container, and stops a program that runs with a signal,
+because QEMU does not look at its connection then. Missing:
 
-**User mode**, `qemu-x86_64 -g 5000 ./a.out`:
-
-- Send `+` for each answer when the target does not accept `QStartNoAckMode`, and then ask one thing at a time. With
-  only this, a trial could run to a function, step, step over and run to the end.
-- Find out why `stepOut` does not know where the function returns.
-- Find out why the connection ends when gander asks for the regions of memory.
-- Find the libraries without `libraries-svr4`, and do without `siginfo`. QEMU 8.2 gave neither.
-- Test against a real QEMU in a container, which also works on a Mac with ARM.
+- With `host:port`, gander cannot send that signal, so `d` says that the program does not stop, and the next `d` ends it.
+- Breakpoints in the processes that the program makes with `fork`.
+- QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
+- Say on the screen that the image is being built. Only the command says it.
+- System calls (`-strace`).
+- Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
+- Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
+- Readable names of C++ and Rust for symbols without debug information, such as `std::terminate` for `_ZSt9terminatev`. This is for all of gander.
+- Programs that start another one with `exec`. The kernel of the container runs it, and not QEMU.
+- Send `oneThread.c` to QEMU, or use the change of upstream when there is one (its issue 2465), and take it away here.
+- The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
+- Steps back for programs, with `rr replay`, which has the same protocol.
 
 **System mode**, `qemu-system-x86_64 -kernel bzImage -s -S`. The trial only ran the BIOS, so try a real kernel first:
 

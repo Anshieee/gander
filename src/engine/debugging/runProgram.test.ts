@@ -1,0 +1,92 @@
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CRASH, qemu, RACING, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
+import { type Address, hex } from "../../shared/index.ts";
+import { afterPrologue } from "./afterPrologue.ts";
+import { DebugSession } from "./debugSession.ts";
+import { LibraryStore } from "./libraryStore.ts";
+import { qemuProgram, readServer } from "./qemuServer.ts";
+import { runProgram } from "./runProgram.ts";
+import { open, openProgram } from "./testProgram.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "gander-"));
+afterAll(() => rm(folder, { recursive: true }));
+
+test("a program gives each stop with what it has, and what it wrote at the end", async () => {
+  const log = join(folder, "log");
+  const small = await openProgram(SMALL);
+  const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
+  const ready = afterPrologue(small, start);
+  const places = [{ text: "start", address: start }, { text: "ready", address: ready }];
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [{ text: "rsp", size: 4 }, { text: "nothing", size: 4 }], stops: 9, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  while (!(await Bun.file(log).exists())) await Bun.sleep(20);
+  // The first instruction of the function still has old bytes in the place of the argument.
+  expect(stops.map(({ at, variables }) => ({ at, variables }))).toEqual([
+    { at: hex(start), variables: ["number = (not set yet)"] }, { at: hex(ready), variables: ["number = 1"] },
+    { at: hex(start), variables: ["number = (not set yet)"] }, { at: hex(ready), variables: ["number = 2"] },
+    { at: null, variables: [] },
+  ]);
+  const [first] = stops;
+  expect(first!.calls.slice(0, 2)).toEqual([`twice  ${hex(start)}`, expect.stringMatching(/^_start\+0x/)]);
+  expect(first!.registers).toContain("rdi = 0x1");
+  expect(first!.memory).toEqual([expect.stringMatching(/^rsp = 0x[0-9a-f]+: (?:[0-9a-f]{2} ){4} .{4}$/), "nothing: it is not a register or an address"]);
+  expect(stops.at(-1)).toMatchObject({ stopped: "it ended with 6", output: expect.arrayContaining(["ready"]), notes: [] });
+});
+
+test("a program goes on after a signal, and one that is gone without a word keeps its stops", async () => {
+  const signals = await openProgram(SIGNALS);
+  const stops = await runProgram(signals, SIGNALS, serverCommand("qemu-signals", join(folder, "signals"), qemu("signals")), async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  expect(stops.map(({ stopped }) => stopped)).toEqual(["SIGUSR1", "SIGTRAP"]);
+  const [, trap] = stops;
+  expect(trap!.calls[0]).toBe(trap!.at!); // no function has the code after int3
+  expect(trap!.notes).toEqual(["the connection ended after this stop"]);
+});
+
+test("the last stop says why there are no more, and which places the program did not get to", async () => {
+  const small = await openProgram(SMALL);
+  const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
+  const places = [{ text: "twice", address: start }, { text: "later", address: afterPrologue(small, start) }];
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", join(folder, "limit"), qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [], stops: 1, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  expect(stops.map(({ notes }) => notes)).toEqual([["gander ended it at stop 1. --stops gives it more", "it did not get to later"]]);
+});
+
+test("each time that one of two threads gets to a place is one stop, also when they get there together", async () => {
+  const racing = await openProgram(RACING);
+  const work = afterPrologue(racing, racing.names.find("work")[0]!);
+  const stops = await runProgram(racing, RACING, serverCommand("qemu-racing", join(folder, "racing"), qemu("racing")), async () => null, new LibraryStore(folder), { places: [{ text: "work", address: work }], condition: null, reads: [], stops: 99, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  const last = stops.pop();
+  expect(last!.stopped).toBe("it ended with 8");
+  expect(stops.map(({ variables }) => variables[0]).sort()).toEqual([1, 1, 2, 2, 3, 3, 4, 4].map((number) => `number = ${number}`));
+});
+
+test("a place can be a function of a library, and an unknown one says where gander looked", async () => {
+  const crash = await openProgram(CRASH);
+  const values = join(CRASH, "../../elf/values.so"); // in the place of libc
+  const started = await DebugSession.start(crash, CRASH, serverCommand("qemu", join(folder, "library"), qemu("crash")), [], async () => values, new LibraryStore(folder));
+  if ("problem" in started) throw new Error(started.problem);
+  const { run } = started;
+  expect(await run.findFunction("count", "libc")).toEqual({ path: values, address: 0x15f0n as Address });
+  expect(await run.findFunction("count", "lib")).toEqual({ problem: "the program has no library lib" });
+  expect(await run.findFunction("nothing", null)).toEqual({ problem: "there is no function nothing in libc.so.6, ld-linux-x86-64.so.2" });
+  await run.stop();
+});
+
+test("a function on one line of the source has its arguments after the instructions that keep them", async () => {
+  const crash = await openProgram(join(CRASH, "../oneline"));
+  const placeOf = (name: string) => Number(afterPrologue(crash, crash.names.find(name)[0]!) - crash.names.find(name)[0]!);
+  // The places come from llvm-objdump.
+  expect(["add", "scale", "_start"].map(placeOf)).toEqual([0xb, 0xd, 0]);
+});
+
+test("qemu has the arguments of the program, and any other text is a server", () => {
+  expect(readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, loader: "/lib64/ld-linux-x86-64.so.2", system: null });
+  expect(readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
+  expect(readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
+  expect(qemuProgram(open.image, "/x/a.out", [folder]).system).toBeNull(); // it does not have the loader
+});

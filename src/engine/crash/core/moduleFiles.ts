@@ -28,6 +28,12 @@ export class ModuleFile {
     return sharedVariablesOf(this.image);
   }
 
+  /** The function that other files get for a name. */
+  functionNamed(name: string): ImageSymbol | null {
+    const found = this.image.symbols.filter((symbol) => symbol.name === name && symbol.address !== 0n && (symbol.kind === "function" || symbol.kind === "resolver"));
+    return found.find(({ version }) => version?.isDefault) ?? found.find(({ table }) => table === "dynamic") ?? found[0] ?? null;
+  }
+
   /** The symbol of the function that has an address of the file. */
   symbolAt(at: bigint): ImageSymbol | null {
     return this.image.symbols.find(({ kind, address, size }) => kind !== "data" && at >= address && at < address + size) ?? null;

@@ -12,10 +12,11 @@ let isRunning = false;
 let stops = 0;
 console.error("Process ./program created"); // gdbserver writes to the same place as the program
 
-const stop = () => {
+const stop = async () => {
   if (++stops === 2) process.stderr.write("ready\n"); // as the program does after its entry point
   isRunning = false;
-  answer(stage.next!.answer);
+  if (stage.next!.answer === null) await end();
+  answer(stage.next!.answer!);
   stage = stages.shift()!;
 };
 const end = async (code = 0) => {
@@ -32,17 +33,17 @@ for await (const bytes of process.stdin) {
     asked.push(question);
     const key = keys.of(question);
     if (question === "\x03") {
-      if (isRunning) stop();
+      if (isRunning) await stop();
     } else if (isRunning) {
       await fail(`the program runs, and gdbserver cannot answer ${question}`);
     } else if (runs(question)) {
       if (question !== stage.next?.asked) await fail(`the recording has ${stage.next?.asked} and not ${question}`);
       isRunning = true;
-      if (!stage.next!.interrupted) stop();
+      if (!stage.next!.interrupted) await stop();
     } else if (question === "k") {
       await end();
     } else {
-      const known = stage.answers[key];
+      const known = stage.answers[key] ?? (question.startsWith("qqemu.") ? "" : undefined); // gdbserver gives nothing for what it does not know
       if (known === undefined) await fail(`the recording has no answer for ${question}`);
       answer(known!);
     }

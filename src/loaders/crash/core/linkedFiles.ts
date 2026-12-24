@@ -37,8 +37,16 @@ export function readLinkedFiles(start: DataView, name: string, memory: Memory): 
   return files.sort((a, b) => (a.start < b.start ? -1 : 1));
 }
 
+/** The files in the list of the dynamic linker, without the program. `added`: the number that it added to the addresses of the file. `program`: where it starts. */
+export function readLinkedNames(program: bigint, memory: Pick<Memory, "read">): { path: string; added: bigint }[] {
+  return [...linksOf(program, memory)].slice(1).flatMap((link) => {
+    const path = textAt(numberAt(link + Link.name, memory) ?? 0n, memory);
+    return path === "" ? [] : [{ path, added: numberAt(link, memory) ?? 0n }];
+  });
+}
+
 /** The address of each link_map. */
-function linksOf(program: bigint, memory: Memory): Iterable<bigint> {
+function linksOf(program: bigint, memory: Pick<Memory, "read">): Iterable<bigint> {
   const dynamic = loadedAt(program, memory)?.dynamic;
   if (!dynamic) return []; // a static program has no libraries
   const links = new Set<bigint>();
@@ -64,14 +72,14 @@ function partsOf(start: bigint, path: string, memory: Memory): MappedFile[] {
   return loadedAt(start, memory)!.parts.map(({ from, to, offset }) => ({ path, start: start + from, end: start + to, offset }));
 }
 
-const loadedAt = (start: bigint, memory: Memory) => readLoadedFile(memory.read(start, PAGE));
+const loadedAt = (start: bigint, memory: Pick<Memory, "read">) => readLoadedFile(memory.read(start, PAGE));
 
-function numberAt(at: bigint, memory: Memory): bigint | null {
+function numberAt(at: bigint, memory: Pick<Memory, "read">): bigint | null {
   const bytes = memory.read(at, 8);
   return bytes.length < 8 ? null : new DataView(bytes.buffer, bytes.byteOffset, 8).getBigUint64(0, true);
 }
 
-function textAt(at: bigint, memory: Memory): string {
+function textAt(at: bigint, memory: Pick<Memory, "read">): string {
   const bytes = memory.read(at, PAGE);
   const end = bytes.indexOf(0);
   return new TextDecoder().decode(end < 0 ? bytes : bytes.subarray(0, end));

@@ -15,18 +15,19 @@ import { imageCommands } from "./commands/image.ts";
 import { linkCommands } from "./commands/links.ts";
 import { markCommands } from "./commands/marks.ts";
 import { routeCommands } from "./commands/routes.ts";
+import { runCommands } from "./commands/run.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...declareCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...declareCommands, ...markCommands, ...emulateCommands, ...runCommands, ...crashCommands, ...routeCommands };
 
 const WIDTH = 34;
 
 const USAGE = `gander <file>                     read the file on the screen
 gander <file> --crash <log>       read the file next to a crash log
 gander <file> --libraries <path>  read the file, and follow its calls into the libraries of a folder
-gander <file> --debug <server>    run the program step by step. <server> is host:port, or a command such as "ssh box gdbserver - ./a.out"
+gander <file> --debug <server>    run the program step by step. <server> is qemu, host:port, or a command such as "ssh box gdbserver - ./a.out"
 gander <command> <file> [--json]
 gander skill                      print the guide for agents
 gander skill setup [folder]       put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
@@ -41,12 +42,17 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   -D, --define <name>=<value>       a macro that a header needs, for include. It can be there many times
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
-  --seconds <number>                how long emulate can run. Without it, 5
+  --seconds <number>                how long emulate and run can take. Without it, 5
+  --at <place>                      where run stops: a name, an address, or a function of a library such as malloc or libc:malloc. It can be there many times
+  --if <condition>                  only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello
+  --stops <number>                  how many times run stops at most. Without it, 10
+  --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8. It can be there many times
+  --stdin <file>                    what the program of run reads from stdin
   --returns <name>=<number>         what an import gives back in emulate, such as getpid=5. It can be there many times
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -65,6 +71,7 @@ async function main(): Promise<number> {
   if (name !== undefined && !command) return fail(`there is no command ${name}\n\n${USAGE}`);
   if (!command || path === undefined) return fail(USAGE);
   if (!(Number(values.seconds) > 0)) return fail(`${values.seconds} is not a number of seconds`);
+  if (!(Number(values.stops) >= 1)) return fail(`${values.stops} is not a number of stops`);
 
   const limit = Number(values.limit);
   const skip = Number(values.skip);
@@ -93,7 +100,8 @@ async function main(): Promise<number> {
     const undeclared = await loadDeclarations(file.image);
     for (const _ of spreadDeclarations(file.image));
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
-    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, { path, libraries: values.libraries ?? [], headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
+    rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, server: values.debug ?? null })
+      : command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, { path, libraries: values.libraries ?? [], headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);
@@ -101,7 +109,7 @@ async function main(): Promise<number> {
   if (values.json) {
     console.log(JSON.stringify({ [name!]: shown, more, diagnostics }, null, 2));
   } else {
-    console.log(shown.length === 1 && (name === "info" || name === "function") ? toList(shown[0]!) : toText(shown));
+    console.log(name === "run" ? shown.map(toList).join("\n\n") : shown.length === 1 && (name === "info" || name === "function") ? toList(shown[0]!) : toText(shown));
     if (more > 0) console.log(`(${more} more. --skip ${skip + shown.length} shows them)`);
     for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   }
@@ -115,6 +123,8 @@ async function showFile(path: string, places: readonly string[], crashLog: strin
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command:\n\n${USAGE}`);
   // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
   process.env.NODE_ENV = "production";
+  // Outside of the folder of gander, Bun compiles JSX for the slower mode, and React does not have the function for it in this one.
+  require("react/jsx-dev-runtime").jsxDEV = require("react/jsx-runtime").jsx;
   const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
   await startTui(path, places, crashLog, server);
   return 0;

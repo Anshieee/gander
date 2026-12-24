@@ -22,3 +22,4 @@ export type { Pointer } from "./image/pointer.ts";
 export type { Section } from "./image/section.ts";
 export type { ImageSymbol, SymbolVersion } from "./image/symbol.ts";
 export { loadImage, type LoadResult } from "./loadImage.ts";
+export { readLinkedNames } from "./crash/core/linkedFiles.ts";

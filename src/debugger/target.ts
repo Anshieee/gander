@@ -31,15 +31,22 @@ export class Target {
     private readonly connection: Connection, private readonly places: readonly RegisterPlace[],
     /** Why the program did not run when the connection started. */
     readonly start: Stop,
+    /** How many bytes of memory to ask for together. */
+    private readonly maxRead: number,
+    /** QEMU can step the instruction of a breakpoint while the breakpoint is there. Others need it to go away, and then another thread can miss it. */
+    readonly stepsBreakpoints: boolean,
   ) {}
 
   static async connect(channel: Channel): Promise<Target> {
     const connection = new Connection(channel);
-    await connection.ask("QStartNoAckMode");
+    await connection.stopConfirmations();
     // gdbserver only describes all the registers with xmlRegisters, and it ends when nobody asked before where the program is.
-    await connection.ask("qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386");
+    const features = await connection.ask("qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386");
     const start = parseStop(await connection.ask("?"));
-    return new Target(connection, await readRegisterPlaces(connection), start);
+    // An answer has two letters for each byte. QEMU gives an error when it does not fit.
+    const packetSize = parseInt(/PacketSize=([0-9a-f]+)/i.exec(features)?.[1] ?? "", 16) || Infinity;
+    const isQemu = (await connection.ask("qqemu.sstepbits")) !== "";
+    return new Target(connection, await readRegisterPlaces(connection), start, Math.min(MAX_READ, Math.floor(packetSize / 2)), isQemu);
   }
 
   /** Lets the program have these signals without a stop. The numbers are those of GDB. */
@@ -96,7 +103,7 @@ export class Target {
   /** null: some of the memory does not exist. */
   async read(at: Address, size: number): Promise<Uint8Array | null> {
     const answers: Promise<string>[] = [];
-    for (let start = 0; start < size; start += MAX_READ) answers.push(this.connection.ask(`m${(at + BigInt(start)).toString(16)},${Math.min(size - start, MAX_READ).toString(16)}`));
+    for (let start = 0; start < size; start += this.maxRead) answers.push(this.connection.ask(`m${(at + BigInt(start)).toString(16)},${Math.min(size - start, this.maxRead).toString(16)}`));
     const answer = (await Promise.all(answers)).join("");
     return answer.length === 2 * size ? Uint8Array.fromHex(answer) : null;
   }

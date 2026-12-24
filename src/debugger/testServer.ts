@@ -2,10 +2,21 @@ import { join } from "node:path";
 
 const FIXTURES = join(import.meta.dir, "../../tests/fixtures/debugger");
 export const PROGRAM = join(FIXTURES, "program");
+/** It has no libc, and its functions write their arguments on the stack first. */
+export const SMALL = join(FIXTURES, "small");
+/** The same, with signals, and it kills itself. */
+export const SIGNALS = join(FIXTURES, "signals");
+/** Two threads get to its function `work` at the same moment, four times each. */
+export const RACING = join(FIXTURES, "racing");
+/** It frees the same memory twice. */
+export const CRASH = join(FIXTURES, "crash");
 
 /** Such as `ssh linux`, to record the sessions again. */
 const machine = process.env.GANDER_RECORD;
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** QEMU, in the folder with the programs. */
+export const qemu = (program: string) => `qemu-x86_64 -L /usr/x86_64-linux-gnu -g /tmp/gander ./${program} >&2 & sleep 1; exec socat - UNIX:/tmp/gander`;
 
 /** The command that debugs the program: what gdbserver answered once, or a real one that is recorded. `log`: the file for what it is asked. */
 export function serverCommand(session: string, log: string, remote = `env -i gdbserver - ./program ${session.startsWith("start") ? "" : session[0]}`): string {

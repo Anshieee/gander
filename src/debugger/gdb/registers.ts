@@ -21,7 +21,7 @@ export async function readRegisterPlaces(connection: Connection): Promise<Regist
 
 /** The XML of the registers, with the other files that it includes. */
 async function readDescription(connection: Connection, file: string): Promise<string> {
-  const text = await readObject(connection, "features", file);
+  const text = (await readObject(connection, "features", file)).replace(/<!--.*?-->/gs, ""); // QEMU has registers in comments
   const pieces = text.split(/<xi:include\s+href="([^"]*)"\s*\/>/);
   const read = await Promise.all(pieces.map((piece, i) => (i % 2 === 0 ? piece : readDescription(connection, piece))));
   return read.join("");

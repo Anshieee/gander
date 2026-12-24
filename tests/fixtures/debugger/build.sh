@@ -7,3 +7,10 @@ cd "$(dirname "$0")"
 for name in program threads; do
   gcc -Og -g0 -fno-inline -Wl,--build-id "$name.c" -o "$name"
 done
+
+# "crash", "small", "signals" and "racing", and their sessions, are of QEMU, with an image of Debian 13 that has qemu-user, socat and gcc-x86-64-linux-gnu:
+#   docker run --rm -v "$PWD:/w" -w /w <image> x86_64-linux-gnu-gcc -Og -g0 -fno-inline -Wno-use-after-free -Wl,--build-id crash.c -o crash
+#   docker run --rm -v "$PWD:/w" -w /w <image> x86_64-linux-gnu-gcc -O0 -g -nostdlib -static -fno-stack-protector -Wl,--build-id small.c -o small (and the same for signals, racing and oneline)
+#   GANDER_RECORD="docker run --rm -i -v $PWD:/w -w /w <image> sh -c" bun test --timeout 30000 src/engine/debugging/plainServer.test.ts src/engine/debugging/runProgram.test.ts
+# The session of "racing" needs the QEMU of gander, because the one of Debian hangs with two threads:
+#   GANDER_RECORD="docker run --rm -i -v $PWD:/w -w /w --entrypoint sh gander-qemu:<hash> -c" bun test --timeout 30000 src/engine/debugging/runProgram.test.ts -t "two threads"

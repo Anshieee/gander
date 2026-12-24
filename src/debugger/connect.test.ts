@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { connectToServer } from "./connect.ts";
+import { connectToServer, runCommand } from "./connect.ts";
 
 test("a socket sends all the bytes, also when they do not fit at once", async () => {
   const size = 5_000_000;
@@ -21,3 +21,10 @@ test("a socket sends all the bytes, also when they do not fit at once", async ()
   server.stop();
   expect(await connectToServer(`127.0.0.1:${server.port}`)).toMatchObject({ problem: expect.stringContaining("does not answer") });
 });
+
+test("a command that does not end is over soon after goodbye, with all that it started", async () => {
+  const { channel, ended } = runCommand("sh -c 'sleep 100 & sleep 100'");
+  channel.listen(() => {}, () => {});
+  channel.close();
+  await ended; // the second sleep has the output open too
+}, 10_000);

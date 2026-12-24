@@ -46,11 +46,11 @@ test("a server that cannot be used is asked for again, with the problem", async 
   folder = await mkdtemp(join(tmpdir(), "gander-"));
   screen = await openScreen(PROGRAM, SIZE, null, { server: "echo no such machine >&2" });
   isOpen = true;
-  expect(await screen.until("there is no gdbserver there: no such machine")).toContain("echo no such machine");
+  expect(await screen.until("there is no debugger there: no such machine")).toContain("echo no such machine");
   await screen.escape();
   await screen.until((text) => !text.includes("no such machine"));
   await screen.control("d");
-  await screen.until("Debug with host:port");
+  await screen.until("Debug with qemu");
 }, 30_000);
 
 test("the process goes on from the file of a library, and stops there too", async () => {

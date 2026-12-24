@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { type Channel, address } from "../shared/index.ts";
+import { Connection } from "./gdb/connection.ts";
 import { PacketReader } from "./gdb/packets.ts";
 import { Target } from "./target.ts";
 
@@ -38,6 +39,15 @@ test("the registers are those that the target describes", async () => {
   expect(asked.at(-1)).toBe("P12=01000000");
 });
 
+test("a register in a comment of the description does not exist", async () => {
+  const { target } = connectTo({
+    "qXfer:features:read:target.xml:0,10000": `l<reg name="gs" bitsize="32"/><!--reg name="cs_base" bitsize="64"/>\n<reg name="ss_base" bitsize="64"/--><reg name="fs_base" bitsize="32"/>`,
+    g: "0102030405060708",
+  });
+  const registers = await (await target).registers();
+  expect([...registers].map(([name, value]) => `${name} ${value.toHex()}`)).toEqual(["gs 01020304", "fs_base 05060708"]);
+});
+
 test("a target that only gives the signal says why it stopped too", async () => {
   const reasonOf = async (answer: string) => (await (await connectTo({ ...DESCRIPTION, c: answer }).target).run()).reason;
   expect(await reasonOf("T05swbreak:;thread:1;")).toEqual({ kind: "breakpoint" });
@@ -57,8 +67,43 @@ test("memory that does not exist is not an error, and a target that ended is", a
   expect(connected.step()).rejects.toThrow("ended");
 });
 
+test("a target that needs confirmations gets one for each answer, and one question at a time", async () => {
+  const sent: string[] = [];
+  let answer = (_: string) => {};
+  const channel: Channel = {
+    send: (bytes) => void sent.push(Buffer.from(bytes).toString("latin1").replace(/#..$/, "")),
+    listen: (onBytes) => { answer = (text) => onBytes(Buffer.from(`+$${text}#00`, "latin1")); },
+    close: () => {},
+  };
+  const connection = new Connection(channel);
+  const start = connection.stopConfirmations();
+  answer(""); // it cannot
+  await start;
+  const both = Promise.all([connection.ask("m1000,1"), connection.ask("m2000,1")]);
+  expect(sent).toEqual(["$QStartNoAckMode", "+", "$m1000,1"]);
+  answer("01");
+  expect(sent.slice(3)).toEqual(["+", "$m2000,1"]);
+  answer("02");
+  expect(await both).toEqual(["01", "02"]);
+});
+
+test("no question about memory has an answer that does not fit in a packet", async () => {
+  const { target, asked } = connectTo({ ...DESCRIPTION, "qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386": "PacketSize=8;qXfer:features:read+", "m1000,4": "01020304", "m1004,2": "0506" });
+  expect(await (await target).read(address(0x1000n), 6)).toEqual(Uint8Array.of(1, 2, 3, 4, 5, 6));
+  expect(asked.slice(-2)).toEqual(["m1000,4", "m1004,2"]);
+});
+
 test("the bytes about a process arrive as they are, also in parts", async () => {
   const { target } = connectTo({ ...DESCRIPTION, "qXfer:auxv:read::0,10000": "m\x80\x9f", "qXfer:auxv:read::2,10000": "l\xff" });
   expect((await (await target).about("auxv")).toHex()).toBe("809fff");
   expect(await (await target).about("siginfo")).toBeEmpty();
+});
+
+test("a target without a list of threads as a file, or the size of files, still gives them", async () => {
+  const { target } = connectTo({
+    ...DESCRIPTION, qfThreadInfo: "m01,02", qsThreadInfo: "l", "qThreadExtraInfo,01": Buffer.from("CPU#0").toString("hex"), "qThreadExtraInfo,02": Buffer.from("CPU#1").toString("hex"),
+    "vFile:open:2f61,0,0": "F5", "vFile:pread:5,2000,0": "F3;abc", "vFile:close:5": "F0",
+  });
+  expect(await (await target).threads()).toEqual([{ id: "01", name: "CPU#0" }, { id: "02", name: "CPU#1" }]);
+  expect(await (await target).readFile("/a")).toEqual(Buffer.from("abc"));
 });

@@ -12,6 +12,9 @@ const REPEAT_ZERO = 29;
 /** What a client sends, without a packet, to stop a program that runs. */
 export const INTERRUPT = Uint8Array.of(3);
 
+/** Says that a packet arrived. */
+export const CONFIRMATION = Uint8Array.of(0x2b); // +
+
 /** `data`: bytes to add after the text. */
 export function encodePacket(text: string, data: Uint8Array = new Uint8Array()): Uint8Array {
   const start = new TextEncoder().encode(text);

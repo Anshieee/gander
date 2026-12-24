@@ -26,10 +26,16 @@ export interface RunOptions { seconds: number; results: readonly string[]; setti
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Row[] | Problem> }
 
+/** `at`: where to stop. `condition`: such as `rdi=5`, for those stops. `reads`: such as `rsi:32`. `input`: the file for stdin. `server`: another one than QEMU. */
+export interface ProcessOptions { at: readonly string[]; condition: string | null; reads: readonly string[]; stops: number; seconds: number; input: string | null; server: string | null }
+
+/** A command that runs the whole program. */
+export interface ProcessCommand extends Help { needs: "process"; run(opened: OpenImage, args: readonly string[], path: string, places: readonly string[], options: ProcessOptions): Promise<Row[] | Problem> }
+
 /** A command that needs the libraries of the file. */
 export interface LinkCommand extends Help { needs: "libraries"; run(image: Image, scope: LinkScope): Row[] }
 
 /** A command that only needs what the user and agents wrote. */
 export interface EditCommand extends Help { needs: "edits"; run(edits: Edits, author: Author): Row[] | Problem }
 
-export type Command = ImageCommand | CodeCommand | RunCommand | LinkCommand | EditCommand;
+export type Command = ImageCommand | CodeCommand | RunCommand | ProcessCommand | LinkCommand | EditCommand;
