@@ -41,6 +41,14 @@ names. A jump or a call shows the name of its target in the place of the address
 left joins the instructions of a basic block, and has another color for the selected block.
 These ideas come from loupe.
 
+Symbols of C++ and Rust have the name of the source everywhere, as in `Shape::area` for `_ZNK5Shape4areaEv`. It has no
+parameters, as the names in the debug information. Commands and the omnibox also take the name of the symbol. A part or a
+copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. The types of
+parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
+
+A program of C++ without symbols still has the names of its classes. gander reads them with their bases and their tables, and
+names each virtual function by its class and place, as in `HttpServerState::virtual_6`. `gander classes` lists them.
+
 A click on a string, a symbol or an address in data shows its bytes in the centre, in
 hexadecimal and as text, and `escape` goes back to the code. The view shows all the memory
 around them, so padding and unknown bytes are visible. Names and pointers are at the right of
@@ -222,8 +230,11 @@ A name that the program does not have, or only imports, is looked for in its lib
 leaves out the stops where it is not true. When a signal or the time stops the program, `threads` has the calls of the other
 threads, which shows who waits for whom.
 
-The image has the QEMU of Debian with one change, `oneThread.c`. Without it, two threads that stop at the same moment mix
-their answers, and gander waits for ever.
+`--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
+`--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
+
+The image has the QEMU of Debian with two changes. Without `oneThread.c`, two threads that stop at the same moment mix
+their answers, and gander waits for ever. `linksInRoot.c` makes a link to `/lib/libc.so.6` in the folder of `--libraries` stay in that folder.
 Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
 if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended
 the program, and for each place of `--at` where it never was.

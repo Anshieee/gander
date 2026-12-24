@@ -28,8 +28,10 @@ Before Windows came the [declared types](#declared-types), and then the [stack f
 
 Later: corrections by hand (a function never returns, a function starts here or does not, and the targets of a jump),
 recovery of structs, recognition of library functions
-in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, C++
-RTTI, Objective-C and Swift.
+in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, Objective-C and Swift.
+
+Classes of C++ are done for what the compiler writes for `dynamic_cast` and exceptions. Missing: which class an object in a register
+is, so that a call through its table has a target, and the names of virtual functions from a base class in another library.
 
 ## Declared types
 
@@ -77,8 +79,9 @@ because QEMU does not look at its connection then. Missing:
 - System calls (`-strace`).
 - Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
 - Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
-- Readable names of C++ and Rust for symbols without debug information, such as `std::terminate` for `_ZSt9terminatev`. This is for all of gander.
 - Programs that start another one with `exec`. The kernel of the container runs it, and not QEMU.
+- Send `linksInRoot.c` to QEMU too.
+- Variables, `--serve` and `--send` on the screen. Only the command has them.
 - Send `oneThread.c` to QEMU, or use the change of upstream when there is one (its issue 2465), and take it away here.
 - The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
 - Steps back for programs, with `rr replay`, which has the same protocol.

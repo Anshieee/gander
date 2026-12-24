@@ -1,5 +1,5 @@
 import { basename, join } from "node:path";
-import { afterPrologue, LibraryStore, LinkScope, parseCondition, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
+import { afterPrologue, LibraryStore, LinkScope, parseCondition, type Peer, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
@@ -13,7 +13,7 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, server }) => {
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       for (const text of at) {
         if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
@@ -36,13 +36,23 @@ export const runCommands: Record<string, ProcessCommand> = {
         wanted.push({ text, size: Number(size ?? READ_SIZE) });
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
-      if (server !== null && (args.length > 0 || input !== null)) return { problem: "with --debug, the arguments and the input of the program go in the command of the server" };
+      if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
+      const strange = variables.find((variable) => !/^[^=]+=/.test(variable));
+      if (strange !== undefined) return { problem: `${strange} is not a variable of the environment. It has a name and a value, such as LANG=C` };
+      const peers: Peer[] = [];
+      for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
+        const [, port, file] = /^(\d{1,5})=(.+)$/s.exec(text) ?? [];
+        if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt` };
+        if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
+        if (peers.some((peer) => peer.port === Number(port) && peer.kind === kind)) return { problem: `there can only be one --${kind} for the port ${port}` };
+        peers.push({ kind, port: Number(port), file });
+      }
       const scope = await LinkScope.open(path, places);
       const findFile = async (module: Parameters<LinkScope["findModule"]>[0]) => {
         const link = "problem" in scope ? null : await scope.findModule(module);
         return link?.kind === "found" ? link.path : null;
       };
-      const program = server ?? qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
     },

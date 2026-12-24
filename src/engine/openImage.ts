@@ -1,6 +1,7 @@
 import type { Decoder } from "../decoder/index.ts";
 import { CallFrames, type DebugFunction, type DebugInfo, type Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
+import { Classes } from "./classes/classes.ts";
 import { Code } from "./code/code.ts";
 import { Declarations } from "./declarations/declarations.ts";
 import type { AnalysisResult } from "./discovery/result.ts";
@@ -21,6 +22,8 @@ export interface OpenImage {
   memory: Memory;
   code: Code;
   names: Names;
+  /** Those of C++ with virtual functions. */
+  classes: Classes;
   variables: Variables;
   pointers: PointerIndex;
   functions: Functions;
@@ -43,15 +46,16 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = new Functions(code, memory, image, debug.functions);
-  const names = new Names(debug, image, functions, edits);
+  const pointers = new PointerIndex(image, memory);
+  const classes = new Classes(image, memory, pointers, functions);
+  const names = new Names(debug, image, functions, edits, classes);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   const declarations = new Declarations();
   let callFrames: CallFrames | undefined;
   return {
     get callFrames() { return (callFrames ??= CallFrames.read(bytes)); },
-    image, debug, declarations, memory, code, functions, names, edits, debugFunctions, libc,
+    image, debug, declarations, memory, code, functions, names, classes, pointers, edits, debugFunctions, libc,
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
-    pointers: new PointerIndex(image, memory),
     variables: new Variables(debug, memory, names),
   };
 }

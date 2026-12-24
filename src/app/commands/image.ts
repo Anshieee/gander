@@ -43,15 +43,15 @@ export const imageCommands: Record<string, ImageCommand> = {
   symbols: {
     needs: "image",
     summary: "The names that the file gives to addresses",
-    run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name, version }) => ({
-      address: hex(address), size: Number(size), kind, binding, table, version: version?.name ?? null, name,
+    run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name, sourceName, version }) => ({
+      address: hex(address), size: Number(size), kind, binding, table, version: version?.name ?? null, name, sourceName: sourceName === name ? null : sourceName,
     })),
   },
   imports: {
     needs: "image",
     summary: "What the file takes from other libraries",
-    run: ({ imports }) => imports.map(({ name, kind, optional, from, slots }) => ({
-      name, kind, optional,
+    run: ({ imports }) => imports.map(({ name, sourceName, kind, optional, from, slots }) => ({
+      name, sourceName: sourceName === name ? null : sourceName, kind, optional,
       library: from.kind === "named" ? from.library : null,
       version: from.kind === "named" ? from.version : null,
       slots: slots.map(hex),

@@ -19,7 +19,7 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
   if (value >= STACK && value < STACK + STACK_SIZE) return "stack";
   if (value >= HEAP && value < THREAD) return "malloc";
   const index = importIndex(address(value));
-  return index === null ? null : `import ${open.image.imports[index]?.name ?? "?"}`;
+  return index === null ? null : `import ${open.image.imports[index]?.sourceName ?? "?"}`;
 }
 
 /** A number, and what it means. The name of something is enough, but a place in the stack or of malloc needs its address. */
@@ -46,7 +46,7 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
   const who = "by" in stop && stop.by ? stop.by : "it";
   switch (stop.kind) {
     case "returned": return "it returned";
-    case "import": return stop.how === "call" ? `it calls the import ${stop.import.name}` : `it uses the import ${stop.import.name}`;
+    case "import": return stop.how === "call" ? `it calls the import ${stop.import.sourceName}` : `it uses the import ${stop.import.sourceName}`;
     case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, and it cannot`;
     case "writtenAfter": return `${stop.by} finds that ${afterText(text(stop.address), stop.size)}`;
     case "division": return "it divides by zero, or the result does not fit";

@@ -64,6 +64,11 @@ gander bytes ./a.out 0x4020 64
 
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, and an import has the name of the import.
+Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
+as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
+In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions
+in order. `Shape::virtual_2` is the function at place 2 of the table of `Shape`, which the code calls with `call qword ptr [rax + 0x10]`.
+Two classes with the same base have the same function at the same place, so when you know one, `rename` the others too.
 `routes` tells if data from outside can get to a function, and through which calls:
 
 ```sh
@@ -144,10 +149,16 @@ gander run ./a.out --at parse_header --stdin input.bin      # its variables and 
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
+gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
+gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
 gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```
+
+The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
+A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,

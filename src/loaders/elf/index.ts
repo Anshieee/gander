@@ -2,7 +2,8 @@ import { type Address, address } from "../../shared/index.ts";
 import { computeCoverage } from "../coverage/coverage.ts";
 import type { FunctionHint } from "../image/functionHint.ts";
 import type { Mapping } from "../image/mapping.ts";
-import type { ImageSymbol } from "../image/symbol.ts";
+import type { EncodedSymbol } from "../image/symbol.ts";
+import { withSourceNames } from "../names/sourceNames.ts";
 import type { LoadResult } from "../loadImage.ts";
 import { CHOSEN, type ElfDetails, type ElfRelocation } from "./details.ts";
 import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
@@ -70,8 +71,8 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     mappings,
     fixedAddress: type !== "shared", // the code of an object can have the addresses that `linkObject` gave
     sections,
-    symbols,
-    imports: linked?.imports ?? describeImports(dynamicSymbols, relocations, versions.libraryOf),
+    symbols: withSourceNames(symbols),
+    imports: withSourceNames(linked?.imports ?? describeImports(dynamicSymbols, relocations, versions.libraryOf)),
     functionHints: collectHints(entry, dynamic, symbols, type === "object" ? labelsOfCode(symbols, mappings) : [], relocations, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,
@@ -104,7 +105,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], labels: readonly ImageSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly EncodedSymbol[], labels: readonly EncodedSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -121,7 +122,7 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
 }
 
 /** Assembly often does not say that a name is a function. In an object nothing else leads to that code. A label that is not global can be inside a function. */
-function labelsOfCode(symbols: readonly ImageSymbol[], mappings: readonly Mapping[]): ImageSymbol[] {
+function labelsOfCode(symbols: readonly EncodedSymbol[], mappings: readonly Mapping[]): EncodedSymbol[] {
   return symbols.filter(({ kind, binding, address: at }) => kind === "unknown" && binding !== "local"
     && mappings.some(({ address: start, size, permissions }) => permissions.execute && at >= start && at < start + size));
 }

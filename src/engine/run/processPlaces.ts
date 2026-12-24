@@ -69,7 +69,7 @@ export class ProcessPlaces {
     if (!place) return module && `${basename(module.path)}+${hex(value - module.start)}`;
     if (place.path !== this.path) {
       const symbol = this.files.of(module)!.symbolAt(place.address);
-      return symbol ? `${symbol.name}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
+      return symbol ? `${symbol.sourceName}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
     }
     const start = this.open.functions.startOf(place.address);
     return start === null ? referenceText(describeAddress(this.open, place.address)) : `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;

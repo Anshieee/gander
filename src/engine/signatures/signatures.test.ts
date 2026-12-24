@@ -13,7 +13,7 @@ async function open(name: string) {
   return analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes, { libc: await readLibc() });
 }
 const imported = (name: string, library: string | null): Import => ({
-  name, kind: "function", optional: false, slots: [], from: (library === null ? { kind: "any" } : { kind: "named", library, version: "V" }) satisfies ImportLibrary,
+  name, sourceName: name, kind: "function", optional: false, slots: [], from: (library === null ? { kind: "any" } : { kind: "named", library, version: "V" }) satisfies ImportLibrary,
 });
 
 test("an import of libc has the signature of its header, and other functions have theirs", async () => {

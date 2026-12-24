@@ -19,13 +19,13 @@ test("imports have their library, version and slots", () => {
   const { imports, diagnostics } = load(hello);
   expect(diagnostics).toEqual([]);
   expect(imports).toEqual([
-    { name: "__libc_start_main", kind: "function", optional: false, from: { ...libc, version: "GLIBC_2.34" }, slots: [address(0x10028e8n)] },
-    { name: "missing", kind: "unknown", optional: true, from: { kind: "any" }, slots: [address(0x10028f0n), address(0x1002918n)] },
-    { name: "stderr", kind: "data", optional: false, from: libc, slots: [address(0x10028f8n)] },
-    { name: "fprintf", kind: "function", optional: false, from: libc, slots: [address(0x1002920n)] },
-    { name: "strtol", kind: "function", optional: false, from: libc, slots: [address(0x1002928n)] },
-    { name: "strlen", kind: "function", optional: false, from: libc, slots: [address(0x1002930n)] },
-    { name: "__tls_get_addr", kind: "function", optional: false, from: { kind: "named", library: "ld-linux-x86-64.so.2", version: "GLIBC_2.3" }, slots: [] },
+    { name: "__libc_start_main", sourceName: "__libc_start_main", kind: "function", optional: false, from: { ...libc, version: "GLIBC_2.34" }, slots: [address(0x10028e8n)] },
+    { name: "missing", sourceName: "missing", kind: "unknown", optional: true, from: { kind: "any" }, slots: [address(0x10028f0n), address(0x1002918n)] },
+    { name: "stderr", sourceName: "stderr", kind: "data", optional: false, from: libc, slots: [address(0x10028f8n)] },
+    { name: "fprintf", sourceName: "fprintf", kind: "function", optional: false, from: libc, slots: [address(0x1002920n)] },
+    { name: "strtol", sourceName: "strtol", kind: "function", optional: false, from: libc, slots: [address(0x1002928n)] },
+    { name: "strlen", sourceName: "strlen", kind: "function", optional: false, from: libc, slots: [address(0x1002930n)] },
+    { name: "__tls_get_addr", sourceName: "__tls_get_addr", kind: "function", optional: false, from: { kind: "named", library: "ld-linux-x86-64.so.2", version: "GLIBC_2.3" }, slots: [] },
   ]);
 });
 

@@ -26,7 +26,7 @@ test("jumps that the program computes and bytes that are not code are part of th
 test("the code after a call to an import continues only if the import returns", () => {
   // 0: call 7; 5: ret; 6: int3; 7: endbr64; 11: jmp [slot]
   const callStub = (name: string) => discover("e802000000 c3 cc f30f1efa ff25ef000000", { imports: [
-    { name, kind: "function", optional: false, from: { kind: "any" }, slots: [at(0x100)] },
+    { name, sourceName: name, kind: "function", optional: false, from: { kind: "any" }, slots: [at(0x100)] },
   ] });
   const [caller, stub] = callStub("puts");
   expect(stub).toMatchObject({ kind: "stub", address: at(7), size: 10, to: { kind: "import", import: { name: "puts" } } });
@@ -121,7 +121,7 @@ test("a jump into the middle of a function that the file describes does not star
 
 test("a jump to a stub finds it, also when the file describes all the stubs as one function", () => {
   // 0: jmp 8; 2: jmp [0x2000]; 8: jmp [0x2008]
-  const imports: Image["imports"] = [{ name: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
+  const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
   const functionHints = [0, 2].map((offset) => ({ address: at(offset), origin: "unwindTable" as const }));
   const found = discover("eb06 ff25f80f0000 ff25fa0f0000", { imports, functionHints, codeExtents: [{ start: at(2), size: 12n }] });
   expect(found).toMatchObject([{ address: at(0), calls: [{ to: { kind: "import" } }] }, { address: at(2) }, { kind: "stub", address: at(8) }]);
@@ -143,7 +143,7 @@ test("a function is found when the code computes its address", () => {
 test("main is the first argument of __libc_start_main, at any address", () => {
   // 0: mov rdi, 0x100f; 7: call [0x2000]; 13: int3; 14: int3; 15: ret
   const found = (name: string) => discover("48c7c70f100000 ff15f30f0000 cc cc c3", {
-    fixedAddress: true, imports: [{ name, kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
+    fixedAddress: true, imports: [{ name, sourceName: name, kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
   }, new BigUint64Array(1)).map(({ address }) => address);
   expect(found("__libc_start_main")).toEqual([at(0), at(15)]);
   expect(found("puts")).toEqual([at(0)]); // the number can be anything
@@ -159,7 +159,14 @@ test("in an image that never moves, a number can be the address of a function", 
   const hex = `bf10100000 c3 ${"cc".repeat(10)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(14)} c3 c3`;
   // 40 is not aligned, and 64 has no padding before it. The slot of the import is not a pointer.
   const data = BigUint64Array.of(at(32), at(40), at(48), at(64));
-  const imports: Image["imports"] = [{ name: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2010n)] }];
+  const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2010n)] }];
   expect(discover(hex, { fixedAddress: true, imports }, data).map(({ address }) => address)).toEqual([at(0), at(16), at(32)]);
   expect(discover(hex, { imports }, data).map(({ address }) => address)).toEqual([at(0)]);
+});
+
+test("a stub that only a pointer uses is a function, also without padding before it", () => {
+  // 0: ret; 1 to 15 are not code; 16: jmp [0x2008]; 22: jmp [0x2010], which is no import
+  const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
+  const found = discover(`c3 ${"06".repeat(15)} ff25f20f0000 ff25f40f0000`, { fixedAddress: true, imports }, BigUint64Array.of(at(16), 0n, at(22)));
+  expect(found.map(({ address, kind }) => [address, kind])).toEqual([[at(0), "code"], [at(16), "stub"]]);
 });

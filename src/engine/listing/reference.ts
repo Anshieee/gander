@@ -1,5 +1,6 @@
 import type { Import } from "../../loaders/index.ts";
-import { type Address, hex } from "../../shared/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
+import { TABLE_HEADER } from "../classes/readClasses.ts";
 import type { Switch } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 
@@ -12,12 +13,14 @@ export type Reference =
   | { kind: "address"; address: Address }
   | { kind: "switch"; switch: Switch };
 
-export function describeAddress(open: OpenImage, address: Address): Reference {
-  const at = open.functions.functionInSlot(address) ?? open.functions.realStart(address);
+export function describeAddress(open: OpenImage, to: Address): Reference {
+  const at = open.functions.functionInSlot(to) ?? open.functions.realStart(to);
   const imported = open.functions.importInSlot(at) ?? open.functions.importAt(at);
   if (imported) return { kind: "import", import: imported };
   if (open.functions.has(at)) return { kind: "function", address: at, name: open.names.ofFunction(at) };
-  const name = open.names.at(at);
+  // Objects point to the first function of the table of their class.
+  const table = open.names.at(address(at - TABLE_HEADER));
+  const name = open.names.at(at) ?? (table?.startsWith("vtable for ") ? table : null);
   if (name !== null) return { kind: "symbol", address: at, name };
   const text = open.code.isData(at) ? readString(open, at) : null;
   return text === null ? { kind: "address", address: at } : { kind: "string", address: at, text };
@@ -25,7 +28,7 @@ export function describeAddress(open: OpenImage, address: Address): Reference {
 
 export function referenceText(reference: Reference): string {
   switch (reference.kind) {
-    case "import": return `import ${reference.import.name}`;
+    case "import": return `import ${reference.import.sourceName}`;
     case "function": return reference.name;
     case "symbol": return reference.name;
     case "string": return JSON.stringify(reference.text);

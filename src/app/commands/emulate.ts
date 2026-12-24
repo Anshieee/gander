@@ -20,10 +20,11 @@ export const emulateCommands: Record<string, RunCommand> = {
       for (const text of resultTexts) {
         const [, importName, value] = /^([^=]+)=(-?\d+|0x[0-9a-f]+)$/i.exec(text) ?? [];
         if (importName === undefined) return { problem: `${text} is not a result. It can be getpid=5` };
-        const imported = opened.image.imports.find((entry) => entry.name === importName);
+        const [imported, ...others] = opened.image.imports.filter((entry) => entry.name === importName || entry.sourceName === importName);
+        if (others.length > 0) return { problem: `${importName} can be ${[imported!, ...others].map(({ name }) => name).join(", ")}` };
         if (!imported) return { problem: `there is no import ${importName}` };
         if (imported.kind === "data") return { problem: `${importName} is data and not a function, so it gives nothing back` };
-        results.set(importName, BigInt(value!));
+        results.set(imported.name, BigInt(value!));
       }
       const settings: Setting[] = [];
       for (const text of settingTexts) {

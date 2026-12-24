@@ -50,7 +50,7 @@ function targetText({ names, signatures }: OpenImage, to: CallTarget): string {
   switch (to.kind) {
     case "function": return `${hex(to.address)} ${signatures.textAt(to.address) ?? names.ofFunction(to.address)}`;
     case "insideFunction": return `${hex(to.address)} inside ${names.ofFunction(to.function)}`;
-    case "import": return `import ${signatures.textOfImport(to.import) ?? to.import.name}`;
+    case "import": return `import ${signatures.textOfImport(to.import) ?? to.import.sourceName}`;
     case "computed": return "(an address that the program computes)";
     case "outside": return `${hex(to.address)} (there is no code)`;
   }

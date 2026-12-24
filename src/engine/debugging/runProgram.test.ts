@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CRASH, qemu, RACING, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
@@ -46,6 +46,12 @@ test("a program goes on after a signal, and one that is gone without a word keep
   expect(trap!.notes).toEqual(["the connection ended after this stop"]);
 });
 
+test("a program that its loader cannot start says why", async () => {
+  const onlyLoader = "mkdir -p /tmp/root/lib64 && cp /usr/x86_64-linux-gnu/lib64/ld-linux-x86-64.so.2 /tmp/root/lib64/ && ";
+  const answer = await runProgram(await openProgram(CRASH), CRASH, serverCommand("qemu-no-libraries", join(folder, "no-libraries"), onlyLoader + qemu("crash").replace("/usr/x86_64-linux-gnu", "/tmp/root")), async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 60 }, () => {});
+  expect(answer).toEqual({ problem: expect.stringMatching(/^the program ended before its first instruction: .*error while loading shared libraries: libc\.so\.6/s) });
+});
+
 test("the last stop says why there are no more, and which places the program did not get to", async () => {
   const small = await openProgram(SMALL);
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
@@ -84,9 +90,14 @@ test("a function on one line of the source has its arguments after the instructi
   expect(["add", "scale", "_start"].map(placeOf)).toEqual([0xb, 0xd, 0]);
 });
 
-test("qemu has the arguments of the program, and any other text is a server", () => {
-  expect(readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, loader: "/lib64/ld-linux-x86-64.so.2", system: null });
-  expect(readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
-  expect(readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
-  expect(qemuProgram(open.image, "/x/a.out", [folder]).system).toBeNull(); // it does not have the loader
+test("qemu has the arguments of the program, and any other text is a server", async () => {
+  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], loader: "/lib64/ld-linux-x86-64.so.2", system: null });
+  expect(await readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
+  expect(await readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
+  expect((await qemuProgram(open.image, "/x/a.out", [folder])).system).toBeNull(); // it does not have the loader
+  await mkdir(join(folder, "root/lib"), { recursive: true });
+  await mkdir(join(folder, "root/lib64"));
+  await Bun.write(join(folder, "root/lib/ld-2.13.so"), "");
+  await symlink("/lib/ld-2.13.so", join(folder, "root/lib64/ld-linux-x86-64.so.2")); // it starts at the root of that system
+  expect((await qemuProgram(open.image, "/x/a.out", [folder, join(folder, "root")])).system).toBe(join(folder, "root"));
 });

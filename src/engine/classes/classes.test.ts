@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { openDecoder } from "../../decoder/index.ts";
+import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { address } from "../../shared/index.ts";
+import { describeAddress, referenceText } from "../listing/reference.ts";
+import { analyzeImage, openImage } from "../openImage.ts";
+import { search } from "../search/search.ts";
+
+async function read(file: string) {
+  const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", file)).bytes();
+  const loaded = loadImage(bytes);
+  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
+  return [await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes] as const;
+}
+
+// One has its pointers in a table of the file, and the other never moves, so they are plain numbers.
+for (const file of ["classes.so", "classes"]) test(`the classes of ${file} are there without symbols`, async () => {
+  const open = analyzeImage(...await read(file));
+  const { classes, names } = open;
+  const shown = classes.all.map(({ name, bases, virtual }) => ({ name, bases, virtual: virtual.map((at) => at && names.ofFunction(at)) }));
+  expect(shown.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    { name: "Label", bases: ["Square", "Named"], virtual: ["Label::virtual_0", "Label::virtual_1", "Label::virtual_2", "Square::virtual_3", "Label::virtual_4"] },
+    { name: "Named", bases: [], virtual: [] }, // no object is only this, so the compiler left out its table
+    { name: "Problem", bases: ["std::runtime_error"], virtual: ["Problem::virtual_0", "Problem::virtual_1", "Problem::virtual_2"] },
+    { name: "Shape", bases: [], virtual: [] },
+    { name: "Square", bases: ["Shape"], virtual: ["Square::virtual_0", "Square::virtual_1", "Square::virtual_2", "Square::virtual_3"] },
+  ]);
+  const { table, virtual: [first] } = classes.all.find(({ name }) => name === "Square")!;
+  expect(names.find("vtable for Square")).toEqual([table!]);
+  expect(names.find("Square::virtual_0")).toEqual([first!]);
+  expect(search(open, "Label::virtual", 9).hits).toHaveLength(4);
+  // The code that makes an object writes the address after the header of the table.
+  expect(referenceText(describeAddress(open, address(table! + 16n)))).toBe("vtable for Square");
+});
+
+test("there are no classes until gander found the functions", async () => {
+  const open = openImage(...await read("classes.so"));
+  expect(open.classes.all).toEqual([]);
+  for (const _ of open.functions.discover());
+  expect(open.classes.all).toHaveLength(5);
+});

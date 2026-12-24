@@ -2,7 +2,10 @@ import type { Address } from "../../shared/index.ts";
 
 /** A name that the file gives to an address. */
 export interface ImageSymbol {
+  /** As the file has it. */
   name: string;
+  /** The one to show, such as `Shape::area` for `_ZNK5Shape4areaEv`. Other symbols can have the same. */
+  sourceName: string;
   address: Address;
   size: bigint;
   /** "resolver": a function that returns the address of the real one (IFUNC in ELF). */
@@ -13,6 +16,9 @@ export interface ImageSymbol {
   /** Only a dynamic symbol can have one. */
   version: SymbolVersion | null;
 }
+
+/** A symbol before the loader reads its name. */
+export type EncodedSymbol = Omit<ImageSymbol, "sourceName">;
 
 /** A library can have many functions with one name, each with its own version. */
 export interface SymbolVersion {

@@ -29,6 +29,14 @@ export const codeCommands: Record<string, CodeCommand> = {
     }),
   },
   function: functionCommand,
+  classes: {
+    needs: "code",
+    summary: "The classes of C++ with virtual functions, also without symbols: what they come from, and their functions in order",
+    run: ({ classes, names }) => classes.all.map(({ name, bases, table, typeInfo, virtual, imported }) => ({
+      name, bases, table: table === null ? null : hex(table), typeInfo: hex(typeInfo),
+      virtual: virtual.map((at, index) => (at === null ? imported[index] ?? "(none)" : `${hex(at)} ${names.ofFunction(at)}`)),
+    })),
+  },
   search: {
     needs: "code",
     summary: "The functions and data whose name has the letters of the text, best first",

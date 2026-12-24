@@ -34,7 +34,7 @@ export type { VariableRow } from "./run/callVariables.ts";
 export type { MemoryRow, MemoryView } from "./run/liveMemory.ts";
 export type { ShareQuestion } from "./run/shareRun.ts";
 export type { FoundInRun, LiveValue, Resume, RunCall, RunThread, RunView } from "./run/run.ts";
-export { quoteWord } from "../debugger/index.ts";
+export { type Peer, quoteWord } from "../debugger/index.ts";
 export { afterPrologue } from "./debugging/afterPrologue.ts";
 export { LibraryStore } from "./debugging/libraryStore.ts";
 export { qemuProgram } from "./debugging/qemuServer.ts";

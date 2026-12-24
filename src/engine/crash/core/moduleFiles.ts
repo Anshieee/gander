@@ -30,7 +30,7 @@ export class ModuleFile {
 
   /** The function that other files get for a name. */
   functionNamed(name: string): ImageSymbol | null {
-    const found = this.image.symbols.filter((symbol) => symbol.name === name && symbol.address !== 0n && (symbol.kind === "function" || symbol.kind === "resolver"));
+    const found = this.image.symbols.filter((symbol) => (symbol.name === name || symbol.sourceName === name) && symbol.address !== 0n && (symbol.kind === "function" || symbol.kind === "resolver"));
     return found.find(({ version }) => version?.isDefault) ?? found.find(({ table }) => table === "dynamic") ?? found[0] ?? null;
   }
 

@@ -22,7 +22,8 @@ export interface SearchResult {
 export function search(open: OpenImage, text: string, limit: number): SearchResult {
   const { names } = open;
   const matches = [];
-  for (const [name, addresses] of text === "" ? [] : names.all()) {
+  // The name of a symbol also has the types of the parameters, so it would match text that has nothing to do with the function.
+  for (const [name, addresses] of text === "" ? [] : /^_[ZR]/.test(text) ? names.encoded() : names.all()) {
     const match = fuzzyMatch(text, name);
     if (match) matches.push({ name, addresses, ...match });
   }

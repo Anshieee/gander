@@ -1,5 +1,5 @@
 export { type Connected, connectToServer } from "./connect.ts";
-export { type QemuProgram, quote as quoteWord, startQemu } from "./qemu/startQemu.ts";
+export { type Peer, type QemuProgram, quote as quoteWord, startQemu } from "./qemu/startQemu.ts";
 export type { ProcessRegions, Region } from "./gdb/regions.ts";
 export { type Thread, unescape } from "./gdb/threads.ts";
 export { ConnectionEnded } from "./gdb/connection.ts";
