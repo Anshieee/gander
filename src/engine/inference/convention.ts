@@ -1,4 +1,5 @@
 import type { Register } from "../../decoder/index.ts";
+import type { Place } from "../../loaders/index.ts";
 import type { Signature } from "../signatures/signatures.ts";
 import { registerOf } from "./variables.ts";
 import { isRecord, MAX_DEPTH, shapeOfTyped, sizeOfTyped, type Typed } from "./typed.ts";
@@ -9,43 +10,62 @@ export const RESULT: Register = 0;
 /** The registers that a called function may change: rax, rcx, rdx, rsi, rdi and r8 to r11. */
 export const CHANGED_BY_CALLS: readonly Register[] = [0, 1, 2, 6, 7, 8, 9, 10, 11];
 
-export interface Argument { register: Register; name: string | null; type: Typed | null }
+/** On the stack, the bytes from where `rsp` is before the call. */
+export type ArgumentPlace = { register: Register } | { stack: number };
 
-/** The arguments of a function that are in general registers. The ones on the stack and in vector registers are left out. */
+export interface Argument { place: ArgumentPlace; name: string | null; type: Typed | null }
+
+const WORD = 8;
+/** xmm0 to xmm7. */
+const FLOAT_REGISTERS = 8;
+
+/** The arguments of a function that are in general registers or on the stack. The ones in vector registers are left out. */
 export function argumentsOf(signature: Signature): Argument[] {
   const { origin, function: { parameters, ranges: [code] }, types } = signature;
   if (origin !== "debugInfo") return inOrder(signature);
   // The debug information says where each one is when the function starts. Go, for example, has an order of its own.
   const places = parameters.map(({ places }) => places.find(({ range }) => !range || range.start === code!.start)?.place);
-  if (places.some((place) => place?.kind === "register")) {
-    return parameters.flatMap(({ name, type: id }, i) => {
-      const place = places[i];
-      const register = place?.kind === "register" ? registerOf(place.register) : null;
-      return register === null ? [] : [{ register, name, type: id === null ? null : { types, id } }];
-    });
-  }
-  // Code that is not optimized starts by copying them from the registers to its own part of the stack.
-  const areCopied = places.every((place) => place?.kind === "memory" || (place?.kind === "callFrame" && place.offset < 0n));
-  return areCopied ? inOrder(signature) : [];
+  // Code that is not optimized starts by copying the registers to its own part of the stack, so their places do not say where they were.
+  if (places.every((place) => place?.kind === "memory" || place?.kind === "callFrame") && !places.every(isFromCaller)) return inOrder(signature);
+  return parameters.flatMap(({ name, type: id }, i) => {
+    const place = places[i];
+    const register = place?.kind === "register" ? registerOf(place.register) : null;
+    const found: ArgumentPlace | null = register !== null ? { register } : isFromCaller(place) ? { stack: Number(place.offset) } : null;
+    return found ? [{ place: found, name, type: id === null ? null : { types, id } }] : [];
+  });
 }
+
+/** The caller wrote it before the call. */
+const isFromCaller = (place: Place | undefined): place is Place & { kind: "callFrame" } => place?.kind === "callFrame" && place.offset >= 0n;
 
 /** What C and C++ do on Linux. */
 export function inOrder({ function: { parameters, returns }, types }: Signature): Argument[] {
   const free = [...ARGUMENTS];
+  let freeFloats = FLOAT_REGISTERS;
+  let used = 0;
   if (returns !== null && isInMemory({ types, id: returns })) free.shift(); // where to write the result
   const found: Argument[] = [];
   for (const { name, type: id } of parameters) {
     const type = id === null ? null : { types, id };
     const shape = type && shapeOfTyped(type);
-    if (type && isInMemory(type)) continue;
-    if (type && hasFloat(type)) {
-      if (shape?.kind === "number") continue;
-      break; // a small record with one can be in registers of both kinds, so the next arguments are not known
+    const size = (type && sizeOfTyped(type)) ?? WORD;
+    const words = Math.ceil(size / WORD);
+    const onStack = (align = WORD) => {
+      used = Math.ceil(used / align) * align;
+      found.push({ place: { stack: used }, name, type });
+      used += words * WORD;
+    };
+    if (type && isInMemory(type)) onStack();
+    else if (type && hasFloat(type)) {
+      if (shape?.kind !== "number") break; // a small record with one can be in registers of both kinds, so the next arguments are not known
+      if (shape.name === "long double") onStack(size);
+      else if (freeFloats > 0) freeFloats--;
+      else onStack();
+    } else if (free.length < words) onStack(); // all of it, and a later argument can still take the last register
+    else {
+      found.push({ place: { register: free[0]! }, name, type });
+      free.splice(0, words);
     }
-    const register = free.shift();
-    if (register === undefined) break;
-    found.push({ register, name, type });
-    if (isRecord(shape) && sizeOfTyped(type!)! > 8) free.shift();
   }
   return found;
 }

@@ -2,7 +2,7 @@
 "angr/tests/x86_64/calc": {"pointers":60,"declared":4,"right":25,"firstMember":0,"wrong":0},
 "angr/tests/x86_64/decompiler/basenc": {"pointers":91,"declared":6,"right":0,"firstMember":1,"wrong":0},
 "angr/tests/x86_64/decompiler/fmt": {"pointers":64,"declared":4,"right":7,"firstMember":0,"wrong":0},
-"angr/tests/x86_64/decompiler/lighttpd": {"pointers":4550,"declared":9,"right":2048,"firstMember":108,"wrong":24},
+"angr/tests/x86_64/decompiler/lighttpd": {"pointers":4550,"declared":9,"right":2050,"firstMember":108,"wrong":24},
 "angr/tests/x86_64/dwdiff": {"pointers":241,"declared":10,"right":112,"firstMember":0,"wrong":0},
 "angr/tests/x86_64/go/go1.22.5/asserts": {"pointers":1935,"declared":9,"right":0,"firstMember":0,"wrong":0},
 "angr/tests/x86_64/go/go1.27.1/swap": {"pointers":2082,"declared":9,"right":59,"firstMember":0,"wrong":33},

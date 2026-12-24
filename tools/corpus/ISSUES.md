@@ -9,7 +9,7 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
 438 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 8893 of 36383 pointers their type (24%).
+declarations give 8895 of 36383 pointers their type (24%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.

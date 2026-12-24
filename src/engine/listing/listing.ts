@@ -21,6 +21,8 @@ export type ListingRow =
     neverReturns: boolean;
     /** null: the types do not say anything about it. */
     meaning: Meaning | null;
+    /** How many bytes the function has on the stack before it. null: not known, as after `alloca`. */
+    depth: number | null;
     /** What the user or an agent wrote about it. */
     comment: string | null;
   }
@@ -33,7 +35,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const blocks = findBlocks(code, entry).values();
   const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter(({ to }) => open.functions.neverReturns(to)).map(({ from }) => from) : []);
   let block: Block | undefined;
-  const meanings = entry.kind === "code" ? describeValues(open, entry) : null;
+  const values = entry.kind === "code" ? describeValues(open, entry) : null;
   const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
 
   return Array.from(readFunction(code, entry), (piece): ListingRow => {
@@ -56,7 +58,8 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
       reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
       neverReturns: lastCalls.has(address),
-      meaning: meanings?.get(address) ?? null,
+      meaning: values?.meanings.get(address) ?? null,
+      depth: values?.depths.get(address) ?? null,
       comment: commentAt(address),
     };
   });

@@ -1,7 +1,7 @@
 import type { Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { ARGUMENTS } from "../inference/convention.ts";
-import type { ValueFlow } from "../inference/followValues.ts";
+import type { ValueFlow } from "../inference/valueFlow.ts";
 
 /** What this needs to know of a function that has no signature. `calls`: to other functions of the program. */
 export interface FunctionFlow { flow: ValueFlow; calls: readonly { callee: Address; registers: ValueFlow["start"] }[] }

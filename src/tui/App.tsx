@@ -9,6 +9,7 @@ import { RunPanel } from "./run/RunPanel.tsx";
 import { StackPanel } from "./stacks/StackPanel.tsx";
 import { theme } from "./theme.ts";
 import { DataView } from "./view/DataView.tsx";
+import { FrameList } from "./view/FrameList.tsx";
 import { FunctionList } from "./view/FunctionList.tsx";
 import { Listing } from "./view/Listing.tsx";
 import { StatusBar } from "./view/StatusBar.tsx";
@@ -30,6 +31,7 @@ export function App({ project }: { project: Project }) {
   });
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
   const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
+  const Right = { uses: UseList, frame: FrameList }[workspace.right];
   const layout = layOut(width, { functionsShown, usesShown, sideShown: runner.view !== null || stacks.shown !== null });
   const memoryHeight = runner.memory.at === null ? 0 : Math.floor((height - 1) * MEMORY_PART);
   useEffect(() => workspace.setLayout(layout), [workspace, layout.main, layout.uses]);
@@ -43,7 +45,7 @@ export function App({ project }: { project: Project }) {
               <Main workspace={workspace} width={layout.main} height={height - 1 - memoryHeight} />
               {memoryHeight > 0 ? <MemoryPanel project={project} width={layout.main} height={memoryHeight} /> : null}
             </box>
-            {layout.uses > 0 ? <UseList workspace={workspace} width={layout.uses} height={height - 1} /> : null}
+            {layout.uses > 0 ? <Right workspace={workspace} width={layout.uses} height={height - 1} /> : null}
             {runner.view ? <RunPanel runner={runner} width={layout.side} height={height - 1} /> : null}
             {stacks.shown && !runner.view ? <StackPanel stacks={stacks} width={layout.side} height={height - 1} /> : null}
           </>

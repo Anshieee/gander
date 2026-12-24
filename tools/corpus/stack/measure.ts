@@ -1,15 +1,17 @@
 import { openDecoder } from "../../../src/decoder/index.ts";
 import { analyzeImage } from "../../../src/engine/index.ts";
-import { followValues, offsetOf } from "../../../src/engine/inference/followValues.ts";
+import { followValues } from "../../../src/engine/inference/followValues.ts";
 import { stackRuleAt } from "../../../src/engine/inference/stackRule.ts";
 import { RSP } from "../../../src/engine/inference/state.ts";
-import type { Node } from "../../../src/engine/inference/node.ts";
+import { type Node, offsetOf } from "../../../src/engine/inference/node.ts";
 import { CallFrames, CoreDump, loadImage, readDebugInfo } from "../../../src/loaders/index.ts";
 import type { Address } from "../../../src/shared/index.ts";
 
 /** How often gander knows where the stack is, and the same as `.eh_frame`. */
 export interface StackMeasure {
   functions: number;
+  /** The ones whose values go on changing. It has to be 0. */
+  unsettled: number;
   /** The instructions where the frame address is `rsp` and a number. */
   right: number;
   wrong: number;
@@ -37,12 +39,13 @@ export async function measureStack(path: string): Promise<StackMeasure | null> {
   const frames = CallFrames.read(loaded.bytes);
   const functions = [...open.functions].filter((entry) => entry.kind === "code" && entry.ranges.reduce((sum, { size }) => sum + size, 0) <= MAX_SIZE);
   const every = Math.max(1, Math.ceil(functions.length / SAMPLES));
-  const result: StackMeasure = { functions: 0, right: 0, wrong: 0, unknown: 0, incomplete: 0, frame: { right: 0, wrong: 0, unknown: 0 }, causes: {}, problems: [] };
+  const result: StackMeasure = { functions: 0, unsettled: 0, right: 0, wrong: 0, unknown: 0, incomplete: 0, frame: { right: 0, wrong: 0, unknown: 0 }, causes: {}, problems: [] };
   for (const entry of functions.filter((_, i) => i % every === 0)) {
     if (entry.kind !== "code" || !frames.at(entry.address)) continue;
     result.functions++;
     let hasProblem = false;
-    const { steps } = followValues(open, entry);
+    const { steps, isSettled } = followValues(open, entry);
+    if (!isSettled) result.unsettled++;
     const causeOf = causesIn(steps);
     const isIncomplete = hasIncompleteRules(steps);
     for (const [at, step] of steps) {

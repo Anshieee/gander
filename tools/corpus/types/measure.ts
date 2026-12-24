@@ -51,11 +51,11 @@ export async function measureTypes(path: string): Promise<Measure | null> {
   for (const entry of all.functions) {
     const known = entry.kind === "code" && all.debugFunctions.get(entry.address);
     if (!known || entry.ranges.reduce((total, { size }) => total + size, 0) > MAX_SIZE) continue;
-    const { steps, frame } = followValues(all, entry);
-    const variables = new LocalVariables(known, debug.types, frame);
+    const flow = followValues(all, entry);
+    const variables = new LocalVariables(known, debug.types, flow);
     const other = withoutDebug.functions.at(entry.address);
     const targets = { withoutLocals: targetsOf(all, entry), withoutDebug: other?.kind === "code" ? targetsOf(withoutDebug, other) : null };
-    for (const [at, { base, instruction: { access, operation } }] of steps) {
+    for (const [at, { base, instruction: { access, operation } }] of flow.steps) {
       const register = access?.base ?? (operation.kind === "address" ? operation.of.base : null);
       const variable = base && register !== null ? variables.inRegister(register, at) : null;
       const real = variable && variable.type !== null ? pointedBy({ types: debug.types, id: variable.type }) : null;
@@ -78,7 +78,7 @@ export async function measureTypes(path: string): Promise<Measure | null> {
 /** What gander says that the base register of each instruction points to, without the help of the local variables. */
 function targetsOf(open: OpenImage, entry: CodeFunction): Map<Address, Typed> {
   const flow = followValues(open, entry);
-  solveTypes(open, flow, new LocalVariables(undefined, open.debug.types, flow.frame));
+  solveTypes(open, flow, new LocalVariables(undefined, open.debug.types, flow));
   return new Map([...flow.steps].flatMap(([at, { base }]) => (base?.target ? [[at, base.target]] : [])));
 }
 

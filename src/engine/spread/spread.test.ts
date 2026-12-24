@@ -35,7 +35,7 @@ function declareBy(by: "user" | "agent", names: readonly string[], more: readonl
       const entry = open.functions.at(startOf(name))!;
       if (entry.kind !== "code") throw new Error(`${name} has no code`);
       const nameOf = (at: Address) => debug.functions.find(({ ranges }) => ranges[0]!.start === at)!.name;
-      return [...describeValues(open, entry)].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([, { operand, from }]) => (operand === null ? [] : [from === null ? operand : `${operand} from ${nameOf(from)}`]));
+      return [...describeValues(open, entry).meanings].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([, { operand, from }]) => (operand === null ? [] : [from === null ? operand : `${operand} from ${nameOf(from)}`]));
     },
     incoming: (name: string) => describeIncoming(open, startOf(name)).map(({ place, text, isDisagreement }) => `${place}: ${text.replaceAll(/sub_([0-9a-f]+)/g, (_, at) => debug.functions.find(({ ranges }) => ranges[0]!.start === BigInt(`0x${at}`))!.name!)}${isDisagreement ? " !" : ""}`),
   };

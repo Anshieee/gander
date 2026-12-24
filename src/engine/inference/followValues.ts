@@ -3,45 +3,17 @@ import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
-import { type Argument, argumentsOf, CHANGED_BY_CALLS, RESULT } from "./convention.ts";
+import { argumentsOf, CHANGED_BY_CALLS, RESULT } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
 import { inOrderOfRun, readGraph } from "./graph.ts";
-import { createNode, type Node, type Source } from "./node.ts";
-import { stackRuleAt } from "./stackRule.ts";
-import { copyState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
+import { createNode, type Node, offsetOf, type Source } from "./node.ts";
+import { registersRead } from "./registersRead.ts";
+import { RETURN_ADDRESS, stackRuleAt } from "./stackRule.ts";
+import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
 import { pointedBy, sizeOfTyped } from "./typed.ts";
+import type { Step, ValueFlow } from "./valueFlow.ts";
 
-/** What an instruction uses. */
-export interface Step {
-  instruction: Instruction;
-  /** The registers of its operand in memory. null: it has none. */
-  base: Node | null;
-  /** What `rsp` and `rbp` have before it. `offsetOf` says how far they are from `rsp` at the start of the function. */
-  stack: Node;
-  frame: Node;
-  /** For a call: each argument, and the instruction that puts it in its register. */
-  arguments: readonly (Argument & { value: Node; writtenBy: Address | null })[];
-}
-
-export interface ValueFlow {
-  steps: ReadonlyMap<Address, Step>;
-  /** In the order in which the code makes them. */
-  nodes: readonly Node[];
-  /** The addresses of places in the stack that the code uses, by offset. */
-  stackAddresses: ReadonlyMap<number, Node>;
-  /** The offset that `rbp` has as the base of the frame. null: the function uses it for other things. */
-  frame: number | null;
-  /** The registers when the function starts. */
-  start: readonly Node[];
-  /** The values that an instruction reads from a register. The arguments of a call are not here. */
-  read: ReadonlySet<Node>;
-  /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
-  calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
-  /** What the function gives back, at each place where it ends. */
-  results: ReadonlyMap<Address, Node>;
-}
-
-/** Real functions need 2 or 3. */
+/** Real functions need 5 or less. */
 const MAX_ROUNDS = 20;
 
 /** Follows the values of a function through registers and the stack, on all its paths. */
@@ -61,6 +33,7 @@ class Follower {
   private readonly calls = new Map<Address, { registers: readonly Node[]; result: Node | null }>();
   private readonly results = new Map<Address, Node>();
   private readonly read = new Set<Node>();
+  private readonly saved = new Map<number, Register>();
 
   constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
     for (const { from, to } of entry.calls) {
@@ -86,27 +59,27 @@ class Follower {
         if (first === this.entry.address) states.unshift(this.atStart(instructions[0]!.instruction));
         const state = states.length === 0 ? this.withoutPast(first) : mergeStates(states, (place, values) => this.join(`${first} ${place}`, values));
         for (const { address, instruction } of instructions) this.apply(state, address, instruction);
-        if (!after[i] || !isSame(after[i], state)) changed.add(i);
+        if (!after[i] || !isSameState(after[i], state)) changed.add(i);
         after[i] = state;
       }
       // The blocks at the start of a loop were done before what goes back to them.
       waiting = new Set(order.filter((i, place) => blocks[i]!.before.some((block) => changed.has(block) && places.get(block)! >= place)));
     }
     for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
-    const { steps, nodes, stackAddresses, frame, start, read, calls, results } = this;
-    return { steps, nodes: [...nodes.values()], stackAddresses, frame, start, read, calls, results };
+    const { steps, nodes, stackAddresses, frame, start, read, calls, results, saved } = this;
+    const claimedPlaces = new Map([...stackAddresses].filter(([, { claims }]) => claims.length > 0));
+    return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, calls, results, saved, isSettled: waiting.size === 0 };
   }
 
   private atStart({ size, writes }: Instruction): State {
     const { address } = this.entry;
     // gcc puts a `nop` before a part of a function that starts with the code after an exception, and the true rule comes after it.
-    const isNop = size === 1 && writes === 0;
-    const state = this.withoutPast(address, isNop ? address + 1n : address);
+    const state = this.withoutPast(address, size === 1 && writes === 0 ? address + 1n : address);
     if (!this.open.callFrames.at(address)) state.registers[RSP] = this.stackAddress(0);
     this.start = [...state.registers];
     const signature = this.open.signatures.at(this.entry.address);
-    for (const { register, name, type } of signature ? argumentsOf(signature) : []) {
-      const node = state.registers[register]!;
+    for (const { place, name, type } of signature ? argumentsOf(signature) : []) {
+      const node = "register" in place ? state.registers[place.register]! : this.readSlot(state, RETURN_ADDRESS + place.stack, `${address} argument ${place.stack}`);
       node.name = name;
       node.declared = type && { ...type, origin: originOf(signature!, this.entry.address) };
     }
@@ -128,7 +101,7 @@ class Follower {
     const step: Step = {
       instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null,
       stack: state.registers[RSP]!, frame: state.registers[RBP]!,
-      arguments: signature ? argumentsOf(signature).map((argument) => ({ ...argument, value: state.registers[argument.register]!, writtenBy: state.writtenBy[argument.register]! })) : [],
+      arguments: signature ? this.argumentsAt(state, signature) : [],
     };
     this.steps.set(address, step);
     for (const register of registersRead(operation, operand)) this.read.add(state.registers[register]!);
@@ -157,8 +130,21 @@ class Follower {
     if (operation.kind === "store" || operation.kind === "push") {
       const slot = operation.kind === "push" ? offsetOf(state.registers[RSP]!) : this.slotOf(state, operation.at);
       const value = operation.from === null ? null : state.registers[operation.from]!;
-      if (slot !== null) state.stack.set(slot, value ?? this.node(`${address} stored`));
+      if (slot === null) return;
+      state.stack.set(slot, { value: value ?? this.node(`${address} stored`), writtenBy: address });
+      if (value && value === this.start[operation.from!] && offsetOf(value) === null && !CHANGED_BY_CALLS.includes(operation.from!)) this.saved.set(slot, operation.from!);
     }
+  }
+
+  /** The ones on the stack start where `rsp` is before the call. What the code did not write there itself is not one. */
+  private argumentsAt({ registers, writtenBy, stack }: State, signature: Signature): Step["arguments"] {
+    const top = offsetOf(registers[RSP]!);
+    return argumentsOf(signature).flatMap((argument) => {
+      const { place } = argument;
+      if ("register" in place) return { ...argument, value: registers[place.register]!, writtenBy: writtenBy[place.register]! };
+      const stored = top === null ? undefined : stack.get(top + place.stack);
+      return stored ? { ...argument, ...stored } : [];
+    });
   }
 
   /** The value that an instruction puts in a register, when its operation says which one. */
@@ -174,7 +160,7 @@ class Follower {
         const { to, from, width } = operation;
         if (from.base === null) return memory === null ? null : made(to, this.readGlobal(memory, width));
         const slot = this.slotOf(state, from);
-        if (slot !== null) return { register: to, node: this.readSlot(state, slot, address) };
+        if (slot !== null) return { register: to, node: this.readSlot(state, slot, `${address} slot`) };
         return made(to, { kind: "load", base: state.registers[from.base]!, offset: Number(from.displacement), scaled: from.index === null ? null : from.scale, width });
       }
       case "address": {
@@ -196,11 +182,11 @@ class Follower {
       }
       case "pop": {
         const slot = offsetOf(state.registers[RSP]!);
-        return slot === null || operation.register === RSP ? null : { register: operation.register, node: this.readSlot(state, slot, address) };
+        return slot === null || operation.register === RSP ? null : { register: operation.register, node: this.readSlot(state, slot, `${address} slot`) };
       }
       case "leave": {
         const frame = offsetOf(state.registers[RBP]!);
-        return frame === null ? null : { register: RBP, node: this.readSlot(state, frame, address) };
+        return frame === null ? null : { register: RBP, node: this.readSlot(state, frame, `${address} slot`) };
       }
       default: return null;
     }
@@ -244,11 +230,12 @@ class Follower {
     }
   }
 
-  private readSlot(state: State, offset: number, address: Address): Node {
-    let node = state.stack.get(offset);
-    if (!node) state.stack.set(offset, node = this.node(`${address} slot`, { kind: "stackSlot", offset }));
-    node.slot ??= offset;
-    return node;
+  /** `key`: of the node, when the code did not write the place itself. */
+  private readSlot(state: State, offset: number, key: string): Node {
+    let stored = state.stack.get(offset);
+    if (!stored) state.stack.set(offset, stored = { value: this.node(key, { kind: "stackSlot", offset }), writtenBy: null });
+    stored.value.slot ??= offset;
+    return stored.value;
   }
 
   /** The place in the stack that an operand means. null: it is not one, or it depends on an index. */
@@ -263,13 +250,14 @@ class Follower {
     return node;
   }
 
-  /** The value at a place where paths with different ones meet. In a loop, one of them can be this same value. */
+  /**
+   * The value at a place where paths with different ones meet. In a loop, one of them can be this same value.
+   * A place that had several keeps its own value, because two loops could go on changing each other.
+   */
   private join(place: string, all: readonly Node[]): Node {
-    const node = this.node(place);
-    const [only, ...others] = new Set(all.filter((other) => other !== node));
-    if (others.length === 0) return only!;
-    node.source = { kind: "oneOf", values: new Set([only!, ...others]) };
-    return node;
+    const known = this.nodes.get(place);
+    const values = new Set(all.filter((other) => other !== known));
+    return !known && values.size === 1 ? all[0]! : this.node(place, { kind: "oneOf", values });
   }
 
   private node(key: string, source: Source = { kind: "unknown" }): Node {
@@ -278,22 +266,4 @@ class Follower {
     node.source = source;
     return node;
   }
-}
-
-/** To push a register only keeps its value for the end of the function. */
-function registersRead(operation: Operation, operand: Operand | null): Register[] {
-  const all = [operand?.base, operand?.index];
-  switch (operation.kind) {
-    case "copy": case "store": case "add": all.push(operation.from); break;
-    case "compareRegister": case "addNumber": case "jumpToRegister": all.push(operation.register); break;
-    case "mask": all.push(operation.to); break;
-    case "other": case "load": case "address": case "compareMemory": case "push": case "pop": case "leave": case "jumpToMemory": break;
-  }
-  return all.filter((register) => register != null);
-}
-
-export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? source.offset : null);
-
-function isSame(a: State, b: State): boolean {
-  return a.registers.every((node, i) => node === b.registers[i] && a.writtenBy[i] === b.writtenBy[i]) && a.stack.size === b.stack.size && [...a.stack].every(([offset, node]) => b.stack.get(offset) === node);
 }

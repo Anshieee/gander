@@ -7,8 +7,7 @@ import { act } from "react";
 import { readEdits, readProject, startEngine, writeProject } from "../engine/index.ts";
 import { App } from "./App.tsx";
 import { Project } from "./model/project.ts";
-import type { Panel } from "./model/workspace.ts";
-import { FUNCTIONS_WIDTH } from "./model/layout.ts";
+import { FUNCTIONS_WIDTH, type Panel } from "./model/layout.ts";
 
 /** How often to look for something on the screen. A real machine takes longer than a recording of it. */
 const TRIES = process.env.GANDER_RECORD === undefined ? 200 : 2000;

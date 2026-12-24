@@ -46,3 +46,6 @@ export interface Node {
 }
 
 export const createNode = (source: Source = { kind: "unknown" }): Node => ({ source, claims: [], name: null, declared: null, slot: null, type: null, target: null, provenance: null });
+
+/** For the address of a place of the stack, how far it is from `rsp` at the start of the function. null: it is something else. */
+export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? source.offset : null);

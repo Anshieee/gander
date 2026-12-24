@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { analyzeImage } from "../openImage.ts";
-import { followValues, offsetOf } from "./followValues.ts";
+import { followValues } from "./followValues.ts";
 import { inOrderOfRun } from "./graph.ts";
+import { offsetOf } from "./node.ts";
 import { stackRuleAt } from "./stackRule.ts";
 import { RSP } from "./state.ts";
 

@@ -81,6 +81,25 @@ the stack for two variables, the debug information says in which block of the so
 100 KB of code does not have this. In programs with debug information, more than 99% of what gander deduces without
 the variables is the same as what they say.
 
+A place of the stack has the name of its variable, or one such as `var_48`: 0x48 bytes under the return address. `gander frame`
+shows all of them. Here nothing says how large the buffer `var_48` is, but what writes more than 40 bytes in it changes the
+registers that the function keeps, and after 72 bytes the return address:
+
+```
+$ gander frame app locals
+offset  name            type  size  room  uses
+-0x58   var_58          -     8     16    2
+-0x48   var_48          -     -     40    1
+-0x20   saved_rbx       -     8     8     0
+-0x18   saved_r14       -     8     8     0
+-0x10   saved_r15       -     8     8     0
+-0x8    saved_rbp       -     8     8     0
+0x0     return_address  -     8     -     0
+```
+
+`size` is the one of the type, or the most bytes that one instruction uses. `room` is how many bytes there are until the next place. On the screen,
+`ctrl+k` shows it at the right, with the bytes that the function has on the stack at the selected row, and Enter goes to the next use of a place.
+
 `gander rename <file> <address> <name>` and `gander comment <file> <address> <text>` keep what the user
 finds, and `undo` and `redo` go back and forth. The name of the file still finds a function with
 a new name.

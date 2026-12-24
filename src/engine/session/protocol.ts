@@ -6,7 +6,7 @@ import type { Running } from "./running.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask about the file. The names and the arguments are those of `Session`. */
-type FileTopic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "declare" | "include" | "field" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
+type FileTopic = "functions" | "listing" | "frame" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "declare" | "include" | "field" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
 /** What it can ask about code that runs. The names and the arguments are those of `Running`. */
 type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "runValue" | "variables" | "libraryValue" | "libraryVariables" | "share" | "shared" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
 export type Topic = FileTopic | RunTopic;

@@ -30,6 +30,7 @@ export async function reportStack(filter: string | undefined, update: boolean): 
       const before = expected[name];
       if (before && now.right < before.right) worse.push(`${name}: ${before.right} places were right, and now ${now.right}`);
       if (before && now.wrong > before.wrong) worse.push(`${name}: ${before.wrong} places were wrong, and now ${now.wrong}`);
+      if (now.unsettled > 0) worse.push(`${name}: the values of ${now.unsettled} functions never settle`);
       all.push(expected[name] = now);
     }
   }

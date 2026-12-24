@@ -2,11 +2,12 @@ import type { Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import { ARGUMENTS } from "../inference/convention.ts";
-import { followValues, type ValueFlow } from "../inference/followValues.ts";
+import { followValues } from "../inference/followValues.ts";
 import type { Node } from "../inference/node.ts";
 import { decideGiven, decideNeeded, decideParameter, type Decision, type Evidence, isSameRecord, type Origin } from "../inference/evidence.ts";
 import { type Hint, type Hints, neededBy, solveTypes } from "../inference/solveTypes.ts";
 import { isRecord, shapeOfTyped } from "../inference/typed.ts";
+import type { ValueFlow } from "../inference/valueFlow.ts";
 import { LocalVariables } from "../inference/variables.ts";
 import type { OpenImage } from "../openImage.ts";
 import { CallerIndex } from "../routes/callers.ts";
@@ -205,7 +206,7 @@ export class Spread {
     const entry = functions.at(start);
     if (entry?.kind !== "code" || entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return null;
     const flow = followValues(this.open, entry);
-    return { entry, flow, variables: new LocalVariables(debugFunctions.get(start), debug.types, flow.frame) };
+    return { entry, flow, variables: new LocalVariables(debugFunctions.get(start), debug.types, flow) };
   }
 }
 

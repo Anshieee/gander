@@ -8,6 +8,7 @@ import { setField } from "../declarations/field.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
+import { describeValues } from "../inference/describeValues.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -20,7 +21,7 @@ import { describeIncoming } from "../spread/describeIncoming.ts";
 import { FileValues } from "../values/fileValues.ts";
 import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
-import type { DataLine, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
+import type { DataLine, FramePage, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
 import { type ValueQuestion, valuePage } from "./valuePage.ts";
 import { crashViews, routeViews, type StackView } from "./stackViews.ts";
 
@@ -88,6 +89,13 @@ export class Session {
       first, total: rows.length,
       rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
     };
+  }
+
+  /** The places of the stack that a function uses. */
+  frame(start: Address): FramePage {
+    const entry = this.opened.functions.at(start)!;
+    const frame = entry.kind === "code" ? describeValues(this.opened, entry).frame : [];
+    return { first: 0, total: frame?.length ?? 0, rows: frame?.map((place, line) => ({ ...place, line })) ?? [], isTooLarge: frame === null };
   }
 
   /** The bytes of the mapping that has the address `inside`, with `width` of them in each row. */
