@@ -96,4 +96,4 @@ function parseKernel(line: string): Found | null {
 const howOf = (error: number) => (error & 16 ? "jumps to" : error & 2 ? "writes" : "reads");
 
 /** The names that mean that the program does not know it. */
-const nameOf = (text: string): string | null => (/^(|\?+|n\/a|\(.*|<.*)$/.test(text.trim()) ? null : text.trim());
+const nameOf = (text: string): string | null => (/^(|\?+|n\/a|\((?!anonymous).*|<.*)$/.test(text.trim()) ? null : text.trim());
