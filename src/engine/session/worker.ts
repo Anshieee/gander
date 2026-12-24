@@ -20,7 +20,7 @@ self.onmessage = async ({ data }: MessageEvent<Start>) => {
     const answer = await (session[topic] as (...ask: unknown[]) => unknown)(...ask);
     send({ kind: "answer", id, answer });
   };
-  send({ kind: "opened", start: session.start(), diagnostics: opened.diagnostics });
+  send({ kind: "opened", hash: opened.hash, start: session.start(), diagnostics: opened.diagnostics });
   setInterval(() => {
     if (!opened.image.edits.refresh()) return;
     session.refresh();

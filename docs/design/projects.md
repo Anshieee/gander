@@ -3,8 +3,10 @@
 [ADR 0008](../adr/0008-projects-with-many-images.md) has the reasons for the model.
 
 - **Opening.** `gander ./a.out` opens a temporary project. It is saved when the user
-  names it or adds another binary.
-- **What is saved.** The path and hash of each binary, never a copy. If a file changed
+  opens a library or says where the libraries are, and `gander ./a.out` opens it again. A
+  project has no name of its own yet.
+- **What is saved.** The path and hash of each binary and the search folders, never a copy, in
+  `~/.local/share/gander/projects`. If a file changed
   on disk, gander says so and does not mix old data with the new file.
 - **Following an import.** A click on it opens its library at the function, and `Esc` goes
   back to the program. When gander does not find the library, it asks for its folder or

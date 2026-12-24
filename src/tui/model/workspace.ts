@@ -250,6 +250,7 @@ export class Workspace {
         this.file = { ...event, kind: "open", progress: { functions: 0, done: false } };
         if (this.openAt !== null) void this.arrive(this.openAt);
         else if (event.start) this.show(event.start);
+        this.project.fileOpened(this, event.hash);
         break;
       case "edited":
         this.reload();

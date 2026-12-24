@@ -15,6 +15,7 @@ const MIN_CODE = 2 ** 20;
 
 /** A file that gander opened. */
 export interface OpenFile {
+  hash: string;
   image: OpenImage;
   diagnostics: readonly Diagnostic[];
   /** Keeps the analysis for the next time, when it ended. Gives the reason when it cannot. */
@@ -37,7 +38,7 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const saved = image.code.size < MIN_CODE ? null : readAnalysis(folders.cache, hash);
   if (saved) restoreAnalysis(image, saved);
   return {
-    image,
+    hash, image,
     diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics],
     async saveAnalysis() {
       const result = saved || image.code.size < MIN_CODE ? null : analysisOf(image);

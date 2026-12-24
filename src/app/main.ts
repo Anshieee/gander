@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { type Author, LinkScope, openFile, readEdits, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
@@ -103,6 +104,8 @@ async function main(): Promise<number> {
 
 async function showFile(path: string, places: readonly string[], crashLog: string | null): Promise<number> {
   if (!(await Bun.file(path).exists())) return fail(`there is no command or file ${path}\n\n${USAGE}`);
+  const missing = places.find((place) => !existsSync(place));
+  if (missing !== undefined) return fail(`there is no file or folder ${missing}`);
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command:\n\n${USAGE}`);
   // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
   process.env.NODE_ENV = "production";

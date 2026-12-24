@@ -20,7 +20,7 @@ export interface Progress { functions: number; done: boolean }
 
 export type EngineEvent =
   /** `start` is null when the file has nothing in memory. */
-  | { kind: "opened"; start: Place | null; diagnostics: readonly Diagnostic[] }
+  | { kind: "opened"; hash: string; start: Place | null; diagnostics: readonly Diagnostic[] }
   | { kind: "progress"; progress: Progress }
   /** Another gander, or a command, changed names, comments or marks. */
   | { kind: "edited" }

@@ -18,6 +18,7 @@ export { filterFunctions, type FunctionFilter, type FunctionMark, isMark, type M
 export type { Edit, Editor } from "./edits/editFile.ts";
 export type { Edits } from "./edits/edits.ts";
 export { type OpenFile, openFile, readEdits } from "./storage/openFile.ts";
+export { readProject, type SavedProject, writeProject } from "./storage/projectFile.ts";
 export { type Folders, userFolders } from "./storage/folders.ts";
 export { type Argument, parseArgument } from "./emulation/argument.ts";
 export { parseSetting, type Setting } from "./emulation/setting.ts";

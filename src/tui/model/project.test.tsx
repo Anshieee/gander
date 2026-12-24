@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openScreen } from "../testScreen.tsx";
@@ -20,7 +20,7 @@ test.each([
   // Only the file on the screen and the one before stay open.
   { memory: "no memory for two files", maxMemory: 0, opened: [...FILES, "libgreet.so.1", "app"] },
 ])("a call to an import opens its library, and escape goes back, with $memory", async ({ maxMemory, opened }) => {
-  screen = await openScreen("project/app", undefined, null, [], maxMemory);
+  screen = await openScreen("project/app", undefined, null, { maxMemory });
   await screen.click("run");
   await screen.until(isAt("app", "run"));
   await screen.click("greet", "main");
@@ -42,7 +42,8 @@ test.each([
 test("gander asks where a library is, and then goes to it", async () => {
   const folder = await mkdtemp(join(tmpdir(), "gander-project-"));
   await cp(join(FIXTURES, "app"), join(folder, "app"));
-  screen = await openScreen(join(folder, "app"));
+  const options = { dataFolder: join(folder, "data") };
+  screen = await openScreen(join(folder, "app"), undefined, null, options);
   await screen.click("run");
   await screen.until(isAt("app", "run"));
   await screen.click("greet", "main");
@@ -52,6 +53,16 @@ test("gander asks where a library is, and then goes to it", async () => {
   await screen.typeAndEnter("/nothing");
   await screen.until("there is no file or folder");
   await screen.typeAndEnter(`${"\x7f".repeat(200)}${FIXTURES}`);
+  await screen.until(isAt("libgreet.so.1", "greet_new"));
+
+  // The next time it knows the place, and that the program is not the same file.
+  await screen.close();
+  await appendFile(join(folder, "app"), "new");
+  screen = await openScreen(join(folder, "app"), undefined, null, options);
+  await screen.until("app changed, so it does not have");
+  await screen.click("run");
+  await screen.until(isAt("app", "run"));
+  await screen.click("greet", "main");
   await screen.until(isAt("libgreet.so.1", "greet_new"));
   await rm(folder, { recursive: true });
 });

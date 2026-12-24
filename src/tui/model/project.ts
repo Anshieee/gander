@@ -1,4 +1,5 @@
-import type { Engine, EngineEvent, Location, Place } from "../../engine/index.ts";
+import { basename } from "node:path";
+import type { Engine, EngineEvent, Location, Place, SavedProject } from "../../engine/index.ts";
 import { Stacks } from "../stacks/stacks.ts";
 import { History } from "./history.ts";
 import { Libraries } from "./libraries.ts";
@@ -14,10 +15,10 @@ interface Visit { path: string; place: Place }
 
 interface ProjectOptions {
   startEngine: StartEngine;
-  /** The file that the user opened. */
-  program: string;
-  /** The files and folders where its libraries can be. */
-  places: readonly string[];
+  /** The program that the user opened, and what gander knows about its libraries. */
+  saved: SavedProject;
+  /** Keeps the project for the next time. */
+  save: (project: SavedProject) => Promise<void>;
   crashLog: string | null;
   /** How many bytes the files can use. */
   maxMemory: number;
@@ -33,18 +34,21 @@ export class Project {
   readonly libraries: Libraries;
   /** The open files. The last one is the one that was on the screen last. */
   private readonly files = new Map<string, Workspace>();
+  /** The hashes of the files that were opened, by their paths. */
+  private hashes: SavedProject["files"];
   private readonly history = new History<Visit>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
 
   constructor(private readonly options: ProjectOptions) {
     this.stacks = new Stacks(this, options.crashLog);
-    this.libraries = new Libraries(this, options.places);
-    this.active = this.fileAt(options.program);
+    this.libraries = new Libraries(this, options.saved.places);
+    this.hashes = options.saved.files;
+    this.active = this.fileAt(this.program);
   }
 
   get program(): string {
-    return this.options.program;
+    return this.options.saved.program;
   }
 
   quit(): void {
@@ -75,6 +79,21 @@ export class Project {
     const file = this.fileAt(path);
     this.activate(file);
     return file;
+  }
+
+  /** Keeps the project, and says when the file is not the one of the last time. */
+  fileOpened(file: Workspace, hash: string): void {
+    const before = this.hashes[file.path];
+    this.hashes = { ...this.hashes, [file.path]: hash };
+    this.save();
+    if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
+  }
+
+  /** A program alone is not worth a project. */
+  private save(): void {
+    const { program, hashes: files, libraries: { places } } = this;
+    if (places.length === 0 && Object.keys(files).length < 2) return;
+    void this.options.save({ program, places, files }).catch((error: Error) => this.active.editor.say(`The project cannot be saved: ${error.message}`));
   }
 
   /** Remembers the place on the screen for `back`. */

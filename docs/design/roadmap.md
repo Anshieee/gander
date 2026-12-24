@@ -7,7 +7,7 @@
    types for libc, types that spread inside a function, and emulation of one function.
    The command line and its skill for agents are part of it.
 3. **Projects with many images**: a click on an import, or on a call of a crash log, goes to the right library
-   (done). Saving a project is next.
+   (done).
 4. **Linux debugger**, through `gdbserver` in a virtual machine.
 5. **Windows.** PE x86-64, PDB, then processes and the kernel.
 6. **Mach-O ARM64**, with the dyld shared cache.

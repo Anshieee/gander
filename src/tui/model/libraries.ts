@@ -1,4 +1,4 @@
-import { basename, dirname } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import type { Import, ImportLink, Module } from "../../engine/index.ts";
 import type { Asked } from "../view/TextInput.tsx";
 import type { Project } from "./project.ts";
@@ -19,7 +19,7 @@ export class Libraries {
   question: (Asked & { wanted: Wanted }) | null = null;
 
   /** `places`: the files and folders where the libraries can be. */
-  constructor(private readonly project: Project, private places: readonly string[]) {}
+  constructor(private readonly project: Project, public places: readonly string[]) {}
 
   /** Goes to what an import of a file is. */
   followImport(from: Workspace, imported: Import): Promise<void> {
@@ -63,7 +63,7 @@ export class Libraries {
   /** `answer`: what the user wrote when gander asked for the library. */
   private async follow(wanted: Wanted, answer: string | null = null): Promise<void> {
     const { question } = this;
-    const places = answer === null ? this.places : [...this.places.filter((place) => place !== answer), answer];
+    const places = answer === null ? this.places : [...this.places.filter((place) => place !== resolve(answer)), resolve(answer)];
     const found = await wanted.find(places);
     if (this.question !== question) return; // it was closed meanwhile
     if (found.kind !== "wrongPlace") this.places = places;

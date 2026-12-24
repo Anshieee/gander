@@ -4,25 +4,25 @@ import { basename, join, resolve } from "node:path";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
-import { readEdits, startEngine } from "../engine/index.ts";
+import { readEdits, readProject, startEngine, writeProject } from "../engine/index.ts";
 import { App } from "./App.tsx";
 import { Project } from "./model/project.ts";
 import type { Panel } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 
 /** Opens a fixture, or a file with its full path, on a screen for tests, with the real engine in its thread. */
-export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, places: readonly string[] = [], maxMemory = Infinity) {
+export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder }: { maxMemory?: number; dataFolder?: string } = {}) {
   let quits = 0;
   const opened: string[] = [];
   const path = resolve(import.meta.dir, "../../tests/fixtures/elf", fixture);
   const folder = await mkdtemp(join(tmpdir(), "gander-"));
-  const folders = { data: join(folder, "data"), cache: join(folder, "cache") };
+  const folders = { data: dataFolder ?? join(folder, "data"), cache: join(folder, "cache") };
   const project = new Project({
     startEngine(file, onEvent) {
       opened.push(basename(file));
       return startEngine(file, folders, onEvent, (message) => { throw new Error(message); });
     },
-    program: path, places, crashLog, maxMemory, quit: () => quits++,
+    saved: await readProject(folders.data, path), save: (saved) => writeProject(folders.data, saved), crashLog, maxMemory, quit: () => quits++,
   });
   const test = await testRender(<App project={project} />, { ...size, exitOnCtrlC: false });
 
