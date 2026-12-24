@@ -182,6 +182,53 @@
   "- start_thread pthread_create.c:442",
   "- clone clone.S:100"
  ],
+ "kernel-bug.debian-buster.txt": [
+  "kernel BUG at /tmp/m/crash-mod.c:13!; invalid opcode: 0000 [#1] SMP PTI",
+  "- check.constprop.1 crash_mod.ko",
+  "- choose crash_mod.ko",
+  "- start crash_mod.ko",
+  "- do_one_initcall vmlinux",
+  "- do_init_module vmlinux",
+  "- load_module vmlinux",
+  "- __do_sys_finit_module vmlinux",
+  "- do_syscall_64 vmlinux",
+  "- entry_SYSCALL_64_after_hwframe vmlinux"
+ ],
+ "kernel-null.debian-12.txt": [
+  "BUG: kernel NULL pointer dereference, address: 0000000000000008; Oops: 0002 [#1] PREEMPT SMP PTI",
+  "- put.constprop.0 crash_mod.ko",
+  "- choose crash_mod.ko",
+  "- start crash_mod.ko",
+  "- do_one_initcall vmlinux",
+  "- do_init_module vmlinux",
+  "- __do_sys_finit_module vmlinux",
+  "- do_syscall_64 vmlinux",
+  "- entry_SYSCALL_64_after_hwframe vmlinux"
+ ],
+ "kernel-null.debian-wheezy.txt": [
+  "BUG: unable to handle kernel NULL pointer dereference at 0000000000000008; Oops: 0002 [#1] SMP; the kernel is not sure of these calls",
+  "- divide.constprop.2 crash_mod.ko",
+  "- choose crash_mod.ko",
+  "- start crash_mod.ko",
+  "- do_one_initcall vmlinux",
+  "- sys_init_module vmlinux",
+  "- system_call_fastpath vmlinux"
+ ],
+ "kernel-warn.debian-jessie.txt": [
+  "WARNING: CPU: 0 PID: 36 at /tmp/m/crash-mod.c:14 doubt.constprop.0+0x24/0x25 [crash_mod](); the kernel is not sure of these calls",
+  "- dump_stack vmlinux",
+  "- warn_slowpath_common vmlinux",
+  "- warn_slowpath_fmt vmlinux",
+  "- kasprintf vmlinux",
+  "- doubt.constprop.0 crash_mod.ko",
+  "- choose crash_mod.ko",
+  "- start crash_mod.ko",
+  "- do_one_initcall vmlinux",
+  "- load_module vmlinux",
+  "- store_uevent vmlinux",
+  "- SyS_init_module vmlinux",
+  "- system_call_fast_compare_end vmlinux"
+ ],
  "tsan-threads.alpine.txt": [
   "ThreadSanitizer:DEADLYSIGNAL; ThreadSanitizer: SEGV on unknown address 0x000000000000 (pc 0x5555555552de bp 0x7fffffffebe0 sp 0x7ffff553f220 T292); The signal is caused by a WRITE memory access.; Hint: address points to the zero page.",
   "0 hit /w/more.c:9",

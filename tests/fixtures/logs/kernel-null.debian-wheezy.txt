@@ -1,0 +1,36 @@
+[    1.215153] BUG: unable to handle kernel NULL pointer dereference at 0000000000000008
+[    1.216423] IP: [<ffffffffa0000033>] divide.constprop.2+0xf/0xf [crash_mod]
+[    1.216423] PGD 800000000ea02067 PUD ea17067 PMD 0 
+[    1.216423] Oops: 0002 [#1] SMP 
+[    1.216423] CPU 0 
+[    1.216423] Modules linked in: crash_mod(O+)
+[    1.216423] 
+[    1.216423] Pid: 27, comm: busybox Tainted: G           O 3.2.0-6-amd64 #1 Debian 3.2.102-1 QEMU Standard PC (i440FX + PIIX, 1996)
+[    1.216423] RIP: 0010:[<ffffffffa0000033>]  [<ffffffffa0000033>] divide.constprop.2+0xf/0xf [crash_mod]
+[    1.216423] RSP: 0018:ffff88000ea27ef0  EFLAGS: 00010246
+[    1.216423] RAX: ffff88000e9cbb50 RBX: ffffffffa0002040 RCX: 0000000000000001
+[    1.216423] RDX: ffffffffa0006000 RSI: 0000000000000000 RDI: ffffffffa0005000
+[    1.216423] RBP: ffffffffa0005000 R08: 0000000000000200 R09: ffffffff8169b180
+[    1.216423] R10: 0000000000000253 R11: 0000000000000001 R12: 0000000000000000
+[    1.216423] R13: 0000000000000003 R14: 00007ffef04ee110 R15: 00000000000001dc
+[    1.216423] FS:  0000000001772880(0063) GS:ffff88000fc00000(0000) knlGS:0000000000000000
+[    1.216423] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[    1.216423] CR2: 0000000000000008 CR3: 000000000ea28000 CR4: 0000000000000670
+[    1.216423] DR0: 0000000000000000 DR1: 0000000000000000 DR2: 0000000000000000
+[    1.216423] DR3: 0000000000000000 DR6: 00000000fffe0ff0 DR7: 0000000000000400
+[    1.216423] Process busybox (pid: 27, threadinfo ffff88000ea26000, task ffff88000ea18880)
+[    1.216423] Stack:
+[    1.216423]  ffffffffa0000051 0000000000000003 00007ffef04ee110 00000000000001dc
+[    1.216423]  ffffffffa0005006 ffff88000ea27fd8 ffffffff8100208b 0000000000000001
+[    1.216423]  ffffffffa0002040 00000000017746b0 0000000001774690 0000000000000003
+[    1.216423] Call Trace:
+[    1.216423]  [<ffffffffa0000051>] ? choose+0x15/0x52 [crash_mod]
+[    1.216423]  [<ffffffffa0005006>] ? start+0x6/0x1000 [crash_mod]
+[    1.216423]  [<ffffffff8100208b>] ? do_one_initcall+0x7b/0x13c
+[    1.216423]  [<ffffffff81078bab>] ? sys_init_module+0xb6/0x200
+[    1.216423]  [<ffffffff81357c9e>] ? system_call_fastpath+0x22/0x27
+[    1.216423] Code: c2 24 10 00 a0 be 0e 00 00 00 48 c7 c7 2e 10 00 a0 31 c0 e8 75 92 04 e1 5a c3 0f 0b 8b 0d 5e 22 00 00 b8 05 00 00 00 99 f7 f9 c3 <c6> 04 25 08 00 00 00 78 c3 48 83 ec 18 48 8b 05 b9 1f 00 00 80 
+[    1.216423] RIP  [<ffffffffa0000033>] divide.constprop.2+0xf/0xf [crash_mod]
+[    1.216423]  RSP <ffff88000ea27ef0>
+[    1.216423] CR2: 0000000000000008
+[    1.490897] ---[ end trace 6366d32fc43df778 ]---

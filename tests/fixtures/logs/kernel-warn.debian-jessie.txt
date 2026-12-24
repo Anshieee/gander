@@ -1,0 +1,24 @@
+[    1.302453] ------------[ cut here ]------------
+[    1.307786] WARNING: CPU: 0 PID: 36 at /tmp/m/crash-mod.c:14 doubt.constprop.0+0x24/0x25 [crash_mod]()
+[    1.318171] doubt 4
+[    1.320698] Modules linked in: crash_mod(O+)
+[    1.325935] CPU: 0 PID: 36 Comm: busybox Tainted: G           O  3.16.0-11-amd64 #1 Debian 3.16.84-1
+[    1.329537] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.16.2-debian-1.16.2-1 04/01/2014
+[    1.329537]  0000000000000000 ffffffff8153b1ba ffff88000e583cc8 0000000000000009
+[    1.329537]  ffffffff8106e0d7 ffffffff8181b040 ffff88000e583d18 ffffffffa0005000
+[    1.329537]  0000000000000000 ffffffffa0002090 ffffffff8106e13c ffffffffa0001024
+[    1.329537] Call Trace:
+[    1.329537]  [<ffffffff8153b1ba>] ? dump_stack+0x67/0x82
+[    1.329537]  [<ffffffff8106e0d7>] ? warn_slowpath_common+0x77/0x90
+[    1.329537]  [<ffffffffa0005000>] ? 0xffffffffa0004fff
+[    1.329537]  [<ffffffff8106e13c>] ? warn_slowpath_fmt+0x4c/0x50
+[    1.329537]  [<ffffffff812d527e>] ? kasprintf+0x3e/0x40
+[    1.329537]  [<ffffffffa0000024>] ? doubt.constprop.0+0x24/0x25 [crash_mod]
+[    1.329537]  [<ffffffffa0000099>] ? choose+0x4b/0x51 [crash_mod]
+[    1.329537]  [<ffffffffa0005005>] ? start+0x5/0x1000 [crash_mod]
+[    1.329537]  [<ffffffff8100214a>] ? do_one_initcall+0xda/0x210
+[    1.329537]  [<ffffffff810e58d0>] ? load_module+0x20e0/0x2750
+[    1.329537]  [<ffffffff810e1220>] ? store_uevent+0x40/0x40
+[    1.329537]  [<ffffffff810e5fdc>] ? SyS_init_module+0x9c/0xf0
+[    1.329537]  [<ffffffff815412ac>] ? system_call_fast_compare_end+0x1c/0x21
+[    1.460885] ---[ end trace 573d2fff8860fe41 ]---

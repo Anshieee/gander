@@ -1,4 +1,5 @@
 import { type Frame, parseFrame } from "./frame.ts";
+import { readKernelLog } from "./kernelLog.ts";
 
 /** One list of calls, the last one first. A log can also have the one that freed the memory, and others. */
 export interface Stack {
@@ -24,7 +25,8 @@ export function readCrashLog(text: string): Stack[] {
   let last: Frame | null = null;
   let isApart = true; // something that is not a frame came after the last one
   let isAfterSignal = false; // the frame before is the one that Linux adds to run a signal handler
-  for (const line of joinWrapped(text.split("\n")).map(cleanLine)) {
+  const lines = joinWrapped(text.split("\n")).map(cleanLine);
+  for (const line of lines) {
     const found = parseFrame(line);
     if (!found) {
       isApart = true;
@@ -43,7 +45,7 @@ export function readCrashLog(text: string): Stack[] {
     isApart = false;
     isAfterSignal = SIGNAL_FRAME.test(line);
   }
-  return stacks;
+  return [...stacks, ...readKernelLog(lines)];
 }
 
 /** Puts together the frames of gdb that take several lines. A frame is whole when its parentheses are, and has its place at the end. */
