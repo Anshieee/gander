@@ -2,6 +2,7 @@ import { type DataLine, referenceText } from "../../engine/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
+import { CommentText } from "./CommentText.tsx";
 import { HexBytes } from "./HexBytes.tsx";
 import { Panel } from "./Panel.tsx";
 import { ReferenceText } from "./ReferenceText.tsx";
@@ -34,7 +35,7 @@ export function DataView({ workspace, width, height }: { workspace: Workspace; w
 }
 
 /** Not a component, because React in development cannot take props with lists of bigints. */
-function renderBytes({ address: start, skip, bytes, inFile, names, pointers }: DataLine, width: number, marked: { at: Address; size: number }, workspace: Workspace) {
+function renderBytes({ address: start, skip, bytes, inFile, names, pointers, comments }: DataLine, width: number, marked: { at: Address; size: number }, workspace: Workspace) {
   const from = Number(marked.at - start) + skip;
   const common = {
     skip, bytes, inFile, width, marked: [from, from + marked.size] as const,
@@ -51,6 +52,7 @@ function renderBytes({ address: start, skip, bytes, inFile, names, pointers }: D
           <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={goesTo && (() => workspace.open(goesTo))} />
         </box>
       ))}
+      {comments.map(({ at, comment }) => <CommentText key={String(at)} text={comment} />)}
     </>
   );
 }

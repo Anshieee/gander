@@ -1,9 +1,9 @@
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 
-const HINTS = "^O go to   > actions   Enter follow   Esc back   q quit";
+const HINTS = "^O go to   n name   ; comment   Enter follow   Esc back   q quit";
 
-export function StatusBar({ workspace: { file }, name }: { workspace: Workspace; name: string }) {
+export function StatusBar({ workspace: { file, editor: { message } }, name }: { workspace: Workspace; name: string }) {
   return (
     <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between" backgroundColor={theme.bar} paddingX={1} overflow="hidden">
       <box flexDirection="row" flexShrink={0}>
@@ -15,7 +15,7 @@ export function StatusBar({ workspace: { file }, name }: { workspace: Workspace;
         ) : null}
         {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
       </box>
-      <text fg={theme.dim} wrapMode="none" paddingLeft={3}>{HINTS}</text>
+      <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? HINTS}</text>
     </box>
   );
 }

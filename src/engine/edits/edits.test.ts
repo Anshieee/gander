@@ -42,7 +42,7 @@ test("a name and a comment are there the next time, in all the places that show 
   expect(createListing(next, next.functions.at(TWICE)!).map((row) => row.comment)).toEqual(["only for tests", null, null, null, null]);
   const variable = next.variables.at(chosen)!;
   expect(variable.name).toBe("the_choice");
-  expect(new ValueLines(next, variable, [], Infinity).between(0, 1)[0]!.comments).toEqual(["points to a word"]);
+  expect(new ValueLines(next, variable, [], Infinity).between(0, 1)[0]!.comments).toEqual([{ at: chosen, comment: "points to a word" }]);
   const mapping = next.memory.mappingOf(chosen)!;
   expect(createDataRow(next, mapping, 16, placeOfRow(mapping, 16, chosen).index).comments).toEqual([{ at: chosen, comment: "points to a word" }]);
 });

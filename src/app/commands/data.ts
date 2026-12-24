@@ -29,7 +29,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       const variable = opened.variables.at(at);
       if (!variable) return { problem: `the file does not say which type ${text} has` };
       const lines = new ValueLines(opened, variable, [], Infinity);
-      return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments }));
+      return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments: comments.map(({ at, comment }) => `${hex(at)} ${comment}`) }));
     },
   },
   bytes: {

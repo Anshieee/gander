@@ -2,10 +2,12 @@ import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
+import { comment, rename } from "../edits/edit.ts";
+import type { Edit, Editor } from "../edits/editFile.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import { search, type SearchResult } from "../search/search.ts";
+import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { signatureText, typeText } from "../types/typeText.ts";
 import { describeUse, type UseText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
@@ -41,6 +43,8 @@ export interface ValueRow extends Omit<ValueLine, "text"> {
 }
 
 export interface ValuePage extends Rows<ValueRow> {
+  /** null: the program gives it none. */
+  name: string | null;
   /** The variable as C declares it. */
   declaration: string;
 }
@@ -117,6 +121,7 @@ export class Session {
     const lines = new ValueLines(this.opened, found, opened, columns);
     const first = Math.max(0, Math.min(around, lines.total) - margin);
     return {
+      name: found.name,
       declaration: typeText(this.opened.debug.types, found.type, found.name ?? ""),
       first, total: lines.total,
       rows: lines.between(first, first + 2 * margin).map((line) => ({
@@ -139,10 +144,36 @@ export class Session {
     return search(this.opened, text, MAX_HITS);
   }
 
-  /** The analysis went on, so what this remembers can be old. */
+  searchComments(text: string): SearchResult {
+    return searchComments(this.opened, text, MAX_HITS);
+  }
+
+  rename(at: Address, name: string): Edit | { problem: string } {
+    return this.edited(rename(this.opened, at, name, { by: "user", reason: null }));
+  }
+
+  comment(at: Address, text: string): Edit | { problem: string } {
+    return this.edited(comment(this.opened, at, text, { by: "user", reason: null }));
+  }
+
+  /** Undoes the last edit of the user or of the agents. null: there is none. */
+  undo(by: Editor): Edit | null {
+    return this.edited(this.opened.edits.undo(by));
+  }
+
+  redo(by: Editor): Edit | null {
+    return this.edited(this.opened.edits.redo(by));
+  }
+
+  /** The analysis went on, or there was an edit, so what this remembers can be old. */
   refresh(): void {
     this.last = null;
     this.lastUses = null;
+  }
+
+  private edited<T>(result: T): T {
+    this.refresh();
+    return result;
   }
 
   private usesOf(place: Place): readonly Use[] {

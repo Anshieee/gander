@@ -32,8 +32,8 @@ right. Registers, stack and memory appear there while a target runs. The first v
 but the listing marks the basic blocks. Arrows for the jumps can come later.
 
 The first version of the screen has the functions, the listing of one function, the value and the bytes of
-data, and the omnibox with functions, data, addresses and actions. Still missing: strings and comments in the
-omnibox, the right click menu, the summary on hover, and the arrows for jumps.
+data, names and comments, and the omnibox with functions, data, addresses, comments and actions. Still missing:
+strings in the omnibox, the right click menu, the summary on hover, and the arrows for jumps.
 
 Registers have the plain color, because they are the most common part of a listing and color
 on them hides the rest. A click on one highlights it in all the instructions, under any of its
@@ -65,6 +65,10 @@ gander takes it as an address when the program has data there, so a few big cons
 `gander rename <file> <address> <name>` and `gander comment <file> <address> <text>` keep what the user
 finds, and `undo` and `redo` go back and forth. The name of the file still finds a function with
 a new name.
+
+On the screen, `n` names what the selected row refers to, such as the function that it calls. In any other
+row it names the function or the variable on screen. `;` writes a comment at the row, and `ctrl+z` undoes
+the last edit of the user. An open screen shows in half a second what a command or an agent writes.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.

@@ -1,6 +1,7 @@
 import { splitOperands } from "../../decoder/index.ts";
 import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
+import { Editor } from "../edit/editor.ts";
 import { History } from "./history.ts";
 import type { Layout } from "./layout.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
@@ -40,6 +41,8 @@ export class Workspace {
   current: Place | null = null;
   /** What uses the thing in the centre. */
   readonly uses: ScrollList<UseRow, Address>;
+  /** Names and comments. */
+  readonly editor = new Editor(this);
   private layout: Layout = { functions: 0, main: 0, uses: 0 };
   private readonly history = new History<Place>();
   private readonly listeners = new Set<() => void>();
@@ -69,6 +72,13 @@ export class Workspace {
   update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "usesShown" | "omniboxOpen" | "register">>): void {
     Object.assign(this, change);
     this.changed();
+  }
+
+  /** Loads all the rows again, after an edit. */
+  reload(): void {
+    void this.functions.refresh();
+    if (this.current) void this.mainList.refresh();
+    if (this.current && this.layout.uses > 0) void this.uses.refresh();
   }
 
   /** The list that gets the keys. */
@@ -220,6 +230,9 @@ export class Workspace {
       case "opened":
         this.file = { ...event, kind: "open", progress: { functions: 0, done: false } };
         if (event.start) this.show(event.start);
+        break;
+      case "edited":
+        this.reload();
         break;
       case "progress":
         if (this.file.kind === "open") this.file.progress = event.progress;

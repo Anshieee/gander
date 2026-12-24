@@ -1,12 +1,16 @@
 import type { Diagnostic } from "../../shared/index.ts";
+import type { Folders } from "../storage/folders.ts";
 import type { Place } from "./place.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search";
+export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "undo" | "redo";
 
 /** The engine, seen from the thread of the screen. */
 export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<ReturnType<Session[T]>> } & { stop(): void };
+
+/** The first message to the engine. */
+export interface Start { path: string; folders: Folders }
 
 export interface Question { id: number; topic: Topic; ask: unknown[] }
 
@@ -17,6 +21,8 @@ export type EngineEvent =
   /** `start` is null when the file has nothing in memory. */
   | { kind: "opened"; start: Place | null; diagnostics: readonly Diagnostic[] }
   | { kind: "progress"; progress: Progress }
+  /** Another gander, or a command, changed names or comments. */
+  | { kind: "edited" }
   /** The file cannot be used. */
   | { kind: "failed"; problem: string };
 

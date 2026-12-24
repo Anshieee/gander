@@ -22,7 +22,7 @@ export interface ValueLine {
   } | null;
   text: readonly ValueText[];
   /** What the user or an agent wrote about any of its bytes. An open part leaves it to its own lines. */
-  comments: readonly string[];
+  comments: readonly { at: Address; comment: string }[];
 }
 
 /** The parts that the user opened, by their index. Closed ones remember what is open inside them. */
@@ -70,9 +70,9 @@ export class ValueLines {
     return count - 1;
   }
 
-  private commentsOf({ at, size }: Value): string[] {
+  private commentsOf({ at, size }: Value): ValueLine["comments"] {
     const inside = Array.from(this.image.edits.comments.values()).filter(({ address }) => address >= at && address < at + BigInt(size));
-    return inside.sort((a, b) => (a.address < b.address ? -1 : 1)).map(({ value }) => value!);
+    return inside.sort((a, b) => (a.address < b.address ? -1 : 1)).map(({ address, value }) => ({ at: address, comment: value! }));
   }
 
   /** null: the value is one line, so there is nothing to open. */

@@ -2,6 +2,7 @@ import { MouseButton } from "@opentui/core";
 import type { ValueRow } from "../../engine/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
+import { CommentText } from "./CommentText.tsx";
 import { Panel } from "./Panel.tsx";
 import { ReferenceText } from "./ReferenceText.tsx";
 import { Row } from "./Row.tsx";
@@ -31,6 +32,7 @@ export function ValueView({ workspace, width, height }: { workspace: Workspace; 
             kind === "plain" || kind === "label" || kind === "number"
               ? <text key={i} fg={COLORS[kind]} wrapMode="none" flexShrink={0}>{text}</text>
               : <ReferenceText key={i} kind={kind} text={text} onFollow={goesTo && (() => workspace.open(goesTo))} />)}
+          {row.comments.map(({ at, comment }) => <CommentText key={String(at)} text={comment} />)}
         </Row>
       ))}
     </Panel>

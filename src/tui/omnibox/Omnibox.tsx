@@ -66,7 +66,7 @@ export function Omnibox({ workspace, width, height }: { workspace: Workspace; wi
         onMouseDown={(event) => event.stopPropagation()}
       >
         <input
-          focused value={text} onInput={type} placeholder="a name, an address, or > for actions"
+          focused value={text} onInput={type} placeholder="a name, an address, : for comments, or > for actions"
           backgroundColor={theme.overlay} focusedBackgroundColor={theme.overlay} textColor={theme.bright} placeholderColor={theme.dim}
         />
         {results.items.slice(first, first + rows).map((result, i) => (

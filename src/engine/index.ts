@@ -2,7 +2,7 @@ export { analyzeImage, openImage, type OpenImage } from "./openImage.ts";
 export type { CallTarget, CodeFunction, DiscoveredFunction, ImportStub } from "./discovery/function.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
-export { type Hit, search, type SearchResult } from "./search/search.ts";
+export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
 export { createDataRow, type DataRow, placeOfRow, sizeOfData } from "./data/dataRows.ts";
 export { ValueLines } from "./values/valueLines.ts";
 export { describeUse, placeText, type UseText } from "./uses/describeUse.ts";

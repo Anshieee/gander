@@ -20,6 +20,7 @@ export const theme = {
   string: "#9ece6a",
   data: "#e0af68",
   number: "#ff9e64",
+  comment: "#73daca",
   highlight: "#3d59a1",
   problem: "#f7768e",
 } as const;

@@ -1,4 +1,4 @@
-import { comment, type Edit, rename } from "../../engine/index.ts";
+import { comment, type Edit, rename, searchComments } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { Row } from "../output.ts";
 import type { CodeCommand, EditCommand, Problem } from "./command.ts";
@@ -7,6 +7,12 @@ import { findAddress } from "./findAddress.ts";
 export const editCommands: Record<string, CodeCommand | EditCommand> = {
   rename: editCommand(rename, "[name]", "Gives a name to a function or data. Without one, it has the name of the file again"),
   comment: editCommand(comment, "[text]", "Writes a comment at an instruction or data. Without text, it takes the comment away"),
+  comments: {
+    needs: "code",
+    summary: "The comments, or only the ones with the letters of the text",
+    args: "[text]",
+    run: (opened, words) => searchComments(opened, words.join(" "), Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), comment: name })),
+  },
   edits: {
     needs: "edits",
     summary: "All the names and comments that the user and agents gave, also the undone ones",

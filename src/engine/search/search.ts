@@ -5,7 +5,7 @@ import { fuzzyMatch } from "./fuzzy.ts";
 
 export interface Hit {
   place: Place;
-  /** null: only its address is known. */
+  /** The text that was found. null: only the address is known. */
   name: string | null;
   /** The places in `name` that match the text. */
   positions: readonly number[];
@@ -51,4 +51,17 @@ export function search(open: OpenImage, text: string, limit: number): SearchResu
     }
   }
   return { hits, more };
+}
+
+/** Finds comments by a part of their text. Without text, all of them in the order of their addresses. */
+export function searchComments(open: OpenImage, text: string, limit: number): SearchResult {
+  const matches = [...open.edits.comments.values()].flatMap(({ address, value }) => {
+    const match = fuzzyMatch(text, value!);
+    return match ? [{ address, name: value!, ...match }] : [];
+  });
+  matches.sort((a, b) => b.score - a.score || (a.address < b.address ? -1 : 1));
+  return {
+    hits: matches.slice(0, limit).map(({ address, name, positions }) => ({ place: locate(open, address)!, name, positions })),
+    more: Math.max(0, matches.length - limit),
+  };
 }

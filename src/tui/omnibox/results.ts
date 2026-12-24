@@ -14,10 +14,10 @@ export interface Result {
 
 export interface Results { items: readonly Result[]; more: number }
 
-/** What the omnibox finds: actions for ">text", and functions and data for anything else. */
+/** What the omnibox finds: actions for ">text", comments for ":text", and functions and data for anything else. */
 export async function findResults(text: string, engine: Engine): Promise<Results> {
   if (text.startsWith(">")) return { items: findActions(text.slice(1).trim()), more: 0 };
-  const { hits, more } = await engine.search(text.trim());
+  const { hits, more } = await (text.startsWith(":") ? engine.searchComments(text.slice(1).trim()) : engine.search(text.trim()));
   return {
     more,
     items: hits.map(({ place, name, positions }) => ({
@@ -30,6 +30,6 @@ export async function findResults(text: string, engine: Engine): Promise<Results
 function findActions(text: string): Result[] {
   return ACTIONS.flatMap(({ title, keys, run }) => {
     const match = fuzzyMatch(text, title);
-    return match ? [{ key: title, label: title, positions: match.positions, detail: keys[0]!, choose: run, score: match.score }] : [];
+    return match ? [{ key: title, label: title, positions: match.positions, detail: keys[0] ?? "", choose: run, score: match.score }] : [];
   }).sort((a, b) => b.score - a.score);
 }

@@ -1,5 +1,6 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useEffect, useSyncExternalStore } from "react";
+import { EditInput } from "./edit/EditInput.tsx";
 import { pressKey } from "./keys.ts";
 import { layOut } from "./model/layout.ts";
 import type { Workspace } from "./model/workspace.ts";
@@ -15,9 +16,9 @@ import { ValueView } from "./view/ValueView.tsx";
 export function App({ workspace, name }: { workspace: Workspace; name: string }) {
   useSyncExternalStore(workspace.subscribe, workspace.getVersion);
   const { width, height } = useTerminalDimensions();
-  const { file, functionsShown, usesShown, omniboxOpen } = workspace;
+  const { file, functionsShown, usesShown, omniboxOpen, editor: { question } } = workspace;
   useKeyboard((key) => {
-    if (!workspace.omniboxOpen) pressKey(key, workspace);
+    if (!workspace.omniboxOpen && !workspace.editor.question) pressKey(key, workspace);
   });
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
   const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
@@ -36,6 +37,7 @@ export function App({ workspace, name }: { workspace: Workspace; name: string })
       </box>
       <StatusBar workspace={workspace} name={name} />
       {omniboxOpen ? <Omnibox workspace={workspace} width={width} height={height} /> : null}
+      {question ? <EditInput editor={workspace.editor} question={question} width={width} height={height} /> : null}
     </box>
   );
 }

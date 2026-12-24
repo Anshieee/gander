@@ -1,8 +1,10 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
-import { startEngine } from "../engine/index.ts";
+import { readEdits, startEngine } from "../engine/index.ts";
 import { App } from "./App.tsx";
 import { type Panel, Workspace } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./model/layout.ts";
@@ -11,7 +13,9 @@ import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 export async function openScreen(fixture: string, size = { width: 110, height: 20 }) {
   let quits = 0;
   const path = join(import.meta.dir, "../../tests/fixtures/elf", fixture);
-  const workspace = new Workspace((onEvent) => startEngine(path, onEvent, (message) => { throw new Error(message); }), () => quits++);
+  const folder = await mkdtemp(join(tmpdir(), "gander-"));
+  const folders = { data: join(folder, "data"), cache: join(folder, "cache") };
+  const workspace = new Workspace((onEvent) => startEngine(path, folders, onEvent, (message) => { throw new Error(message); }), () => quits++);
   const test = await testRender(<App workspace={workspace} name={fixture} />, { ...size, exitOnCtrlC: false });
 
   const text = async () => {
@@ -44,13 +48,16 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
   return {
     text, until, click, withBackground,
     quits: () => quits,
+    /** What another gander does with the same file. */
+    edits: () => readEdits(path, folders),
     /** A key such as "g", or text to type. */
     type: (keys: string) => act(async () => { await test.mockInput.typeText(keys); }),
     /** Presses Enter before the screen can answer to the text. */
     typeAndEnter: (keys: string) => act(async () => { await test.mockInput.typeText(keys); test.mockInput.pressEnter(); }),
     enter: () => act(async () => { test.mockInput.pressEnter(); }),
+    control: (key: string) => act(async () => { test.mockInput.pressKey(key, { ctrl: true }); }),
     /** A lone escape byte can start a longer key, so the terminal waits before it reports it. */
     escape: () => act(async () => { test.mockInput.pressEscape(); await Bun.sleep(50); }),
-    close: () => act(async () => { workspace.engine.stop(); test.renderer.destroy(); }),
+    close: () => act(async () => { workspace.engine.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),
   };
 }

@@ -1,7 +1,8 @@
-import type { Engine, EngineEvent, Topic, WorkerMessage } from "./protocol.ts";
+import type { Folders } from "../storage/folders.ts";
+import type { Engine, EngineEvent, Start, Topic, WorkerMessage } from "./protocol.ts";
 
 /** Opens a file in another thread. A bug there goes to `onCrash`. */
-export function startEngine(path: string, onEvent: (event: EngineEvent) => void, onCrash: (message: string) => void): Engine {
+export function startEngine(path: string, folders: Folders, onEvent: (event: EngineEvent) => void, onCrash: (message: string) => void): Engine {
   const worker = new Worker(new URL("./worker.ts", import.meta.url));
   const waiting = new Map<number, (answer: never) => void>();
   let lastId = 0;
@@ -12,7 +13,7 @@ export function startEngine(path: string, onEvent: (event: EngineEvent) => void,
     waiting.delete(data.id);
   };
   worker.onerror = ({ message }) => onCrash(message);
-  worker.postMessage(path);
+  worker.postMessage({ path, folders } satisfies Start);
 
   const ask = (topic: Topic) => (...ask: unknown[]) =>
     new Promise<never>((resolve) => {
@@ -20,7 +21,8 @@ export function startEngine(path: string, onEvent: (event: EngineEvent) => void,
       worker.postMessage({ id: lastId, topic, ask });
     });
   return {
-    functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), search: ask("search"),
+    functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), search: ask("search"), searchComments: ask("searchComments"),
+    rename: ask("rename"), comment: ask("comment"), undo: ask("undo"), redo: ask("redo"),
     stop: () => worker.terminate(),
   };
 }

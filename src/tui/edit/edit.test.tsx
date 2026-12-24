@@ -1,0 +1,79 @@
+import { afterEach, expect, test } from "bun:test";
+import { openScreen } from "../testScreen.tsx";
+
+let screen: Awaited<ReturnType<typeof openScreen>>;
+afterEach(async () => { await screen.close(); });
+
+/** The title of the centre. */
+const title = (text: string) => text.split("\n")[0]!.slice(33).trim();
+const clear = "\x7f".repeat(40);
+
+test("n renames the function on screen, or the one that the row calls, and ctrl+z goes back", async () => {
+  screen = await openScreen("hello");
+  await screen.until("7 functions");
+  await screen.click("sub_1001690");
+  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.type("n");
+  await screen.until("Name of 0x1001690");
+  await screen.typeAndEnter("quit_main"); // the letters are not keys
+  await screen.until((text) => title(text).startsWith("quit_main") && text.split("quit_main").length > 2); // also in the list
+  await screen.click("call     sub_1001700", "main");
+  await screen.type("n");
+  await screen.until("Name of 0x1001700");
+  await screen.typeAndEnter("callee");
+  await screen.until("call     callee");
+  await screen.control("z");
+  await screen.until("call     sub_1001700");
+  await screen.control("z");
+  await screen.until((text) => title(text).startsWith("sub_1001690") && text.includes("Undid: name of 0x1001690, quit_main"));
+  await screen.control("y");
+  await screen.until((text) => title(text).startsWith("quit_main"));
+  expect(screen.quits()).toBe(0);
+});
+
+test("a name that cannot be used says why, and escape changes nothing", async () => {
+  screen = await openScreen("values.so");
+  await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
+  await screen.type("n");
+  await screen.until("Name of 0x15e0");
+  await screen.typeAndEnter(`${clear}count`);
+  await screen.until("0x15f0 already has the name count");
+  await screen.escape();
+  expect(title(await screen.text())).toStartWith("int twice");
+  expect((await screen.edits()).history).toEqual([]);
+});
+
+test("; writes a comment at the selected row of code, a value and bytes, and : finds it", async () => {
+  screen = await openScreen("values.so");
+  await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
+  await screen.type("j;");
+  await screen.until("Comment at 0x15e1");
+  await screen.typeAndEnter("sets the frame");
+  expect((await screen.until("; sets the frame")).split("\n").find((line) => line.includes("; sets the frame"))).toContain("mov");
+
+  await screen.type("g");
+  await screen.typeAndEnter("chosen");
+  await screen.until((text) => title(text).startsWith("3960"));
+  await screen.type(";");
+  await screen.typeAndEnter("a word");
+  await screen.until("; a word");
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("3960  .data") && text.includes("; a word"));
+
+  await screen.type("g");
+  await screen.type(":frame");
+  await screen.until((text) => text.includes("sets the frame") && text.includes("15e1"));
+  await screen.enter();
+  await screen.until((text) => title(text).startsWith("int twice"));
+  // The input starts with the old text, and without text the comment goes away.
+  await screen.type(";");
+  await screen.typeAndEnter(clear);
+  await screen.until((text) => !text.includes("sets the frame"));
+});
+
+test("the screen shows what a command or an agent writes meanwhile", async () => {
+  screen = await openScreen("values.so");
+  await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
+  (await screen.edits()).add({ by: "agent", reason: null, kind: "name", address: 0x15e0n as never, value: "by_agent" });
+  await screen.until((text) => title(text).startsWith("int by_agent"));
+});

@@ -18,9 +18,10 @@ export function keyName({ ctrl, option, meta, name }: KeyEvent): string {
   return `${ctrl ? "ctrl+" : ""}${option || meta ? "alt+" : ""}${name}`;
 }
 
-/** Handles a key while no omnibox is open. */
+/** Handles a key while no input is open. */
 export function pressKey(key: KeyEvent, workspace: Workspace): void {
   const name = keyName(key);
+  workspace.editor.clearMessage();
   const action = ACTIONS.find(({ keys }) => keys.includes(name));
   if (action) action.run(workspace);
   else if (Object.hasOwn(MOVES, name)) MOVES[name]!(workspace.activeList);

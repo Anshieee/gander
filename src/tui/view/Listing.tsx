@@ -2,6 +2,7 @@ import { type ListingLine, type Reference, referenceText } from "../../engine/in
 import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
+import { CommentText } from "./CommentText.tsx";
 import { Operands } from "./Operands.tsx";
 import { Panel } from "./Panel.tsx";
 import { ReferenceText } from "./ReferenceText.tsx";
@@ -32,8 +33,10 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
           <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{` ${blockMark(row)} `}</text>
           <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingRight={2}>{row.address.toString(16)}</text>
           {row.kind === "gap"
-            ? <text fg={theme.dim} wrapMode="none">{`(${row.size} bytes not reached)`}</text>
-            : renderInstruction(row, listing.visible[i - 1], workspace)}
+            ? <text fg={theme.dim} wrapMode="none" flexShrink={0}>{`(${row.size} bytes not reached)`}</text>
+            : renderInstruction(row, workspace)}
+          {row.comment === null ? null : <CommentText text={row.comment} />}
+          {row.kind === "instruction" ? renderSource(row, listing.visible[i - 1]) : null}
         </Row>
       ))}
     </Panel>
@@ -49,10 +52,8 @@ function blockMark(row: ListingLine): string {
 }
 
 /** Not a component, because React in development cannot take props with lists of bigints. */
-function renderInstruction(row: ListingLine & { kind: "instruction" }, before: ListingLine | undefined, workspace: Workspace) {
-  const { text, target, reference, goesTo, source } = row;
-  const lineBefore = before?.kind === "instruction" ? before.source : null;
-  const newLine = source && (source.line !== lineBefore?.line || source.file !== lineBefore.file);
+function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace: Workspace) {
+  const { text, target, reference, goesTo } = row;
   const follow = goesTo && (() => workspace.open(goesTo));
   // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
   const address = target === null ? "" : hex(target);
@@ -69,9 +70,16 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, before: L
         </Operands>
       </box>
       {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
-      {newLine ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0}>{`${baseName(source.file)}:${source.line}`}</text> : null}
     </>
   );
+}
+
+/** The line of the source, when it is not the one of the row before. */
+function renderSource({ source, comment, reference, target }: ListingLine & { kind: "instruction" }, before: ListingLine | undefined) {
+  const lineBefore = before?.kind === "instruction" ? before.source : null;
+  if (!source || (source.line === lineBefore?.line && source.file === lineBefore.file)) return null;
+  const isFirst = comment === null && (reference === null || target !== null);
+  return <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={isFirst ? 0 : 2}>{`${baseName(source.file)}:${source.line}`}</text>;
 }
 
 /** The color says that it is an import. */
