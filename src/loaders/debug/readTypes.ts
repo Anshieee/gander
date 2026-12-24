@@ -32,6 +32,8 @@ function readType(tables: Tables, id: TypeId): DebugType {
   const size = wide === NO_SIZE ? null : wide;
   const of = types.optional(id, 4) as TypeId | null;
   const extra = types.number(id, 7);
+  const file = types.optional(id, 8);
+  const declared = file === null ? null : { file: tables.string(file), line: types.number(id, 9) };
   const parts = Table.rows(types.number(id, 5), types.number(id, 6)).map((row) => ({
     kind: children.number(row, 6),
     name: tables.name(children.optional(row, 0)),
@@ -40,7 +42,7 @@ function readType(tables: Tables, id: TypeId): DebugType {
     bits: { first: children.number(row, 4), count: children.number(row, 5) },
   }));
   const record = (kind: "struct" | "class" | "union"): DebugType => ({
-    kind, name, size,
+    kind, name, size, declared,
     members: parts.flatMap(({ kind, name, type, value, bits }) => {
       const member = MEMBER_KINDS[kind];
       return member ? [{ kind: member, name, type, offset: value, bits: bits.count > 0 ? bits : null }] : [];
@@ -57,7 +59,7 @@ function readType(tables: Tables, id: TypeId): DebugType {
     case 6: return { kind: "qualified", qualifier: "volatile", of };
     case 7: return { kind: "qualified", qualifier: "restrict", of };
     case 8: return { kind: "qualified", qualifier: "_Atomic", of };
-    case 9: return { kind: "alias", name, of };
+    case 9: return { kind: "alias", name, of, declared };
     case 10: return record("struct");
     case 11: return record("class");
     case 12: return record("union");
@@ -65,7 +67,7 @@ function readType(tables: Tables, id: TypeId): DebugType {
       // The highest values of an unsigned enum arrive as negative ones.
       const base = of === null ? null : readType(tables, of);
       const unsigned = base?.kind === "number" && base.format === "unsigned";
-      return { kind: "enum", name, size, values: parts.filter(({ kind }) => kind === VALUE).map(({ name, value }) => ({ name, value: unsigned ? BigInt.asUintN(64, value) : value })) };
+      return { kind: "enum", name, size, declared, values: parts.filter(({ kind }) => kind === VALUE).map(({ name, value }) => ({ name, value: unsigned ? BigInt.asUintN(64, value) : value })) };
     }
     case 14: return { kind: "array", of, counts: parts.filter(({ kind }) => kind === DIMENSION).map(({ value }) => (value < 0n ? null : value)) };
     case 15: return { kind: "function", returns: of, parameters: parts.filter(({ kind }) => kind === PARAMETER).map(({ type }) => type), variadic: extra === 1 };

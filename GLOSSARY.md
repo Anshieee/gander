@@ -110,6 +110,14 @@ _Avoid_: SCC, component
 **Signature**:
 The types of a function's parameters and result, as its callers see them.
 
+**Declaration**:
+A type, or what a function takes and returns, that the user or an agent wrote in C.
+_Avoid_: prototype for a type, annotation
+
+**Disagreement**:
+Two **Declarations** that give one value types that cannot both be true. The value has no type, and gander shows both.
+_Avoid_: conflict, error
+
 **Type library**:
 Types and **Signatures** for one library, platform and version, such as libc on
 macOS ARM64.

@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
 import { openScreen } from "../testScreen.tsx";
 
 let screen: Awaited<ReturnType<typeof openScreen>>;
@@ -107,3 +108,58 @@ test("v and ! mark the function, and / leaves only some in the list", async () =
   await screen.type("//v");
   await screen.until((text) => listed(text).includes("sub_1001ad0") && listed(text)[0]!.startsWith("Functions "));
 });
+
+// Without the compiler, there is nothing to test.
+test.skipIf(!Bun.which("zig"))("y says in C what the function takes, and the other functions show it", async () => {
+  screen = await openScreen("declared.so");
+  await screen.until((text) => text.includes("functions") && text.includes("first"));
+  await screen.click("first");
+  await screen.until((text) => title(text).startsWith("long first(void *any)"));
+  await screen.type("y");
+  await screen.until("What first takes and returns, in C");
+  await screen.typeAndEnter(`${clear}long first(foo_t *c)`);
+  await screen.until("unknown type name 'foo_t'");
+  await screen.typeAndEnter(`${clear}struct mine { int number; }; long first(struct mine *c)`);
+  await screen.until((text) => title(text).startsWith("long first(mine *c)") && text.includes("c->number"));
+  await screen.control("z"); // the function, and not the type that came with it
+  await screen.until((text) => title(text).startsWith("long first(void *any)"));
+}, 20_000);
+
+test.skipIf(!Bun.which("zig"))("an action uses the types of a header", async () => {
+  screen = await openScreen("device.so");
+  await screen.until((text) => text.includes("functions") && text.includes("sub_14c0"));
+  await screen.click("sub_14c0");
+  await screen.until((text) => title(text).startsWith("sub_14c0"));
+  await screen.control("o");
+  await screen.typeAndEnter(">types and functions of a header");
+  await screen.until("Header, such as");
+  await screen.typeAndEnter(`device.h -I ${join(import.meta.dir, "../../../tests/fixtures/headers")}`);
+  await screen.until("DEVICE_EVENTS");
+  await screen.typeAndEnter(" -D DEVICE_EVENTS=int");
+  await screen.until((text) => title(text).includes("device *, from device_open through run") && text.includes("device->speed"));
+  await screen.type("n");
+  await screen.until("Name of 0x14c0");
+  await screen.typeAndEnter("device_show");
+  await screen.until((text) => title(text).startsWith("int device_show(device *device)"));
+}, 20_000);
+
+test.skipIf(!Bun.which("zig"))("n names the member of a declared struct that the row uses", async () => {
+  screen = await openScreen("device.so");
+  await screen.until((text) => text.includes("functions") && text.includes("sub_14c0"));
+  await screen.click("sub_14c0");
+  await screen.until((text) => title(text).startsWith("sub_14c0"));
+  await screen.type("y");
+  await screen.until("takes and returns, in C");
+  await screen.typeAndEnter("void show(struct device *device)");
+  await screen.until("device+0x14");
+  await screen.click("device+0x14");
+  await screen.type("n");
+  await screen.until("Member of device at 0x14, in C");
+  await screen.typeAndEnter(""); // gander proposes a type with the size that the code uses
+  await screen.until("device->field_14");
+  await screen.click("device->field_14");
+  await screen.type("n");
+  await screen.until("Name of device->field_14");
+  await screen.typeAndEnter(`${clear}speed`);
+  await screen.until((text) => text.includes("device->speed") && text.includes("device->_0"));
+}, 20_000);

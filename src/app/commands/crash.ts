@@ -9,9 +9,9 @@ export const crashCommands: Record<string, CodeCommand> = {
     needs: "code",
     summary: "The code of each call in a crash log of ASan, Valgrind, gdb, systemd, glibc or the kernel of Linux, or in a core dump of Linux",
     args: "<log or core>",
-    run: async (opened, [logPath], _author, path, places) => {
+    run: async (opened, [logPath], _author, { path, libraries }) => {
       if (logPath === undefined) return { problem: "say which file has the log" };
-      const read = await readStacks(logPath, path, places);
+      const read = await readStacks(logPath, path, libraries);
       if ("problem" in read) return read;
       const stacks = findCrash(opened, path, read);
       if ("problem" in stacks) return stacks;
@@ -31,5 +31,5 @@ export const crashCommands: Record<string, CodeCommand> = {
 
 function codeAt(opened: OpenImage, at: Address): string {
   const { functions } = opened;
-  return instructionText(createListing(opened, functions.at(functions.startOf(at)!)!).findLast(({ address }) => address <= at)!);
+  return instructionText(createListing(opened, functions.at(functions.startOf(at)!)!).findLast(({ address }) => address <= at)!, opened);
 }

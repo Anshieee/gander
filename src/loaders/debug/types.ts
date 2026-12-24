@@ -1,3 +1,5 @@
+import type { SourceLine } from "./lineTable.ts";
+
 /** A type in the debug information of one image. */
 export type TypeId = number & { readonly brand: "TypeId" };
 
@@ -8,7 +10,7 @@ export type DebugType =
   | { kind: "number"; name: string | null; size: bigint | null; format: NumberFormat }
   | { kind: "pointer"; syntax: "*" | "&" | "&&"; of: TypeId | null }
   | { kind: "qualified"; qualifier: "const" | "volatile" | "restrict" | "_Atomic"; of: TypeId | null }
-  | { kind: "alias"; name: string | null; of: TypeId | null }
+  | { kind: "alias"; name: string | null; of: TypeId | null; declared: SourceLine | null }
   | RecordType
   | EnumType
   /** A count of null is not known, as in `extern int list[]`. */
@@ -22,6 +24,8 @@ export interface RecordType {
   name: string | null;
   /** null: the type is only announced, and its members are in another file. */
   size: bigint | null;
+  /** Where the source has it. */
+  declared: SourceLine | null;
   members: readonly Member[];
 }
 
@@ -36,7 +40,7 @@ export interface Member {
   bits: { first: number; count: number } | null;
 }
 
-export interface EnumType { kind: "enum"; name: string | null; size: bigint | null; values: readonly { name: string | null; value: bigint }[] }
+export interface EnumType { kind: "enum"; name: string | null; size: bigint | null; declared: SourceLine | null; values: readonly { name: string | null; value: bigint }[] }
 
 export interface TypeTable {
   readonly ids: Iterable<TypeId>;

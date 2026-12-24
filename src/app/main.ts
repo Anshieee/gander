@@ -1,13 +1,14 @@
 #!/usr/bin/env bun
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { type Author, LinkScope, openFile, readEdits, userFolders } from "../engine/index.ts";
+import { type Author, LinkScope, loadDeclarations, openFile, readEdits, spreadDeclarations, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
 import { crashCommands } from "./commands/crash.ts";
 import { dataCommands } from "./commands/data.ts";
+import { declareCommands } from "./commands/declare.ts";
 import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
@@ -19,7 +20,7 @@ import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...runCommands, ...crashCommands, ...routeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...declareCommands, ...markCommands, ...emulateCommands, ...runCommands, ...crashCommands, ...routeCommands };
 
 const WIDTH = 34;
 
@@ -37,6 +38,8 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --limit <number>                  how many rows to print at most. The answer says how many are left
   --skip <number>                   how many rows to leave out at the start
   --libraries <path>                a folder to search for libraries, such as the root of a firmware image, or one library. It can be there many times
+  -I, --headers <folder>            a folder to search for headers, for include. It can be there many times
+  -D, --define <name>=<value>       a macro that a header needs, for include. It can be there many times
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate and run can take. Without it, 5
@@ -49,7 +52,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -94,9 +97,11 @@ async function main(): Promise<number> {
     if ("problem" in file) return fail(`${path}: ${file.problem}`);
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
-    diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
+    const undeclared = await loadDeclarations(file.image);
+    for (const _ of spreadDeclarations(file.image));
+    diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
     rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, server: values.debug ?? null })
-      : command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path, values.libraries ?? []);
+      : command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, { path, libraries: values.libraries ?? [], headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);

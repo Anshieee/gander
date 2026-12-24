@@ -15,7 +15,7 @@ export const editCommands: Record<string, CodeCommand | EditCommand> = {
   },
   edits: {
     needs: "edits",
-    summary: "All the names, comments and marks that the user and agents gave, also the undone ones",
+    summary: "All the names, comments, marks and declarations that the user and agents gave, also the undone ones",
     run: ({ history }) => history.map(describeEdit),
   },
   undo: { needs: "edits", summary: "Undoes the last edit", run: (edits, { by }) => rowOf(edits.undo(by), "undo") },
@@ -36,6 +36,7 @@ function editCommand(change: typeof rename, value: string, summary: string): Cod
 
 const rowOf = (edit: Edit | null, action: string): Row[] | Problem => (edit ? [describeEdit(edit)] : { problem: `there is nothing to ${action}` });
 
-export const describeEdit = ({ address, kind, value, by, reason, time, undone }: Edit): Row => ({
-  address: hex(address), kind, value, by, reason, time: new Date(time).toISOString(), undone,
+export const describeEdit = (edit: Edit): Row => ({
+  address: edit.kind === "type" ? null : hex(edit.address), kind: edit.kind, value: edit.value ?? (edit.kind === "type" ? `${edit.name}: taken away` : null),
+  by: edit.by, reason: edit.reason, time: new Date(edit.time).toISOString(), undone: edit.undone,
 });

@@ -7,7 +7,7 @@ pub const NONE: u32 = u32::MAX;
 pub const NO_SIZE: u64 = u64::MAX;
 
 pub struct Function { pub name: u32, pub file: u32, pub line: u32, pub first_range: u32, pub ranges: u32, pub returns: u32, pub variadic: u32 }
-pub struct Type { pub kind: u32, pub name: u32, pub size: u64, pub of: u32, pub first_child: u32, pub children: u32, pub extra: u32 }
+pub struct Type { pub kind: u32, pub name: u32, pub size: u64, pub of: u32, pub first_child: u32, pub children: u32, pub extra: u32, pub file: u32, pub line: u32 }
 pub struct Child { pub name: u32, pub of: u32, pub value: i64, pub bit_offset: u32, pub bit_size: u32, pub kind: u32 }
 pub struct Variable { pub function: u32, pub name: u32, pub of: u32, pub parameter: u32, pub first_location: u32, pub locations: u32, pub first_range: u32, pub ranges: u32 }
 /// The meaning of the numbers depends on the kind, in places.rs.
@@ -81,7 +81,7 @@ impl Output {
             words(&self.functions, |f| [f.name, f.file, f.line, f.first_range, f.ranges, f.returns, f.variadic]),
             words(&self.ranges, |&(start, end)| [low(start), high(start), low(end), high(end)]),
             words(&self.rows, |row| [low(row.address), high(row.address), row.file, row.line]),
-            words(&self.types, |t| [t.kind, t.name, low(t.size), high(t.size), t.of, t.first_child, t.children, t.extra]),
+            words(&self.types, |t| [t.kind, t.name, low(t.size), high(t.size), t.of, t.first_child, t.children, t.extra, t.file, t.line]),
             words(&self.children, |c| [c.name, c.of, low(c.value as u64), high(c.value as u64), c.bit_offset, c.bit_size, c.kind]),
             words(&self.variables, |v| [v.function, v.name, v.of, v.parameter, v.first_location, v.locations, v.first_range, v.ranges]),
             words(&self.locations, |l| [low(l.start), high(l.start), low(l.end), high(l.end), low(l.place.value as u64), high(l.place.value as u64), l.place.kind, l.place.register]),

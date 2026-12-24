@@ -1,7 +1,8 @@
 import type { DebugVariable } from "../../loaders/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ValueFlow } from "./followValues.ts";
-import type { Node } from "./node.ts";
+import { decideGiven, decideNeeded, type Evidence, pointedRecord } from "./evidence.ts";
+import type { Claim, Node, Provenance } from "./node.ts";
 import { isRecord, nameOfType, type Part, partAt, pointedBy, shapeOfTyped, sizeOfTyped, textOf, type Typed, type Width } from "./typed.ts";
 import type { LocalVariables } from "./variables.ts";
 
@@ -9,25 +10,66 @@ import type { LocalVariables } from "./variables.ts";
 const MAX_ROUNDS = 30;
 const POINTER_SIZE = 8;
 
-/** Gives a type to the values of a function: what the program and its calls say, and what follows from that. */
-export function solveTypes(open: OpenImage, flow: ValueFlow, variables: LocalVariables): void {
+/** What other functions say about a value: what they need it to be, or what they give. */
+export type Hint = Evidence & { kind: "needed" | "returned" | "fromCaller" };
+
+export interface Hints {
+  of: ReadonlyMap<Node, readonly Hint[]>;
+  /** The results that are one of the arguments of the call, as in `memcpy`. */
+  same: ReadonlyMap<Node, Node>;
+}
+
+const NO_HINTS: Hints = { of: new Map(), same: new Map() };
+
+/**
+ * Gives a type to the values of a function: what the program and its calls say, and what follows from that.
+ * It can run again with other hints. What a caller gives, or a function returns, only counts when nothing else describes the value.
+ */
+export function solveTypes(open: OpenImage, flow: ValueFlow, variables: LocalVariables, { of: hints, same }: Hints = NO_HINTS): void {
   const { nodes, stackAddresses } = flow;
   nameValues(open, flow, variables);
   const all = [...nodes, ...stackAddresses.values()];
-  for (const node of all) {
-    node.type = node.declared ?? chooseClaim(node.claims);
-    node.target = targetOf(open, node, variables) ?? (node.type && pointedBy(node.type));
-  }
+  for (const node of all) Object.assign(node, startOf(open, node, variables, hints.get(node) ?? []));
   for (let round = 0; round < MAX_ROUNDS; round++) {
     // All the new types come from the ones of the round before, so the order of the values does not matter.
     const found = all.flatMap((node) => {
-      const type = node.type ?? typeOf(open, node, stackAddresses);
-      const target = node.target ?? (type && pointedBy(type)) ?? derivedTarget(node);
-      return type === node.type && target === node.target ? [] : [{ node, type, target }];
+      const argument = node.target ? undefined : same.get(node);
+      const type = node.type ?? argument?.type ?? typeOf(open, node, stackAddresses);
+      const target = node.target ?? argument?.target ?? (type && pointedBy(type)) ?? derivedTarget(node);
+      return type === node.type && target === node.target ? [] : [{ node, type, target, provenance: node.provenance ?? argument?.provenance ?? provenanceOf(node, stackAddresses) }];
     });
     if (found.length === 0) return;
-    for (const { node, type, target } of found) Object.assign(node, { type, target });
+    for (const { node, ...known } of found) Object.assign(node, known);
   }
+}
+
+/** What is known about a value before looking at the others. */
+function startOf(open: OpenImage, node: Node, variables: LocalVariables, hints: readonly Hint[]): Pick<Node, "type" | "target" | "provenance"> {
+  const own = targetOf(open, node, variables);
+  if (node.declared) return { type: node.declared, target: own ?? pointedBy(node.declared), provenance: { origin: node.declared.origin, isFromCaller: false } };
+  const needed = decideNeeded(neededBy(node, hints));
+  // A pointer to a number is weaker than any record, because code often looks at the first bytes of one.
+  const claim = needed.kind === "unknown" ? chooseClaim(node.claims) : null;
+  const others = hints.filter(({ kind }) => kind !== "needed");
+  const decision = needed.kind !== "unknown" ? needed : claim && pointedBy(claim) ? null : decideGiven(others);
+  const value = decision?.kind === "decided" ? decision.value : null;
+  const origin = value?.origin ?? claim?.origin;
+  return {
+    type: value && "id" in value ? value : claim,
+    target: own ?? value?.target ?? (claim && pointedBy(claim)),
+    provenance: origin ? { origin, isFromCaller: value !== null && "kind" in value && value.kind === "fromCaller" } : null,
+  };
+}
+
+/** All that needs a value to be a pointer to a record: the functions with a signature that take or return it, and the hints. */
+export function neededBy({ claims }: Node, hints: readonly Hint[]): (Evidence & (Claim | Hint))[] {
+  return [
+    ...claims.flatMap((claim) => {
+      const target = pointedRecord(claim);
+      return target ? [{ ...claim, target }] : [];
+    }),
+    ...hints.filter(({ kind }) => kind === "needed"),
+  ];
 }
 
 /** Takes the names and types of the variables that the debug information puts where the values are. */
@@ -35,7 +77,7 @@ function nameValues({ debug: { types } }: OpenImage, { nodes, steps }: ValueFlow
   const name = (node: Node, variable: DebugVariable | null) => {
     if (!variable || node.name !== null) return;
     node.name = variable.name;
-    node.declared = variable.type === null ? null : { types, id: variable.type };
+    node.declared = variable.type === null ? null : { types, id: variable.type, origin: { kind: "debugInfo" } };
   };
   for (const [address, { instruction: { access, operation }, base }] of steps) {
     const register = access?.base ?? (operation.kind === "address" ? operation.of.base : null);
@@ -47,10 +89,9 @@ function nameValues({ debug: { types } }: OpenImage, { nodes, steps }: ValueFlow
   }
 }
 
-/** The claim that says the most: a pointer to a record, and then any other pointer. `void *` says nothing. */
-function chooseClaim(claims: readonly Typed[]): Typed | null {
-  const pointers = claims.filter((claim) => pointedBy(claim) !== null);
-  return pointers.find((claim) => isRecord(shapeOfTyped(pointedBy(claim)!))) ?? pointers[0] ?? claims.find((claim) => shapeOfTyped(claim)?.kind !== "pointer") ?? null;
+/** The claim that says the most when no claim is about a record: a pointer, and then anything else. `void *` says nothing. */
+function chooseClaim(claims: readonly Claim[]): Claim | null {
+  return claims.find((claim) => pointedBy(claim) !== null) ?? claims.find((claim) => shapeOfTyped(claim)?.kind !== "pointer") ?? null;
 }
 
 /** What is at an address that the code computes itself. */
@@ -71,6 +112,16 @@ function typeOf(open: OpenImage, { source }: Node, stackAddresses: ReadonlyMap<n
       const types = [...source.values].flatMap(({ type }) => type ?? []);
       return types.length > 0 && types.every((type) => textOf(type) === textOf(types[0]!)) ? types[0]! : null;
     }
+  }
+}
+
+/** Where the type of a value comes from, through the values that it was made of. */
+function provenanceOf({ source }: Node, stackAddresses: ReadonlyMap<number, Node>): Provenance | null {
+  switch (source.kind) {
+    case "unknown": case "stackAddress": case "globalAddress": case "global": return null;
+    case "load": case "address": return source.base.provenance;
+    case "stackSlot": return stackPart(stackAddresses, source.offset, POINTER_SIZE)?.provenance ?? null;
+    case "oneOf": return [...source.values].find(({ provenance }) => provenance !== null)?.provenance ?? null;
   }
 }
 
@@ -98,19 +149,22 @@ export function globalPart({ variables, debug: { types } }: OpenImage, at: bigin
   return part && { ...part, path: `${variable.name ?? ""}${part.path}` };
 }
 
+/** `of`: the whole record. */
+export interface StackPart extends Part { of: Typed; provenance: Provenance }
+
 /**
  * The part of a record on the stack whose address the code gives to a function, which says what it is.
  * null: also when two calls say different things, because the compiler uses the same place for two variables.
  */
-export function stackPart(stackAddresses: ReadonlyMap<number, Node>, offset: number, width: Width): (Part & { of: Typed }) | null {
+export function stackPart(stackAddresses: ReadonlyMap<number, Node>, offset: number, width: Width): StackPart | null {
   let best = -Infinity;
-  let parts: (Part & { of: Typed })[] = [];
+  let parts: StackPart[] = [];
   for (const [start, { claims }] of stackAddresses) {
     if (start > offset || start < best) continue;
     const found = claims.flatMap((claim) => {
       const of = pointedBy(claim);
       const part = of && partAt(of, offset - start, width);
-      return part ? { ...part, of } : [];
+      return part ? { ...part, of, provenance: { origin: claim.origin, isFromCaller: false } } : [];
     });
     if (found.length > 0) [best, parts] = [start, found];
   }

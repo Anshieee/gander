@@ -1,0 +1,71 @@
+/* zig cc -target x86_64-linux-gnu -shared -O1 -g -ffile-prefix-map=$PWD=/src -fno-sanitize=all -fvisibility=hidden declared.c -o declared.so */
+// The tests hide the debug information, and declare `parse` or `count` again.
+#include <stdlib.h>
+#include <unistd.h>
+
+#define APART __attribute__((noinline))
+
+struct server { int count; char *name; };
+struct conn { int fd; char *buf; long used; struct server *owner; };
+
+APART static long fill(struct conn *c) { return c->used += read(c->fd, c->buf + c->used, 3); }
+
+APART static int parse(struct conn *conn) { conn->owner->count++; return conn->buf[0] == 'x' && conn->used > 3; }
+
+APART static int count(struct server *server) { return server->count + server->name[0]; }
+
+// It only gives its parameter to `parse`, and its callers learn from it.
+APART static int parse_twice(struct conn *c) { return parse(c) + parse(c); }
+
+APART static struct conn *open_conn(int fd) {
+  struct conn *c = malloc(sizeof *c);
+  c->fd = fd;
+  c->used = parse(c);
+  return c;
+}
+
+// Different records come here, so none of them is the type of `any`.
+APART static long first(void *any) { return *(int *)any; }
+
+// It calls itself with a part of its parameter.
+APART static int walk(struct conn *c, int depth) { return depth ? walk(c, depth - 1) + c->fd : fill(c); }
+
+// Nothing here is about a declaration.
+APART static long other(long *numbers) { return numbers[0] + numbers[1]; }
+
+// The review of the design found the cases from here on. A `client` starts with an `object`.
+struct object { int refs, kind; };
+struct client { struct object base; int port, state; };
+static volatile int sink;
+
+APART static void release(struct object *object) { sink = object->refs; sink = object->kind; }
+APART static void use_client(struct client *client) { sink = client->port; sink = client->state; }
+
+// It gives back its parameter, so each call has its own type.
+APART static void *copy(void *to, const void *from, long size) {
+  for (long i = 0; i < size; i++) { ((char *)to)[i] = ((const char *)from)[i]; __asm__(""); }
+  return to;
+}
+APART static void copy_client(struct client *client, void *from) { sink = ((struct client *)copy(client, from, 16))->port; }
+APART static void copy_numbers(void *to, void *from) { sink = ((int *)copy(to, from, 16))[2]; }
+
+// It needs both, and a client is both.
+APART static void finish(void *any) { release(any); use_client(any); sink = ((int *)any)[2]; }
+
+// It gets a client and needs an object, which is no disagreement.
+APART static void put(void *any) { sink = ((int *)any)[1]; release(any); sink = 2; }
+APART static void close_client(struct client *client) { put(client); sink = client->port; }
+
+__attribute__((visibility("default"))) void run_clients(struct client *client, void *bytes) {
+  copy_client(client, bytes);
+  copy_numbers(bytes, client);
+  finish(client);
+  close_client(client);
+}
+
+__attribute__((visibility("default"))) long run(int fd, struct server *server, long *numbers) {
+  struct conn *c = open_conn(fd);
+  c->owner = server;
+  long sum = parse_twice(c) + walk(c, fd) + count(server) + other(numbers);
+  return sum + first(c) + first(server);
+}

@@ -40,7 +40,7 @@ export class Table {
 }
 
 /** The numbers of fields must match `Output::finish` in reader/src/output.rs, and so must the order. */
-const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 8, children: 7, variables: 8, locations: 8, pieces: 8, calls: 4, arguments: 8, bytes: 0, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
+const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 10, children: 7, variables: 8, locations: 8, pieces: 8, calls: 4, arguments: 8, bytes: 0, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
 
 export class Tables {
   readonly functions: Table;

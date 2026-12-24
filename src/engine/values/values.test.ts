@@ -114,7 +114,7 @@ test("a type that is inside itself ends", () => {
   const itself = 0 as TypeId;
   const types = {
     ids: [itself],
-    get: () => ({ kind: "struct" as const, name: null, size: 8n, members: [0, 1].map(() => ({ kind: "member" as const, name: "it", type: itself, offset: 0n, bits: null })) }),
+    get: () => ({ kind: "struct" as const, name: null, size: 8n, declared: null, members: [0, 1].map(() => ({ kind: "member" as const, name: "it", type: itself, offset: 0n, bits: null })) }),
   };
   const damaged = { ...image, debug: { ...image.debug, types } };
   const lines = new ValueLines(new FileValues(damaged), { address: variable("half").address, size: 8, name: null, type: itself }, [], 100);

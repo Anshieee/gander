@@ -1,21 +1,22 @@
-import type { Edit, Editor as Author, Mark } from "../../engine/index.ts";
+import type { Edit, Editor as Author, Mark, MeantMember } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 
 /**
  * What the input for a name or a comment asks. Its text is the one that it has now, and no text takes it away.
- * For a mark, it asks why the function is suspicious, and the answer can be empty.
+ * For a mark, it asks why the function is suspicious, and the answer can be empty. A prototype is in C, and types can come with it.
  */
 export interface Question extends Asked {
-  kind: Edit["kind"];
-  at: Address;
+  subject: { kind: Exclude<Edit["kind"], "type">; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
+  /** The text is what gander proposes, and not what there is. */
+  isGuess?: boolean;
 }
 
 /** A name that gander made up from the address is not worth editing. */
 const realName = (name: string) => (/^sub_[0-9a-f]+$/.test(name) ? "" : name);
 
-/** Changes names, comments and marks, and says what happened. */
+/** Changes names, comments, marks and declarations, and says what happened. */
 export class Editor {
   question: Question | null = null;
   /** For the bar at the bottom, until the next key. */
@@ -25,19 +26,42 @@ export class Editor {
 
   /** The input opens at once, with what is already on the screen, because the next keys are for it. */
   askName(): void {
+    const { panel, listing } = this.workspace;
+    const member = panel === "main" && !listing.moving && listing.selected?.kind === "instruction" ? listing.selected.meaning?.member : null;
+    if (member) return this.askField(member);
     const target = this.nameTarget();
-    if (target) this.ask({ ...target, kind: "name", title: `Name of ${hex(target.at)}` });
+    if (target) this.ask({ text: target.text, subject: { kind: "name", at: target.at }, title: `Name of ${hex(target.at)}` });
+  }
+
+  /** An unknown member needs a type, and the size that the code uses is the first guess. */
+  private askField({ record, offset, name, size }: MeantMember): void {
+    const at = offset.toString(16);
+    const type = new Map([[1, "char"], [2, "short"], [4, "int"], [8, "long"]]).get(size);
+    const isKnown = name !== null && !/^_[0-9a-f]+$/.test(name);
+    const guess = type ? `${type} field_${at}` : `char field_${at}[${size}]`;
+    this.ask({ subject: { kind: "field", record, offset }, title: isKnown ? `Name of ${record}->${name}` : `Member of ${record} at 0x${at}, in C`, text: isKnown ? name : guess, isGuess: !isKnown });
   }
 
   askComment(): void {
     const target = this.commentTarget();
-    if (target) this.ask({ ...target, kind: "comment", title: `Comment at ${hex(target.at)}` });
+    if (target) this.ask({ text: target.text, subject: { kind: "comment", at: target.at }, title: `Comment at ${hex(target.at)}` });
+  }
+
+  /** For the function in the centre. */
+  askPrototype(): void {
+    const { current, listing: { page, moving } } = this.workspace;
+    if (current?.kind !== "code" || !page || moving) return this.say("Only a function can have a declaration");
+    this.ask({ subject: { kind: "prototype", at: current.function }, title: `What ${page.name} takes and returns, in C`, text: page.prototype ?? page.signature ?? "" });
+  }
+
+  askHeader(): void {
+    this.ask({ subject: { kind: "header" }, title: "Header, such as openssl/ssl.h -I /home/me/include", text: "" });
   }
 
   async answer(text: string): Promise<void> {
     const question = this.question!;
-    if (question.kind !== "mark" && text.trim() === question.text) return this.close();
-    const result = await this.write(question, text.trim());
+    if (question.subject.kind !== "mark" && !question.isGuess && text.trim() === question.text) return this.close();
+    const result = await this.write(question.subject, text.trim());
     if (this.question !== question) return; // it was closed meanwhile, and the edit is made
     if ("problem" in result) return this.ask({ ...question, ...result });
     this.close();
@@ -49,7 +73,7 @@ export class Editor {
     const target = this.markTarget();
     if (!target) return this.say("Only a function can have a mark");
     const isOn = target.mark === mark;
-    if (mark === "suspicious" && !isOn) return this.ask({ at: target.at, kind: "mark", title: `Why ${target.name} is suspicious`, text: "" });
+    if (mark === "suspicious" && !isOn) return this.ask({ subject: { kind: "mark", at: target.at }, title: `Why ${target.name} is suspicious`, text: "" });
     const result = await this.workspace.engine.mark(target.at, isOn ? null : mark, null);
     if ("problem" in result) return this.say(result.problem);
     this.workspace.reload();
@@ -86,15 +110,18 @@ export class Editor {
 
   private sayEdit(edit: Edit | null, done: string, nothing: string): void {
     this.workspace.reload();
-    this.say(edit ? `${done}: ${edit.kind} of ${hex(edit.address)}, ${edit.value ?? "taken away"}` : nothing);
+    this.say(edit ? `${done}: ${edit.kind} ${edit.kind === "type" ? edit.name : `of ${hex(edit.address)}`}, ${edit.value ?? "taken away"}` : nothing);
   }
 
-  private write({ kind, at }: Question, text: string): Promise<Edit | { problem: string }> {
+  private write(subject: Question["subject"], text: string): Promise<Edit | readonly Edit[] | { problem: string }> {
     const { engine } = this.workspace;
-    switch (kind) {
-      case "name": return engine.rename(at, text);
-      case "comment": return engine.comment(at, text);
-      case "mark": return engine.mark(at, "suspicious", text || null);
+    switch (subject.kind) {
+      case "name": return engine.rename(subject.at, text);
+      case "comment": return engine.comment(subject.at, text);
+      case "mark": return engine.mark(subject.at, "suspicious", text || null);
+      case "prototype": return engine.declare(subject.at, text);
+      case "header": return engine.include(text);
+      case "field": return engine.field(subject.record, subject.offset, text);
     }
   }
 

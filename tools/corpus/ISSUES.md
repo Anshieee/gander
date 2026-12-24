@@ -5,25 +5,18 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
-### 23. Types do not go from one function to another
+### 23. Only declared types go from one function to another
 
-Without debug information, only the functions of libc have types, and gander deduces the type of 418 of the 42208 pointers
-that `types` measures (1%). With the types of the functions and of the global variables it is 37098 (88%).
+Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
+418 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
+declarations give 6769 of 36383 pointers their type (19%).
 
-```c
-struct tm *t = localtime(&now);
-print_date(t);   // inside print_date, gander does not know that t is a struct tm *
-```
-
-ADR 0003 says that each function publishes a signature, and the roadmap has this step under "Later". Decide first:
-
-- The direction. A signature comes from what the function does inside. Here only the caller knows the type, so the types
-  of the arguments must also go from the callers to the function. ADR 0003 does not say how.
-- What to do when two callers disagree, as for a function that takes a `void *`. ADR 0003 applies a generic function
-  anew at each call.
-- What IDA and Ghidra do. We did not look yet.
-
-`types` says how many types a change wins, and how many are wrong.
+- What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
+  says nothing about `print_date`.
+- `spread` counts 91 wrong types and 281 where one record starts with the other. Declaring a function that takes `void *` as
+  one that takes `struct conn *` gives a wrong type to all its callers.
+- Global variables do not take part. They would give less than 1% more.
+- A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
 
 ### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 

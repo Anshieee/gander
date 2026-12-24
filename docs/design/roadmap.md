@@ -24,12 +24,22 @@
 After the first version, work for crashes and manual auditing goes before other new
 features. See [Workflows for security research](research-workflows.md).
 
-Before Windows, first the corrections by hand: a function never returns, a function starts here or does not, and the
-targets of a jump. Then the [stack frame](#stack-frame).
+Before Windows, the [declared types](#declared-types), which are done, and then the [stack frame](#stack-frame).
 
-Later: types between functions (see issue 23 in `tools/corpus/ISSUES.md`), recovery of structs, recognition of library functions
+Later: corrections by hand (a function never returns, a function starts here or does not, and the targets of a jump),
+recovery of structs, recognition of library functions
 in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, C++
 RTTI, Objective-C and Swift.
+
+## Declared types
+
+The user or an agent says a type in C, and gander takes it to the other functions.
+
+1. Declare types and functions, and spread them in one binary. Done: [ADR 0003](../adr/0003-types-from-constraints.md) and
+   [ADR 0013](../adr/0013-types-in-c-from-a-compiler.md).
+2. Import the headers of a library, and show which header each type came from. Done. Missing: names of C++
+   do not match.
+3. Name a member of a struct from the listing. Done. Missing: members inside a union or inside a member without a name.
 
 ## Stack frame
 

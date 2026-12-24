@@ -22,6 +22,7 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
       title={(
         <box flexDirection="row" flexShrink={1} overflow="hidden">
           <text fg={theme.bright} wrapMode="none" truncate>{page?.signature ?? page?.name ?? ""}</text>
+          {page?.fromOthers.map(({ place, text, isDisagreement }) => <text key={place} fg={isDisagreement ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} paddingLeft={2}>{`${place}: ${text}`}</text>)}
           {page?.neverReturns ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={2}>never returns</text> : null}
           {page?.mark ? <MarkText mark={page.mark} /> : null}
         </box>
@@ -77,7 +78,7 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
           {inOperands ? <ReferenceText kind={reference.kind} text={nameOf(reference)} onFollow={follow} /> : null}
         </Operands>
       </box>
-      {meaning ? <text fg={theme.muted} wrapMode="none" flexShrink={0}>{describeMeaning(row, reference !== null && !inOperands)}</text> : null}
+      {meaning ? <text fg={meaning.from === null ? theme.muted : theme.dim} wrapMode="none" flexShrink={0}>{describeMeaning(row, reference !== null && !inOperands)}</text> : null}
       {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
       {row.neverReturns ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0} paddingRight={2}>never returns</text> : null}
     </>

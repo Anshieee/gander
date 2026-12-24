@@ -1,4 +1,5 @@
 import type { Address } from "../../shared/index.ts";
+import type { Origin } from "./evidence.ts";
 import type { Typed } from "./typed.ts";
 
 /** How the program gets a value. It is what the type of the value can come from. */
@@ -16,20 +17,32 @@ export type Source =
   /** One of several values, that come from different paths. */
   | { kind: "oneOf"; values: Set<Node> };
 
+/** What a function that takes or returns a value says about its type. */
+export interface Claim extends Typed { origin: Origin }
+
+/** Where the type of a value comes from. */
+export interface Provenance {
+  origin: Origin;
+  /** Only a caller of the function says it, so for the other callers it can be something else. */
+  isFromCaller: boolean;
+}
+
 /** A value of the program. A copy of it is the same node, so what we learn about one is true for all. */
 export interface Node {
   source: Source;
   /** What the functions that take or return it say, in the order of the code. */
-  claims: Typed[];
+  claims: Claim[];
   /** The variable that has it, from the debug information. */
   name: string | null;
-  declared: Typed | null;
+  declared: Claim | null;
   /** The first place of the stack that the code reads it from. */
   slot: number | null;
   /** null: not known. */
   type: Typed | null;
   /** The type of what is at the address, when the value is one. It can be known without a type for the address. */
   target: Typed | null;
+  /** null: the type is not known, or it is the one of a global or a local variable. */
+  provenance: Provenance | null;
 }
 
-export const createNode = (source: Source = { kind: "unknown" }): Node => ({ source, claims: [], name: null, declared: null, slot: null, type: null, target: null });
+export const createNode = (source: Source = { kind: "unknown" }): Node => ({ source, claims: [], name: null, declared: null, slot: null, type: null, target: null, provenance: null });

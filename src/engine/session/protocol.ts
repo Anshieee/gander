@@ -6,7 +6,7 @@ import type { Running } from "./running.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask about the file. The names and the arguments are those of `Session`. */
-type FileTopic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
+type FileTopic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "declare" | "include" | "field" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
 /** What it can ask about code that runs. The names and the arguments are those of `Running`. */
 type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "runValue" | "variables" | "libraryValue" | "libraryVariables" | "share" | "shared" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
 export type Topic = FileTopic | RunTopic;
@@ -29,8 +29,10 @@ export type EngineEvent =
   | { kind: "progress"; progress: Progress }
   /** It needs something from the engine that has the process. The answer goes to `shared`. */
   | { kind: "asksRun"; id: number; question: ShareQuestion }
-  /** Another gander, or a command, changed names, comments or marks. */
+  /** Another gander, or a command, wrote something, or the types that somebody declared got to other functions. */
   | { kind: "edited" }
+  /** What the user and agents declared does not compile together, for example after an undo. */
+  | { kind: "declarationsFailed"; problem: string }
   /** The file cannot be used. */
   | { kind: "failed"; problem: string };
 

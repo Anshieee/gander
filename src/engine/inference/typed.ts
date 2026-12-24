@@ -32,7 +32,12 @@ export interface Part {
   /** From the start of the type, as in `.next` or `[2].name`. "" is all of it. */
   path: string;
   type: Typed;
+  /** The record that has it directly. null: it is in none. */
+  field: Field | null;
 }
+
+/** `offset`: from the start of the record, as the code uses it. `name`: null when the record says nothing about it. */
+export interface Field { record: Typed; offset: number; name: string | null }
 
 /** What code uses at an offset: a number of bytes, or the address of something, which is the largest thing that starts there. */
 export type Width = number | "address";
@@ -41,7 +46,7 @@ export type Width = number | "address";
 export function partAt(type: Typed, offset: number, width: Width, depth = 0): Part | null {
   const shape = shapeOfTyped(type);
   const size = sizeOfTyped(type);
-  if (offset === 0 && width === "address") return { path: "", type };
+  if (offset === 0 && width === "address") return { path: "", type, field: null };
   if (size === null || offset < 0 || offset + (width === "address" ? 1 : width) > size || depth > MAX_DEPTH) return null;
   const { types } = type;
   const inside = (path: string, id: TypeId | null, start: number): Part | null => {
@@ -51,18 +56,19 @@ export function partAt(type: Typed, offset: number, width: Width, depth = 0): Pa
   if (isRecord(shape)) {
     const parts = shape.members.flatMap((member) => {
       if (member.kind === "virtualBase" || member.bits || Number(member.offset) > offset) return [];
-      return inside(nameOf(member), member.type, Number(member.offset)) ?? [];
+      const part = inside(nameOf(member), member.type, Number(member.offset));
+      return part ? { ...part, field: part.field ?? { record: type, offset, name: member.name } } : [];
     });
     // In a union, the member with the size that the code uses is the best one.
-    return parts.find((part) => sizeOfTyped(part.type) === width) ?? parts[0] ?? { path: "", type };
+    return parts.find((part) => sizeOfTyped(part.type) === width) ?? parts[0] ?? { path: "", type, field: { record: type, offset, name: null } };
   }
   if (shape?.kind === "array" && shape.counts.length === 1) {
     const elementSize = shape.of === null ? null : sizeOf(types, shapeOf(types, shape.of));
     if (!elementSize) return null;
     const index = Math.floor(offset / elementSize);
-    return inside(`[${index}]`, shape.of, index * elementSize) ?? { path: "", type };
+    return inside(`[${index}]`, shape.of, index * elementSize) ?? { path: "", type, field: null };
   }
-  return offset === 0 ? { path: "", type } : null;
+  return offset === 0 ? { path: "", type, field: null } : null;
 }
 
 /** C++ uses the members of a base without its name, and C those of a member without one. */

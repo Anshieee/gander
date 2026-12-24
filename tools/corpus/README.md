@@ -34,6 +34,15 @@ Not all the types that are different are wrong. C has casts, such as `(data_stri
 a wrong place for a variable. In the copy constructor of `std::basic_streambuf`, the DWARF says that an argument is in
 `rsi` for the whole function, but the code starts with `add rsi, 0x38`.
 
+`spread` measures how far declared types go. It takes the 10 records that each program uses most, declares for each one the
+function with most callers among those that take it, and hides the rest of the debug information. Then it compares the types in the other functions:
+
+```sh
+bun tools/corpus/main.ts spread         # compare with spread.json
+bun tools/corpus/main.ts spread mv_0    # one file, with each type that is different
+bun tools/corpus/main.ts spread-update  # write the numbers of now
+```
+
 `switches` compares the targets of each switch with the table that the compiler wrote. `switches/build.sh` compiles SQLite,
 Lua, tcc, zlib and `odd.c`, which has rare switches, with gcc from 4.7 to 16 and clang from 3.5 to 23. It needs Linux with
 Docker, and more than ten minutes. `tests/fixtures/switches` has a few of them, for `bun test`.

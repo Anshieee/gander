@@ -138,8 +138,8 @@ test("a mark is of the whole function, says why, and an agent does not replace t
 test("a file of the first version gets marks too", () => {
   const path = join(folder, "old.db");
   new Edits(new EditFile(path)).add({ ...USER, kind: "name", address: TWICE, value: "old" });
-  new Database(path).run("PRAGMA user_version = 1");
+  new Database(path).run("ALTER TABLE edit DROP COLUMN name; DROP TABLE compiled; PRAGMA user_version = 1");
   const edits = new Edits(new EditFile(path));
   expect(edits.names.get(TWICE)!.value).toBe("old");
-  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 3 });
 });

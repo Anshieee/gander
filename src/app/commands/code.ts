@@ -1,4 +1,4 @@
-import { createListing, findBlocks, type ListingRow, referenceText, search } from "../../engine/index.ts";
+import { createListing, findBlocks, type ListingRow, type OpenImage, referenceText, search } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -68,16 +68,16 @@ export const codeCommands: Record<string, CodeCommand> = {
     run: (opened, args) => {
       const found = findFunctionByText(opened, args[0]);
       if ("problem" in found) return found;
-      return createListing(opened, found).map((row) => ({ ...describeRow(row), source: describeLine(row.kind === "instruction" ? row.source : null), comment: row.comment }));
+      return createListing(opened, found).map((row) => ({ ...describeRow(row, opened), source: describeLine(row.kind === "instruction" ? row.source : null), comment: row.comment }));
     },
   },
 };
 
-function describeRow(row: ListingRow) {
-  if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null };
+function describeRow(row: ListingRow, { names }: OpenImage) {
+  if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null, from: null };
   const { mnemonic, operands } = row.text;
   return {
     address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "",
-    operand: row.meaning?.operand ?? null, argument: row.meaning?.argument ?? null,
+    operand: row.meaning?.operand ?? null, argument: row.meaning?.argument ?? null, from: row.meaning?.from ? names.ofFunction(row.meaning.from) : null,
   };
 }

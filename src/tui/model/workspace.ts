@@ -266,6 +266,7 @@ export class Workspace {
       case "edited":
         this.reload();
         break;
+      case "declarationsFailed": return this.editor.say(`The declarations do not compile: ${event.problem}`);
       case "asksRun": return void this.project.runner.askFor(this, event.id, event.question);
       case "progress":
         if (this.file.kind === "open") this.file.progress = event.progress;

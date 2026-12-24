@@ -15,7 +15,7 @@ gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads the length an
 
 - **One registry of actions** feeds the omnibox, the keys, the right click menu and the
   command line. A test fails when an action cannot be used from the command line.
-- **One owner of the data.** Names and comments are in a file that the command line and an open gander
+- **One owner of the data.** Names, comments, marks and declarations are in a file that the command line and an open gander
   share ([ADR 0007](0007-user-edits-apart-from-analysis.md)), and each one sees what the other did.
   What only the open gander knows, such as what is on the screen, will need a local socket that only
   the user can use.

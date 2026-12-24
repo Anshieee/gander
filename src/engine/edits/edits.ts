@@ -1,27 +1,41 @@
 import type { Address } from "../../shared/index.ts";
-import type { Edit, EditFile, Editor, NewEdit } from "./editFile.ts";
+import type { AddressEdit, Edit, EditFile, Editor, NewEdit, PrototypeEdit, TypeEdit } from "./editFile.ts";
 
-/** The names, comments and marks that the user and agents gave, and how to go back. */
+/** What the edit is about: an address, or the name of a type. */
+const keyOf = (edit: NewEdit) => (edit.kind === "type" ? edit.name : edit.address);
+
+/** What the user and agents wrote, and how to go back. */
 export class Edits {
-  /** The edit that counts for each address. */
-  private readonly current: Record<Edit["kind"], Map<Address, Edit>> = { name: new Map(), comment: new Map(), mark: new Map() };
+  /** The edit that counts for each subject. */
+  private readonly current = { name: new Map<Address, AddressEdit>(), comment: new Map<Address, AddressEdit>(), mark: new Map<Address, AddressEdit>(), prototype: new Map<Address, PrototypeEdit>(), type: new Map<string, TypeEdit>() };
   private all: Edit[] = [];
+  private readonly objects = new Map<string, Uint8Array<ArrayBuffer>>();
 
   /** null: it keeps them only in memory. */
   constructor(private readonly file: EditFile | null = null) {
     this.refresh();
   }
 
-  get names(): ReadonlyMap<Address, Edit> {
+  get names(): ReadonlyMap<Address, AddressEdit> {
     return this.current.name;
   }
 
-  get comments(): ReadonlyMap<Address, Edit> {
+  get comments(): ReadonlyMap<Address, AddressEdit> {
     return this.current.comment;
   }
 
-  get marks(): ReadonlyMap<Address, Edit> {
+  get marks(): ReadonlyMap<Address, AddressEdit> {
     return this.current.mark;
+  }
+
+  /** What functions take and return, in C, in the order in which they were declared. */
+  get prototypes(): ReadonlyMap<Address, PrototypeEdit> {
+    return this.current.prototype;
+  }
+
+  /** The types in C, by name. */
+  get types(): ReadonlyMap<string, TypeEdit> {
+    return this.current.type;
   }
 
   /** All that was done, also what is undone. The oldest first. */
@@ -40,16 +54,33 @@ export class Edits {
 
   /** An agent does not replace what the user said, and then the problem says what that is. */
   add(edit: NewEdit): Edit | { problem: string } {
+    const added = this.addAll([edit]);
+    return "problem" in added ? added : added[0]!;
+  }
+
+  /** All of them, or none when there is a problem. The ones that change nothing are left out, and it is a problem when all do. */
+  addAll(edits: readonly NewEdit[]): readonly Edit[] | { problem: string } {
     return this.write(() => {
-      const before = this.current[edit.kind].get(edit.address);
-      if (edit.by === "agent" && before?.by === "user") return { problem: `the user already gave it the ${edit.kind} ${JSON.stringify(before.value)}` };
-      const isSame = (before?.value ?? null) === edit.value && (edit.kind !== "mark" || !before || before.reason === edit.reason);
-      if (isSame) return { problem: edit.value === null ? `it has no ${edit.kind} to take away` : `it already has that ${edit.kind}` };
-      const added = this.file?.add(edit) ?? { ...edit, id: this.all.length + 1, time: Date.now(), undone: false };
-      this.all.push(added);
-      this.apply(added);
-      return added;
+      const problems = edits.map((edit) => this.problemWith(edit));
+      const refused = problems.find((problem) => problem?.kind === "refused") ?? (problems.includes(null) ? null : problems[0]);
+      if (refused) return { problem: refused.problem };
+      return edits.filter((_, i) => problems[i] === null).map((edit) => {
+        const added: Edit = this.file?.add(edit) ?? { ...edit, id: this.all.length + 1, time: Date.now(), undone: false };
+        this.all.push(added);
+        this.apply(added);
+        return added;
+      });
     });
+  }
+
+  /** The object file that the compiler made from the declarations, by its key. */
+  compiled(key: string): Uint8Array<ArrayBuffer> | null {
+    return this.objects.get(key) ?? this.file?.compiled(key) ?? null;
+  }
+
+  keepCompiled(key: string, object: Uint8Array<ArrayBuffer>): void {
+    this.objects.set(key, object);
+    this.file?.write(() => this.file!.keepCompiled(key, object));
   }
 
   /** Undoes the last edit of the user or of the agents. null: there is none. */
@@ -69,15 +100,26 @@ export class Edits {
     if (!edit) return null;
     this.file?.setUndone(edit.id, undone);
     edit.undone = undone;
-    this.current[edit.kind].delete(edit.address);
-    for (const other of this.all) if (other.kind === edit.kind && other.address === edit.address) this.apply(other);
+    this.currentOf(edit.kind).delete(keyOf(edit));
+    for (const other of this.all) if (other.kind === edit.kind && keyOf(other) === keyOf(edit)) this.apply(other);
     return edit;
+  }
+
+  private problemWith(edit: NewEdit): { kind: "refused" | "same"; problem: string } | null {
+    const before = this.currentOf(edit.kind).get(keyOf(edit));
+    if (edit.by === "agent" && before?.by === "user") return { kind: "refused", problem: `the user already gave it the ${edit.kind} ${JSON.stringify(before.value)}` };
+    const isSame = (before?.value ?? null) === edit.value && (edit.kind !== "mark" || !before || before.reason === edit.reason);
+    return isSame ? { kind: "same", problem: edit.value === null ? `it has no ${edit.kind} to take away` : `it already has that ${edit.kind}` } : null;
   }
 
   private apply(edit: Edit): void {
     if (edit.undone) return;
-    if (edit.value === null) this.current[edit.kind].delete(edit.address);
-    else this.current[edit.kind].set(edit.address, edit);
+    if (edit.value === null) this.currentOf(edit.kind).delete(keyOf(edit));
+    else this.currentOf(edit.kind).set(keyOf(edit), edit);
+  }
+
+  private currentOf(kind: Edit["kind"]): Map<Address | string, Edit> {
+    return this.current[kind] as Map<Address | string, Edit>;
   }
 
   /** Decides with what is on the disk, and not with what another gander changed meanwhile. */
