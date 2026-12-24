@@ -33,6 +33,11 @@ export class ElfFile {
     return this.table({ what, offset, count: 1n, entrySize }, read)[0] ?? null;
   }
 
+  /** The number at an offset that is inside the file. */
+  signed64(offset: bigint): bigint {
+    return this.view.getBigInt64(Number(offset), true);
+  }
+
   /** Reads text that ends with a zero byte. */
   strings(what: string, offset: bigint, size: bigint): StringTable {
     const range = this.clip(offset, size);

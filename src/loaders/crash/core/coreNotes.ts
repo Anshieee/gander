@@ -2,7 +2,8 @@ import type { ElfFile } from "../../elf/elfFile.ts";
 import type { Segment } from "../../elf/segments.ts";
 import type { CoreThread } from "./coreDump.ts";
 
-export interface Note { type: number; view: DataView }
+/** `owner`: who decided what the types mean, such as CORE or FreeBSD. */
+export interface Note { owner: string; type: number; view: DataView }
 
 /** `address`: what the instruction used. null: the signal has none, such as the one of `abort`. */
 export interface Signal { number: number; code: number; address: bigint | null }
@@ -17,10 +18,12 @@ export function readNotes(file: ElfFile, segment: Segment): Note[] {
   const all = new DataView(bytes.buffer, bytes.byteOffset + Number(offset), Number(size));
   const notes: Note[] = [];
   for (let at = 0; at + 12 <= all.byteLength;) {
-    const start = at + 12 + align(all.getUint32(at, true));
+    const nameSize = all.getUint32(at, true);
+    const start = at + 12 + align(nameSize);
     const length = all.getUint32(at + 4, true);
     if (start + length > all.byteLength) break;
-    notes.push({ type: all.getUint32(at + 8, true), view: new DataView(all.buffer, all.byteOffset + start, length) });
+    const owner = new TextDecoder().decode(new Uint8Array(all.buffer, all.byteOffset + at + 12, nameSize)).replace(/\0.*$/s, "");
+    notes.push({ owner, type: all.getUint32(at + 8, true), view: new DataView(all.buffer, all.byteOffset + start, length) });
     at = start + align(length);
   }
   return notes;

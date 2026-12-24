@@ -33,10 +33,10 @@ test("an address has the line of the code that the compiler moved there", async 
   expect([at(0x135fn), at(0x1389n)]).toEqual([null, null]); // before and after the code
 });
 
-test("compressed debug information gives the same result", async () => {
-  const [plain, compressed] = [await read(shapes), await read(await fixture("shapes-zlib.so"))];
-  expect(compressed!.functions).toEqual(plain!.functions);
-  expect(compressed!.lines.at(address(0x1375n))).toEqual({ file: "/src/shapes.cpp", line: 9 });
+test.each(["shapes-zlib.so", "shapes-zlib-gnu.so", "shapes.debug"])("the debug information of %s is the same", async (name) => {
+  const [plain, other] = [await read(shapes), await read(await fixture(name))];
+  expect(other!.functions).toEqual(plain!.functions);
+  expect(other!.lines.at(address(0x1375n))).toEqual({ file: "/src/shapes.cpp", line: 9 });
 });
 
 test("damaged debug information gives a result or a problem, and never throws", async () => {

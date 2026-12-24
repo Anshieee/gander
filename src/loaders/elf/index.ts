@@ -3,15 +3,16 @@ import { computeCoverage } from "../coverage/coverage.ts";
 import type { FunctionHint } from "../image/functionHint.ts";
 import type { ImageSymbol } from "../image/symbol.ts";
 import type { LoadResult } from "../loadImage.ts";
+import { CHOSEN, type ElfRelocation } from "./details.ts";
 import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";
 import { ElfFile } from "./elfFile.ts";
-import { readHeader } from "./header.ts";
+import { type ElfHeader, readHeader } from "./header.ts";
 import { describeDebugSections } from "./debugSections.ts";
 import { describeImports, describePointers } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { readRelocations } from "./relocations.ts";
-import { describeSections, type ElfSection, readSections, SectionType } from "./sections.ts";
+import { describeSections, type ElfSection, hasOnlyDebugInfo, readSections, SectionType } from "./sections.ts";
 import { readMappings, readSegments, type Segment, SegmentType } from "./segments.ts";
 import { describeSymbols, type ElfSymbol, readSymbols, SYMBOL_SIZE } from "./symbols.ts";
 import { readUnwindRecords } from "./unwindRecords.ts";
@@ -20,6 +21,7 @@ import { readSymbolVersions } from "./versions.ts";
 
 const X86_64 = 62;
 const TYPES: Record<number, "executable" | "shared"> = { 2: "executable", 3: "shared" };
+const UNSUPPORTED_TYPES: Record<number, string> = { 1: "object files, such as .o and .ko, are not supported", 4: "it is a core dump, and not a program" };
 
 export const isElf = (bytes: Uint8Array) => bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46;
 
@@ -30,14 +32,14 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   if (!header) return { kind: "unsupported", reason: "the ELF header is not complete" };
   const type = TYPES[header.type];
   if (header.machine !== X86_64) return { kind: "unsupported", reason: `ELF machine ${header.machine} is not supported` };
-  if (!type) return { kind: "unsupported", reason: `ELF type ${header.type} is not supported` };
+  if (!type) return { kind: "unsupported", reason: UNSUPPORTED_TYPES[header.type] ?? `ELF type ${header.type} is not supported` };
 
-  const segments = readSegments(file, header);
-  const mappings = readMappings(file, segments);
   const elfSections = readSections(file, header);
+  const segments = readContent(file, header, elfSections);
+  const mappings = readMappings(file, segments);
   const sections = describeSections(file, elfSections);
   const dynamic = readDynamic(file, segments, mappings);
-  const relocations = readRelocations(file, dynamic);
+  const relocations = readRelocations(file, dynamic, mappings, elfSections);
   const dynamicSymbols = readDynamicSymbols(file, dynamic, elfSections, relocations);
   const versions = readSymbolVersions(file, dynamic, dynamicSymbols.length);
   const fromStatic = describeSymbols(readStaticSymbols(file, elfSections), "static");
@@ -55,7 +57,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     sections,
     symbols,
     imports: describeImports(dynamicSymbols, relocations, versions.libraryOf),
-    functionHints: collectHints(entry, dynamic, symbols, starts),
+    functionHints: collectHints(entry, dynamic, symbols, relocations, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,
     pointers: describePointers(dynamicSymbols, relocations),
@@ -74,6 +76,14 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   } };
 }
 
+/** The segments, without the bytes that are only in the file of the program. */
+function readContent(file: ElfFile, header: ElfHeader, sections: readonly ElfSection[]): Segment[] {
+  const segments = readSegments(file, header);
+  if (!hasOnlyDebugInfo(sections)) return segments;
+  file.report("file", "it only has debug information. The code and the data are in the file of the program");
+  return segments.filter(({ type }) => type === SegmentType.load).map((segment) => ({ ...segment, fileSize: 0n }));
+}
+
 function readStaticSymbols(file: ElfFile, sections: readonly ElfSection[]): ElfSymbol[] {
   const table = sections.find(({ type }) => type === SectionType.symbols);
   if (!table) return [];
@@ -90,7 +100,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], unwindStarts: readonly Address[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -100,6 +110,7 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
   for (const symbol of symbols) {
     if (symbol.kind === "function" || symbol.kind === "resolver") hints.push({ address: symbol.address, origin: "symbol" });
   }
+  for (const { type, addend } of relocations) if (type === CHOSEN) hints.push({ address: address(BigInt.asUintN(64, addend)), origin: "resolver" });
   for (const start of unwindStarts) hints.push({ address: start, origin: "unwindTable" });
   return hints;
 }

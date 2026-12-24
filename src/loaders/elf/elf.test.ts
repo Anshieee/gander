@@ -84,11 +84,13 @@ test("code that is mapped more than once is read once", () => {
   expect(diagnostics).toContainEqual(expect.objectContaining({ part: "program headers", problem: expect.stringContaining("left out") }));
 });
 
-test("damaged files never throw, and coverage always adds up to the file", () => {
+test("damaged files never throw, and coverage always adds up to the file", async () => {
+  const files = [hello, await fixture("relocations-relr.so"), await fixture("relocations-android.so")];
   let seed = 1;
   const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;
   for (let run = 0; run < 2000; run++) {
-    const bytes = hello.slice(0, run % 2 ? hello.length : random(hello.length));
+    const file = files[run % files.length]!;
+    const bytes = file.slice(0, run % 2 ? file.length : random(file.length));
     for (let i = 0; i < 8; i++) bytes[4 + random(bytes.length)] = [0, 0x7f, 0xff, random(256)][random(4)]!;
     const result = loadElf(bytes);
     if (result.kind === "unsupported") continue;
@@ -101,4 +103,33 @@ test("the code where a signal handler returns starts one byte after its unwind r
   const start = address(0x1311n);
   expect(functionHints.filter(({ origin }) => origin === "unwindTable").at(-1)).toEqual({ address: start, origin: "unwindTable" });
   expect(codeExtents).toContainEqual({ start, size: 9n });
+});
+
+test("each format of relocations gives the same pointers", async () => {
+  // The table has 72 pointers, a gap of 3, and one more. Each file has it at another address.
+  const pointers = async (name: string) => {
+    const { pointers, diagnostics } = load(await fixture(name));
+    expect(diagnostics).toEqual([]);
+    const table = pointers.filter(({ slot }) => !slot);
+    const [first, second] = table;
+    return table.map(({ at, to }) => [at - first!.at, to === first!.to ? "one" : to === second!.to ? "two" : to]);
+  };
+  const expected = [...Array.from({ length: 72 }, (_, i) => [BigInt(i * 8), i % 2 ? "two" : "one"]), [75n * 8n, "two"]];
+  expect(await pointers("relocations-relr.so")).toEqual(expected);
+  expect(await pointers("relocations-android.so")).toEqual(expected);
+});
+
+test("a static program says which function chooses another one", async () => {
+  const { functionHints, details } = load(await fixture("relocations-static"));
+  expect(details.elf.relocations).toEqual([{ address: address(0x203568n), type: 37, symbol: 0, addend: 0x2012c0n }]);
+  expect(functionHints).toContainEqual({ address: address(0x2012c0n), origin: "resolver" });
+});
+
+test("a file with only debug information has the addresses of the code, and does not take other bytes for it", async () => {
+  const { mappings, functionHints, details, diagnostics } = load(await fixture("shapes.debug"));
+  const program = load(await fixture("shapes.so"));
+  expect(mappings).toEqual(program.mappings.map((mapping) => ({ ...mapping, source: null })));
+  expect(functionHints.filter(({ origin }) => origin !== "symbol")).toEqual([]);
+  expect(details.elf.interpreter).toBeNull();
+  expect(diagnostics).toEqual([{ part: "file", problem: "it only has debug information. The code and the data are in the file of the program" }]);
 });

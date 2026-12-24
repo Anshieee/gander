@@ -1,6 +1,10 @@
 import type { Address } from "../../shared/index.ts";
 import type { ImageSymbol } from "../image/symbol.ts";
 
+/** The types of x86-64 that write an address in the same image: a fixed one, and the one that a function chooses. */
+export const RELATIVE = 8;
+export const CHOSEN = 37;
+
 export interface ElfRelocation { address: Address; type: number; symbol: number; addend: bigint }
 
 /** A symbol whose value is not an address, such as a thread variable or the name of a source file. */

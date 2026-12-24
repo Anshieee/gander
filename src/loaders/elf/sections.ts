@@ -3,12 +3,12 @@ import type { Section } from "../image/section.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfHeader } from "./header.ts";
 
-export const SectionType = { null: 0, symbols: 2, notes: 7, noBytes: 8, dynamicSymbols: 11 } as const;
+export const SectionType = { null: 0, symbols: 2, relocations: 4, notes: 7, noBytes: 8, dynamicSymbols: 11 } as const;
 
 export interface ElfSection { name: string; type: number; flags: bigint; address: bigint; offset: bigint; size: bigint; link: number }
 
 const ENTRY_SIZE = 64;
-const IN_MEMORY = 2n;
+export const IN_MEMORY = 2n;
 const EXECUTABLE = 4n;
 
 export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
@@ -31,6 +31,12 @@ export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
   if (!table) file.report("section headers", "the table with the section names is missing");
   const names = table && file.strings("section names", table.offset, table.size);
   return entries.map((entry) => ({ ...entry, name: names?.at(entry.name) ?? "" }));
+}
+
+/** `strip` can put the debug information in a file of its own. That file lists the code and the data, but it does not have their bytes. */
+export function hasOnlyDebugInfo(sections: readonly ElfSection[]): boolean {
+  const code = sections.filter(({ flags }) => (flags & EXECUTABLE) !== 0n);
+  return code.length > 0 && code.every(({ type }) => type === SectionType.noBytes);
 }
 
 /** The sections in the shape of the image. */

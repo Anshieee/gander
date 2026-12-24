@@ -1,6 +1,6 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { Import, ImportLibrary } from "../image/import.ts";
-import type { ElfRelocation } from "./details.ts";
+import { type ElfRelocation, RELATIVE } from "./details.ts";
 import type { Pointer } from "../image/pointer.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
 
@@ -9,8 +9,6 @@ const WRITES_ADDRESS = new Set([1, 6, 7]);
 
 /** The ones for the places that only the code uses: GLOB_DAT and JUMP_SLOT. */
 const WRITES_SLOT = new Set([6, 7]);
-
-const RELATIVE = 8;
 
 export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Pointer[] {
   return relocations.flatMap(({ address: at, type, symbol: index, addend }) => {
