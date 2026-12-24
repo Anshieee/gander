@@ -8,6 +8,8 @@ export interface Frame {
   pc: bigint | null;
   /** The function, as the log writes it. */
   name: string | null;
+  /** The instruction at `pc` did not run yet. In the others, `pc` is after a call. null: the log does not say it. */
+  isExact: boolean | null;
   /** How far the code is from the start of `name`. */
   nameOffset: bigint | null;
   module: Module | null;
@@ -25,7 +27,7 @@ export interface Module {
 /** `about`: what the same line says about the crash. */
 interface Found { frame: Frame; about: string | null }
 
-const NOTHING: Frame = { index: null, pc: null, name: null, nameOffset: null, module: null, source: null };
+const NOTHING: Frame = { index: null, pc: null, isExact: null, name: null, nameOffset: null, module: null, source: null };
 const number = (digits: string | undefined) => (digits === undefined ? null : BigInt(`0x${digits}`));
 
 /** null: the line is not a frame. */

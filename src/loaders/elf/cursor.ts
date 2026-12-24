@@ -33,6 +33,21 @@ export class Cursor {
     throw new BadData();
   }
 
+  sleb(): bigint {
+    let value = 0n;
+    for (let shift = 0n; shift < 64n; shift += 7n) {
+      const byte = this.u8();
+      value |= BigInt(byte & 0x7f) << shift;
+      if (byte < 0x80) return BigInt.asIntN(Number(shift) + 7, value);
+    }
+    throw new BadData();
+  }
+
+  bytes(size: number): Uint8Array {
+    const at = this.take(size);
+    return this.file.bytes.subarray(at, at + size);
+  }
+
   text(): string {
     const start = this.offset;
     while (this.u8() !== 0);

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openScreen } from "../testScreen.tsx";
@@ -41,7 +41,7 @@ test("a log that cannot be used says why, and the user can write another one", a
   await screen.typeAndEnter("x");
   await screen.until("no such file");
   await screen.escape();
-  await screen.until((text) => !text.includes("Crash log to open"));
+  await screen.until((text) => !text.includes("Crash log or core dump to open"));
 });
 
 test("the list follows the call when the stack is long", async () => {
@@ -70,4 +70,20 @@ test("i shows how data from outside gets to the function, and a click goes to a 
   await screen.until((text) => title(text).startsWith("sub_1001940"));
   await screen.type("l");
   await screen.until((text) => !text.includes("From outside"));
+});
+
+test("a core dump shows more calls when the user says where a library is", async () => {
+  const core = join(import.meta.dir, "../../../tests/fixtures/core");
+  const folder = await mkdtemp(join(tmpdir(), "gander-core-"));
+  await writeFile(join(folder, "core"), Bun.gunzipSync(await Bun.file(join(core, "program.core.gz")).bytes()));
+  await cp(join(core, "program"), join(folder, "program"));
+  screen = await openScreen(join(folder, "program"), SIZE, join(folder, "core"));
+  const text = await screen.until("libwalk.so");
+  expect(text).not.toContain("walk+");
+  expect(text).not.toContain("sub_1040+0xc");
+  await screen.click("2   libwalk.so", "main");
+  await screen.until("Folder or file of libwalk.so");
+  await screen.typeAndEnter(`${"\x7f".repeat(200)}${core}`);
+  await screen.until((text) => title(text).startsWith("restore") && text.includes("sub_1040+0xc") && text.includes("5   walk"));
+  await rm(folder, { recursive: true });
 });

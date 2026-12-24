@@ -40,14 +40,14 @@ export class Stacks {
   }
 
   async openLog(path: string, workspace = this.project.active): Promise<void> {
-    const { file, engine, editor } = workspace;
+    const { file, editor } = workspace;
     this.question = null;
     this.logPath = path.trim();
     if (file.kind !== "open" || !file.progress.done) {
       this.waits = { log: this.logPath, file: workspace.path };
       return editor.say("The log opens when the analysis ends");
     }
-    const load = () => engine.crash(this.logPath);
+    const load = () => this.readCrash(workspace);
     const stacks = await load();
     if ("problem" in stacks) this.ask(this.logPath, stacks.problem);
     else this.show({ file: workspace, title: "Crash", stacks, load });
@@ -80,7 +80,7 @@ export class Stacks {
     const { at, module } = this.frames[index]!;
     const { file } = this.shown!;
     if (at !== null) this.project.openLocation({ path: file.path, address: at });
-    else if (module) void this.project.libraries.followModule(file, module, (path) => void this.openIn(path, index));
+    else if (module) void this.project.libraries.followModule(file, module, (path) => void this.openIn(path, ...this.placeOf(index)));
     else this.project.changed();
   }
 
@@ -118,15 +118,27 @@ export class Stacks {
   }
 
   private ask(text: string, problem: string | null): void {
-    this.question = { title: "Crash log to open", text, problem };
+    this.question = { title: "Crash log or core dump to open", text, problem };
+  }
+
+  private readCrash({ engine }: Workspace): Promise<readonly StackView[] | { problem: string }> {
+    return engine.crash(this.logPath, this.project.program, this.project.libraries.places);
+  }
+
+  /** The stack of a frame, and its place in the stack. */
+  private placeOf(index: number): [number, number] {
+    let left = index;
+    const stack = this.shown!.stacks.findIndex(({ frames }) => (left -= frames.length) < 0);
+    return [stack, left + this.shown!.stacks[stack]!.frames.length];
   }
 
   /** Goes to a frame of the crash log in the file of a library. */
-  private async openIn(path: string, index: number): Promise<void> {
+  private async openIn(path: string, stack: number, frame: number): Promise<void> {
     const file = this.project.openFile(path);
+    void this.refresh(this.shown!.file); // a core dump can have more calls with the file of the library
     await file.analyzed; // the names in the log are not enough to find a function that has none
-    const stacks = await file.engine.crash(this.logPath);
-    const at = "problem" in stacks ? null : stacks.flatMap(({ frames }) => frames)[index]?.at;
+    const stacks = await this.readCrash(file);
+    const at = "problem" in stacks ? null : stacks[stack]?.frames[frame]?.at;
     if (at) file.goTo(at);
     else file.editor.say("gander cannot find the code of this call");
   }

@@ -1,6 +1,7 @@
 import type { Import, Module, SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
+import { readStacks } from "../crash/readStacks.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
@@ -201,11 +202,11 @@ export class Session {
     return "problem" in scope ? scope : scope.findModule(module);
   }
 
-  /** The stacks of a crash log. */
-  async crash(logPath: string): Promise<readonly StackView[] | { problem: string }> {
-    const log = await Bun.file(logPath).text().catch((error: Error) => ({ problem: error.message })); // the user can write any path
-    if (typeof log === "object") return log;
-    const stacks = findCrash(this.opened, this.path, log);
+  /** The stacks of a crash log or a core dump of a program. `places`: the files and folders where its libraries can be. */
+  async crash(logPath: string, program: string, places: readonly string[]): Promise<readonly StackView[] | { problem: string }> {
+    const read = await readStacks(logPath, program, places).catch((error: Error) => ({ problem: error.message })); // the user can write any path
+    if ("problem" in read) return read;
+    const stacks = findCrash(this.opened, this.path, read);
     return "problem" in stacks ? stacks : crashViews(this.opened, stacks);
   }
 

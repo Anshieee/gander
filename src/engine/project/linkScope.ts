@@ -81,7 +81,9 @@ export class LinkScope {
   /** Finds a file of a crash log. It can be one that the program does not name, because it opened it while it ran. */
   async findModule({ path, buildId }: Module): Promise<ModuleLink> {
     const name = basename(path);
-    const known = this.libraries.flatMap((library) => (library.kind === "found" && [library.name, basename(library.path)].includes(name) ? [library] : []));
+    // The system writes the last name of a file, such as liblzma.so.5.4.5, and the program asks for liblzma.so.5.
+    const isIt = (library: Library & { kind: "found" }) => (buildId !== null && library.buildId === buildId) || [library.name, basename(library.path)].includes(name);
+    const known = this.libraries.flatMap((library) => (library.kind === "found" && isIt(library) ? [library] : []));
     const files = known.length > 0 ? known : (await this.files.find(name)).map((file) => ({ path: file.path, buildId: file.image.details.elf.buildId }));
     const [first, ...others] = files.filter((file) => buildId === null || file.buildId === null || file.buildId === buildId);
     if (first) return others.length > 0 ? { kind: "ambiguous", library: name, candidates: [first, ...others].map((file) => file.path) } : { kind: "found", path: first.path };

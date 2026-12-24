@@ -1,4 +1,4 @@
-import { codePlaceText, createListing, findCrash, type OpenImage } from "../../engine/index.ts";
+import { codePlaceText, createListing, findCrash, type OpenImage, readStacks } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -7,11 +7,13 @@ import { instructionText } from "./function.ts";
 export const crashCommands: Record<string, CodeCommand> = {
   crash: {
     needs: "code",
-    summary: "The code of each call in a crash log of ASan, Valgrind, gdb, systemd, glibc or the kernel of Linux",
-    args: "<log>",
-    run: async (opened, [logPath], _author, path) => {
+    summary: "The code of each call in a crash log of ASan, Valgrind, gdb, systemd, glibc or the kernel of Linux, or in a core dump of Linux",
+    args: "<log or core>",
+    run: async (opened, [logPath], _author, path, places) => {
       if (logPath === undefined) return { problem: "say which file has the log" };
-      const stacks = findCrash(opened, path, await Bun.file(logPath).text());
+      const read = await readStacks(logPath, path, places);
+      if ("problem" in read) return read;
+      const stacks = findCrash(opened, path, read);
       if ("problem" in stacks) return stacks;
       return stacks.flatMap(({ title, frames }, i) => frames.map(({ index, at, name, module, source }, j) => {
         const line = at === null ? null : opened.debug.lines.at(at);

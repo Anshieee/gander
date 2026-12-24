@@ -20,6 +20,7 @@ bun src/app/main.ts switches ./a.out
 bun src/app/main.ts type ./a.out "std::string"
 bun src/app/main.ts variables ./a.out main
 bun src/app/main.ts ./a.out --crash asan.txt    # the screen, with the code of each call in a crash log
+bun src/app/main.ts crash ./a.out core --libraries ./rootfs    # the calls of each thread in a core dump
 ```
 
 `links` says which function of which library each import is. `--libraries` is where to look for them:

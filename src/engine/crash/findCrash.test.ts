@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
-import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { loadImage, readCrashLog, readDebugInfo } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import { analyzeImage } from "../openImage.ts";
 import { findCrash } from "./findCrash.ts";
@@ -17,7 +17,7 @@ const crash = await read("crash");
 
 /** The address of each frame, in each stack. */
 function find(log: string, open = crash, path = "/some/where/crash") {
-  const found = findCrash(open, path, log);
+  const found = findCrash(open, path, readCrashLog(log));
   return "problem" in found ? found.problem : found.map(({ title, frames }) => [title, ...frames.map(({ at }) => at && hex(at))]);
 }
 

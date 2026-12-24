@@ -1,0 +1,68 @@
+import { type Address, address } from "../../shared/index.ts";
+import { findInFile, type Mapping } from "../image/mapping.ts";
+import { BadData, Cursor } from "./cursor.ts";
+import type { ElfFile } from "./elfFile.ts";
+
+/** The instructions that say where the registers of the caller are, as a part of the file. */
+export interface Instructions { start: number; end: number }
+
+/** What the records of one compiler unit share (a CIE). */
+export interface SharedRecord {
+  codeEncoding: number;
+  exceptionEncoding: number;
+  /** The code where a signal handler returns. */
+  isSignalReturn: boolean;
+  codeAlignment: bigint;
+  dataAlignment: bigint;
+  returnRegister: number;
+  instructions: Instructions;
+}
+
+/** The record of one piece of code (an FDE). */
+export interface UnwindRecord { size: bigint; exceptionTable: bigint | null; shared: SharedRecord; instructions: Instructions }
+
+export function cursorAt(file: ElfFile, mappings: readonly Mapping[], at: bigint): Cursor {
+  const found = findInFile(mappings, address(at));
+  if (!found) throw new BadData();
+  return new Cursor(file, Number(found.offset), at - found.offset);
+}
+
+/** `known`: the shared records that were read already, by their offset. */
+export function readUnwindRecord(file: ElfFile, mappings: readonly Mapping[], record: Address, known: Map<number, SharedRecord>): UnwindRecord {
+  const cursor = cursorAt(file, mappings, record);
+  const length = cursor.u32();
+  // A length of 0xffffffff means that 64 bits follow. No linker in use writes that.
+  if (length === 0xffffffff) throw new BadData();
+  const sharedOffset = cursor.offset;
+  const end = sharedOffset + length;
+  const sharedAt = sharedOffset - cursor.u32();
+  if (sharedAt < 0) throw new BadData();
+  let shared = known.get(sharedAt);
+  if (!shared) known.set(sharedAt, shared = readShared(new Cursor(file, sharedAt, cursor.address - BigInt(cursor.offset))));
+  cursor.value(shared.codeEncoding & 0x0f); // start of the code
+  const size = cursor.value(shared.codeEncoding & 0x0f);
+  const start = Number(cursor.uleb()) + cursor.offset; // after the next part
+  return { size, exceptionTable: cursor.pointer(shared.exceptionEncoding), shared, instructions: { start, end } };
+}
+
+function readShared(cursor: Cursor): SharedRecord {
+  const end = cursor.u32() + cursor.offset;
+  cursor.skip(4); // an ID that is 0
+  cursor.skip(1); // version
+  const features = cursor.text();
+  const shared = {
+    codeEncoding: 0, exceptionEncoding: 0xff, isSignalReturn: false,
+    codeAlignment: cursor.uleb(), dataAlignment: cursor.sleb(), returnRegister: Number(cursor.uleb()),
+    instructions: { start: cursor.offset, end },
+  };
+  if (!features.startsWith("z")) return shared;
+  shared.instructions.start = Number(cursor.uleb()) + cursor.offset; // after the next part
+  for (const feature of features.slice(1)) {
+    if (feature === "R") shared.codeEncoding = cursor.u8();
+    else if (feature === "L") shared.exceptionEncoding = cursor.u8();
+    else if (feature === "P") cursor.value(cursor.u8() & 0x0f); // the function that handles exceptions
+    else if (feature === "S") shared.isSignalReturn = true;
+    else throw new BadData();
+  }
+  return shared;
+}

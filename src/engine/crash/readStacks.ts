@@ -1,0 +1,20 @@
+import { CoreDump, readCrashLog, type Stack } from "../../loaders/index.ts";
+import { LinkScope } from "../project/linkScope.ts";
+import { coreStacks } from "./core/coreStacks.ts";
+
+/** More than the part of the header that says what a file is. */
+const HEADER_SIZE = 64;
+
+/** Reads the stacks of a crash log or a core dump. A core dump needs the files of the program and its libraries, which can be in `places`. */
+export async function readStacks(logPath: string, program: string, places: readonly string[]): Promise<Stack[] | { problem: string }> {
+  const log = Bun.file(logPath);
+  if (!CoreDump.isCore(await log.slice(0, HEADER_SIZE).bytes())) return readCrashLog(await log.text());
+  const core = CoreDump.read(Bun.mmap(logPath, { shared: false })); // it can have many gigabytes, and this reads only a few pages
+  if ("problem" in core) return core;
+  const scope = await LinkScope.open(program, places);
+  if ("problem" in scope) return scope;
+  return coreStacks(core, async (module) => {
+    const link = await scope.findModule(module);
+    return link.kind === "found" ? link.path : null;
+  });
+}

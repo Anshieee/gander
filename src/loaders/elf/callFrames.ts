@@ -1,0 +1,126 @@
+import type { Mapping } from "../image/mapping.ts";
+import { BadData, Cursor } from "./cursor.ts";
+import { ElfFile } from "./elfFile.ts";
+import { type Instructions, readUnwindRecord, type SharedRecord } from "./unwindRecord.ts";
+import { readHeader } from "./header.ts";
+import { readMappings, readSegments } from "./segments.ts";
+import { readUnwindTable, type UnwindEntry } from "./unwindTable.ts";
+
+/** Where the value that a register had in the caller is. The offsets are from the frame address. */
+export type RegisterRule =
+  | { kind: "same" }
+  /** The caller does not have it. For the return address: there is no caller. */
+  | { kind: "lost" }
+  | { kind: "stored"; offset: bigint }
+  | { kind: "computed"; offset: bigint }
+  | { kind: "register"; register: number }
+  | { kind: "storedAtExpression"; expression: Uint8Array }
+  | { kind: "expression"; expression: Uint8Array };
+
+/** How to go from a function to its caller at one instruction. The registers have the numbers of DWARF. */
+export interface CallFrame {
+  /** What the stack pointer was before the call. */
+  frameAddress: { register: number; offset: bigint } | { expression: Uint8Array };
+  registers: ReadonlyMap<number, RegisterRule>;
+  returnRegister: number;
+  isSignalReturn: boolean;
+}
+
+interface State { frameAddress: CallFrame["frameAddress"] | null; registers: Map<number, RegisterRule> }
+
+/** The rules of a file to go up the stack, which it has for exceptions. */
+export class CallFrames {
+  private readonly shared = new Map<number, SharedRecord>();
+
+  /** `entries` are in order of address. */
+  private constructor(private readonly file: ElfFile, private readonly mappings: readonly Mapping[], private readonly entries: readonly UnwindEntry[]) {}
+
+  static read(bytes: Uint8Array): CallFrames {
+    const file = new ElfFile(bytes);
+    const header = readHeader(file);
+    const segments = header ? readSegments(file, header) : [];
+    return new CallFrames(file, readMappings(file, segments), readUnwindTable(file, segments));
+  }
+
+  /** null: the file has no rules for the address, or they cannot be read. */
+  at(address: bigint): CallFrame | null {
+    const entry = this.entries.findLast(({ start }) => start <= address);
+    if (!entry) return null;
+    try {
+      const { size, shared, instructions } = readUnwindRecord(this.file, this.mappings, entry.record, this.shared);
+      if (address >= entry.start + size) return null;
+      const state: State = { frameAddress: null, registers: new Map() };
+      this.run(shared.instructions, shared, state, null, 0n);
+      const first = new Map(state.registers);
+      this.run(instructions, shared, state, first, address - entry.start);
+      const { returnRegister, isSignalReturn } = shared;
+      return state.frameAddress && { frameAddress: state.frameAddress, registers: state.registers, returnRegister, isSignalReturn };
+    } catch (error) {
+      if (!(error instanceof BadData)) throw error;
+      return null;
+    }
+  }
+
+  /** Does the instructions until the one for the code after `wanted` bytes. `first`: the rules of the shared record. */
+  private run({ start, end }: Instructions, { codeAlignment, dataAlignment }: SharedRecord, state: State, first: ReadonlyMap<number, RegisterRule> | null, wanted: bigint): void {
+    const cursor = new Cursor(this.file, start, 0n);
+    const remembered: State[] = [];
+    let position = 0n;
+    const set = (register: number, rule: RegisterRule) => void state.registers.set(register, rule);
+    const register = () => Number(cursor.uleb());
+    const scaled = () => cursor.uleb() * dataAlignment;
+    const scaledSigned = () => cursor.sleb() * dataAlignment;
+    const expression = () => cursor.bytes(Number(cursor.uleb()));
+    const restore = (name: number) => {
+      const rule = first?.get(name);
+      if (rule) set(name, rule);
+      else state.registers.delete(name);
+    };
+    const setFrame = (change: Partial<{ register: number; offset: bigint }>) => {
+      const { frameAddress } = state;
+      const before = frameAddress && "register" in frameAddress ? frameAddress : { register: 0, offset: 0n };
+      state.frameAddress = { ...before, ...change };
+    };
+    while (cursor.offset < end) {
+      const code = cursor.u8();
+      const low = code & 0x3f;
+      // The first three have a number in the same byte.
+      switch (code >> 6) {
+        case 1: position += BigInt(low) * codeAlignment; break;
+        case 2: set(low, { kind: "stored", offset: scaled() }); continue;
+        case 3: restore(low); continue;
+        default: switch (code) {
+          case 0x00: continue; // nothing
+          case 0x02: position += BigInt(cursor.u8()) * codeAlignment; break;
+          case 0x03: position += cursor.value(0x2) * codeAlignment; break;
+          case 0x04: position += BigInt(cursor.u32()) * codeAlignment; break;
+          case 0x05: set(register(), { kind: "stored", offset: scaled() }); continue;
+          case 0x06: restore(register()); continue;
+          case 0x07: set(register(), { kind: "lost" }); continue;
+          case 0x08: set(register(), { kind: "same" }); continue;
+          case 0x09: set(register(), { kind: "register", register: register() }); continue;
+          case 0x0a: remembered.push({ ...state, registers: new Map(state.registers) }); continue;
+          case 0x0b: Object.assign(state, remembered.pop() ?? fail()); continue;
+          case 0x0c: setFrame({ register: register(), offset: cursor.uleb() }); continue;
+          case 0x0d: setFrame({ register: register() }); continue;
+          case 0x0e: setFrame({ offset: cursor.uleb() }); continue;
+          case 0x0f: state.frameAddress = { expression: expression() }; continue;
+          case 0x10: set(register(), { kind: "storedAtExpression", expression: expression() }); continue;
+          case 0x11: set(register(), { kind: "stored", offset: scaledSigned() }); continue;
+          case 0x12: setFrame({ register: register(), offset: scaledSigned() }); continue;
+          case 0x13: setFrame({ offset: scaledSigned() }); continue;
+          case 0x14: set(register(), { kind: "computed", offset: scaled() }); continue;
+          case 0x15: set(register(), { kind: "computed", offset: scaledSigned() }); continue;
+          case 0x16: set(register(), { kind: "expression", expression: expression() }); continue;
+          case 0x2e: cursor.uleb(); continue; // the size of the arguments, which only exceptions need
+          default: fail();
+        }
+      }
+      if (position > wanted) return;
+    }
+  }
+}
+
+function fail(): never {
+  throw new BadData();
+}

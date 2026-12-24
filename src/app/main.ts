@@ -87,7 +87,7 @@ async function main(): Promise<number> {
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
-    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path);
+    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path, values.libraries ?? []);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);
