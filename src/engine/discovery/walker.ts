@@ -71,7 +71,7 @@ export class Walker {
     yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
     yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
-    if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.image));
+    if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.stubs, this.image));
     yield* this.fillGaps();
     const walks = [...this.walks].sort(([a], [b]) => a - b);
     this.finish({

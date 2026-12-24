@@ -56,6 +56,9 @@ Use `--limit` with commands that can give many rows. The answer says how many ar
 A function has its real name, `sub_<address>` when nothing names it, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
+In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions
+in order. `Shape::virtual_2` is the function at place 2 of the table of `Shape`, which the code calls with `call qword ptr [rax + 0x10]`.
+Two classes with the same base have the same function at the same place, so when you know one, `rename` the others too.
 `routes` tells if data from outside can get to a function, and through which calls:
 
 ```sh

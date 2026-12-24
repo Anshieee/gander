@@ -6,6 +6,9 @@ import type { SlotTarget, Stub } from "./function.ts";
 /** endbr64: a mark for indirect jumps that does nothing here. */
 const ENDBR64 = "f30f1efa";
 
+/** jmp [rip + ...], with or without what compilers and linkers put before it. */
+const JUMP = /^(?:f30f1efa)?(?:f2)?ff25/;
+
 /** push [rip + ...]; jmp [rip + ...] */
 const FIRST_STUB = /^ff35.{8}(?:f2)?ff25/;
 
@@ -43,6 +46,12 @@ export class StubFinder {
       else if (stub) add(this.ofFunctions, stub.to.address, position);
     }
     return stub;
+  }
+
+  /** A stub of a table has no padding before it, so it does not look like a function, and a pointer can be all that uses it. */
+  startsStub(at: Address): boolean {
+    const position = this.code.positionOf(at);
+    return position !== null && JUMP.test(this.code.bytes(position, 9).toHex()) && this.stubAt(position) !== null;
   }
 
   /** The stubs of imports found so far, by the name of the import. */

@@ -32,6 +32,13 @@ The name that the source has for a symbol or an **Import**, such as `Shape::area
 parameters, so two functions can have the same one. A symbol of C has only one name.
 _Avoid_: demangled name
 
+**Virtual function**:
+A function of a class of C++ that the program calls through the **Class table**. Without a symbol, its name is the class
+and its place there, as in `Shape::virtual_2`.
+
+**Class table**:
+The addresses of the **Virtual functions** of a class, in the order that its base classes have. gander shows it as `vtable for Shape`.
+
 **Import link**:
 The connection between an **Import** and the function or data in another **Image** of
 the **Project**.

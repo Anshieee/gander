@@ -163,3 +163,10 @@ test("in an image that never moves, a number can be the address of a function", 
   expect(discover(hex, { fixedAddress: true, imports }, data).map(({ address }) => address)).toEqual([at(0), at(16), at(32)]);
   expect(discover(hex, { imports }, data).map(({ address }) => address)).toEqual([at(0)]);
 });
+
+test("a stub that only a pointer uses is a function, also without padding before it", () => {
+  // 0: ret; 1 to 15 are not code; 16: jmp [0x2008]; 22: jmp [0x2010], which is no import
+  const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
+  const found = discover(`c3 ${"06".repeat(15)} ff25f20f0000 ff25f40f0000`, { fixedAddress: true, imports }, BigUint64Array.of(at(16), 0n, at(22)));
+  expect(found.map(({ address, kind }) => [address, kind])).toEqual([[at(0), "code"], [at(16), "stub"]]);
+});

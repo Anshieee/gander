@@ -28,8 +28,10 @@ Before Windows, the [declared types](#declared-types), which are done, and then 
 
 Later: corrections by hand (a function never returns, a function starts here or does not, and the targets of a jump),
 recovery of structs, recognition of library functions
-in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, C++
-RTTI, Objective-C and Swift.
+in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, Objective-C and Swift.
+
+Classes of C++ are done for what the compiler writes for `dynamic_cast` and exceptions. Missing: which class an object in a register
+is, so that a call through its table has a target, and the names of virtual functions from a base class in another library.
 
 ## Declared types
 

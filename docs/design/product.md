@@ -46,6 +46,9 @@ parameters, as the names in the debug information. Commands and the omnibox also
 copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. The types of
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
 
+A program of C++ without symbols still has the names of its classes. gander reads them with their bases and their tables, and
+names each virtual function by its class and place, as in `HttpServerState::virtual_6`. `gander classes` lists them.
+
 A click on a string, a symbol or an address in data shows its bytes in the centre, in
 hexadecimal and as text, and `escape` goes back to the code. The view shows all the memory
 around them, so padding and unknown bytes are visible. Names and pointers are at the right of
