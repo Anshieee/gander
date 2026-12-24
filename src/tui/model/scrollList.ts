@@ -37,6 +37,11 @@ export class ScrollList<Row extends { address: Address }, Page extends Rows<Row>
     return this.page?.rows[this.indexOf(this.cursor)] ?? null;
   }
 
+  /** The rows of the last `show` did not arrive yet, so the cursor is still the old one. */
+  get moving(): boolean {
+    return this.wanted !== null;
+  }
+
   resize(height: number): void {
     this.height = Math.max(1, height);
     this.reveal();
@@ -62,8 +67,9 @@ export class ScrollList<Row extends { address: Address }, Page extends Rows<Row>
     this.loadAhead();
   }
 
-  select(row: Row): void {
-    this.cursor = row.address;
+  /** Selects a row that is loaded. */
+  select(at: Address): void {
+    this.cursor = this.page?.rows[this.indexOf(at)]?.address ?? at;
     this.changed();
   }
 

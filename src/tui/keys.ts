@@ -2,7 +2,7 @@ import type { KeyEvent } from "@opentui/core";
 import { ACTIONS } from "./actions.ts";
 import type { Workspace } from "./model/workspace.ts";
 
-const MOVES: Record<string, (list: Workspace["functions"] | Workspace["listing"]) => void> = {
+const MOVES: Record<string, (list: Workspace["activeList"]) => void> = {
   up: (list) => list.move(-1),
   down: (list) => list.move(1),
   k: (list) => list.move(-1),
@@ -23,5 +23,5 @@ export function pressKey(key: KeyEvent, workspace: Workspace): void {
   const name = keyName(key);
   const action = ACTIONS.find(({ keys }) => keys.includes(name));
   if (action) action.run(workspace);
-  else if (Object.hasOwn(MOVES, name)) MOVES[name]!(workspace[workspace.panel]);
+  else if (Object.hasOwn(MOVES, name)) MOVES[name]!(workspace.activeList);
 }

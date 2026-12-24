@@ -1,4 +1,4 @@
-import { findInFile, type Image } from "../loaders/index.ts";
+import { findInFile, type Image, type Mapping } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
 
 /** The memory of an image right after the system loads it. */
@@ -7,6 +7,16 @@ export class Memory {
 
   constructor(private readonly image: Image, private readonly bytes: Uint8Array) {
     this.pointers = new Map(image.pointers.map(({ at, to }) => [at, to]));
+  }
+
+  /** The range of memory that has an address. */
+  mappingOf(at: Address): Mapping | null {
+    return this.image.mappings.find(({ address, size }) => at >= address && at < address + size) ?? null;
+  }
+
+  /** The system writes an address of this image here when it loads it. */
+  hasPointer(at: Address): boolean {
+    return this.pointers.has(at);
   }
 
   /** The bytes at an address. There are fewer than asked for when the file ends before. */

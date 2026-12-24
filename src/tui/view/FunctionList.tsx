@@ -13,7 +13,7 @@ export function FunctionList({ workspace, height }: { workspace: Workspace; heig
         <Row
           key={String(row.address)}
           selection={row !== functions.selected ? "none" : panel === "functions" ? "active" : "elsewhere"}
-          onClick={() => workspace.open({ function: row.address, at: row.address })}
+          onClick={() => workspace.open({ kind: "code", function: row.address, at: row.address })}
         >
           <text fg={row.kind === "importStub" ? theme.import : theme.text} wrapMode="none" truncate paddingX={1}>{row.name}</text>
         </Row>

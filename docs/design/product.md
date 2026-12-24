@@ -31,15 +31,21 @@ Functions are on the left and the listing is in the centre. Registers, stack and
 memory appear on the right while a target runs. The first version has no graph view,
 but the listing marks the basic blocks. Arrows for the jumps can come later.
 
-The first version of the screen has the functions, the listing of one function and the
-omnibox with functions, addresses and actions. Still missing: strings and comments in the
-omnibox, the right click menu, the summary on hover, the arrows for jumps, and a view of data.
+The first version of the screen has the functions, the listing of one function, the bytes of
+data and the omnibox with functions, data, addresses and actions. Still missing: strings and comments in the
+omnibox, the right click menu, the summary on hover, and the arrows for jumps.
 
 Registers have the plain color, because they are the most common part of a listing and color
 on them hides the rest. A click on one highlights it in all the instructions, under any of its
 names. A jump or a call shows the name of its target in the place of the address. A line at the
 left joins the instructions of a basic block, and has another color for the selected block.
 These ideas come from loupe.
+
+A click on a string, a symbol or an address in data shows its bytes in the centre, in
+hexadecimal and as text, and `escape` goes back to the code. The view shows all the memory
+around them, so padding and unknown bytes are visible. Names and pointers are at the right of
+their row: the pointers are the ones that the system writes, and in a file that never moves
+also the values that are the address of a function or a name. `x` changes between code and its bytes.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.

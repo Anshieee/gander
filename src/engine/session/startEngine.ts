@@ -19,5 +19,8 @@ export function startEngine(path: string, onEvent: (event: EngineEvent) => void,
       waiting.set(++lastId, resolve);
       worker.postMessage({ id: lastId, topic, ask });
     });
-  return { functions: ask("functions"), listing: ask("listing"), search: ask("search"), stop: () => worker.terminate() };
+  return {
+    functions: ask("functions"), listing: ask("listing"), data: ask("data"), locate: ask("locate"), search: ask("search"),
+    stop: () => worker.terminate(),
+  };
 }

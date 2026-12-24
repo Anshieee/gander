@@ -1,0 +1,77 @@
+import type { Mapping } from "../../loaders/index.ts";
+import { type Address, address } from "../../shared/index.ts";
+import { describeAddress, readString, type Reference } from "../listing/reference.ts";
+import type { OpenImage } from "../openImage.ts";
+
+const POINTER_SIZE = 8;
+
+/** Bytes of memory, for one line of the screen. */
+export interface DataRow {
+  /** The address of the first byte. */
+  address: Address;
+  /** The empty columns before it, when the memory starts in the middle of a row. */
+  skip: number;
+  bytes: Uint8Array<ArrayBuffer>;
+  /** How many of the bytes are in the file. The system fills the others with zeros. */
+  inFile: number;
+  section: string | null;
+  /** The things with a name that start in the row. */
+  names: readonly { at: Address; name: string }[];
+  pointers: readonly { at: Address; reference: Reference }[];
+}
+
+/** How many rows a mapping has, and the one with an address, when each row has `width` bytes. */
+export function placeOfRow(mapping: Mapping, width: number, at: Address): { index: number; total: number } {
+  const start = startOfRow(mapping.address, width);
+  const end = mapping.address + mapping.size;
+  const inside = at < mapping.address ? mapping.address : at >= end ? end - 1n : at;
+  return { index: Number((inside - start) / BigInt(width)), total: Number((end - 1n - start) / BigInt(width)) + 1 };
+}
+
+export function createDataRow(open: OpenImage, mapping: Mapping, width: number, index: number): DataRow {
+  const { image, memory, names } = open;
+  const firstColumn = startOfRow(mapping.address, width) + BigInt(index * width);
+  const skip = Math.max(0, Number(mapping.address - firstColumn));
+  const start = address(firstColumn + BigInt(skip));
+  const size = Math.min(width - skip, Number(mapping.address + mapping.size - start));
+  const inFile = memory.read(start, size);
+  const bytes = new Uint8Array(size);
+  bytes.set(inFile);
+
+  const addresses = Array.from(bytes, (_, i) => address(start + BigInt(i)));
+  return {
+    address: start, skip, bytes, inFile: inFile.length,
+    section: image.sections.find((section) => section.address !== null && start >= section.address && start < section.address + section.size)?.name ?? null,
+    names: addresses.flatMap((at) => {
+      const name = names.at(at);
+      return name === null ? [] : { at, name };
+    }),
+    pointers: addresses.flatMap((at) => {
+      const reference = pointerAt(open, at);
+      return reference ? { at, reference } : [];
+    }),
+  };
+}
+
+/** The bytes of the thing at an address: what its symbol says, or a pointer, or a string with its zero. */
+export function sizeOfData(open: OpenImage, at: Address): number {
+  const size = open.names.sizeAt(at);
+  if (size !== null) return size;
+  if (pointerAt(open, at)) return POINTER_SIZE;
+  const text = open.code.isData(at) ? readString(open, at) : null;
+  return text === null ? 1 : new TextEncoder().encode(text).length + 1;
+}
+
+/** What the pointer at an address points to. null: there is no pointer. */
+function pointerAt(open: OpenImage, at: Address): Reference | null {
+  const { image, memory, names, functions } = open;
+  const imported = functions.importInSlot(at);
+  if (imported) return { kind: "import", import: imported };
+  if (memory.hasPointer(at)) return describeAddress(open, memory.readPointer(at)!);
+  // The system does not write pointers in an image that never moves, so only the value can say it.
+  if (!image.fixedAddress || at % 8n !== 0n) return null;
+  const to = memory.readPointer(at);
+  return to !== null && (functions.has(to) || names.at(to) !== null) ? describeAddress(open, to) : null;
+}
+
+const startOfRow = (at: bigint, width: number) => at - (at % BigInt(width));

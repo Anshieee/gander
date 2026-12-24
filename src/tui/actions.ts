@@ -9,19 +9,20 @@ export interface Action {
 }
 
 export const ACTIONS: readonly Action[] = [
-  { title: "Go to a function or address", keys: ["ctrl+o", "g"], run: (workspace) => workspace.update({ omniboxOpen: true }) },
+  { title: "Go to a function, a name or an address", keys: ["ctrl+o", "g"], run: (workspace) => workspace.update({ omniboxOpen: true }) },
   { title: "Go to the entry point", keys: ["e"], run: (workspace) => workspace.openStart() },
   { title: "Follow the selected row", keys: ["return"], run: (workspace) => workspace.follow() },
   { title: "Go back", keys: ["escape", "alt+left"], run: (workspace) => workspace.back() },
   { title: "Go forward", keys: ["alt+right", "f"], run: (workspace) => workspace.forward() },
   { title: "Highlight a register of the selected instruction", keys: ["r"], run: (workspace) => workspace.highlightNextRegister() },
+  { title: "Show the bytes of the code, or the code of the bytes", keys: ["x"], run: (workspace) => void workspace.switchView() },
   {
-    title: "Switch between the functions and the listing", keys: ["tab"],
-    run: (workspace) => workspace.update({ panel: workspace.panel === "listing" ? "functions" : "listing", functionsShown: true }),
+    title: "Switch between the functions and the centre", keys: ["tab"],
+    run: (workspace) => workspace.update({ panel: workspace.panel === "main" ? "functions" : "main", functionsShown: true }),
   },
   {
     title: "Show or hide the functions", keys: ["ctrl+b"],
-    run: (workspace) => workspace.update({ functionsShown: !workspace.functionsShown, panel: "listing" }),
+    run: (workspace) => workspace.update({ functionsShown: !workspace.functionsShown, panel: "main" }),
   },
   { title: "Quit", keys: ["ctrl+c", "q"], run: (workspace) => workspace.quit() },
 ];

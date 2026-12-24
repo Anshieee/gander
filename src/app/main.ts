@@ -5,16 +5,17 @@ import { analyzeImage } from "../engine/index.ts";
 import { loadImage, readDebugInfo } from "../loaders/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
+import { dataCommands } from "./commands/data.ts";
 import { imageCommands } from "./commands/image.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Row, toList, toText } from "./output.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...typeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands };
 
 const USAGE = `gander <file>                     read the file on the screen
 gander <command> <file> [--json]
 
-${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(22)}${summary}`).join("\n")}
+${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(24)}${summary}`).join("\n")}
 `;
 
 async function main(): Promise<number> {

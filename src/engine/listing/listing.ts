@@ -5,7 +5,7 @@ import type { DiscoveredFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { readFunction } from "./instructions.ts";
-import { findReference, type Reference } from "./reference.ts";
+import { describeAddress, type Reference } from "./reference.ts";
 
 export type ListingRow =
   | {
@@ -20,8 +20,7 @@ export type ListingRow =
   | { kind: "gap"; address: Address; size: number };
 
 export function createListing(open: OpenImage, entry: DiscoveredFunction): ListingRow[] {
-  const { code, image, debug } = open;
-  const slots = new Map(image.imports.flatMap((entry) => entry.slots.map((slot) => [slot, entry] as const)));
+  const { code, debug } = open;
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
   let block: Block | undefined;
@@ -32,12 +31,14 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     const address = code.addressOf(offset);
     if (!block || address > block.last) block = blocks.next().value!;
     const through = jumps.get(address);
+    const target = "to" in flow ? flow.to : null;
+    const pointsTo = target ?? piece.instruction.memory;
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
       text: code.text(offset),
-      target: "to" in flow ? flow.to : null,
-      reference: through ? { kind: "switch", switch: through } : findReference(piece.instruction, open, slots),
+      target,
+      reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
     };
   });

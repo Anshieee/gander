@@ -1,4 +1,4 @@
-import { createListing, findBlocks, type ListingRow, referenceText, searchFunctions, signatureText } from "../../engine/index.ts";
+import { createListing, findBlocks, type ListingRow, referenceText, search, signatureText } from "../../engine/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
@@ -26,11 +26,11 @@ export const codeCommands: Record<string, CodeCommand> = {
   },
   search: {
     needs: "code",
-    summary: "The functions whose name has the letters of the text, best first",
+    summary: "The functions and data whose name has the letters of the text, best first",
     args: "<text>",
     run: (opened, [text]) => {
       if (text === undefined) return { problem: "say what to search for" };
-      return searchFunctions(opened, text, Infinity).hits.map(({ function: start, at, name }) => ({ address: hex(start), at: hex(at), name }));
+      return search(opened, text, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind, name }));
     },
   },
   switches: {

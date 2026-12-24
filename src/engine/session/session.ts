@@ -1,13 +1,13 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
+import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
+import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import { searchFunctions, type SearchResult } from "../search/searchFunctions.ts";
+import { search, type SearchResult } from "../search/search.ts";
 import { signatureText } from "../types/typeText.ts";
-
-/** An address in the code of a function. */
-export interface Place { function: Address; at: Address }
+import { locate, type Place } from "./place.ts";
 
 /** The rows around an address, out of a list that can be too long to send. */
 export interface Rows<Row> {
@@ -19,13 +19,17 @@ export interface Rows<Row> {
 
 export interface FunctionRow { address: Address; name: string; kind: DiscoveredFunction["kind"] }
 
-/** `goesTo`: the code that the row refers to. */
+/** `goesTo`: the place that the row refers to. */
 export type ListingLine = ListingRow & { goesTo: Place | null };
 
 export interface FunctionListing extends Rows<ListingLine> {
   name: string;
   signature: string | null;
   declared: SourceLine | null;
+}
+
+export interface DataLine extends DataRow {
+  pointers: readonly (DataRow["pointers"][number] & { goesTo: Place | null })[];
 }
 
 const MAX_HITS = 50;
@@ -37,11 +41,15 @@ export class Session {
 
   constructor(private readonly opened: OpenImage) {}
 
-  /** The entry point of the program. A library can have none, and then it is the first function. */
+  /** The entry point of the program. A library can have none, and then it is the first function, or the first bytes. */
   start(): Place | null {
     const { image, functions } = this.opened;
-    const at = image.entry ?? functions.addresses(0, 1)[0];
+    const at = image.entry ?? functions.addresses(0, 1)[0] ?? image.mappings[0]?.address;
     return at === undefined ? null : this.locate(at);
+  }
+
+  locate(at: Address): Place | null {
+    return locate(this.opened, at);
   }
 
   functions(around: Address, margin: number): Rows<FunctionRow> {
@@ -53,23 +61,39 @@ export class Session {
     return { first, total: functions.count, rows };
   }
 
-  listing(place: Place, margin: number): FunctionListing {
+  /** The rows of the function that starts at `start`. */
+  listing(start: Address, around: Address, margin: number): FunctionListing {
     const { names, debug, debugFunctions } = this.opened;
-    const rows = this.rowsOf(place.function);
-    const middle = rows.findLastIndex(({ address }) => address <= place.at);
+    const rows = this.rowsOf(start);
+    const middle = rows.findLastIndex(({ address }) => address <= around);
     const first = Math.max(0, middle - margin);
-    const described = debugFunctions.get(place.function);
+    const described = debugFunctions.get(start);
     return {
-      name: names.ofFunction(place.function),
+      name: names.ofFunction(start),
       signature: described ? signatureText(debug.types, described) : null,
       declared: described?.declared ?? null,
       first, total: rows.length,
-      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: this.targetOf(row) })),
+      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
+    };
+  }
+
+  /** The bytes of the mapping that has the address `inside`, with `width` of them in each row. */
+  data(inside: Address, around: Address, margin: number, width: number): Rows<DataLine> {
+    const mapping = this.opened.memory.mappingOf(inside)!;
+    const { index, total } = placeOfRow(mapping, width, around);
+    const first = Math.max(0, index - margin);
+    const count = Math.min(total - first, 2 * margin);
+    return {
+      first, total,
+      rows: Array.from({ length: count }, (_, i) => {
+        const row = createDataRow(this.opened, mapping, width, first + i);
+        return { ...row, pointers: row.pointers.map((pointer) => ({ ...pointer, goesTo: this.targetOf(pointer.reference) })) };
+      }),
     };
   }
 
   search(text: string): SearchResult {
-    return searchFunctions(this.opened, text, MAX_HITS);
+    return search(this.opened, text, MAX_HITS);
   }
 
   /** The analysis went on, so what this remembers can be old. */
@@ -82,12 +106,7 @@ export class Session {
     return this.last.rows;
   }
 
-  private targetOf(row: ListingRow): Place | null {
-    return row.kind === "instruction" && row.reference && "address" in row.reference ? this.locate(row.reference.address) : null;
-  }
-
-  private locate(at: Address): Place | null {
-    const start = this.opened.functions.startOf(at);
-    return start === null ? null : { function: start, at };
+  private targetOf(reference: Reference | null): Place | null {
+    return reference && "address" in reference ? this.locate(reference.address) : null;
   }
 }

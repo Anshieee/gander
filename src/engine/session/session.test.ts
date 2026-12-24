@@ -22,7 +22,7 @@ test("questions during the analysis do not change what it finds", async () => {
     const session = new Session(opened);
     for (const _ of opened.functions.discover()) {
       session.refresh();
-      for (const row of session.functions(address(0n), 100).rows) session.listing({ function: row.address, at: row.address }, 100);
+      for (const row of session.functions(address(0n), 100).rows) session.listing(row.address, row.address, 100);
     }
     expect([...opened.functions]).toEqual([...analyzeImage(...input).functions]);
   }
@@ -38,10 +38,10 @@ test("a part of a list has the rows around an address, even one after the end", 
 
 test("a search finds each function once, by any of its names or by an address inside it", async () => {
   const session = new Session(analyzeImage(...await read("shapes.so")));
-  const area = { function: 0x1360n, at: 0x1360n };
-  const only = (text: string) => session.search(text).hits.filter((hit) => hit.function === area.function);
-  expect(only("squarearea")).toMatchObject([{ ...area, name: "shapes::Square::area" }]);
-  expect(only("_ZNK6shapes6Square4areaEv")).toMatchObject([{ ...area, name: "_ZNK6shapes6Square4areaEv" }]);
-  for (const text of ["0x1361", "1361"]) expect(session.search(text).hits[0]).toMatchObject({ function: 0x1360n, at: 0x1361n });
+  const area = { kind: "code", function: 0x1360n, at: 0x1360n };
+  const only = (text: string) => session.search(text).hits.filter(({ place }) => place.at === area.at);
+  expect(only("squarearea")).toMatchObject([{ place: area, name: "shapes::Square::area" }]);
+  expect(only("_ZNK6shapes6Square4areaEv")).toMatchObject([{ place: area, name: "_ZNK6shapes6Square4areaEv" }]);
+  for (const text of ["0x1361", "1361"]) expect(session.search(text).hits[0]).toMatchObject({ place: { ...area, at: 0x1361n } });
   expect(session.search("zzzz")).toEqual({ hits: [], more: 0 });
 });

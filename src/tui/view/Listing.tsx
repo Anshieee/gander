@@ -2,17 +2,13 @@ import { type ListingLine, type Reference, referenceText } from "../../engine/in
 import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
-import { Link } from "./Link.tsx";
 import { Operands } from "./Operands.tsx";
 import { Panel } from "./Panel.tsx";
+import { ReferenceText } from "./ReferenceText.tsx";
 import { Row } from "./Row.tsx";
 
 const MNEMONIC_WIDTH = 9;
 const OPERANDS_WIDTH = 34;
-
-const REFERENCE_COLORS: Record<Reference["kind"], string> = {
-  import: theme.import, function: theme.accent, symbol: theme.data, string: theme.string, address: theme.accent, switch: theme.muted,
-};
 
 /** The code of one function. */
 export function Listing({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
@@ -27,10 +23,10 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
       {listing.visible.map((row, i) => (
         <Row
           key={String(row.address)}
-          selection={row !== listing.selected ? "none" : panel === "listing" ? "active" : "elsewhere"}
+          selection={row !== listing.selected ? "none" : panel === "main" ? "active" : "elsewhere"}
           onClick={() => {
-            workspace.update({ panel: "listing" });
-            listing.select(row);
+            workspace.update({ panel: "main" });
+            listing.select(row.address);
           }}
         >
           <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{` ${blockMark(row)} `}</text>
@@ -76,11 +72,6 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, before: L
       {newLine ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0}>{`${baseName(source.file)}:${source.line}`}</text> : null}
     </>
   );
-}
-
-function ReferenceText({ kind, text, onFollow }: { kind: Reference["kind"]; text: string; onFollow: (() => void) | null }) {
-  const color = REFERENCE_COLORS[kind];
-  return onFollow ? <Link text={text} color={color} onFollow={onFollow} /> : <text fg={color} wrapMode="none" flexShrink={0}>{text}</text>;
 }
 
 /** The color says that it is an import. */

@@ -4,7 +4,7 @@ import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
 import { startEngine } from "../engine/index.ts";
 import { App } from "./App.tsx";
-import { Workspace } from "./model/workspace.ts";
+import { type Panel, Workspace } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./view/FunctionList.tsx";
 
 /** Opens a fixture on a screen for tests, with the real engine in its thread. */
@@ -29,7 +29,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     throw new Error(`the screen never showed ${shows}:\n${await text()}`);
   };
   /** Waits for a text in one of the panels, and clicks on it. */
-  const click = async (label: string, place: "functions" | "listing" = "functions") => {
+  const click = async (label: string, place: Panel = "functions") => {
     const find = (line: string) => (place === "functions" ? line.indexOf(label) : line.indexOf(label, FUNCTIONS_WIDTH));
     const lines = (await until((screen) => screen.split("\n").some((line) => find(line) >= 0))).split("\n");
     const y = lines.findIndex((line) => find(line) >= 0);

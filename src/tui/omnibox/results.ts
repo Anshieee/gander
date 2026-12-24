@@ -14,15 +14,15 @@ export interface Result {
 
 export interface Results { items: readonly Result[]; more: number }
 
-/** What the omnibox finds: actions for ">text", and functions for anything else. */
+/** What the omnibox finds: actions for ">text", and functions and data for anything else. */
 export async function findResults(text: string, engine: Engine): Promise<Results> {
   if (text.startsWith(">")) return { items: findActions(text.slice(1).trim()), more: 0 };
   const { hits, more } = await engine.search(text.trim());
   return {
     more,
-    items: hits.map(({ function: start, at, name, positions }) => ({
-      key: String(start), label: name, positions, detail: at.toString(16),
-      choose: (workspace) => workspace.open({ function: start, at }),
+    items: hits.map(({ place, name, positions }) => ({
+      key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "data" ? "data  " : ""}${place.at.toString(16)}`,
+      choose: (workspace) => workspace.open(place),
     })),
   };
 }

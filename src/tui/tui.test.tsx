@@ -10,8 +10,7 @@ const title = (text: string) => text.split("\n")[0]!.slice(33).trim();
 
 test("a file opens at its entry point, with the functions at the left", async () => {
   screen = await openScreen("hello");
-  const text = await screen.until("7 functions");
-  expect(title(text)).toStartWith("sub_1001660");
+  const text = await screen.until((text) => text.includes("7 functions") && title(text).startsWith("sub_1001660"));
   expect(text).toContain("fprintf");
 });
 
@@ -36,7 +35,7 @@ test("a click follows a reference in the listing, and a function in the list", a
   await screen.until("7 functions");
   await screen.click("sub_1001690");
   await screen.until((text) => title(text).startsWith("sub_1001690"));
-  await screen.click("sub_1001700", "listing");
+  await screen.click("sub_1001700", "main");
   await screen.until((text) => title(text).startsWith("sub_1001700"));
   await screen.escape();
   await screen.until((text) => title(text).startsWith("sub_1001690"));
@@ -53,13 +52,57 @@ test("a call shows the name of the function in the place of its address", async 
 test("a click on a register highlights it in all the instructions", async () => {
   screen = await openScreen("hello");
   await screen.until("rdx, rsp");
-  await screen.click("rdx, rsp", "listing");
+  await screen.click("rdx, rsp", "main");
   expect(await screen.withBackground(theme.highlight)).toEqual(["rdx", "rdx"]);
   // The key goes to the next register of the selected row, and then to none.
   await screen.type("r");
   expect(await screen.withBackground(theme.highlight)).toContain("rsp");
   await screen.type("r");
   expect(await screen.withBackground(theme.highlight)).toEqual([]);
+});
+
+test("a click on a string shows its bytes, and a click on a byte selects it", async () => {
+  screen = await openScreen("hello");
+  await screen.until("7 functions");
+  await screen.click("sub_1001690");
+  await screen.click('"%d\\n"', "main");
+  await screen.until((text) => title(text).startsWith("10005b8  .rodata"));
+  expect((await screen.withBackground(theme.highlight)).join("")).toBe("25 64 0a 00%d..");
+  await screen.click("64 0a", "main");
+  expect(await screen.withBackground(theme.highlight)).toEqual(["64", "d"]);
+  await screen.escape();
+  await screen.until((text) => title(text).startsWith("sub_1001690"));
+});
+
+test("a click selects the right byte in a row that starts in the middle", async () => {
+  screen = await openScreen("types.so", { width: 130, height: 20 });
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("0x3538");
+  await screen.until((text) => title(text).startsWith("3538  .data"));
+  expect((await screen.withBackground(theme.highlight)).join("")).toBe("03 00 00 00....");
+  await screen.click("05 00", "main");
+  await screen.until((text) => title(text).startsWith("353c  .data"));
+});
+
+test("a pointer in the data goes to its function, and x shows the bytes of the code", async () => {
+  screen = await openScreen("switches.so");
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("handler");
+  await screen.click("sub_1730", "main");
+  await screen.until((text) => title(text).startsWith("sub_1730"));
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("1730  .text"));
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("sub_1730"));
+  // The bytes of the row that the keys moved to are in another function.
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("1730  .text"));
+  await screen.type("kkkkk");
+  await screen.until((text) => title(text).startsWith("1708  .text"));
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("catches"));
 });
 
 test("a file that gander cannot read shows the reason", async () => {

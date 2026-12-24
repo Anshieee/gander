@@ -68,6 +68,11 @@ export class Functions {
     return start === null ? null : this.imports.stubAt(start)?.import ?? null;
   }
 
+  /** The import whose address the system writes at an address. */
+  importInSlot(slot: Address): Import | null {
+    return this.imports.reachedBy(null, slot) ?? null;
+  }
+
   /** The names of the imports that have stubs, with the addresses of the stubs. */
   *stubs(): Generator<[name: string, addresses: Address[]], void> {
     for (const [name, positions] of this.imports.stubsByName) yield [name, positions.map((position) => this.code.addressOf(position))];
