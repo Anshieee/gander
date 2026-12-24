@@ -148,7 +148,15 @@ gander function ./a.out 0x401b00      # a caller now shows conn->fd, and `fromOt
 gander undeclare ./a.out "struct conn" --agent --reason "the third member is not a length"
 ```
 
-Declare the types first and then the functions. Start with a function that has many callers. Do not declare a function that takes any
+When you do not know the struct yet, declare only the function. The code then shows `c+0x10` where the struct says nothing, and you can add one member at a time:
+
+```sh
+gander declare ./a.out 0x401a20 "int parse(struct conn *c)" --agent --reason "all its callers pass the same pointer"
+gander field ./a.out conn 0x10 "long used" --agent --reason "it is added to buf before read"
+gander field ./a.out conn 0x10 length --agent --reason "a better name"
+```
+
+Otherwise, declare the types first and then the functions. Start with a function that has many callers. Do not declare a function that takes any
 pointer (`void *`) as one that takes your struct: all its callers would get a wrong type. When two functions disagree, gander shows no type and says who says
 what, and then one of the declarations is probably wrong. It needs `zig`, or a clang in `GANDER_CC`.
 

@@ -102,6 +102,10 @@ What came from another function has a dimmer color, and the title says from whic
 type, and says who says what. `undeclare` and `undo` take it back. On the screen, `y` declares the function in the centre. This
 needs a compiler of C: `zig cc`, or another clang in `GANDER_CC`.
 
+The struct can also start empty. After `int parse(struct conn *c)` alone, the listing shows `c+0x10` for what `conn` does not say yet. `n` on that row asks
+for the member, and proposes one with the size that the code uses, `long field_10`. On a member that has a name, `n` changes the name.
+The command is `gander field app conn 0x10 "long used"`.
+
 `gander include app zlib.h -I ~/zlib` does it for a whole library: the imports and the symbols of the program with the name of
 a function of the header get its types. `-D NAME=value` is for a header that needs a macro, and `gander types` says which header
 each type came from. On the screen, it is an action of the omnibox.

@@ -4,6 +4,7 @@ import { findCrash } from "../crash/findCrash.ts";
 import { readStacks } from "../crash/readStacks.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { declare, include, undeclare } from "../declarations/declare.ts";
+import { setField } from "../declarations/field.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
@@ -151,6 +152,11 @@ export class Session {
     const [header, ...options] = text.split(/\s+(?=-[ID])/);
     const valuesOf = (option: string) => options.filter((each) => each.startsWith(option)).map((each) => each.slice(2).trim());
     return this.edited(await include(this.opened, header!, { folders: valuesOf("-I"), macros: valuesOf("-D") }, { by: "user", reason: null }));
+  }
+
+  /** A new name for a member of a declared record, or a new member such as `long used`. */
+  async field(record: string, offset: number, text: string): Promise<readonly Edit[] | { problem: string }> {
+    return this.edited(await setField(this.opened, record, offset, text, { by: "user", reason: null }));
   }
 
   /** What an import is in the libraries of a program. `places`: the files and folders where they can be. */

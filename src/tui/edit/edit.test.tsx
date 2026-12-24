@@ -142,3 +142,24 @@ test.skipIf(!Bun.which("zig"))("an action uses the types of a header", async () 
   await screen.typeAndEnter("device_show");
   await screen.until((text) => title(text).startsWith("int device_show(device *device)"));
 }, 20_000);
+
+test.skipIf(!Bun.which("zig"))("n names the member of a declared struct that the row uses", async () => {
+  screen = await openScreen("device.so");
+  await screen.until((text) => text.includes("functions") && text.includes("sub_14c0"));
+  await screen.click("sub_14c0");
+  await screen.until((text) => title(text).startsWith("sub_14c0"));
+  await screen.type("y");
+  await screen.until("takes and returns, in C");
+  await screen.typeAndEnter("void show(struct device *device)");
+  await screen.until("device+0x14");
+  await screen.click("device+0x14");
+  await screen.type("n");
+  await screen.until("Member of device at 0x14, in C");
+  await screen.typeAndEnter(""); // gander proposes a type with the size that the code uses
+  await screen.until("device->field_14");
+  await screen.click("device->field_14");
+  await screen.type("n");
+  await screen.until("Name of device->field_14");
+  await screen.typeAndEnter(`${clear}speed`);
+  await screen.until((text) => text.includes("device->speed") && text.includes("device->_0"));
+}, 20_000);

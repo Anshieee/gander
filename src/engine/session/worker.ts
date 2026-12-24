@@ -14,7 +14,7 @@ const PROGRESS_MS = 200;
 const EDITS_MS = 500;
 
 /** After these, the types can be other ones. */
-const CHANGE_DECLARATIONS: readonly Topic[] = ["declare", "include", "rename", "undo", "redo"];
+const CHANGE_DECLARATIONS: readonly Topic[] = ["declare", "include", "field", "rename", "undo", "redo"];
 
 declare const self: Worker;
 const send = (message: WorkerMessage) => self.postMessage(message);

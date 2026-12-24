@@ -35,6 +35,17 @@ gander declare ./a.out 0x401a20 "int parse(struct conn *c)"
 - **The folders and the macros of a header stay with it**, in a comment: `#include <pcre2.h> // -I "/usr/include" -D "PCRE2_CODE_UNIT_WIDTH=8"`.
   So one undo takes all of it back. The folders are searched after the headers of libc, because `/usr/include` can have another libc.
 - **Each type says its file and line**, from `DW_AT_decl_file`, also the types of the program itself. `gander types` shows it.
+- **To name a member changes the text of the user**, at the place that the syntax tree gives, so comments and the rest stay.
+  Bytes that nobody knows are written as such, with their offset, and get smaller with each new member:
+
+  ```
+  gander field app conn 0x10 "long used"    struct conn { char _0[16]; long used; }
+  gander field app conn 0 "int fd"          struct conn { int fd; char _4[12]; long used; }
+  gander field app conn 0x10 size           struct conn { int fd; char _4[12]; long size; }
+  ```
+
+  Nothing is written when another member would move, or when the new one would not be at its offset. A struct that is only
+  announced, also in a header, starts with its first member.
 - **Only `#include` is kept from the preprocessor.** A `#define` in a text is an error.
 
 ## Considered options

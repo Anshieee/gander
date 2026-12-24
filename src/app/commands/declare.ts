@@ -1,4 +1,4 @@
-import { declare, type Edit, include, undeclare } from "../../engine/index.ts";
+import { declare, type Edit, include, setField, undeclare } from "../../engine/index.ts";
 import type { CodeCommand, Problem } from "./command.ts";
 import { describeEdit } from "./edits.ts";
 import { findAddress } from "./findAddress.ts";
@@ -20,6 +20,16 @@ export const declareCommands: Record<string, CodeCommand> = {
     summary: "Uses the types and the functions of a header. -I says where it is, and -D gives it a macro",
     args: "<header>",
     run: async (opened, [header], author, { headers }) => (header === undefined ? { problem: "say which header, such as openssl/ssl.h or ./src/conn.h" } : rowsOf(await include(opened, header, headers, author))),
+  },
+  field: {
+    needs: "code",
+    summary: "Names a member of a declared struct by its offset, or adds one such as 'long used'",
+    args: "<struct> <offset> <name or member>",
+    run: async (opened, [record, offset, text], author) => {
+      const at = Number(offset);
+      if (record === undefined || text === undefined || !Number.isSafeInteger(at) || at < 0) return { problem: "write the struct, the offset and the member, such as conn 0x10 'long used'" };
+      return rowsOf(await setField(opened, record.replace(/^(?:struct|union) /, ""), at, text, author));
+    },
   },
   undeclare: {
     needs: "code",

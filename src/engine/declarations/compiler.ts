@@ -23,6 +23,8 @@ export interface SyntaxNode {
   tagUsed?: string;
   /** The record has its members here, and is not only announced. */
   completeDefinition?: boolean;
+  /** Of a constant. */
+  value?: string;
   type?: { qualType: string };
   /** Of a function that takes more arguments than it says. */
   variadic?: boolean;

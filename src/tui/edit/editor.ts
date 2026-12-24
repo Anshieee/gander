@@ -1,4 +1,4 @@
-import type { Edit, Editor as Author, Mark } from "../../engine/index.ts";
+import type { Edit, Editor as Author, Mark, MeantMember } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
@@ -8,7 +8,9 @@ import type { Asked } from "../view/TextInput.tsx";
  * For a mark, it asks why the function is suspicious, and the answer can be empty. A prototype is in C, and types can come with it.
  */
 export interface Question extends Asked {
-  subject: { kind: Exclude<Edit["kind"], "type">; at: Address } | { kind: "header" };
+  subject: { kind: Exclude<Edit["kind"], "type">; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
+  /** The text is what gander proposes, and not what there is. */
+  isGuess?: boolean;
 }
 
 /** A name that gander made up from the address is not worth editing. */
@@ -24,8 +26,20 @@ export class Editor {
 
   /** The input opens at once, with what is already on the screen, because the next keys are for it. */
   askName(): void {
+    const { panel, listing } = this.workspace;
+    const member = panel === "main" && !listing.moving && listing.selected?.kind === "instruction" ? listing.selected.meaning?.member : null;
+    if (member) return this.askField(member);
     const target = this.nameTarget();
     if (target) this.ask({ text: target.text, subject: { kind: "name", at: target.at }, title: `Name of ${hex(target.at)}` });
+  }
+
+  /** An unknown member needs a type, and the size that the code uses is the first guess. */
+  private askField({ record, offset, name, size }: MeantMember): void {
+    const at = offset.toString(16);
+    const type = new Map([[1, "char"], [2, "short"], [4, "int"], [8, "long"]]).get(size);
+    const isKnown = name !== null && !/^_[0-9a-f]+$/.test(name);
+    const guess = type ? `${type} field_${at}` : `char field_${at}[${size}]`;
+    this.ask({ subject: { kind: "field", record, offset }, title: isKnown ? `Name of ${record}->${name}` : `Member of ${record} at 0x${at}, in C`, text: isKnown ? name : guess, isGuess: !isKnown });
   }
 
   askComment(): void {
@@ -46,7 +60,7 @@ export class Editor {
 
   async answer(text: string): Promise<void> {
     const question = this.question!;
-    if (question.subject.kind !== "mark" && text.trim() === question.text) return this.close();
+    if (question.subject.kind !== "mark" && !question.isGuess && text.trim() === question.text) return this.close();
     const result = await this.write(question.subject, text.trim());
     if (this.question !== question) return; // it was closed meanwhile, and the edit is made
     if ("problem" in result) return this.ask({ ...question, ...result });
@@ -107,6 +121,7 @@ export class Editor {
       case "mark": return engine.mark(subject.at, "suspicious", text || null);
       case "prototype": return engine.declare(subject.at, text);
       case "header": return engine.include(text);
+      case "field": return engine.field(subject.record, subject.offset, text);
     }
   }
 

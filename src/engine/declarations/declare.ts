@@ -13,7 +13,7 @@ import { compileWithHeaders, headerFunctionIn } from "./headers.ts";
 import { readText } from "./readText.ts";
 import { addressIn, type DeclaredText, writeSource } from "./writeSource.ts";
 
-interface Problem { problem: string }
+export interface Problem { problem: string }
 
 /**
  * Keeps the types and the functions that a text in C declares. `at`: the function that the text is about. Without it,
@@ -107,17 +107,19 @@ const namedAs = (headers: ReadonlyMap<string, DebugFunction>, { names }: Edits) 
 /** The source, and the names that make a function one of a header. When this changes, the types do too. */
 const withNames = (source: string, headers: ReadonlyMap<string, DebugFunction>, edits: Edits) => [source, ...namedAs(headers, edits).map(({ address, value, by }) => `// ${address} ${value} ${by}`)].join("\n");
 
-/** Writes the edits only when all the declarations together still compile. */
-async function change(open: OpenImage, changes: readonly NewEdit[]): Promise<readonly Edit[] | Problem> {
+/** Writes the edits only when all the declarations together still compile. `check`: says what is wrong with the result. */
+export async function change(open: OpenImage, changes: readonly NewEdit[], check: (compiled: DebugInfo) => string | null = () => null): Promise<readonly Edit[] | Problem> {
   const compiled = await compileText(open.edits, textOf(open.edits, changes));
   if (compiled && "problem" in compiled) return compiled;
+  const problem = compiled && check(compiled);
+  if (problem) return { problem };
   const added = open.edits.addAll(changes);
   if ("problem" in added) return added;
   return (await loadDeclarations(open)) ?? added;
 }
 
 /** The text of the declarations, as it is after some changes. */
-function textOf(edits: Edits, changes: readonly NewEdit[] = []): DeclaredText {
+export function textOf(edits: Edits, changes: readonly NewEdit[] = []): DeclaredText {
   const types = new Map(Array.from(edits.types, ([name, { value }]) => [name, value!]));
   const prototypes = new Map(Array.from(edits.prototypes, ([at, { name, value }]) => [at, { name, text: value! }]));
   for (const edit of changes) {
