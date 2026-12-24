@@ -56,3 +56,17 @@ test("damaged debug information gives a result or a problem, and never throws", 
   }
   expect(withProblems).toBeGreaterThan(0);
 }, 30_000); // Bun frees the memory of old WebAssembly modules slowly when the other tests use a lot
+
+test("a variable has its block, and its place when the optimizer moved it", async () => {
+  const locals = async (level: number) => (await read(await Bun.file(join(import.meta.dir, `../../../tests/fixtures/core/locals-o${level}`)).bytes()))!;
+  const variable = ({ functions }: Awaited<ReturnType<typeof locals>>, owner: string, name: string) => {
+    const { parameters, locals } = functions.find((entry) => entry.name === owner)!;
+    return [...parameters, ...locals].filter((entry) => entry.name === name);
+  };
+  const plain = await locals(0);
+  expect(variable(plain, "walk", "depth").map(({ scope }) => scope?.length ?? null)).toEqual([null, 1]);
+  const fast = await locals(2);
+  expect(variable(fast, "walk", "item")[0]!.places[0]!.place.kind).toBe("removedParameter");
+  expect(variable(fast, "walk", "depth").at(-1)!.places).toEqual([{ range: null, place: { kind: "constant", value: 99n } }]);
+  expect(variable(fast, "fail", "count")[0]!.places[0]!.place.kind).toBe("address"); // only the description that the copies share has it
+});

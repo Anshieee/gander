@@ -1,4 +1,4 @@
-use crate::dwarf::Reader;
+use crate::dwarf::{Reader, is_code};
 use gimli::{AttributeValue, DebuggingInformationEntry, DwAt, Dwarf, Unit, UnitOffset};
 
 pub type Entry<'a> = DebuggingInformationEntry<Reader<'a>>;
@@ -18,7 +18,17 @@ pub struct Source<'a, 'u> {
 #[derive(Clone, Copy, Default)]
 pub struct Before { pub info: usize, pub types: usize }
 
-impl Source<'_, '_> {
+impl<'a> Source<'a, '_> {
+    /// The ranges of a function or a block. The linker leaves the ones that it removed out of the code.
+    pub fn code_of(&self, entry: &Entry<'a>, code: &[u64]) -> gimli::Result<Vec<(u64, u64)>> {
+        let mut ranges = Vec::new();
+        let mut all = self.dwarf.die_ranges(self.unit, entry)?;
+        while let Some(range) = all.next()? {
+            if range.begin < range.end && is_code(code, range.begin) { ranges.push((range.begin, range.end)) }
+        }
+        Ok(ranges)
+    }
+
     /// The number of an entry, which no other entry of any file has.
     pub fn place(&self, offset: UnitOffset) -> Option<usize> {
         let header = &self.unit.header;
@@ -39,6 +49,10 @@ impl Source<'_, '_> {
 /// How an entry points to another one.
 #[derive(Clone, Copy)]
 pub enum Link { Place(usize), Signature(u64) }
+
+impl Link {
+    pub fn place(self) -> Option<usize> { if let Link::Place(at) = self { Some(at) } else { None } }
+}
 
 pub fn number(entry: &Entry, name: DwAt) -> Option<u64> { entry.attr_value(name)?.udata_value() }
 

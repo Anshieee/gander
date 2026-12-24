@@ -7,6 +7,7 @@ import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { integerOf } from "../run/integers.ts";
 import { Turns } from "../run/turns.ts";
+import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
 import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
 import { ProcessPlaces, stoppedText } from "../run/processPlaces.ts";
@@ -32,6 +33,7 @@ export class DebugSession implements Run {
   /** The breakpoints of libraries that are not in memory yet. */
   private readonly waiting = new Map<string, Location>();
   private readonly live: LiveMemory;
+  private readonly variablesOfCalls: CallVariables;
   private readonly turns = new Turns();
 
   private readonly places: ProcessPlaces;
@@ -44,6 +46,7 @@ export class DebugSession implements Run {
       meaningOf: (value) => this.places.nameOf(value),
       regionName: ({ name }) => basename(name),
     });
+    this.variablesOfCalls = new CallVariables(open, this.live, this.places);
   }
 
   /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
@@ -100,6 +103,11 @@ export class DebugSession implements Run {
   async value(question: ValueQuestion): Promise<ValuePage | null> {
     if (this.process.ended) return null;
     return this.turns.add(() => runValuePage(this.open, this.live, this.places, question)).catch(whenEnded(null));
+  }
+
+  async variables(question: CallQuestion): Promise<VariableRow[] | null> {
+    if (this.process.ended) return null;
+    return this.turns.add(() => this.variablesOfCalls.read(question)).catch(whenEnded(null));
   }
 
   async getLibrary(name: string): Promise<string | null> {
@@ -165,8 +173,9 @@ export class DebugSession implements Run {
     const { reason } = process.stop;
     const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
     if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
-    const [{ registers, memory, threads, frames }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
+    const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
     this.live.stopped(memory);
+    this.variablesOfCalls.stopped(states);
     for (const [key, at] of this.waiting) if (this.places.toProcess(at) !== null) {
       this.waiting.delete(key);
       await this.setBreakpoint(at, true);

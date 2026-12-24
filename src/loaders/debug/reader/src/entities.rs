@@ -47,6 +47,9 @@ impl<'a> Entities<'a> {
         std::iter::successors(self.by_place.get(&at), next).take(MAX_CHAIN)
     }
 
+    /// The entry that this one completes.
+    pub fn origin_of(&self, at: usize) -> Option<usize> { self.place_of(self.by_place.get(&at)?.declaration?) }
+
     pub fn type_of(&self, at: usize) -> Option<usize> {
         let at = self.chain(at).find_map(|entity| entity.kind).and_then(|link| self.place_of(link))?;
         Some(self.whole(at).unwrap_or(at))

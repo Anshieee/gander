@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import type { CoreDump, CoreModule, Frame, Module, Signal, Stack } from "../../../loaders/index.ts";
 import { hex } from "../../../shared/index.ts";
 import type { ModuleFiles } from "./moduleFiles.ts";
-import { type RulesAt, unwind } from "./unwind.ts";
+import { type RulesAt, type UnwoundFrame, unwind } from "./unwind.ts";
 
 const SIGNALS: Record<number, string> = {
   3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 15: "SIGTERM", 19: "SIGSTOP", 24: "SIGXCPU", 25: "SIGXFSZ", 31: "SIGSYS",
@@ -21,7 +21,12 @@ export function coreStacks(core: CoreDump, files: ModuleFiles): Stack[] {
 }
 
 /** `missing`: the module whose file has the next calls. */
-export interface Calls { frames: readonly Frame[]; missing: CoreModule | null }
+export interface Calls {
+  frames: readonly Frame[];
+  /** What the registers were in each one. */
+  states: readonly UnwoundFrame[];
+  missing: CoreModule | null;
+}
 
 /** The calls of a thread. `registers`: with the numbers of DWARF. */
 export function readFrames(process: StoppedProcess, registers: readonly bigint[], files: ModuleFiles): Calls {
@@ -44,6 +49,7 @@ export function readFrames(process: StoppedProcess, registers: readonly bigint[]
   const { frames, endedAt } = unwind(registers, load, rulesAt);
   const last = endedAt === null ? null : process.moduleAt(endedAt);
   return {
+    states: frames,
     missing: last && !files.of(last) ? last : null,
     frames: frames.map(({ pc, isExact }, index): Frame => ({ index, pc, isExact, name: (isExact ? null : nameAt(pc - 1n)) ?? nameAt(pc), nameOffset: null, module: describe(process, pc), source: null })),
   };

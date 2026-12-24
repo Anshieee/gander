@@ -8,6 +8,8 @@ export interface AnalysisResult {
   entries: Int32Array;
   /** The functions that are stubs of imports. */
   stubs: Int32Array;
+  /** The functions that never return, in order. The code after a call to one of them does not run. */
+  endless: Int32Array;
   /** The code that was reached: the start and the end of each range, in order. */
   ranges: Int32Array;
   /** The addresses of the data that code points to, in order. They limit the jump tables. */

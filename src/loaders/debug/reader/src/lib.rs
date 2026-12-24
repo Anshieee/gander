@@ -1,11 +1,13 @@
 //! Reads DWARF for gander, as WebAssembly. TypeScript gives the bytes of each section, calls `read`,
 //! and copies the tables of the result out of the memory. `../readModule.ts` is the other side.
 mod attributes;
+mod calls;
 mod dwarf;
 mod entities;
 mod functions;
 mod lines;
 mod output;
+mod places;
 mod split;
 mod types;
 mod unit;

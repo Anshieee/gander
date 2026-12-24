@@ -16,7 +16,7 @@ const ALIGNMENT = 8;
 const PREFIX_SIZE = 32;
 
 const PARTS = {
-  starts: Int32Array, entries: Int32Array, stubs: Int32Array, ranges: Int32Array, data: BigUint64Array, references: Uint32Array, pointers: Uint32Array,
+  starts: Int32Array, entries: Int32Array, stubs: Int32Array, endless: Int32Array, ranges: Int32Array, data: BigUint64Array, references: Uint32Array, pointers: Uint32Array,
 } as const satisfies { [Name in keyof AnalysisResult]: unknown };
 
 type PartName = keyof typeof PARTS;

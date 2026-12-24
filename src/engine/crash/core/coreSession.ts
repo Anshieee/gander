@@ -4,11 +4,13 @@ import { CoreDump, type CoreThread } from "../../../loaders/index.ts";
 import { type Address, address } from "../../../shared/index.ts";
 import type { OpenImage } from "../../openImage.ts";
 import type { Location } from "../../project/linkScope.ts";
+import { type CallQuestion, CallVariables, type VariableRow } from "../../run/callVariables.ts";
 import { LiveMemory, type MemoryView } from "../../run/liveMemory.ts";
 import { LiveValues, STACK_SIZE } from "../../run/liveValues.ts";
 import { PageMemory } from "../../run/pageMemory.ts";
 import { ProcessPlaces, stoppedText } from "../../run/processPlaces.ts";
-import { DWARF, readCalls } from "../../run/readCalls.ts";
+import { readCalls } from "../../run/readCalls.ts";
+import { DWARF } from "../../run/registers.ts";
 import type { FoundInRun, Run, RunView } from "../../run/run.ts";
 import { runValuePage } from "../../run/runValues.ts";
 import type { ValuePage } from "../../session/rows.ts";
@@ -27,6 +29,7 @@ export class CoreSession implements Run {
   private readonly places: ProcessPlaces;
   private readonly memorySource: CoreMemory;
   private live!: LiveMemory;
+  private variablesOfCalls!: CallVariables;
 
   private constructor(private readonly open: OpenImage, path: string, private readonly core: CoreDump, files: ModuleFiles) {
     this.thread = core.threads[0]!;
@@ -73,6 +76,10 @@ export class CoreSession implements Run {
     return runValuePage(this.open, this.live, this.places, question);
   }
 
+  variables(question: CallQuestion): Promise<VariableRow[] | null> {
+    return this.variablesOfCalls.read(question);
+  }
+
   async getLibrary(): Promise<null> {
     return null;
   }
@@ -96,7 +103,9 @@ export class CoreSession implements Run {
       regionName: ({ name }) => basename(name),
     });
     const registers = registersOf(thread);
-    const { frames, missing } = await readCalls(registers, core.modules, new PageMemory(memorySource), memorySource, places.files);
+    const { frames, states, missing } = await readCalls(registers, core.modules, new PageMemory(memorySource), memorySource, places.files);
+    this.variablesOfCalls = new CallVariables(this.open, this.live, places);
+    this.variablesOfCalls.stopped(states);
     const calls = frames.map((frame) => places.callOf(frame));
     const crash = signal && signal.number !== 0 && signal.number !== SIGSTOP ? signalText(signal) : null;
     const why = crash === null ? "it did not crash" : thread === threads[0] ? crash : "another thread crashed";

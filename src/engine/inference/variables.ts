@@ -29,16 +29,19 @@ export class LocalVariables {
 
   /**
    * The variable that has the byte of the stack at an offset, where it starts, and the type of the part there.
-   * Without `at`, anywhere in the function. null: also when several have it, because the compiler uses the
-   * same place for all of them and does not say when.
+   * Without `at`, anywhere in the function. null: also when several have it, because variables of different
+   * blocks can use the same place.
    */
   onStack(offset: number, at: Address | null = null, width: Width = "address"): { variable: DebugVariable; start: number; path: string; type: Typed } | null {
-    const found = this.all.flatMap((variable) => variable.places.flatMap(({ range, place }) => {
+    const all = this.all.flatMap((variable) => variable.places.flatMap(({ range, place }) => {
       const start = this.offsetOf(place);
       if (start === null || variable.type === null || (at !== null && range && (at < range.start || at >= range.end))) return [];
       const part = partAt({ types: this.types, id: variable.type }, offset - start, width);
       return part ? { variable, start, ...part } : [];
     }));
+    // The compiler can move an instruction out of the block, so the block only helps to choose.
+    const inBlock = at === null ? [] : all.filter(({ variable: { scope } }) => !scope || scope.some(({ start, end }) => at >= start && at < end));
+    const found = inBlock.length > 0 ? inBlock : all;
     return found.every(({ variable }) => variable === found[0]!.variable) ? found[0] ?? null : null;
   }
 

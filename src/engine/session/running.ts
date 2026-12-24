@@ -8,6 +8,7 @@ import { LibraryStore } from "../debugging/libraryStore.ts";
 import { EmulationSession } from "../emulation/emulationSession.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
+import type { CallQuestion, VariableRow } from "../run/callVariables.ts";
 import type { MemoryView } from "../run/liveMemory.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import type { Links } from "./links.ts";
@@ -68,6 +69,11 @@ export class Running {
   /** The value that a variable of the file has now. null: nothing runs, or its memory does not have the file. */
   async runValue(question: ValueQuestion): Promise<ValuePage | null> {
     return (await this.run)?.value(question) ?? null;
+  }
+
+  /** The arguments and the local variables of a call. null: there is no debug information about its function. */
+  async variables(question: CallQuestion): Promise<VariableRow[] | null> {
+    return (await this.run)?.variables(question) ?? null;
   }
 
   async selectThread(id: string): Promise<RunView | { problem: string } | null> {

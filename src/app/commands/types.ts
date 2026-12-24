@@ -84,6 +84,10 @@ function placeText(place: Place): string {
     case "callFrame": return at("call frame", place.offset);
     case "constant": return `always ${place.value}`;
     case "entryValue": return `${place.register} at the start`;
+    case "removedParameter": return "what the caller gives";
+    case "bytes": return `always the bytes ${place.bytes.toHex()}`;
+    case "computed": return `${place.isValue ? "the result of" : "at the result of"} the DWARF expression ${place.expression.toHex()}`;
+    case "pieces": return place.pieces.map(({ size, place }) => `${size} bytes: ${place ? placeText(place) : "(removed)"}`).join(", ");
     case "other": return "(not described)";
   }
 }

@@ -29,7 +29,7 @@ export class Functions {
   }
 
   /** Uses what `discover` found in the same file at another time. */
-  restore(result: AnalysisResult): void {
+  restore(result: Omit<AnalysisResult, "pointers">): void {
     this.walker.restore(result);
   }
 

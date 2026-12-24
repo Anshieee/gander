@@ -1,4 +1,5 @@
 import type { Address, Diagnostic } from "../../shared/index.ts";
+import type { CallSites } from "./callSites.ts";
 import type { LineTable, SourceLine } from "./lineTable.ts";
 import type { TypeId, TypeTable } from "./types.ts";
 import type { DebugVariable } from "./variables.ts";
@@ -25,6 +26,7 @@ export interface SplitFile { folder: string; name: string }
 export interface DebugInfo {
   functions: readonly DebugFunction[];
   lines: LineTable;
+  calls: CallSites;
   types: TypeTable;
   globals: readonly DebugVariable[];
   /** The .dwo files with the rest of the debug information, that `readDebugInfo` did not have. */

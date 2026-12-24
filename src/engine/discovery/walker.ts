@@ -2,6 +2,7 @@ import type { DebugFunction, Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
+import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
 import { type Reference, referencesBetween, sortReferences } from "./references.ts";
@@ -11,7 +12,10 @@ import type { StubFinder } from "./stubs.ts";
 import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
 
 /** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
-type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references">;
+type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "canReturn"> & {
+  /** Where the jumps that leave it go. */
+  jumps: readonly number[];
+};
 
 type WalkResult = Omit<AnalysisResult, "pointers">;
 
@@ -33,10 +37,14 @@ export class Walker {
   starts: SortedPositions;
   private readonly known: Set<number>;
   private readonly entries: Set<number>;
+  /** The function whose jumps found each start. A start that several functions jump to is not here. */
+  private readonly roots = new Map<number, number>();
   private readonly extents: Extents;
   /** Data that code points to. It only grows, so the sizes of the tables cannot change forever. */
   private readonly data = new Set<Address>();
   private readonly codeReferences = new Set<number>();
+  /** The functions that never return, so far. */
+  private readonly endless: Endless;
   private dataAfter: Surroundings["dataAfter"] = null;
 
   constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder) {
@@ -44,6 +52,7 @@ export class Walker {
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.landingPads));
     this.starts = SortedPositions.from(this.known);
+    this.endless = new Endless(code, memory, stubs);
   }
 
   /** Uses the result of an earlier `run` in the place of doing it again. */
@@ -66,6 +75,7 @@ export class Walker {
       starts: this.starts.sorted,
       entries: SortedPositions.from(this.entries).sorted,
       stubs: this.starts.sorted.filter((start) => this.stubs.stubAt(start) !== null),
+      endless: this.endless.sorted,
       ranges: Int32Array.from(walks.flatMap(([, { ranges }]) => ranges.flatMap(({ start, end }) => [start, end]))),
       data: sortAddresses(this.data),
       references: sortReferences(walks.map(([, { references }]) => references)),
@@ -75,8 +85,9 @@ export class Walker {
   private finish(result: WalkResult): void {
     this.result = result;
     this.dataAfter = findNext(result.data);
+    this.endless.restore(result.endless);
     // Without these, a large program needs much less memory.
-    for (const part of [this.walks, this.known, this.entries, this.data, this.codeReferences]) part.clear();
+    for (const part of [this.walks, this.known, this.entries, this.data, this.codeReferences, this.roots]) part.clear();
   }
 
   /** The walk of a function. When `run` did not get to it yet, this walks it now. */
@@ -122,24 +133,35 @@ export class Walker {
 
   /** Walks these functions, and then what they lead to. */
   private *follow(pending: Iterable<number>): Generator<void, void> {
+    // Their jumps wait. A call always reaches a function, so the calls go first.
+    const waiting = new Set<number>();
     for (;;) {
       const entries = SortedPositions.from(this.entries);
       const calls: number[] = [];
-      const jumps: number[] = [];
       for (const start of pending) {
         if (this.stubs.stubAt(start)) continue;
         const walk = this.walk(start, entries);
-        this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references });
+        const jumps: number[] = [];
+        for (const { kind, to, slot } of walk.exits) {
+          const position = to === null ? null : this.code.positionOf(to);
+          const target = this.stubs.reachedBy(to, slot);
+          if (target?.kind === "function") calls.push(...this.positions([target.address]));
+          if (position !== null) (kind === "call" ? calls : jumps).push(position);
+          else if (kind === "jump") walk.canReturn = true;
+        }
+        this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references, canReturn: walk.canReturn, jumps });
+        waiting.add(start);
         this.recent.delete(start);
         for (const at of walk.data) this.data.add(at);
         for (const position of walk.codeReferences) this.codeReferences.add(position);
-        for (const { kind, to } of walk.exits) {
-          const position = to === null ? null : this.code.positionOf(to);
-          if (position !== null) (kind === "call" ? calls : jumps).push(position);
-        }
         yield;
       }
-      const changed = [...this.add(calls, "call"), ...this.add(jumps, "jump")];
+      let changed = this.add(calls, "call");
+      if (changed.length === 0) changed = this.endless.update(this.walks);
+      if (changed.length === 0) {
+        changed = this.addJumps(waiting);
+        waiting.clear();
+      }
       if (changed.length === 0) return;
       pending = SortedPositions.from(changed);
     }
@@ -155,17 +177,56 @@ export class Walker {
         const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
         return target?.kind === "import" ? target.import : null;
       },
+      neverReturns: ({ flow, memory: slot }) => flow.kind === "call" && this.endless.isReachedBy(flow.to, slot),
     });
   }
 
+  /**
+   * A jump that leaves a function goes to another function, or to a part that the compiler moved away, as GCC does with rare code
+   * in `name.cold`. Such a part can have many entries, and it jumps back to the middle of its function.
+   */
+  private addJumps(from: ReadonlySet<number>): number[] {
+    const jumps = new Map<number, Set<number>>(); // where they go -> the functions that have them
+    for (const start of from) {
+      for (const to of this.walks.get(start)!.jumps) jumps.set(to, (jumps.get(to) ?? new Set()).add(this.rootOf(start)));
+    }
+    const isEntry = (position: number, before: number | undefined) => {
+      if (this.code.looksLikeFunction(this.code.addressOf(position))) return false;
+      const [root, ...others] = jumps.get(position)!;
+      return this.isReached(position) || (before !== undefined && others.length === 0 && this.rootOf(before) === root);
+    };
+    const starts = this.starts;
+    let last: number | undefined;
+    const isFunction = (position: number) => {
+      // All the stubs together can have one extent, as if they were one function.
+      if (this.stubs.stubAt(position) === null) {
+        if (this.extents.hasInside(position)) return false;
+        const before = starts.atOrBefore(position);
+        if (isEntry(position, last === undefined || (before !== undefined && before > last) ? before : last)) return false;
+      }
+      const [root, ...others] = jumps.get(position)!;
+      if (others.length === 0) this.roots.set(position, root!);
+      last = position;
+      return true;
+    };
+    return this.addNew([...jumps.keys()].sort((a, b) => a - b), isFunction);
+  }
+
+  /** The function that jumps to a part of it that starts at a position, or the function itself. */
+  private rootOf(start: number): number {
+    return this.roots.get(start) ?? start;
+  }
+
   /** Adds the places that are new, and gives the functions to walk because of them. */
-  private add(places: readonly number[], from: "call" | "jump" | "pointer"): number[] {
+  private add(places: readonly number[], from: "call" | "pointer"): number[] {
+    // A call always reaches a function. A pointer can reach the middle of one.
+    return this.addNew(places, (position) => from === "call" || !this.extents.hasInside(position));
+  }
+
+  private addNew(places: readonly number[], isFunction: (position: number) => boolean): number[] {
     const added = places.filter((position) => {
       if (this.known.has(position) || this.entries.has(position)) return false;
-      // A call always reaches a function. Something else can reach the middle of one. All the stubs together
-      // can have one extent, as if they were one function.
-      const isFunction = from === "call" || !this.extents.hasInside(position) || (from === "jump" && this.stubs.stubAt(position) !== null);
-      (isFunction ? this.known : this.entries).add(position);
+      (isFunction(position) ? this.known : this.entries).add(position);
       return true;
     });
     const before = this.starts;

@@ -39,8 +39,14 @@ export function findCrash(open: OpenImage, path: string, stacks: readonly Stack[
 /** The instruction of a frame. Its address can be the one where a call returns, or, in ASan, the byte before that one. */
 export function instructionOf(open: OpenImage, at: Address, isExact: boolean): Address {
   const before = instructionAt(open, address(at - 1n));
-  if (!isExact && before?.isCall && before.end === at) return before.start;
+  if (!isExact && before?.flow.kind === "call" && before.end === at) return before.start;
   return instructionAt(open, at)?.start ?? before?.start ?? at;
+}
+
+/** The function that the call before an address goes to. null: it is not a call, or only a register says where it goes. */
+export function calledBefore(open: OpenImage, at: Address): Address | null {
+  const call = instructionAt(open, address(at - 1n));
+  return call?.end === at && call.flow.kind === "call" ? call.flow.to : null;
 }
 
 /** The instruction that has the byte at an address. */
@@ -51,7 +57,7 @@ function instructionAt({ code, functions }: OpenImage, at: Address) {
     if (piece.kind === "gap") continue;
     const first = code.addressOf(piece.instruction.offset);
     const end = address(first + BigInt(piece.instruction.size));
-    if (at >= first && at < end) return { start: first, end, isCall: piece.instruction.flow.kind === "call" };
+    if (at >= first && at < end) return { start: first, end, flow: piece.instruction.flow };
   }
   return null;
 }

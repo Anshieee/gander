@@ -5,6 +5,7 @@ import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 import { Breakpoints } from "./breakpoints.ts";
 import { MemoryPane } from "./memoryPane.ts";
+import { VariablesPane } from "./variablesPane.ts";
 
 type Question = Asked & ({ kind: "arguments"; file: Workspace; start: Address } | { kind: "result" } | { kind: "debug" });
 
@@ -15,6 +16,7 @@ export class Runner {
   view: RunView | null = null;
   readonly breakpoints = new Breakpoints();
   readonly memory: MemoryPane;
+  readonly variables: VariablesPane;
   /** The code runs, and `view` is what it was before. */
   isRunning = false;
   /** What the user gave to each function, for the next time. */
@@ -28,6 +30,7 @@ export class Runner {
 
   constructor(private readonly project: Project) {
     this.memory = new MemoryPane(project);
+    this.variables = new VariablesPane(project);
   }
 
   /** Something runs, is paused or starts. */
@@ -145,6 +148,7 @@ export class Runner {
     this.view = null;
     this.file = null;
     this.memory.close();
+    void this.variables.refresh();
     file?.refreshValue(); // from the memory to the file
     this.project.changed();
     await file?.engine.stopRun();
@@ -158,6 +162,7 @@ export class Runner {
   /** Goes to the code of a call. Without the file of a library, asks where it is. */
   openCall(index: number): void {
     this.call = index;
+    void this.variables.refresh();
     this.followCode(this.view!.calls[index]!, () => this.openCall(index));
   }
 
@@ -204,6 +209,7 @@ export class Runner {
     if (this.file !== file || !view || "problem" in view) return false;
     this.view = view;
     this.memory.refresh();
+    void this.variables.refresh();
     file.refreshValue();
     this.project.changed();
     return true;
@@ -260,6 +266,7 @@ export class Runner {
     if (at) this.project.showRunning(at);
     if (view.ended) this.memory.close();
     else this.memory.refresh();
+    void this.variables.refresh();
     this.file!.refreshValue();
     this.project.changed();
   }

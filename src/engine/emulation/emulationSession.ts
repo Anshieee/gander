@@ -3,12 +3,13 @@ import { ConnectionEnded } from "../../debugger/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
+import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, registerValue, STACK_SIZE } from "../run/liveValues.ts";
 import { findAddress } from "../run/findAddress.ts";
 import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
 import { Turns } from "../run/turns.ts";
 import { PageMemory } from "../run/pageMemory.ts";
-import { runValuePage } from "../run/runValues.ts";
+import { type FileInRun, runValuePage } from "../run/runValues.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { ValuePage } from "../session/rows.ts";
@@ -26,6 +27,8 @@ export class EmulationSession implements Run {
   private readonly files: ModuleFiles;
   private calls: readonly EmulatedCall[] = [];
   private readonly live: LiveMemory;
+  private readonly variablesOfCalls: CallVariables;
+  private readonly inRun: FileInRun;
   private readonly turns = new Turns();
 
   private constructor(private readonly open: OpenImage, private readonly path: string, private readonly emulation: Emulation, private readonly start: Address) {
@@ -42,6 +45,8 @@ export class EmulationSession implements Run {
         return isFile ? basename(path) : meaningOf(open, emulation, start)?.replace(/[+-]0x.*/, "") ?? "the thread";
       },
     });
+    this.inRun = { toRun: (at) => emulation.toProgram(at), toFile: (at) => emulation.toImage(at), textOf: (at) => addressText(open, emulation, at) };
+    this.variablesOfCalls = new CallVariables(open, this.live, this.inRun);
     this.values = new LiveValues(emulation.target, (value) => {
       const name = meaningOf(open, emulation, value);
       // A name says more than the text of a string in the file, which it already is.
@@ -122,9 +127,11 @@ export class EmulationSession implements Run {
   }
 
   value(question: ValueQuestion): Promise<ValuePage | null> {
-    const { open, emulation } = this;
-    const file = { toRun: (at: Address) => emulation.toProgram(at), toFile: (at: bigint) => emulation.toImage(at), textOf: (at: bigint) => addressText(open, emulation, at) };
-    return this.turns.add(() => runValuePage(open, this.live, file, question));
+    return this.turns.add(() => runValuePage(this.open, this.live, this.inRun, question));
+  }
+
+  variables(question: CallQuestion): Promise<VariableRow[] | null> {
+    return this.turns.add(() => this.variablesOfCalls.read(question));
   }
 
   async getLibrary(): Promise<null> {
@@ -156,6 +163,7 @@ export class EmulationSession implements Run {
     this.live.stopped(new PageMemory(target));
     const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
     this.calls = stop.kind === "returned" ? [] : await readEmulatedCalls(open, emulation, registers, this.files);
+    this.variablesOfCalls.stopped(this.calls.map(({ state }) => state));
     const isPaused = stop.kind === "step" || stop.kind === "breakpoint";
     return {
       kind: "emulator",

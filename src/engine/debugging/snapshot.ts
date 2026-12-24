@@ -1,5 +1,6 @@
 import type { RegisterValues, Thread } from "../../debugger/index.ts";
 import type { Frame } from "../../loaders/index.ts";
+import type { CallState } from "../run/placeValue.ts";
 import type { ModuleFiles } from "../crash/core/moduleFiles.ts";
 import { PageMemory } from "../run/pageMemory.ts";
 import { readCalls } from "../run/readCalls.ts";
@@ -11,6 +12,7 @@ export interface Snapshot {
   memory: PageMemory;
   threads: readonly Thread[];
   frames: readonly Frame[];
+  states: readonly CallState[];
 }
 
 /** Asks for all that it can at the same time, because each answer can take long. */
@@ -20,5 +22,6 @@ export async function takeSnapshot(process: Process, files: ModuleFiles): Promis
   if (knownPlace) memory.read(knownPlace.stack, 1);
   const [registers, threads] = await Promise.all([process.registers(), target.threads(), modules.refresh(), memory.loadMissing()]);
   await files.load(modules.list);
-  return { registers, memory, threads, frames: (await readCalls(registers, modules.list, memory, target, files)).frames };
+  const { frames, states } = await readCalls(registers, modules.list, memory, target, files);
+  return { registers, memory, threads, frames, states };
 }

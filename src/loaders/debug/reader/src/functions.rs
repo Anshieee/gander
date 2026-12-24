@@ -1,4 +1,3 @@
-use crate::dwarf::is_code;
 use crate::attributes::{Entry, Source};
 use crate::entities::Entities;
 use crate::output::{Function, Output};
@@ -13,14 +12,15 @@ struct Found { at: usize, ranges: Vec<(u64, u64)>, variadic: bool }
 impl Functions {
     /// The number of the function, or None when the file has no code for it.
     pub fn add<'a>(&mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, code: &[u64]) -> gimli::Result<Option<usize>> {
-        let mut ranges = Vec::new();
-        let mut all = source.dwarf.die_ranges(source.unit, entry)?;
-        while let Some(range) = all.next()? {
-            if range.begin < range.end && is_code(code, range.begin) { ranges.push((range.begin, range.end)) }
-        }
+        let ranges = source.code_of(entry, code)?;
         if ranges.is_empty() { return Ok(None) }
         self.all.push(Found { at, ranges, variadic: false });
         Ok(Some(self.all.len() - 1))
+    }
+
+    /// The functions whose code is a copy of what an entry describes, by their numbers.
+    pub fn origins<'e>(&'e self, entities: &'e Entities) -> impl Iterator<Item = (usize, usize)> + 'e {
+        self.all.iter().enumerate().filter_map(|(function, found)| Some((entities.origin_of(found.at)?, function)))
     }
 
     pub fn set_variadic(&mut self, function: usize) { self.all[function].variadic = true }

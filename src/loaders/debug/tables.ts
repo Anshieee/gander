@@ -40,7 +40,7 @@ export class Table {
 }
 
 /** The numbers of fields must match `Output::finish` in reader/src/output.rs, and so must the order. */
-const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 8, children: 7, variables: 6, locations: 8, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
+const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 8, children: 7, variables: 8, locations: 8, pieces: 8, calls: 4, arguments: 8, bytes: 0, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
 
 export class Tables {
   readonly functions: Table;
@@ -50,6 +50,11 @@ export class Tables {
   readonly children: Table;
   readonly variables: Table;
   readonly locations: Table;
+  readonly pieces: Table;
+  readonly calls: Table;
+  readonly arguments: Table;
+  /** Expressions and values of the debug information. */
+  readonly bytes: Uint8Array;
   readonly problems: Table;
   readonly splitFiles: Table;
   private readonly textStarts: Table;
@@ -73,6 +78,10 @@ export class Tables {
     this.children = table("children");
     this.variables = table("variables");
     this.locations = table("locations");
+    this.pieces = table("pieces");
+    this.calls = table("calls");
+    this.arguments = table("arguments");
+    this.bytes = new Uint8Array(copy("bytes"));
     this.problems = table("problems");
     this.splitFiles = table("splitFiles");
     this.textStarts = table("textStarts");
