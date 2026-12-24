@@ -9,6 +9,6 @@ const NAMES = new Set([
 ]);
 
 /** The code after a call to one of these does not run. */
-export function neverReturns({ name }: Import): boolean {
+export function importNeverReturns({ name }: Import): boolean {
   return NAMES.has(name) || /^_ZSt\d+__throw_/.test(name);
 }

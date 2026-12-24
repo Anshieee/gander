@@ -4,7 +4,7 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
-import { neverReturns } from "./noReturn.ts";
+import { importNeverReturns } from "./noReturn.ts";
 import { numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
@@ -28,6 +28,8 @@ export interface Walk {
   /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
   openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
+  /** It returns, or nothing says how one of its paths ends. The jumps that leave it are only in `exits`. */
+  canReturn: boolean;
 }
 
 /** What the walk of one function needs to know about the rest of the image. */
@@ -42,11 +44,13 @@ export interface Surroundings {
   dataAfter: ((table: Address) => Address | null) | null;
   /** What a call reaches in another library. */
   importOf(call: Instruction): Import | null;
+  /** The function of this image that a call goes to is known to never return. */
+  neverReturns(call: Instruction): boolean;
 }
 
 /** Follows the code of one function from its start. */
-export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, importOf }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, openTables: [], invalid: [] };
+export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, importOf, neverReturns }: Surroundings): Walk {
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, openTables: [], invalid: [], canReturn: false };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
     const to = memory.offsetOf(at);
@@ -93,9 +97,14 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
       position = null;
       for (const instruction of block) {
         const { offset, size, flow, memory: slot } = instruction;
-        if (offset >= limit || reached.has(offset)) break;
+        if (reached.has(offset)) break;
+        if (offset >= limit) {
+          walk.canReturn = true; // it goes on in the next function
+          break;
+        }
         if (flow.kind === "invalid") {
           walk.invalid.push(offset);
+          walk.canReturn = true;
           break;
         }
         reached.set(offset, size);
@@ -119,7 +128,7 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
             walk.codeReferences.push(mainAt);
             refer(numbers.get(main!) ?? offset, main!);
           }
-          if (called && neverReturns(called)) break;
+          if (called ? importNeverReturns(called) : neverReturns(instruction)) break;
         } else if (flow.kind === "jump") {
           const known = knownTarget(instruction, code, values);
           if (flow.to !== null) jump(offset, flow.to, values.fork());
@@ -132,12 +141,16 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
               walk.switches.push({ from: offset, table, targets });
               const chosen = values.fork();
               for (const to of new Set(targets)) jump(offset, to, chosen);
-            } else walk.computedJumps.push(offset);
+            } else {
+              walk.computedJumps.push(offset);
+              walk.canReturn = true;
+            }
           }
-        }
+        } else if (flow.kind === "return") walk.canReturn = true;
         values.apply(instruction);
         // The decoder gives a long block in parts.
         if (instruction === block.at(-1) && (flow.kind === "next" || flow.kind === "call" || flow.kind === "conditionalJump")) position = offset + size;
+        if (position !== null && position >= limit) walk.canReturn = true;
       }
     }
   }

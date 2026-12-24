@@ -24,8 +24,12 @@ function discover(hex: string, {
     architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints, debugSections: [],
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
-  const functions = new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
+  const open = () => new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
+  const functions = open();
   for (const _ of functions.discover());
+  const restored = open();
+  restored.restore(functions.result!);
+  expect([...restored]).toEqual([...functions]);
   return [...functions];
 }
 
@@ -60,6 +64,60 @@ test("the code after a call to an import continues only if the import returns", 
   expect(callStub("exit")[0]).toMatchObject({ ranges: [{ address: at(0), size: 5 }] });
 });
 
+test("the code after a call to a function that never returns is not part of the caller", () => {
+  // 0: call 16; 5: call 14; 10: nop; 11: ret; 12: int3; 13: int3; 14: jmp 17; 16: ret; 17: ud2
+  const code = "e80b000000 e804000000 90 c3 cccc eb01 c3";
+  const functionHints = [at(0), at(17)].map((address) => ({ address, origin: "entry" }) as const);
+  const starts = (hex: string) => discover(hex, { functionHints }).map((found) => found.kind === "code" && found.ranges);
+  const others = [[{ address: at(14), size: 2 }], [{ address: at(16), size: 1 }]];
+  expect(starts(`${code} 0f0b`)).toEqual([[{ address: at(0), size: 10 }], ...others, [{ address: at(17), size: 2 }]]);
+  expect(starts(`${code} c3`)).toEqual([[{ address: at(0), size: 12 }], ...others, [{ address: at(17), size: 1 }]]);
+});
+
+test("a function never returns when all its paths end, and gander knows how", () => {
+  // 0: call 8; 5: nop; 6: ret; 7: int3; 8: the function. `next`: where another one starts.
+  const isEndless = (hex: string, next?: number) => {
+    const functionHints = [at(0), ...(next ? [at(next)] : [])].map((address) => ({ address, origin: "entry" }) as const);
+    const [caller] = discover(`e803000000 90 c3 cc ${hex}`, { functionHints });
+    return caller!.kind === "code" && caller!.ranges[0]!.size === 5;
+  };
+  expect([isEndless("0f0b"), isEndless("ebfe")]).toEqual([true, true]); // ud2; a loop
+  // A jump that the program computes, bytes that are not code, one that goes on in the next function, and one where the code ends.
+  expect([isEndless("ffe0"), isEndless("06"), isEndless("90 0f0b", 9), isEndless("90")]).toEqual([false, false, false, false]);
+});
+
+test("a call through a stub or a slot can also go to a function that never returns", () => {
+  // 0: call 16; 5: jmp 24; 7: call [0x2000]; 13: jmp 24; 15: int3; 16: jmp [0x2000]; 22: ud2; 24: ret. Nothing gets to the last one.
+  const found = discover("e80b000000 eb11 ff15f30f0000 eb09 cc ff25ea0f0000 0f0b c3", {
+    functionHints: [at(0), at(7)].map((address) => ({ address, origin: "entry" })), pointers: [{ at: address(0x2000n), to: at(22), slot: true }],
+  }, new BigUint64Array(1));
+  expect(found).toMatchObject([{ ranges: [{ size: 5 }] }, { ranges: [{ size: 6 }] }, { kind: "stub" }, { ranges: [{ size: 2 }] }]);
+});
+
+test("a jump can go inside a function that only a call shows", () => {
+  // 0: call 10; 5: jmp 11; 7: ret; 8: int3; 9: int3; 10: nop; 11: ret
+  const functionHints = [at(0), at(7)].map((address) => ({ address, origin: "entry" }) as const);
+  expect(discover("e805000000 eb04 c3 cccc 90 c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(7), at(10)]);
+});
+
+test("a part of a function that is far from it can jump back to its middle", () => {
+  const functionHints = [at(0), at(4)].map((address) => ({ address, origin: "entry" }) as const);
+  const ranges = (hex: string) => discover(hex, { functionHints }).map((found) => found.kind === "code" && found.ranges);
+  const others = [[{ address: at(4), size: 1 }], [{ address: at(8), size: 2 }]];
+  // 0: je 8; 2: nop; 3: ret; 4: ret; 5: int3...; 8: jmp 3
+  expect(ranges("7406 90 c3 c3 cccccc ebf9")).toEqual([[{ address: at(0), size: 4 }], ...others]);
+  // 0: jmp 8; 2: int3; 3: ret; 4: ret; 5: int3...; 8: jmp 3. Only the other part leads to 3.
+  expect(ranges("eb06 cc c3 c3 cccccc ebf9")).toEqual([[{ address: at(0), size: 2 }, { address: at(3), size: 1 }], ...others]);
+});
+
+test("a jump to code that another function has goes to a new one only when it looks like the start of a function", () => {
+  // 0: jmp 16 or 17; 2: jmp 16 or 17; 4: int3...; 16: int3 or ret; 17: ret
+  const functionHints = [at(0), at(2)].map((address) => ({ address, origin: "entry" }) as const);
+  const starts = (hex: string) => discover(hex, { functionHints }).map(({ address }) => address);
+  expect(starts(`eb0e eb0c ${"cc".repeat(12)} c3`)).toEqual([at(0), at(2), at(16)]);
+  expect(starts(`eb0f eb0d ${"cc".repeat(13)} c3`)).toEqual([at(0), at(2)]);
+});
+
 test("code reaches a function of the image through a slot, but another pointer can change", () => {
   // 0: call 12; 5: call [0x2000]; 11: ret; 12: jmp [0x2000]; 18: ret
   const callsWith = (slot: boolean) => discover("e807000000 ff15f50f0000 c3 ff25ee0f0000 c3", { pointers: [{ at: address(0x2000n), to: at(18), slot }] });
@@ -84,11 +142,11 @@ test("a table without a check ends where the code points to other data", () => {
 });
 
 test("a jump into the middle of a function that the file describes does not start a new one", () => {
-  // 0: jmp 4; 2: int3; 3: nop; 4: ret. The function at 3 has two bytes.
+  // 0: jmp 5; 2: int3; 3: ret; 4: int3; 5: ret. The function at 3 has three bytes.
   const functionHints = [0, 3].map((offset) => ({ address: at(offset), origin: "symbol" as const }));
-  const found = discover("eb02 cc 90 c3", { functionHints, codeExtents: [{ start: at(3), size: 2n }] });
-  expect(found).toMatchObject([{ address: at(0), calls: [{ to: { kind: "insideFunction", address: at(4), function: at(3) } }] }, { address: at(3) }]);
-  expect(discover("eb02 cc 90 c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(3), at(4)]);
+  const found = discover("eb03 cc c3 cc c3", { functionHints, codeExtents: [{ start: at(3), size: 3n }] });
+  expect(found).toMatchObject([{ address: at(0), calls: [{ to: { kind: "insideFunction", address: at(5), function: at(3) } }] }, { address: at(3) }]);
+  expect(discover("eb03 cc c3 cc c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(3), at(5)]);
 });
 
 test("a jump to a stub finds it, also when the file describes all the stubs as one function", () => {

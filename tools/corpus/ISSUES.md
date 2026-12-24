@@ -25,12 +25,6 @@ The numbers of Ghidra here and below are without symbols and without DWARF, whic
 `minigzip_gcc17.0.0_O2` has parts of zlib that it does not use: gander finds 69 of 130 functions, and Ghidra 72.
 The code that stays between two functions, after the padding, can be a function too.
 
-### 6. A jump from a `.cold` part makes false functions without `.eh_frame`
-
-GCC moves the rare code of a function to `name.cold`, far from the rest. The jumps back go to the middle of the
-function, and gander can take each one for a start. In `angr/tests/x86_64/decompiler/lighttpd` that gives 814 wrong
-starts, and 58 in Ghidra. With `.eh_frame` there is none.
-
 ### 7. Programs of Go 1.0 and 1.1 lose most functions without symbols
 
 Since Go 1.2, `.gopclntab` has the address and the name of each function, and gander reads it. Before, that section only
