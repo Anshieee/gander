@@ -47,7 +47,7 @@ test("a hidden place for the result moves the others, and a method that could be
   expect(incoming("gfx::Shape::copy")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("label")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("jump")).toEqual(["rsi: Shape *, from label"]);
-  for (const name of ["gfx::Shape::smallest", "gfx::Shape::title", "gfx::Shape::chain", "gfx::Shape::trace"]) expect(incoming(name)).toEqual([]);
+  for (const name of ["gfx::Shape::smallest", "gfx::Shape::title", "gfx::Shape::chain", "gfx::Shape::trace", "gfx::Shape::parse"]) expect(incoming(name)).toEqual([]);
 });
 
 test("a constructor with a table for its virtual bases does not take its parameters from the name", () => {

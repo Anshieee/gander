@@ -72,9 +72,11 @@ function firstParameter({ scope, isVirtual, prototype, isForBase }: Named, flow:
     const node = count === null ? undefined : flow.start[registers[count + more]!];
     return node !== undefined && (flow.read.has(node) || node.claims.length > 0);
   };
-  // All that it can give back, on any path.
+  // All that it can give back, on any path. What it wrote on the stack is not always known, so a value from there can be any other.
   const results = new Set(flow.results.values());
+  const stacks = new Set(Array.from(flow.steps.values(), ({ stack }) => stack));
   for (const node of results) {
+    if (node.source.kind === "stackSlot" || (node.source.kind === "load" && stacks.has(node.source.base))) results.add(flow.start[7]!);
     if (flow.beforeCall.has(node)) results.add(flow.beforeCall.get(node)!);
     if (node.source.kind === "oneOf") for (const value of node.source.values) results.add(value);
   }

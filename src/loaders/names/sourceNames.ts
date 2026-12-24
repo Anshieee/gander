@@ -38,7 +38,8 @@ export interface Prototype {
 export function readPrototypes(names: readonly string[]): Map<string, Prototype> {
   return new Map([...readAll(names, "read_prototypes")].flatMap(([name, text]) => {
     // `Box<(3 < 2)>`: these are not brackets.
-    if (/ [<>]|->|operator/.test(text)) return [];
+    // `[](auto &item) {}`: LLVM and GCC do not agree on what the short names in the rest of the symbol mean.
+    if (/ [<>]|->|operator|'lambda/.test(text)) return [];
     const [scope, proof, parameters] = text.split("\n") as [string, string, string];
     return [[name, { scope, proof: proof === "c" ? "constructor" : proof === "q" ? "method" : null, parameters: splitParameters(parameters) }] as const];
   }));

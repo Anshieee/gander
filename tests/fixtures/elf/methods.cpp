@@ -16,6 +16,7 @@ struct Shape {
   KEEP static Text title(const Shape &of);
   KEEP static long trace(const char *text);
   KEEP Text copy() const;
+  KEEP static Text parse(const Text &from);
 };
 Shape::Shape(long size) : width(size), height(size), next(nullptr) {}
 long Shape::area() const { return width * height; }
@@ -59,6 +60,11 @@ long gfx::Shape::trace(const char *text) { return print(text) + 1; }
 /* As GCC does it: `count` does not write r8, so the place for the result stays there. */
 extern "C" KEEP long count(long number) { return number + 1; }
 __attribute__((naked)) gfx::Text gfx::Shape::copy() const { asm("mov %rdi, %r8\n mov 8(%rsi), %rdi\n call count\n mov %rax, 32(%r8)\n mov %r8, %rax\n ret"); }
+
+/* It keeps the place for the result on the stack, in a way that gander does not follow. */
+__attribute__((naked)) gfx::Text gfx::Shape::parse(const Text &from) {
+  asm("sub $24, %rsp\n xor %ecx, %ecx\n mov %rdi, 8(%rsp,%rcx,8)\n mov 32(%rsi), %rdx\n mov %rdx, 32(%rdi)\n mov 8(%rsp), %rax\n add $24, %rsp\n ret");
+}
 
 /* The two variables have the same place in the stack. */
 KEEP void write(gfx::Text *text) { text->size = 1; }
