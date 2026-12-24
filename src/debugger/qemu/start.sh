@@ -56,7 +56,16 @@ done <<END
 $peers
 END
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
-env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
+set -- -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@"
+if command -v gander-relay >/dev/null; then # our own QEMU, where each process that the program makes has a connection too
+  gander-relay "$folder" env --default-signal qemu-x86_64 -U GANDER_PROCESSES "$@" <&3 5<"$input" 6>&4 3<&- 4>&-
+  status=$?
+  kill -KILL $talking 2>/dev/null
+  exec 4>&-
+  wait $screen 2>/dev/null
+  exit $status
+fi
+env --default-signal qemu-x86_64 "$@" <"$input" >&4 2>&1 3<&- 4>&- &
 qemu=$!
 # QEMU only looks at the connection while the program does not run. It always takes this signal itself.
 trap 'kill -TRAP $qemu' INT

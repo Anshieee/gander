@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type Connected, runCommand } from "../connect.ts";
+import { splitProcesses } from "./processes.ts";
 
 /** Who talks with a program through the network, which has only that program. `serve`: it answers each connection to the port with the file. `send`: it connects to the port and sends the file. */
 export interface Peer { kind: "serve" | "send"; port: number; file: string }
@@ -45,7 +46,7 @@ export async function startQemu({ path, words, input, variables, peers, loader, 
   const image = await prepareImage(container, say);
   if (typeof image !== "string") return image;
   const { options, command } = inContainer({ path, input, peers, system }, process.cwd());
-  return start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
+  return splitProcesses(start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`));
 }
 
 /** What the container has of this computer, and the words for `start.sh`. `current`: the folder of the user, so the program finds the files that its arguments name. */
@@ -74,11 +75,16 @@ function start(command: string): Connected {
   return { ...connected, interrupt: () => process.kill("SIGINT") };
 }
 
+/** Another one when a file of it changes. */
+export async function imageName(): Promise<string> {
+  const hash = new Bun.CryptoHasher("sha256");
+  for (const file of ["Dockerfile", "oneThread.c", "linksInRoot.c", "children.c", "relay.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
+  return `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
+}
+
 /** Builds the image the first time, and again when its files change. */
 async function prepareImage(container: string, say: (text: string) => void): Promise<string | { problem: string }> {
-  const hash = new Bun.CryptoHasher("sha256");
-  for (const file of ["Dockerfile", "oneThread.c", "linksInRoot.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
-  const image = `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
+  const image = await imageName();
   if ((await Bun.$`${container} image inspect ${image}`.quiet().nothrow()).exitCode === 0) return image;
   say("Building the image with QEMU. This happens only once, and takes a minute or two");
   const built = await Bun.$`${container} build -t ${image} ${import.meta.dir}`.quiet().nothrow();

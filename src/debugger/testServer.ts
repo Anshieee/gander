@@ -8,6 +8,8 @@ export const SMALL = join(FIXTURES, "small");
 export const SIGNALS = join(FIXTURES, "signals");
 /** Two threads get to its function `work` at the same moment, four times each. */
 export const RACING = join(FIXTURES, "racing");
+/** It makes other processes. It has debug information. */
+export const FORKS = join(FIXTURES, "forks");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

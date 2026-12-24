@@ -153,7 +153,8 @@ A program that reads commands from stdin can leave when the file ends, also befo
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
 and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
-Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` does not stop a child process that the program makes with `fork`. The program can read its own folder and the
+Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
+and `process` says which one it was. A process that ends well is not a stop. At the end of the time, `threads` has one line for each other process. The program can read its own folder and the
 current one, so a relative file in its arguments works, and it can only write in `/tmp`.
 
 ## Write down what you find

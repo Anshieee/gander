@@ -1,0 +1,79 @@
+import type { Channel } from "../../shared/index.ts";
+import type { Connected } from "../connect.ts";
+import { encodePacket } from "../gdb/packets.ts";
+
+/** A letter, the number of the process, and the size of the data that follows. */
+const HEADER = 9;
+/** What the relay takes in one message. */
+const MAX_DATA = 65536;
+
+/** One process of those that share the connection of `relay.c`. */
+interface Line { connected: Connected; receive: (bytes: Uint8Array) => void; end: () => void }
+
+/**
+ * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
+ * and its `onFork` gets the others.
+ */
+export function splitProcesses(all: Connected): Connected {
+  const lines: Line[] = [];
+  const tell = (kind: "d" | "i", id: number, data: Uint8Array = new Uint8Array()) => {
+    const message = Buffer.alloc(HEADER + data.length, kind);
+    message.writeUInt32LE(id, 1);
+    message.writeUInt32LE(data.length, 5);
+    message.set(data, HEADER);
+    all.channel.send(message);
+  };
+  const lineOf = (id: number, close: () => void): Line => {
+    const ended = Promise.withResolvers<void>();
+    let onBytes: ((bytes: Uint8Array) => void) | null = null;
+    let onEnd = () => {};
+    let isOver = false;
+    const early: Uint8Array[] = []; // it can come before somebody listens
+    const channel: Channel = {
+      send: (bytes) => { for (let at = 0; at < bytes.length && !isOver; at += MAX_DATA) tell("d", id, bytes.subarray(at, at + MAX_DATA)); },
+      listen(bytesListener, endListener) {
+        onBytes = bytesListener;
+        onEnd = endListener;
+        for (const bytes of early.splice(0)) onBytes(bytes);
+        if (isOver) onEnd();
+      },
+      close,
+    };
+    return {
+      connected: { channel, output: all.output, ended: ended.promise, interrupt: () => { if (!isOver) tell("i", id); } },
+      receive: (bytes) => { if (onBytes) onBytes(bytes); else early.push(bytes); },
+      end() {
+        if (isOver) return;
+        isOver = true;
+        onEnd();
+        ended.resolve();
+      },
+    };
+  };
+  const first = lineOf(0, () => all.channel.close());
+  // The program can write until the end of the whole connection.
+  first.connected.ended = all.ended;
+  lines.push(first);
+  let rest = Buffer.alloc(0);
+  all.channel.listen((bytes) => {
+    rest = Buffer.concat([rest, bytes]);
+    while (rest.length >= HEADER) {
+      const [kind, id, size] = [String.fromCharCode(rest[0]!), rest.readUInt32LE(1), rest.readUInt32LE(5)];
+      if (rest.length < HEADER + size) return;
+      const data = new Uint8Array(rest.subarray(HEADER, HEADER + size));
+      rest = rest.subarray(HEADER + size);
+      if (kind === "o" && id > 0) {
+        const line = (lines[id] = lineOf(id, () => {}));
+        if (first.connected.onFork) first.connected.onFork(line.connected);
+        else line.connected.channel.send(encodePacket("D"));
+      } else if (kind === "d") {
+        lines[id]?.receive(data);
+      } else if (kind === "e") {
+        // A signal that QEMU cannot see also ends it, such as SIGKILL, and then nobody told it to the debugger.
+        if (size > 0) lines[id]?.receive(encodePacket(`X${Number(Buffer.from(data).toString()).toString(16).padStart(2, "0")}`));
+        lines[id]?.end();
+      }
+    }
+  }, () => { for (const line of lines) line.end(); });
+  return first.connected;
+}

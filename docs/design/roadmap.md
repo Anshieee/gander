@@ -68,7 +68,7 @@ the emulator for one function. A trial on 2026-12-24 with QEMU 8.2 (user) and 11
 because QEMU does not look at its connection then. Missing:
 
 - With `host:port`, gander cannot send that signal, so `d` says that the program does not stop, and the next `d` ends it.
-- Breakpoints in the processes that the program makes with `fork`.
+- The processes that the program makes with `fork`, on the screen. `gander run` stops in all of them.
 - QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
 - Say on the screen that the image is being built. Only the command says it.
 - System calls (`-strace`).

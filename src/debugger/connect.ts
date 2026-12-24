@@ -15,6 +15,8 @@ export interface Connected {
   ended: Promise<void>;
   /** Stops the program that runs. null: the server does it when the connection asks. */
   interrupt: (() => void) | null;
+  /** Gets a connection for each process that the program makes with `fork`, which waits there. Without it they go on alone. Only the QEMU of gander has them. */
+  onFork?: (made: Connected) => void;
 }
 
 /**

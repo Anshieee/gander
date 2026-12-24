@@ -1,15 +1,14 @@
-import { type Connected, connectToServer, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, startQemu, type Stop, Target } from "../../debugger/index.ts";
+import { type Connected, connectToServer, numberOf, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, startQemu, type Stop, Target } from "../../debugger/index.ts";
 import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
 import { type Address, address, endsSoon } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
-import { integerOf } from "../run/integers.ts";
+import { entryOf } from "./auxv.ts";
 import { registerValue } from "../run/liveValues.ts";
 import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
 import { NORMAL_SIGNALS, TRAP } from "./signals.ts";
+import { whenEnded } from "./whenEnded.ts";
 
-/** The type of the entry of auxv with the first instruction of the program. */
-const ENTRY = 9;
 /** Enough for the headers of the file and its build ID. */
 const START_SIZE = 0x400;
 const MAX_INSTRUCTION = 15;
@@ -86,6 +85,21 @@ export class Process {
     }
     if (typeof server === "string") output.text = ""; // gdbserver wrote it, and not the program
     return process;
+  }
+
+  /** Gives each process that the program makes with `fork`, as soon as it is there. It waits until it is told to go on, with the breakpoints of this one. null: it ended before. */
+  onFork(listener: (made: Promise<Process | null>) => void): void {
+    this.connected.onFork = (connected) => listener(this.fork(connected).catch(whenEnded(null)));
+  }
+
+  private async fork(connected: Connected): Promise<Process> {
+    const target = await Target.connect(connected.channel);
+    await target.ignoreSignals(NORMAL_SIGNALS);
+    const made = new Process(target, new ProcessModules(target, this.modules.list[0]!), this.decoder, connected, false, target.start);
+    made.condition = this.condition;
+    await made.stopped(target.start);
+    for (const at of this.breakpoints) await made.setBreakpoint(at, true);
+    return made;
   }
 
   /** The last thing that the process wrote. */
@@ -261,8 +275,10 @@ export class Process {
     this.stop = stop;
     this.selected = null;
     this.known = null;
-    if (this.ended) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
-    else this.places.set(stop.thread, (await this.place()).pc);
+    if (this.ended) {
+      // Others can go on and write for a long time, and who follows them reads the output at the end.
+      if (!this.connected.onFork) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
+    } else this.places.set(stop.thread, (await this.place()).pc);
     if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 
@@ -280,12 +296,4 @@ export class Process {
     const registers = await this.registers();
     return { pc: address(registerValue(registers, "rip")), stack: address(registerValue(registers, "rsp")) };
   }
-}
-
-/** The number of a thread for the system. The target says it as "p6a1.6a3" or "6a3". */
-export const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
-
-function entryOf(auxv: Uint8Array): bigint {
-  for (let at = 0; at + 16 <= auxv.length; at += 16) if (integerOf(auxv.subarray(at)) === BigInt(ENTRY)) return integerOf(auxv.subarray(at + 8));
-  return 0n;
 }
