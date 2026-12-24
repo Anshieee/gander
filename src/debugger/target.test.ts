@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { type Channel, address } from "../shared/index.ts";
+import { Connection } from "./gdb/connection.ts";
 import { PacketReader } from "./gdb/packets.ts";
 import { Target } from "./target.ts";
 
@@ -64,6 +65,32 @@ test("memory that does not exist is not an error, and a target that ended is", a
   end();
   expect(waiting).rejects.toThrow("ended");
   expect(connected.step()).rejects.toThrow("ended");
+});
+
+test("a target that needs confirmations gets one for each answer, and one question at a time", async () => {
+  const sent: string[] = [];
+  let answer = (_: string) => {};
+  const channel: Channel = {
+    send: (bytes) => void sent.push(Buffer.from(bytes).toString("latin1").replace(/#..$/, "")),
+    listen: (onBytes) => { answer = (text) => onBytes(Buffer.from(`+$${text}#00`, "latin1")); },
+    close: () => {},
+  };
+  const connection = new Connection(channel);
+  const start = connection.stopConfirmations();
+  answer(""); // it cannot
+  await start;
+  const both = Promise.all([connection.ask("m1000,1"), connection.ask("m2000,1")]);
+  expect(sent).toEqual(["$QStartNoAckMode", "+", "$m1000,1"]);
+  answer("01");
+  expect(sent.slice(3)).toEqual(["+", "$m2000,1"]);
+  answer("02");
+  expect(await both).toEqual(["01", "02"]);
+});
+
+test("no question about memory has an answer that does not fit in a packet", async () => {
+  const { target, asked } = connectTo({ ...DESCRIPTION, "qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386": "PacketSize=8;qXfer:features:read+", "m1000,4": "01020304", "m1004,2": "0506" });
+  expect(await (await target).read(address(0x1000n), 6)).toEqual(Uint8Array.of(1, 2, 3, 4, 5, 6));
+  expect(asked.slice(-2)).toEqual(["m1000,4", "m1004,2"]);
 });
 
 test("the bytes about a process arrive as they are, also in parts", async () => {
