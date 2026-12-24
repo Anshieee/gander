@@ -64,6 +64,17 @@ test("a cut file gives what is left, and says what is missing", () => {
   expect(diagnostics).toContainEqual({ part: "section headers", problem: "24 of 24 entries are outside the file" });
 });
 
+test("code that is mapped more than once is read once", () => {
+  const bytes = hello.slice();
+  const [code, data] = [0x40 + 3 * 56, 0x40 + 4 * 56];
+  bytes.copyWithin(data, code, code + 56);
+  const whole = new DataView(bytes.buffer);
+  for (const at of [code, data]) for (const size of [32, 40]) whole.setBigUint64(at + size, 0x1000n, true);
+  const { mappings, diagnostics } = load(bytes);
+  expect(mappings.filter(({ permissions }) => permissions.execute).map(({ source }) => source !== null)).toEqual([true, false]);
+  expect(diagnostics).toContainEqual(expect.objectContaining({ part: "program headers", problem: expect.stringContaining("left out") }));
+});
+
 test("damaged files never throw, and coverage always adds up to the file", () => {
   let seed = 1;
   const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;

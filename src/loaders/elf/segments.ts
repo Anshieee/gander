@@ -26,16 +26,22 @@ export function readSegments(file: ElfFile, { segments: { offset, count, entrySi
 }
 
 export function readMappings(file: ElfFile, segments: readonly Segment[]): Mapping[] {
+  let codeSize = 0n;
   return segments.filter((segment) => segment.type === SegmentType.load && segment.memorySize > 0n).map((segment) => {
     const wanted = segment.fileSize < segment.memorySize ? segment.fileSize : segment.memorySize;
     const source = file.clip(segment.offset, wanted);
     if (source.size < wanted) file.report("program headers", `${wanted - source.size} bytes of the segment at 0x${segment.address.toString(16)} are outside the file`);
     file.claims.push({ ...source, level: "mapped", what: "mapped bytes without a section" });
+    const execute = (segment.flags & 1) !== 0;
+    if (execute) codeSize += source.size;
+    // A damaged file can map the same code thousands of times, and then nobody could decode it all.
+    const tooMuch = execute && codeSize > BigInt(file.bytes.length);
+    if (tooMuch) file.report("program headers", `the code of the segment at 0x${segment.address.toString(16)} is left out, because the file maps more code than it holds`);
     return {
       address: address(segment.address),
       size: segment.memorySize,
-      source: source.size > 0n ? { offset: fileOffset(source.offset), size: source.size } : null,
-      permissions: { read: (segment.flags & 4) !== 0, write: (segment.flags & 2) !== 0, execute: (segment.flags & 1) !== 0 },
+      source: source.size > 0n && !tooMuch ? { offset: fileOffset(source.offset), size: source.size } : null,
+      permissions: { read: (segment.flags & 4) !== 0, write: (segment.flags & 2) !== 0, execute },
     };
   });
 }

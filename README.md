@@ -14,4 +14,6 @@ It opens x86-64 ELF files for now. Add `--json` to get JSON.
 ```sh
 bun src/app/main.ts info ./a.out
 bun src/app/main.ts imports ./a.out --json
+bun src/app/main.ts functions ./a.out
+bun src/app/main.ts listing ./a.out main
 ```

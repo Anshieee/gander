@@ -1,23 +1,30 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import { loadImage } from "../loaders/index.ts";
-import { COMMANDS, toList, toText } from "./commands.ts";
+import { codeCommands } from "./commands/code.ts";
+import type { Command } from "./commands/command.ts";
+import { imageCommands } from "./commands/image.ts";
+import { toList, toText } from "./output.ts";
+
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands };
 
 const USAGE = `gander <command> <file> [--json]
 
-${Object.entries(COMMANDS).map(([name, { summary }]) => `  ${name.padEnd(10)}${summary}`).join("\n")}
+${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(22)}${summary}`).join("\n")}
 `;
 
 async function main(): Promise<number> {
-  const { values, positionals: [name, path] } = parseArgs({ allowPositionals: true, options: { json: { type: "boolean", default: false } } });
+  const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: { json: { type: "boolean", default: false } } });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command || path === undefined) return fail(USAGE);
 
-  const result = loadImage(await Bun.file(path).bytes());
+  const bytes = await Bun.file(path).bytes();
+  const result = loadImage(bytes);
   if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
 
   const { image } = result;
-  const rows = command.run(image);
+  const rows = await command.run({ image, bytes, args });
+  if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   if (values.json) {
     console.log(JSON.stringify({ [name!]: rows, diagnostics: image.diagnostics }, null, 2));
   } else {

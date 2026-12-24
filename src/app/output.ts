@@ -1,0 +1,14 @@
+/** What a command prints: as JSON, or as one line of text for each row. */
+export type Row = Record<string, string | number | boolean | null | readonly string[]>;
+
+export function toText(rows: readonly Row[]): string {
+  const cells = rows.map((row) => Object.values(row).map((value) => (value === null ? "-" : String(value))));
+  const header = Object.keys(rows[0] ?? {});
+  const widths = header.map((title, i) => cells.reduce((width, row) => Math.max(width, row[i]!.length), title.length));
+  return [header, ...cells].map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd()).join("\n");
+}
+
+/** One row reads better from top to bottom. */
+export function toList(row: Row): string {
+  return Object.entries(row).map(([title, value]) => `${title.padEnd(14)}${value === null ? "-" : Array.isArray(value) ? value.join(", ") : value}`).join("\n");
+}
