@@ -1,0 +1,15 @@
+[package]
+name = "spike-emulator"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+icicle-vm = { git = "https://github.com/icicle-emu/icicle-emu", rev = "ee87d6c" }
+pcode = { git = "https://github.com/icicle-emu/icicle-emu", rev = "ee87d6c" }
+object = { version = "0.40.0", default-features = false, features = ["read_core", "elf", "std"] }
+
+[profile.release]
+debug = 1

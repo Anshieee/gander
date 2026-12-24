@@ -53,3 +53,4 @@ while (work.length) {
 }
 console.log(`${functions} functions, ${seen.size} reachable instructions`);
 for (const [kind, { count, example }] of problems) console.log(`  ${count} x ${kind}   e.g. ${example}`);
+if (process.argv[4]) await Bun.write(process.argv[4], Uint32Array.from([...seen].sort((a, b) => a - b)));
