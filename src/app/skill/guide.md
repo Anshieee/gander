@@ -140,10 +140,15 @@ gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that me
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
+gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
 gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```
+
+The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
+A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,

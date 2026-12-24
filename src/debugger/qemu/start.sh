@@ -1,11 +1,15 @@
 #!/bin/sh
-# start.sh <libraries> <input> <name> <program> <count> [variables] [arguments]: runs a program in QEMU. The name is what
-# the program sees as its own, and <count> says how many variables such as A=1 its environment gets. stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
+# start.sh <libraries> <input> <peers> <name> <program> <count> [variables] [arguments]: runs a program in QEMU.
+#   <peers>: who talks with the program through the network, one in each line. `serve 80 file` answers each connection to
+#            the port with the file, and `send 80 file` connects to it, sends the file, and writes the answer to the output.
+#   <name>: what the program sees as its own name.
+#   <count>: how many variables such as A=1 its environment gets.
+# stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
 # SIGINT stops the program, which stays under the debugger.
-libraries=$1 input=$2 name=$3 program=$4 count=$5
-shift 5
+libraries=$1 input=$2 peers=$3 name=$4 program=$5 count=$6
+shift 6
 folder=$(mktemp -d)
-trap 'kill -KILL $screen 2>/dev/null; rm -rf "$folder"' EXIT
+trap 'kill -KILL $screen $talking 2>/dev/null; rm -rf "$folder"' EXIT
 # Waits until $1 is there, while the process $2 lives.
 wait_for() {
   while [ ! -e "$1" ]; do
@@ -37,6 +41,20 @@ socat -u "PTY,link=$folder/screen,raw,echo=0,wait-slave,pty-interval=0.01" STDER
 screen=$!
 wait_for "$folder/screen" $screen
 exec 4>"$folder/screen" # the screen ends when nobody has it open
+# Each peer keeps its side open until the program closes the connection, because some programs leave when the other side ends.
+talking=
+while read -r kind port file; do
+  [ -n "$kind" ] || continue
+  cp "$file" "$folder/$kind$port" || exit 1
+  if [ "$kind" = serve ]; then
+    socat -t 1000000 "TCP-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork" "OPEN:$folder/$kind$port,rdonly!!OPEN:/dev/null" 3<&- 4>&- &
+  else
+    socat -t 1000000 "OPEN:$folder/$kind$port,rdonly!!STDOUT" "TCP:127.0.0.1:$port,retry=1000000,interval=0.05" 3<&- >&4 2>/dev/null 4>&- &
+  fi
+  talking="$talking $!"
+done <<END
+$peers
+END
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
 env --default-signal qemu-x86_64 -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@" <"$input" >&4 2>&1 3<&- 4>&- &
 qemu=$!
@@ -49,5 +67,6 @@ while kill -0 $connection 2>/dev/null; do wait $connection; done # a signal ends
 kill -KILL $qemu 2>/dev/null
 wait $qemu 2>/dev/null
 [ $? = 137 ] && printf '$X09#c1' 2>/dev/null # SIGKILL also ends QEMU, which cannot tell the debugger
+kill -KILL $talking 2>/dev/null
 exec 4>&-
 wait $screen 2>/dev/null

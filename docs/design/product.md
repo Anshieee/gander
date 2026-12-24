@@ -211,8 +211,11 @@ A name that the program does not have, or only imports, is looked for in its lib
 leaves out the stops where it is not true. When a signal or the time stops the program, `threads` has the calls of the other
 threads, which shows who waits for whom.
 
-The image has the QEMU of Debian with one change, `oneThread.c`. Without it, two threads that stop at the same moment mix
-their answers, and gander waits for ever.
+`--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
+`--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
+
+The image has the QEMU of Debian with two changes. Without `oneThread.c`, two threads that stop at the same moment mix
+their answers, and gander waits for ever. `linksInRoot.c` makes a link to `/lib/libc.so.6` in the folder of `--libraries` stay in that folder.
 Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
 if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended
 the program, and for each place of `--at` where it never was.

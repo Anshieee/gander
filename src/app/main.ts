@@ -48,12 +48,14 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --stops <number>                  how many times run stops at most. Without it, 10
   --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8. It can be there many times
   --stdin <file>                    what the program of run reads from stdin
+  --serve <port>=<file>             answers the program of run with the file when it connects to the port of 127.0.0.1. It can be there many times
+  --send <port>=<file>              sends the file to the program of run when it listens at the port, and shows its answer. It can be there many times
   --env <name>=<value>              a variable of the environment for the program of run, such as LANG=C. It can be there many times
   --returns <name>=<number>         what an import gives back in emulate, such as getpid=5. It can be there many times
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" }, env: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" }, env: { type: "string", multiple: true }, serve: { type: "string", multiple: true }, send: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -101,7 +103,7 @@ async function main(): Promise<number> {
     const undeclared = await loadDeclarations(file.image);
     for (const _ of spreadDeclarations(file.image));
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
-    rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, variables: values.env ?? [], server: values.debug ?? null })
+    rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, variables: values.env ?? [], serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null })
       : command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, { path, libraries: values.libraries ?? [], headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
