@@ -1,0 +1,1430 @@
+[
+ {
+  "name": "alpine/usr/lib/debug/lib/ld-musl-x86_64.so.1.debug",
+  "sha256": "d58eaf071fa08c877a4247b7530e6e6e868707ccbd5406f33dafebbbc3c20200",
+  "url": "https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/musl-dbg-1.2.6-r7.apk",
+  "member": "usr/lib/debug/lib/ld-musl-x86_64.so.1.debug",
+  "why": [
+   "DW_AT_call_target",
+   "DW_FORM_block2",
+   "DW_OP_const2s",
+   "DW_OP_lit23",
+   "DW_OP_lit25",
+   "DW_OP_lit29",
+   "DW_OP_mod",
+   "DW_OP_pick",
+   "DW_OP_reg23",
+   "DW_OP_reg24",
+   "DW_OP_reg25",
+   "DW_OP_reg26",
+   "DW_OP_reg27",
+   "DW_OP_reg28",
+   "DW_OP_regval_type",
+   "DW_OP_regx",
+   "DW_OP_rot",
+   "GNU_PROPERTY_? 0xc0010001",
+   "GNU_PROPERTY_X86_ISA_1_USED",
+   "STV_PROTECTED",
+   "from: alpine"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/bbbq",
+  "sha256": "bda452fd4ffdcef186eaf9ae665c8749df9e0dc547329a76710477f43fc03d42",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/bbbq",
+  "why": [
+   "DW_CFA_GNU_args_size",
+   "compiler: Linker: LLD 22",
+   "compiler: rustc version 1.97"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/calc",
+  "sha256": "5df014c821cace761bb1bfba3efabf6a3020fa8914c8fa90ca904f9e7734138f",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/calc",
+  "why": [
+   "DW_AT_GNU_macros",
+   "compiler: GCC: 9.2"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/chroot_test",
+  "sha256": "6d55db0e9ca93460ddda94d2bd99e00faafdd0df9b56038d10578ba31ff76777",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/chroot_test",
+  "why": [
+   "compiler: GCC: 11.2"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/adams",
+  "sha256": "4c6560633f209eb09f78c57cd13268d1281a5a1892a4c5e05c90e25e2ac89866",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/adams",
+  "why": [
+   "compiler: clang version 7"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/basenc",
+  "sha256": "178d53be339d063d7e4a41b70465a648f64ff6b087948938b82d61309b2f09a1",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/basenc",
+  "why": [
+   "DW_OP_reg16",
+   "compiler: GCC: 7.5",
+   "compiler: clang version 10"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/deep_expr",
+  "sha256": "62f384a64836a18ee555ff83577e7c41f41923f7618e70ca727f00bb9c2e5dd7",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/deep_expr",
+  "why": [
+   "compiler: GCC: 9.4"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/degenerate_jump_table",
+  "sha256": "c6c5906ea4d3055a363994a89c9d2f94188a6a332b6478c68cb7503ca99c86b5",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/degenerate_jump_table",
+  "why": [
+   "compiler: GCC: 15.3"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/fmt",
+  "sha256": "3524f02d335c8a37d3c6c494231b8ffd7a4f62e7174f024b92d0f7d326f5a03e",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/fmt",
+  "why": [
+   "compiler: GCC: 8.4"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/fmt_rust",
+  "sha256": "e3e9dc8b23ac3aeabcbad6c7cb59c518bfd66e34a2b35ad560ca1c718c1426e7",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/fmt_rust",
+  "why": [
+   "compiler: rustc version 1.82"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/decompiler/lighttpd",
+  "sha256": "b821595b8d64c63a1519159393c1ca3dc140ce8a231a5f17210a5af6c952b42c",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/decompiler/lighttpd",
+  "why": [
+   "DW_OP_WASM_location",
+   "DW_OP_abs",
+   "DW_OP_breg30",
+   "DW_OP_bregx",
+   "DW_OP_reg30",
+   "compiler: GCC: 11.4"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/df_gcc_-O1",
+  "sha256": "b13a909649fbde8e9eccd815f5b9c42de8ca51c0fb5f8df53b7a838d7d9b0dae",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/df_gcc_-O1",
+  "why": [
+   "R_X86_64_32 kept by the linker",
+   "R_X86_64_32S kept by the linker",
+   "R_X86_64_64 kept by the linker",
+   "R_X86_64_PC32 kept by the linker",
+   "R_X86_64_REX_GOTPCRELX kept by the linker",
+   "compiler: GCC: 5.4"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/dwdiff",
+  "sha256": "36839e2d62a1116b5af5ce3b29727d0d42adde753d5516936ced836d7c21e17a",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/dwdiff",
+  "why": [
+   "DW_FORM_strx2"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/elfcore_freebsd_amd64.core",
+  "sha256": "67c04929d99a4b58a38f176c88191619fbc2cb996de4867bc670e52e99866b26",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/elfcore_freebsd_amd64.core",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/elfcore_linux_x32.core",
+  "sha256": "766c70a8a7f25bf4d476a9af9aaf766d4a49362324be57bd34d59a5c31b89740",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/elfcore_linux_x32.core",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/elfcore_netbsd_amd64.core",
+  "sha256": "f4f46df6e9b667516cd990d06fe169219a4fd0b94b10f74d02b0e7faf7c141f7",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/elfcore_netbsd_amd64.core",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/go/go1.22.5/asserts",
+  "sha256": "4544b62edd6c6c967de2e47122d784eb1572ce2854491b5c831abffd2fda398f",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/go/go1.22.5/asserts",
+  "why": [
+   "DW_AT_GO_elem",
+   "DW_AT_GO_embedded_field",
+   "DW_AT_GO_key",
+   "DW_AT_GO_kind",
+   "DW_AT_GO_runtime_type",
+   "DW_AT_trampoline",
+   "DW_AT_variable_parameter",
+   "DW_CFA_offset_extended",
+   "DW_LANG_Go",
+   "note: Go 4",
+   "shape: Go"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/go/go1.27.1/swap",
+  "sha256": "68fb3d178b60ab2ec228b26c44d13e191a53a4150286f9f5225322e373fa0a27",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/go/go1.27.1/swap",
+  "why": [
+   "DW_RLE_base_addressx"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/go/go1.4.3/basics_stripped",
+  "sha256": "fd2060292603ab042d6022d1250a2af968beb9abe64f2f199781d06d67dcd8ad",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/go/go1.4.3/basics_stripped",
+  "why": [
+   "PT_? 0x65041580"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/hello_clang",
+  "sha256": "179f4add06676d49764348d6da3698149b38c8eee42356012785b2206b89b771",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/hello_clang",
+  "why": [
+   "compiler: GCC: 8.3",
+   "compiler: clang version 6"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/hello_world",
+  "sha256": "81f40e16207282ce1ddbc8d05056793fb1c285e312f31ef05baf40c9f541b5c9",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/hello_world",
+  "why": [
+   "compiler: GCC: 7.4"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/inet_ntoa",
+  "sha256": "7d12b7f11aba1c68573d282de9c7ca53576cb63c72bba39adb5d83f1b99e8845",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/inet_ntoa",
+  "why": [
+   "compiler: GCC: 11.1",
+   "compiler: clang version 12"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/langdetect_clang_dyn",
+  "sha256": "7d2155ae1e742cf6c0ae1fd7c4f18048a2adc10be4323c4348114bd7dfbb93b9",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/langdetect_clang_dyn",
+  "why": [
+   "compiler: clang version 15"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/langdetect_rust",
+  "sha256": "26aae94661747061794d96877de3eec5332f021f063e84b937fdd466fca8c66b",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/langdetect_rust",
+  "why": [
+   "R_X86_64_NONE",
+   "compiler: rustc version 1.88"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/lighttpd_gcc17.0.0_O2",
+  "sha256": "22f0943b710bbc2306cce6d84e4d0c9fc71f9c63107bb61711ad7865d7fbc4ed",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/lighttpd_gcc17.0.0_O2",
+  "why": [
+   "DW_OP_breg29",
+   "DW_OP_xderef_size"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/manysum",
+  "sha256": "93ed3977b88d1d079efed7654b1fbe6da91a09ec65d3dd6424b5fb4e167dba09",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/manysum",
+  "why": [
+   "compiler: GCC: 4.8",
+   "compiler: GCC: 4.9"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/minigzip_gcc17.0.0_O2",
+  "sha256": "aa01f0bff55fd936c8ccc58ba3a44aa68a9a88b90b098fd8fe6da988469fbe42",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/minigzip_gcc17.0.0_O2",
+  "why": [
+   "DW_OP_breg26"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/mv_0",
+  "sha256": "4430c2a9756c19c0115ce91a1523c761d73b7590a9f4cd79ab6d6f7e1521639d",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/mv_0",
+  "why": [
+   "DW_OP_const8s"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/rust/FakeCrypt-stripped",
+  "sha256": "61298ff05ef26f49c87b401f42785d18660b056f301850491029ee4a1fb0d37c",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/rust/FakeCrypt-stripped",
+  "why": [
+   "compiler: Linker: LLD 20",
+   "compiler: rustc version 1.89"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/rust/fmt_arguments/fmtdemo-1.93.1",
+  "sha256": "d0fa5f85392912679e5c38216ffc5382119eeb6fbf8de27ac95fb33b24e7fdfb",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/rust/fmt_arguments/fmtdemo-1.93.1",
+  "why": [
+   "compiler: rustc version 1.93"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/rust/fmt_arguments/fmtdemo-1.98.1",
+  "sha256": "1632b9f559c6a9c20bea2f3231ec45e1fda335f60a6e0938c27c4302a6798222",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/rust/fmt_arguments/fmtdemo-1.98.1",
+  "why": [
+   "compiler: rustc version 1.98"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/rust/hexyl",
+  "sha256": "87848edefc878254dd3b2d7aed74cd656832a38d075a8934094c5ee980bab16e",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/rust/hexyl",
+  "why": [
+   "compiler: rustc version 1.92"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/stack_smash",
+  "sha256": "14cb8e8712e608155ed7758c3e9005f63720fb3e9dfd70a941015a4ef63236ef",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/stack_smash",
+  "why": [
+   "compiler: clang version 11"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/test_killing_ref",
+  "sha256": "e42c24b7a1b512844e20d96479052a1ed02ce0bf872009d76e79f1360b9f2671",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/test_killing_ref",
+  "why": [
+   "compiler: GCC: 14.3"
+  ]
+ },
+ {
+  "name": "angr/tests/x86_64/test_symbolic_flags_in_unicorn",
+  "sha256": "71fc41a227b1c81f81f29b2ca929d43d6ced8601b78c96bb7746feaaa3555935",
+  "url": "https://raw.githubusercontent.com/angr/binaries/cb33b22badc0dd8c72dd60840be9887894e0f2f4/tests/x86_64/test_symbolic_flags_in_unicorn",
+  "why": [
+   "compiler: GCC: 10.3"
+  ]
+ },
+ {
+  "name": "arch/usr/lib/libz.so.1.4",
+  "sha256": "c2c5f54b3ec754b47e843ca661ada7448d73a33d7fa241f342550f1ed87c7f82",
+  "url": "https://geo.mirror.pkgbuild.com/core/os/x86_64/zlib-1%3A1.4-1-x86_64.pkg.tar.zst",
+  "member": "usr/lib/libz.so.1.4",
+  "why": [
+   "from: arch"
+  ]
+ },
+ {
+  "name": "debian-etch/usr/lib/debug/usr/lib/libgmodule-2.0.so.0.1200.4",
+  "sha256": "24d65154b42eb514a03f2a014e4a621adc10620906accbfcd9fb75dc5f6a9b65",
+  "url": "http://archive.debian.org/debian/pool/main/g/glib2.0/libglib2.0-0-dbg_2.12.4-2+etch1_amd64.deb",
+  "member": "usr/lib/debug/usr/lib/libgmodule-2.0.so.0.1200.4",
+  "why": [
+   "compiler: GCC: 4.1",
+   "from: debian-etch"
+  ]
+ },
+ {
+  "name": "debian-jessie/lib/x86_64-linux-gnu/libz.so.1.2.8",
+  "sha256": "f84a533ad5970857dfa28e78157de5945e96314b8f4ce1549b3d6f194796da75",
+  "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g_1.2.8.dfsg-2+b1_amd64.deb",
+  "member": "lib/x86_64-linux-gnu/libz.so.1.2.8",
+  "why": [
+   "from: debian-jessie"
+  ]
+ },
+ {
+  "name": "debian-lenny/usr/lib/debug/usr/bin/miniunzip",
+  "sha256": "ba1bb423b47e219edc1fe2ec46c6ebf96ddde7a512e092fdbc007cee28169c24",
+  "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g-dbg_1.2.3.3.dfsg-12_amd64.deb",
+  "member": "usr/lib/debug/usr/bin/miniunzip",
+  "why": [
+   "compiler: GCC: 4.2",
+   "from: debian-lenny"
+  ]
+ },
+ {
+  "name": "debian-lenny/usr/lib/debug/usr/lib/ssl/engines/libgmp.so",
+  "sha256": "f0bf8151397b3cf51ac08cacca7cac962af02e7711bcba12a4420635fa1b5879",
+  "url": "http://archive.debian.org/debian/pool/main/o/openssl/libssl0.9.8-dbg_0.9.8g-15+lenny16_amd64.deb",
+  "member": "usr/lib/debug/usr/lib/ssl/engines/libgmp.so",
+  "why": [
+   "compiler: GCC: 4.3"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/16/22adbeff2307292b678bd15dfa718d60cbbca7.debug",
+  "sha256": "b0360ada4c70a57d78ef62baa55151baeb83691ec655e8ad23863e00f22c58d1",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/16/22adbeff2307292b678bd15dfa718d60cbbca7.debug",
+  "why": [
+   "DW_OP_reg29"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/1e/54a6876c98fd381a0575e94736baf9fa392b9a.debug",
+  "sha256": "7d288635f07e1b82f70f7a2204d554157a93d0f807b83bc86de8baaaeb4e98a8",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/1e/54a6876c98fd381a0575e94736baf9fa392b9a.debug",
+  "why": [
+   "DW_OP_call4",
+   "DW_OP_reg31"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/30/73d8c428fd71113b0ac1b640b1ae29cae2ef3a.debug",
+  "sha256": "262c04a42edff8cc439e98f34b1e82807e2e8af44ce849bd6befcfeed82a70c9",
+  "url": "https://snapshot.debian.org/file/2d40aa9bb8171b381d28867eb5ad879215a761f0",
+  "member": "usr/lib/debug/.build-id/30/73d8c428fd71113b0ac1b640b1ae29cae2ef3a.debug",
+  "why": [
+   "compiler: rustc version 1.99"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/47/1ca13187e12bd06a42f07ac1c0d741499e760c.debug",
+  "sha256": "c1b866bdfe20337a598965f7f898640ff044faa399ef14be6dcb584fe118573e",
+  "url": "https://snapshot.debian.org/file/9db6730f5240de3f6f8d7ee9d51bf4aba547a075",
+  "member": "usr/lib/debug/.build-id/47/1ca13187e12bd06a42f07ac1c0d741499e760c.debug",
+  "why": [
+   "DW_AT_default_value",
+   "DW_AT_defaulted",
+   "DW_AT_reference",
+   "DW_AT_rvalue_reference",
+   "DW_DEFAULTED_in_class",
+   "DW_OP_breg24",
+   "DW_TAG_GNU_formal_parameter_pack",
+   "DW_TAG_GNU_template_parameter_pack",
+   "DW_TAG_template_value_parameter",
+   "ELFOSABI_GNU",
+   "STB_GNU_UNIQUE",
+   "compiler: GCC: 14.2"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/49/542641c6cc51dcbad08896da8d14e7213e46f3.debug",
+  "sha256": "7bc7a9ba5ee6b09a9bc3dc900a34860f59eb92768680b202190dd8797804d86f",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/49/542641c6cc51dcbad08896da8d14e7213e46f3.debug",
+  "why": [
+   "DW_FORM_GNU_ref_alt",
+   "DW_FORM_GNU_strp_alt",
+   "DW_FORM_ref2",
+   "DW_OP_breg21",
+   "DW_OP_breg22",
+   "DW_OP_call2",
+   "DW_OP_nop",
+   "DW_OP_push_object_address"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/5c/bdcc7eec1ade45cc24eb184eb4a03a221ac1d1.debug",
+  "sha256": "66e8819d78d7ca047b5ea74d52a66eeecb3f656807bca8661c37782a2d8dbb29",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/5c/bdcc7eec1ade45cc24eb184eb4a03a221ac1d1.debug",
+  "why": [
+   "DW_OP_breg19",
+   "DW_OP_breg31"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/6f/2632f6b40fd7b2653706f0dce8fc108877879c.debug",
+  "sha256": "8337f6aa50aafdb4b617d5fa6d5b1a83f2839f98d5dd36f4cd81f5b452ff4a8b",
+  "url": "https://snapshot.debian.org/file/ede8b52b385aa634dbfedf3fe316ff8ed06613e2",
+  "member": "usr/lib/debug/.build-id/6f/2632f6b40fd7b2653706f0dce8fc108877879c.debug",
+  "why": [
+   "DW_AT_allocated",
+   "DW_AT_byte_stride",
+   "DW_AT_data_location",
+   "DW_AT_identifier_case",
+   "DW_AT_rank",
+   "DW_AT_string_length",
+   "DW_FORM_data16",
+   "DW_TAG_generic_subrange",
+   "DW_TAG_string_type",
+   "compiler: GCC: 17.0",
+   "note: FDO 3405650558"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/72/a2bdf433aa8e1c8d53bc45579fcf99a2e384f3.debug",
+  "sha256": "f1b8568f16c49b11f306370d5e4fe3a1a421a7ca73b135347b0ad5ecd861caea",
+  "url": "https://snapshot.debian.org/file/a8314ca2e0696f8fd695d3251601fe781470989e",
+  "member": "usr/lib/debug/.build-id/72/a2bdf433aa8e1c8d53bc45579fcf99a2e384f3.debug",
+  "why": [
+   "DW_FORM_ref1",
+   "DW_LLE_default_location",
+   "DW_LLE_start_end",
+   "DW_OP_breg18",
+   "DW_TAG_dwarf_procedure",
+   "DW_TAG_imported_unit",
+   "DW_TAG_partial_unit",
+   "DW_UT_partial",
+   "compiler: GCC: 15.2"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/85/2844f594cfe868f6da4e4b7fcab576d96f1833.debug",
+  "sha256": "4180a2fb102ab3b1ff306aa397d3489f5e596a9541e33e02623e7f787061cd5b",
+  "url": "https://snapshot.debian.org/file/58f8b309a11f6dfa9d895c9fe2e30d77f3cc10f1",
+  "member": "usr/lib/debug/.build-id/85/2844f594cfe868f6da4e4b7fcab576d96f1833.debug",
+  "why": [
+   "DW_AT_GNU_template_name",
+   "DW_AT_call_data_value",
+   "DW_AT_use_location",
+   "DW_DEFAULTED_out_of_class",
+   "DW_FORM_block4",
+   "DW_LANG_C_plus_plus_11",
+   "DW_TAG_GNU_template_template_param"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/a5/20e307ed3483306b5d9601cef33b57c54d88bd.debug",
+  "sha256": "77d7bc8f9439a297fc633c1576392174a4044ecfbd454c650da9736b169fe285",
+  "url": "https://snapshot.debian.org/file/bce8dde2d5f20123592336fadb105c65a251ab36",
+  "member": "usr/lib/debug/.build-id/a5/20e307ed3483306b5d9601cef33b57c54d88bd.debug",
+  "why": [
+   "DW_TAG_atomic_type",
+   "DW_TAG_interface_type",
+   "compiler: GCC: 14.4"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/bd/313d13bb4862cbd909632c19a2316f286a20ae.debug",
+  "sha256": "c8413c9f47859e71d57b724e45f260a197aaac73ff767704a3ba85da7d3f1e2a",
+  "url": "https://snapshot.debian.org/file/dd4a6825b9fce7c71ec351bc2a60eec9a8b49bf7",
+  "member": "usr/lib/debug/.build-id/bd/313d13bb4862cbd909632c19a2316f286a20ae.debug",
+  "why": [
+   "DW_AT_GNU_entry_view",
+   "DW_AT_call_all_tail_calls",
+   "DW_AT_call_parameter",
+   "DW_AT_entry_pc",
+   "DW_AT_language_name",
+   "DW_AT_language_version",
+   "DW_FORM_ref_udata",
+   "DW_LANG_Mips_Assembler",
+   "DW_LLE_base_address",
+   "DW_LLE_start_length",
+   "DW_LLE_startx_endx",
+   "DW_OP_bra",
+   "DW_OP_const1s",
+   "DW_OP_drop",
+   "DW_OP_eq",
+   "DW_OP_gt",
+   "DW_OP_implicit_pointer",
+   "DW_OP_le",
+   "DW_OP_lit18",
+   "DW_OP_lit19",
+   "DW_OP_lit26",
+   "DW_OP_lit27",
+   "DW_OP_lit31",
+   "DW_OP_lt",
+   "DW_OP_ne",
+   "DW_OP_neg",
+   "DW_OP_over",
+   "DW_OP_skip",
+   "DW_OP_swap",
+   "DW_OP_xor",
+   "DW_RLE_base_address",
+   "DW_RLE_offset_pair",
+   "DW_RLE_start_length",
+   "DW_TAG_label",
+   "compiler: GCC: 16.2",
+   "from: debian-sid-dbg",
+   "problem: unwind table: the format N is not supported"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/d8/3083467d6205f8a0c31cfa6150b174172b9ef7.debug",
+  "sha256": "fb9d5c204dde9197916bdb049f5d2ad3eb242d5c5c1d96bd270ea08c9ab5c2c5",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/d8/3083467d6205f8a0c31cfa6150b174172b9ef7.debug",
+  "why": [
+   "DW_OP_GNU_addr_index",
+   "DW_OP_breg25",
+   "note: FDO 1081871370"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/e5/51144ce7a64252753cc13d07a8b6d619508bea.debug",
+  "sha256": "af1e93f424c958dcc742c12e0b468b9228ce077c1489f68a89c22cd916424658",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/e5/51144ce7a64252753cc13d07a8b6d619508bea.debug",
+  "why": [
+   "DW_OP_bit_piece"
+  ]
+ },
+ {
+  "name": "debian-sid-dbg/usr/lib/debug/.build-id/e7/fd8e4cac5a7113597cf8b8acf77a5fa6a1a1f7.debug",
+  "sha256": "6c14469a4cfec0e7d86771b587263cd7ea1309009f3be3ade0a52b64da3093fe",
+  "url": "https://snapshot.debian.org/file/496f0bd24a18b705812c9110a2ade09f43fe4e41",
+  "member": "usr/lib/debug/.build-id/e7/fd8e4cac5a7113597cf8b8acf77a5fa6a1a1f7.debug",
+  "why": [
+   "DW_OP_LLVM_user",
+   "DW_OP_constx"
+  ]
+ },
+ {
+  "name": "debian-sid/usr/lib/klibc/bin/true",
+  "sha256": "1647adabab83cd8bef51dffc7459d4cf18bf0e1fd4460dbb27cad076a2c90270",
+  "url": "https://snapshot.debian.org/file/f533805214222b21dbe07b8b2d98dfc9acabc6b6",
+  "member": "usr/lib/klibc/bin/true",
+  "why": [
+   "from: debian-sid",
+   "shape: debug information shared by files (dwz)"
+  ]
+ },
+ {
+  "name": "debian-sid/usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2",
+  "sha256": "7e8f4c840d9020e9f21a68486f6e2d07ce6bbfb27c5da80c3249ff77bf858307",
+  "url": "https://snapshot.debian.org/file/0b5ada2ab4ec479c455bac38fb0536c61d48c3d5",
+  "member": "usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2",
+  "why": [
+   "DF_STATIC_TLS"
+  ]
+ },
+ {
+  "name": "debian-sid/usr/lib/x86_64-linux-gnu/librt.so.1",
+  "sha256": "bacea642b81a5ac8bba59f2301b305c5b3d0bf380b3d043cc4c4342105c8c6e3",
+  "url": "https://snapshot.debian.org/file/0b5ada2ab4ec479c455bac38fb0536c61d48c3d5",
+  "member": "usr/lib/x86_64-linux-gnu/librt.so.1",
+  "why": [
+   "DF_1_NODELETE",
+   "DT_? 0x70000000",
+   "DT_? 0x70000001",
+   "DT_? 0x70000003"
+  ]
+ },
+ {
+  "name": "debian-squeeze/usr/lib/libz.so.1.2.3.4",
+  "sha256": "e07b9f5c9bbf53612f82250b1de04686e5eee18cbc063f03ad6e45b726ad7c1e",
+  "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g_1.2.3.4.dfsg-3_amd64.deb",
+  "member": "usr/lib/libz.so.1.2.3.4",
+  "why": [
+   "from: debian-squeeze"
+  ]
+ },
+ {
+  "name": "debian-stretch/usr/lib/debug/.build-id/4e/49714c557ce0472c798f39365ca10f9c0e1933.debug",
+  "sha256": "8414aed45df35b31d523eab4fe3b0b00c32b574da9ff819458f46e6df10bf834",
+  "url": "http://archive.debian.org/debian/pool/main/g/glibc/libc6-dbg_2.24-11+deb9u4_amd64.deb",
+  "member": "usr/lib/debug/.build-id/4e/49714c557ce0472c798f39365ca10f9c0e1933.debug",
+  "why": [
+   "DW_OP_breg23"
+  ]
+ },
+ {
+  "name": "debian-stretch/usr/lib/debug/.build-id/90/8b5a955d0a73fb8d31e0f927d0cdba810cb300.debug",
+  "sha256": "ae2451d4810632eed91329f18ad1d2f684b6d9d038ca41042e4910dcd2f8c178",
+  "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g-dbg_1.2.8.dfsg-5_amd64.deb",
+  "member": "usr/lib/debug/.build-id/90/8b5a955d0a73fb8d31e0f927d0cdba810cb300.debug",
+  "why": [
+   "compiler: GCC: 6.3",
+   "from: debian-stretch"
+  ]
+ },
+ {
+  "name": "debian-wheezy/usr/bin/gofmt",
+  "sha256": "da60bcf24914c7f48ff4f9960ac970600aafebc01cf056d8cbe6d9904a3a430c",
+  "url": "http://archive.debian.org/debian/pool/main/g/golang/golang-go_1.0.2-1.1_amd64.deb",
+  "member": "usr/bin/gofmt",
+  "why": [
+   "DW_LANG_C"
+  ]
+ },
+ {
+  "name": "debian-wheezy/usr/lib/debug/lib/x86_64-linux-gnu/ld-2.13.so",
+  "sha256": "3d1f6ae7880e279bd974c2b5bed69e5dcf4b482c8820c894e98d5822d001bf2f",
+  "url": "http://archive.debian.org/debian/pool/main/e/eglibc/libc6-dbg_2.13-38+deb7u10_amd64.deb",
+  "member": "usr/lib/debug/lib/x86_64-linux-gnu/ld-2.13.so",
+  "why": [
+   "DW_AT_static_link"
+  ]
+ },
+ {
+  "name": "debian-wheezy/usr/lib/debug/usr/bin/miniunzip",
+  "sha256": "d8c298bc9e19e689a4ee66cb7d2238935d73e2ba0443115120103f2f336c637c",
+  "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g-dbg_1.2.7.dfsg-13_amd64.deb",
+  "member": "usr/lib/debug/usr/bin/miniunzip",
+  "why": [
+   "DW_OP_GNU_implicit_pointer",
+   "compiler: GCC: 4.4",
+   "compiler: GCC: 4.6",
+   "from: debian-wheezy"
+  ]
+ },
+ {
+  "name": "fc1-debug/usr/lib/debug/bin/gunzip.debug",
+  "sha256": "b2b5e7a3959f6c68ebc86f30bf032cef05cffd88d47a850bd1300ffd67794c4e",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/1/x86_64/debug/gzip-debuginfo-1.3.3-11.x86_64.rpm",
+  "member": "usr/lib/debug/bin/gunzip.debug",
+  "why": [
+   "from: fc1-debug"
+  ]
+ },
+ {
+  "name": "fc1/usr/lib64/libz.so.1.2.0.7",
+  "sha256": "6e294f62dd87af2af949a1fe4b77d10234645eb05eaf12ff4cccf55e21b1709d",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/1/x86_64/os/Fedora/RPMS/zlib-1.2.0.7-2.x86_64.rpm",
+  "member": "usr/lib64/libz.so.1.2.0.7",
+  "why": [
+   "from: fc1"
+  ]
+ },
+ {
+  "name": "fc2-debug/usr/lib/debug/bin/gunzip.debug",
+  "sha256": "3ca760edbee19434fb4527499277bbd8fd1a9623a3f1f136f545efce6e298340",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/2/x86_64/debug/gzip-debuginfo-1.3.3-12.x86_64.rpm",
+  "member": "usr/lib/debug/bin/gunzip.debug",
+  "why": [
+   "from: fc2-debug"
+  ]
+ },
+ {
+  "name": "fc2/usr/lib64/libz.so.1.2.1.1",
+  "sha256": "d4bd21051bea6f548c4522b941003884cc3591d5ca63c89c54562c9f8a45cdca",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/2/x86_64/os/Fedora/RPMS/zlib-1.2.1.1-2.1.x86_64.rpm",
+  "member": "usr/lib64/libz.so.1.2.1.1",
+  "why": [
+   "from: fc2"
+  ]
+ },
+ {
+  "name": "fc4-debug/usr/lib/debug/bin/gzip.debug",
+  "sha256": "3618443320a1a3974604be1f648c23aa354e9b47e5e8305bfcaf80782380bd52",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/x86_64/debug/gzip-debuginfo-1.3.5-6.x86_64.rpm",
+  "member": "usr/lib/debug/bin/gzip.debug",
+  "why": [
+   "DW_LANG_C89",
+   "from: fc4-debug",
+   "note:  0",
+   "note:  44",
+   "shape: hash of symbols:"
+  ]
+ },
+ {
+  "name": "fc4/bin/su",
+  "sha256": "3dea602edb6f227b764636f854722429679e95e79c6035a195c1e1342fdb3ec0",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/x86_64/os/Fedora/RPMS/coreutils-5.2.1-48.x86_64.rpm",
+  "member": "bin/su",
+  "why": [
+   "compiler: GCC: 4.0"
+  ]
+ },
+ {
+  "name": "fc4/usr/lib64/libz.so.1.2.2.2",
+  "sha256": "d763e8aa94ab6e78ea3715b4a9f6197fc899703209ff3beb9c75984835087eb5",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/4/x86_64/os/Fedora/RPMS/zlib-1.2.2.2-3.x86_64.rpm",
+  "member": "usr/lib64/libz.so.1.2.2.2",
+  "why": [
+   "from: fc4"
+  ]
+ },
+ {
+  "name": "fc6-debug/usr/lib/debug/bin/bash.debug",
+  "sha256": "1592bd88f83bc618e27cd2be6385c2fc8c3c9e88c2920b3a36f3a32d9bf4d335",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/x86_64/debug/bash-debuginfo-3.1-16.1.x86_64.rpm",
+  "member": "usr/lib/debug/bin/bash.debug",
+  "why": [
+   "DT_RELENT"
+  ]
+ },
+ {
+  "name": "fc6-debug/usr/lib/debug/bin/gunzip.debug",
+  "sha256": "f6d3126234757db846de4f4c4c1032e6a21cc377fc33064aa3be38c83d311cb8",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/x86_64/debug/gzip-debuginfo-1.3.5-9.x86_64.rpm",
+  "member": "usr/lib/debug/bin/gunzip.debug",
+  "why": [
+   "from: fc6-debug",
+   "problem: dynamic table: N of N entries are outside the file"
+  ]
+ },
+ {
+  "name": "fc6/usr/sbin/prelink",
+  "sha256": "0b831d077a2acbb36b48133e8a7acfa5d8b43f4d062c15a05c2520290910f634",
+  "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/core/6/x86_64/os/Fedora/RPMS/prelink-0.3.9-2.x86_64.rpm",
+  "member": "usr/sbin/prelink",
+  "why": [
+   "DW_CFA_val_expression",
+   "DW_OP_const4s",
+   "from: fc6"
+  ]
+ },
+ {
+  "name": "freebsd-mid/usr/games/ppt",
+  "sha256": "e5a1d25344db2f756f38a5d76eaad43c8c8de11d408632b5a53b9e291dc38f3c",
+  "url": "http://ftp-archive.freebsd.org/pub/FreeBSD-Archive/old-releases/amd64/9.0-RELEASE/games.txz",
+  "member": "usr/games/ppt",
+  "why": [
+   "from: freebsd-mid"
+  ]
+ },
+ {
+  "name": "freebsd-old/usr/lib/pam_deny.so.2",
+  "sha256": "dfbdee4b5b308d193590fccc4cbf742178fdc78bc0188e39cba6030fcb4ab8bc",
+  "url": "http://ftp-archive.freebsd.org/pub/FreeBSD-Archive/old-releases/amd64/5.2.1-RELEASE/crypto/crypto.aa",
+  "member": "usr/lib/pam_deny.so.2",
+  "why": [
+   "DW_CFA_advance_loc4",
+   "compiler: GCC: 3.3",
+   "from: freebsd-old"
+  ]
+ },
+ {
+  "name": "freebsd/usr/local/bin/hello",
+  "sha256": "d72fb73e165bbc6608953386450598a98bdca91845daa18a6aace6085135f001",
+  "url": "https://pkg.freebsd.org/FreeBSD:15:amd64/latest/All/Hashed/hello-2.12.3~2$m64iycj4.pkg",
+  "member": "usr/local/bin/hello",
+  "why": [
+   "from: freebsd"
+  ]
+ },
+ {
+  "name": "netbsd-mid/usr/games/snscore",
+  "sha256": "5783f5539e655a320486c3fa118714bce0ecabe776098d9d403328cabeeab098",
+  "url": "https://archive.netbsd.org/pub/NetBSD-archive/NetBSD-5.0/amd64/binary/sets/games.tgz",
+  "member": "usr/games/snscore",
+  "why": [
+   "from: netbsd-mid"
+  ]
+ },
+ {
+  "name": "netbsd-old/usr/games/snscore",
+  "sha256": "d453b70c4ea4029af5b309e58b57fdca72e99efed31d9d1fce90e157c8937151",
+  "url": "https://archive.netbsd.org/pub/NetBSD-archive/NetBSD-2.0/amd64/binary/sets/games.tgz",
+  "member": "usr/games/snscore",
+  "why": [
+   "from: netbsd-old"
+  ]
+ },
+ {
+  "name": "netbsd/bin/gzip",
+  "sha256": "b6b4ea903337ada53f96d7e863827d27fda703281a97061c1820627faa1b02a1",
+  "url": "https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/amd64/10.0/All/gzip-1.14nb1.tgz",
+  "member": "bin/gzip",
+  "why": [
+   "DT_RPATH",
+   "compiler: GCC: 10.5",
+   "from: netbsd",
+   "note: NetBSD 1",
+   "note: PaX 3"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-macinfo",
+  "sha256": "56e64485f5abc6563e9e2af6e876266453a2a011e49ef6c972883467fa202d80",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-macinfo",
+  "why": [
+   "DW_AT_macro_info"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-macro",
+  "sha256": "ffde7f2555c0eb967623a352361f050ac30679d80a1442f13a9e76ade087cd46",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-macro",
+  "why": [
+   "DW_AT_macros"
+  ]
+ },
+ {
+  "name": "object/dwarf/base-clang-split-v4",
+  "sha256": "b09bfedee2166a6d913d7d65ca59a294fd8cf042e5971f3bafeb68fba83ee582",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/base-clang-split-v4",
+  "why": [
+   "DW_AT_GNU_addr_base",
+   "DW_AT_GNU_dwo_id",
+   "DW_AT_GNU_dwo_name"
+  ]
+ },
+ {
+  "name": "object/dwarf/tombstone-loc-addend",
+  "sha256": "17a936b56bdd28e34d12a83239b88c7fe8adbc5ef95cab7b4a213c832026463e",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/dwarf/tombstone-loc-addend",
+  "why": [
+   "DW_LANG_C_plus_plus",
+   "compiler: GCC: 13.2",
+   "note: GNU 4"
+  ]
+ },
+ {
+  "name": "object/elf/base-aarch64",
+  "sha256": "c6e372c253d051aa8a1559603874cfdc5a658495e7ca0fac29b49d7a5181c99f",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/elf/base-aarch64",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "object/elf/base-mold-2.2",
+  "sha256": "67ab8064584fd518e330ca1f7c6040b8c88e7e2a43a9443383af68544054b820",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/elf/base-mold-2.2",
+  "why": [
+   "compiler: mold 2"
+  ]
+ },
+ {
+  "name": "object/elf/base.o",
+  "sha256": "a361b3588b8b8cf1b1d9a47a48498b011ce5a72bd2a8170da417718c7d727b25",
+  "url": "https://raw.githubusercontent.com/gimli-rs/object-testfiles/45bbe3a8a29928fb220942dcf4b56e48622bac6a/elf/base.o",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "openbsd-mid/usr/games/pig",
+  "sha256": "b10dcb1b4838d7077445a8075c3801a271b1f7dd024d8e372fb44e1addc8fc59",
+  "url": "https://ftp.eu.openbsd.org/pub/OpenBSD/5.5/amd64/game55.tgz",
+  "member": "usr/games/pig",
+  "why": [
+   "from: openbsd-mid"
+  ]
+ },
+ {
+  "name": "openbsd-new/usr/games/pig",
+  "sha256": "e2b7b73a570ad71dd2252d51ae9d1716b972a44c0a3c72b59dea79e88505223b",
+  "url": "https://cdn.openbsd.org/pub/OpenBSD/7.8/amd64/game78.tgz",
+  "member": "usr/games/pig",
+  "why": [
+   "from: openbsd-new"
+  ]
+ },
+ {
+  "name": "openbsd-old/usr/games/random",
+  "sha256": "c2e1bc57721e6db8a09cd31f84d54d034d0e9f85d58a2a7925e06a74e660526c",
+  "url": "https://ftp.eu.openbsd.org/pub/OpenBSD/3.9/amd64/game39.tgz",
+  "member": "usr/games/random",
+  "why": [
+   "from: openbsd-old"
+  ]
+ },
+ {
+  "name": "openbsd7.8/bin/bzip2recover",
+  "sha256": "cc7f44f9207b3e252ee879e5b3a3c07a8ff7c64a0b0832445b3ab9899b04e687",
+  "url": "https://cdn.openbsd.org/pub/OpenBSD/7.8/packages/amd64/bzip2-1.0.8p0.tgz",
+  "member": "bin/bzip2recover",
+  "why": [
+   "ELFOSABI_OPENBSD",
+   "PT_OPENBSD_RANDOMIZE",
+   "compiler: Linker: LLD 19",
+   "from: openbsd7.8",
+   "note: OpenBSD 1",
+   "shape: code that cannot be read",
+   "shape: debug information in another file"
+  ]
+ },
+ {
+  "name": "pypi/orjson/orjson.cpython-312-x86_64-linux-gnu.so",
+  "sha256": "8e040b4a3686dbbb67e3d42fbd9bf44e45a70052f9d4e687205e82337ff45c67",
+  "url": "https://files.pythonhosted.org/packages/fa/da/31543337febd043b8fa80a3b67de627669b88c7b128d9ad4cc2ece005b7a/orjson-3.10.15-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+  "member": "orjson/orjson.cpython-312-x86_64-linux-gnu.so",
+  "why": [
+   "compiler: GCC: 15.0",
+   "compiler: clang version 19",
+   "compiler: rustc version 1.86",
+   "from: pypi",
+   "note: GA"
+  ]
+ },
+ {
+  "name": "rizin/dwarf/demo_dwo",
+  "sha256": "084f96b739c44f873a6d3c663efb03fc4c4a31d4d0b809775d1aa5e9ad86ec83",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/dwarf/demo_dwo",
+  "why": [
+   "DW_AT_dwo_name",
+   "DW_TAG_skeleton_unit",
+   "DW_UT_skeleton",
+   "compiler: GCC: 13.3",
+   "compiler: Linker: LLD 18",
+   "compiler: clang version 18"
+  ]
+ },
+ {
+  "name": "rizin/elf/0pack",
+  "sha256": "6fb075bec32b2822a2d9ea1f58f78cdb9c66b47cb94c908381383003f433e880",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/0pack",
+  "why": [
+   "DW_OP_breg27"
+  ]
+ },
+ {
+  "name": "rizin/elf/7786-utf16le",
+  "sha256": "49830d34e3b28620d739f45c3c4c1f4327f26f311efe9ee766bccc03c360fa59",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/7786-utf16le",
+  "why": [
+   "compiler: GCC: 7.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/ada_test_dwarf",
+  "sha256": "3559a90f09f5e5ec7a3bb52066fd191ddf8d8f993519966e4feb9965a55f3331",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/ada_test_dwarf",
+  "why": [
+   "DW_AT_GNAT_descriptive_type",
+   "DW_AT_GNU_all_tail_call_sites",
+   "DW_AT_lower_bound",
+   "DW_LANG_Ada95"
+  ]
+ },
+ {
+  "name": "rizin/elf/add",
+  "sha256": "8846ead29ee9d0460e0fb5ef453bf03ffa8ebcf31f7f1403bce51dad6e1640e7",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/add",
+  "why": [
+   "PT_GNU_SFRAME",
+   "SHT_GNU_SFRAME",
+   "compiler: GCC: 16.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/6921737e-08e3-11e6-998c-a8ddd566ab1c.jpg",
+  "sha256": "47206002f02e9172af42ed30f7f5fc9184b42a2dab90c8c5b829804f5180ce66",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/6921737e-08e3-11e6-998c-a8ddd566ab1c.jpg",
+  "why": [
+   "compiler: GCC: 5.2"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/core.1159",
+  "sha256": "ecb30b848018d35eba171649a679fd6f56e55bf40b18a1cf1ad9d01c62075f74",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/core.1159",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/elf_overlapped",
+  "sha256": "51c45edc541b94a6cdd2e7d300f3d22e5ebbfdb94b4c2dcd76c1a9d5f8267199",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/elf_overlapped",
+  "why": [
+   "shape: segments out of order"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/hello-freebsd-x86_64",
+  "sha256": "45e42a32212190a4086844bd2acb248a11a4b2c207620bda3c7decb07d621abd",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/hello-freebsd-x86_64",
+  "why": [
+   "compiler: clang version 3"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/main_nosect",
+  "sha256": "5f610b8f145c6128459b89a2830106f1f7c1567ae429432ec4007e59f91ccbb3",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/main_nosect",
+  "why": [
+   "shape: more than 65279 sections"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/pid_stripped",
+  "sha256": "26b2d76df07b880bfc046f903779b5a004e9adf24aa8cbe2afc2233d0ee47540",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/pid_stripped",
+  "why": [
+   "compiler: GCC: 5.0"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/rust_full",
+  "sha256": "3e15518602e65e182df6a5f9f83e2e31e1d2c483eaaa82d2ba2314e1ce4fe018",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/rust_full",
+  "why": [
+   "DW_AT_main_subprogram",
+   "DW_LANG_Rust",
+   "compiler: GCC: 7.3"
+  ]
+ },
+ {
+  "name": "rizin/elf/analysis/zigs_stripped",
+  "sha256": "48b1fd267773333b8aa5fe61449508c5bb87358cc2a2b687b553f15eb72c28df",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/analysis/zigs_stripped",
+  "why": [
+   "compiler: GCC: 5.3"
+  ]
+ },
+ {
+  "name": "rizin/elf/bash",
+  "sha256": "d40975d5365e60e71990a657290d01ffc008202fcf5ca85314d87807724a99fc",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/bash",
+  "why": [
+   "compiler: GCC: 8.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/core/core-linux-ppc64",
+  "sha256": "ad4e8f59bb1fa94f8dd9b84cf76a98b63bd839cd522fb00ad483640d60150e78",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/core/core-linux-ppc64",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "rizin/elf/core/core-linux-x86_64",
+  "sha256": "3548ef57ad928b0e3211f446400a2d1e0857cd57f16d2d17062400470851989f",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/core/core-linux-x86_64",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "rizin/elf/dlang_pet",
+  "sha256": "3a020133843d5a1175f37c2fe8ca7ac8c8ffcf0a7507f91980e8064eeaf48dbb",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/dlang_pet",
+  "why": [
+   "DW_AT_pure",
+   "DW_LANG_D"
+  ]
+ },
+ {
+  "name": "rizin/elf/dwarf/static_var",
+  "sha256": "eaa28fec2ba659c76c91ff7d9931f9426453a06f8a18d6438d62994b1ef38d76",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/dwarf/static_var",
+  "why": [
+   "compiler: GCC: 12.3",
+   "compiler: clang version 16"
+  ]
+ },
+ {
+  "name": "rizin/elf/dwarf_attr_check",
+  "sha256": "79e826aab912c30dc15b382d7c56809e5d690bb8a634f061f248a54acc878596",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/dwarf_attr_check",
+  "why": [
+   "DF_1_DISPRELPND",
+   "DF_1_IGNMULDEF",
+   "DF_1_NODIRECT",
+   "GNU_PROPERTY_X86_FEATURE_1_AND",
+   "R_X86_64_PC32",
+   "compiler: GCC: 9.3",
+   "problem: dynamic strings: the address N has no bytes in the file",
+   "problem: dynamic symbols: the address N has no bytes in the file",
+   "problem: program headers: N bytes of the segment at N are outside the file",
+   "problem: section headers: N bytes of X are outside the file",
+   "problem: symbol versions: the address N has no bytes in the file",
+   "problem: unwind table: N of N entries are outside the file",
+   "shape: segments outside the file"
+  ]
+ },
+ {
+  "name": "rizin/elf/endbr-main",
+  "sha256": "c67f5f82a673b9920830a72af3a089f8ee8aae4cf5644ca143211db66ae8d8d2",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/endbr-main",
+  "why": [
+   "compiler: GCC: 9.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/float_ex1/float_ex1_globals",
+  "sha256": "9555d6370cad60c86b4bd8839c63af27269b8d1519e2cdb7e8f8d79202400ac6",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/float_ex1/float_ex1_globals",
+  "why": [
+   "compiler: GCC: 14.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/float_ex1/float_ex1_split-dwarf.debug",
+  "sha256": "2b99fea0961fdff312042565acace06ec51f2dee60cfb064751c6149d021c90c",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/float_ex1/float_ex1_split-dwarf.debug",
+  "why": [
+   "compiler: clang version 14"
+  ]
+ },
+ {
+  "name": "rizin/elf/hello-freebsd-x64",
+  "sha256": "f7c7b8589361205e2fa77348caba60ad0f7a16498aa155b1e8d95dc0b12fe01e",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/hello-freebsd-x64",
+  "why": [
+   "DW_AT_GNU_call_site_target",
+   "ELFOSABI_FREEBSD",
+   "compiler: Linker: LLD 13",
+   "compiler: clang version 13",
+   "note: FreeBSD 1",
+   "note: FreeBSD 2",
+   "note: FreeBSD 4",
+   "shape: constructors in .ctors"
+  ]
+ },
+ {
+  "name": "rizin/elf/ld-2.32.so",
+  "sha256": "1942ca1a8b346213b59b23e9d741cd02252a0a22fb9ae4e1d092f044da4e19ec",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/ld-2.32.so",
+  "why": [
+   "DT_BIND_NOW",
+   "DW_CFA_expression",
+   "DW_CFA_offset_extended_sf",
+   "DW_CFA_register",
+   "compiler: GCC: 10.2",
+   "note: stapsdt 3"
+  ]
+ },
+ {
+  "name": "rizin/elf/libstdc++.so.6",
+  "sha256": "821557fd06da871b163348764764c35f2ceaedc8252f171e2d55017f94a3d361",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/libstdc%2B%2B.so.6",
+  "why": [
+   "DW_AT_GNU_call_site_data_value"
+  ]
+ },
+ {
+  "name": "rizin/elf/padding_in_func",
+  "sha256": "1f8c9ca50a39246b5f6956cd3e3b06f55702e53a795f61b6f44349c472abc99d",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/padding_in_func",
+  "why": [
+   "compiler: clang version 4"
+  ]
+ },
+ {
+  "name": "rizin/elf/rust",
+  "sha256": "1f189fb679382df1aa5e7ae5cde06784b86b0bcfe146e6112884fa894ae31c6b",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/rust",
+  "why": [
+   "compiler: GCC: 4.7",
+   "compiler: GCC: 6.1",
+   "compiler: GCC: 6.2"
+  ]
+ },
+ {
+  "name": "rizin/elf/rust_any",
+  "sha256": "6b106f49822304507308600c3be61c4cbac0471723224aeb0dffc754d8f80fb6",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/rust_any",
+  "why": [
+   "compiler: rustc version 1.96"
+  ]
+ },
+ {
+  "name": "rizin/elf/rust_stripped",
+  "sha256": "69c005862c6b73799a7138562e651b4dba0670f505252a8a16509cf8b0bb5d3c",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/rust_stripped",
+  "why": [
+   "compiler: rustc version 1.91"
+  ]
+ },
+ {
+  "name": "rizin/elf/socket-syscall",
+  "sha256": "bdcad3844f65f82e16033bbafdbfa40b215f0d2cd9d9b9cfb0fcb5580939822a",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/socket-syscall",
+  "why": [
+   "compiler: GCC: 8.2"
+  ]
+ },
+ {
+  "name": "rizin/elf/stabs/stabs_hello",
+  "sha256": "4d6e99eff2baf0c4b79e673007c48e64faba550c82091b5dbd6fabad4d446157",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/stabs/stabs_hello",
+  "why": [
+   "compiler: GCC: 12.4"
+  ]
+ },
+ {
+  "name": "rizin/elf/strenc-ctrlchars",
+  "sha256": "a868b0333d38a73a3ad1f31308eb7a3baa8d463356aa0868070fc61e452b77f7",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/strenc-ctrlchars",
+  "why": [
+   "compiler: GCC: 8.0"
+  ]
+ },
+ {
+  "name": "rizin/elf/tcache",
+  "sha256": "a4acb6121b8b02b523accb4ef3c5917271845efce8223b93f78a2052c050fd46",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/tcache",
+  "why": [
+   "compiler: GCC: 10.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/true-invalid-section-offset",
+  "sha256": "e1394838d661abc9b7a71fa416a5d2df083e3d1616b1e8f6a0c70d2523a88eb0",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/true-invalid-section-offset",
+  "why": [
+   "SHF_EXCLUDE",
+   "SHF_GNU_RETAIN",
+   "SHF_GROUP",
+   "SHF_LINK_ORDER",
+   "SHF_ORDERED",
+   "SHF_SUNW_NODISCARD",
+   "SHF_X86_64_LARGE",
+   "problem: import relocations: the address N has no bytes in the file",
+   "problem: section headers: N of N entries are outside the file",
+   "problem: section headers: the table with the section names is missing",
+   "shape: section headers outside the file"
+  ]
+ },
+ {
+  "name": "rizin/elf/vars-complex-x86_64-bp",
+  "sha256": "99c1865fa619a093691969c74e532649e34617db844b7a7efb67c0123376976f",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/vars-complex-x86_64-bp",
+  "why": [
+   "compiler: GCC: 11.3"
+  ]
+ },
+ {
+  "name": "rizin/elf/vars_args/example.x64",
+  "sha256": "ee6a1afbbebf1bf73f748cd6f87ea8a2048453b2ec809ad7c29683c7f5bef739",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/vars_args/example.x64",
+  "why": [
+   "compiler: GCC: 13.1"
+  ]
+ },
+ {
+  "name": "rizin/elf/varsub_2",
+  "sha256": "74b7938a2a16efce29e50406fabec708731767fa80e846fa7740385e71e69e46",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/varsub_2",
+  "why": [
+   "compiler: GCC: 7.2"
+  ]
+ },
+ {
+  "name": "rizin/elf/x86-common-relocs64.so",
+  "sha256": "d17ec7646869e4a6a9f34de72d1eeae9b1354a8e9fe0539589124a7acd868bee",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/elf/x86-common-relocs64.so",
+  "why": [
+   "R_X86_64_GOT32",
+   "R_X86_64_GOT64",
+   "R_X86_64_GOTOFF64",
+   "R_X86_64_GOTPC32",
+   "R_X86_64_GOTPC64",
+   "R_X86_64_GOTPCREL",
+   "R_X86_64_GOTPCREL64",
+   "R_X86_64_PLT32",
+   "R_X86_64_REX_GOTPCRELX",
+   "shape: a segment to write and execute"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/03ff966ecc14f670bafc7b4e560e7c05",
+  "sha256": "229daece2eb206f636298f76e1715dad3b2593b02999e1291154f16b671b3ae8",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/03ff966ecc14f670bafc7b4e560e7c05",
+  "why": [
+   "problem: symbol names: N of N bytes are outside the file"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/crash0",
+  "sha256": "4832fdcda335bb4a94d371a5b54e1b37a87aaa90e1458f6accafdeec943b0ed4",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/crash0",
+  "why": [
+   "problem: program headers: an entry has N bytes, and it needs N"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/eeabbc2bc2398039d6493717aa0a0705",
+  "sha256": "ed3fadeed3c9dcb5365f7e1677ae82475673d6d065e283f32dec6e5b28286eed",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/eeabbc2bc2398039d6493717aa0a0705",
+  "why": [
+   "shape: small symbol table in .gnu_debugdata"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/elf7",
+  "sha256": "104ee12761c789ba7b863415c0aef5d6a4b7cfb0039a80152c7d78292dce3d02",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/elf7",
+  "why": [
+   "problem: dynamic symbols: N of N entries are outside the file",
+   "problem: interpreter: N of N bytes are outside the file",
+   "problem: needed versions: N of N entries are outside the file",
+   "problem: relocations: N of N entries are outside the file"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/elf8",
+  "sha256": "845d340c39dee6c771fe539c10d39c699b66d2676c4f89d9e00d8defb4e0636b",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/elf8",
+  "why": [
+   "problem: notes: N of N entries are outside the file",
+   "problem: relocations: the address N has no bytes in the file",
+   "problem: unwind records: N of N records cannot be read"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/fuzzelfquit",
+  "sha256": "19a47da99fe72c8dfac18aec4044e1a0393d862f6439a3df5b100a3d29722712",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/fuzzelfquit",
+  "why": [
+   "shape: segments share bytes of the file"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/hang_01.dms",
+  "sha256": "43a3d592535676704e1ce1a71d143e319a00a4073295934c5fe17a0b9e7df839",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/hang_01.dms",
+  "why": [
+   "problem: section names: N of N bytes are outside the file"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/id_000019_sig_11_src_002311_time_33421657_op_havoc_rep_8",
+  "sha256": "a2e0b57a1bcff822c1003029ecae15e388b96c4776c7e68c2819cd9b1bc87b6c",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/id_000019_sig_11_src_002311_time_33421657_op_havoc_rep_8",
+  "why": [
+   "problem: .debug_str: N of N entries are outside the file"
+  ]
+ },
+ {
+  "name": "rizin/fuzzed/pocs/tests_65176",
+  "sha256": "d3e46a15b2cb9c9527e19c665670656afb302ca51017d7eb085a6613f4684611",
+  "url": "https://raw.githubusercontent.com/rizinorg/rizin-testbins/5cbc0b867ecdd1d60939e7fef58be2f036b13f46/fuzzed/pocs/tests_65176",
+  "why": [
+   "problem: program headers: N of N entries are outside the file"
+  ]
+ },
+ {
+  "name": "salwan/elf-Linux-x86-bash",
+  "sha256": "8caafee194d1eb897a24a46f34b606a7f5bbe402f21fb33ae8f263e97dc727ec",
+  "url": "https://raw.githubusercontent.com/JonathanSalwan/binary-samples/97e70694f1b8dac19e8f2a987ea478d0597c2371/elf-Linux-x86-bash",
+  "why": [
+   "a file that is not a program for gander, or a core dump"
+  ]
+ },
+ {
+  "name": "salwan/elf-NetBSD-x86_64-echo",
+  "sha256": "17ebd33e39aeda51701f48f925340b09596602bbe6bc02a7ec94183797095618",
+  "url": "https://raw.githubusercontent.com/JonathanSalwan/binary-samples/97e70694f1b8dac19e8f2a987ea478d0597c2371/elf-NetBSD-x86_64-echo",
+  "why": [
+   "compiler: GCC: 5.5"
+  ]
+ },
+ {
+  "name": "termux/data/data/com.termux/files/usr/bin/rg",
+  "sha256": "b0add0b2b94123762a9eefde73af1e4a434e512c6653789b3bd2a061f95d0982",
+  "url": "https://packages.termux.dev/apt/termux-main/pool/main/r/ripgrep/ripgrep_16.0.0_x86_64.deb",
+  "member": "data/data/com.termux/files/usr/bin/rg",
+  "why": [
+   "compiler: rustc version 1.100"
+  ]
+ },
+ {
+  "name": "termux/data/data/com.termux/files/usr/lib/libz.so.1.4",
+  "sha256": "9ac487f65c341194dd285b5cdb5464190552813800d78379953a45023d5b2a34",
+  "url": "https://packages.termux.dev/apt/termux-main/pool/main/z/zlib/zlib_1.4_x86_64.deb",
+  "member": "data/data/com.termux/files/usr/lib/libz.so.1.4",
+  "why": [
+   "compiler: Linker: LLD 21",
+   "compiler: clang version 21",
+   "from: termux",
+   "note: Android 1"
+  ]
+ }
+]

@@ -17,6 +17,7 @@ CLE.
 - "Recognized" is not "decoded". The two are always counted apart.
 - A collection of varied binaries runs in the tests, and a loss of coverage fails.
   Files we may not redistribute are stored as a hash and an origin.
+  It is in [tools/corpus](../../tools/corpus/README.md).
 - A library that drops records it does not know must be extended or replaced.
 - Full decoding is a continuing goal and does not block a release. What reveals
   code, imports, names or types comes first.

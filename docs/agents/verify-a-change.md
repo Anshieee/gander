@@ -16,6 +16,7 @@
 5. When the change decodes something, compare it with another tool on a real file:
    `llvm-readelf`, `llvm-objdump`, `llvm-pdbutil` or `llvm-dwarfdump`. A difference
    is either a bug or something you can explain.
+   When it changes a loader, also run `bun tools/corpus/main.ts check`, which does this for many rare files.
 6. When the change touches a request or a fact, run the test that compares the
    incremental result with an analysis from scratch.
 7. Report what you ran and what you saw. Name each step you skipped, and why.

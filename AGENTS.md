@@ -50,6 +50,7 @@ other. `engine` never imports the TUI.
 bun install
 bun run typecheck
 bun test
+bun tools/corpus/main.ts check                      # rare files of many systems. The first time it downloads about 160 MB
 (cd src/emulator/icicle && cargo build --release)   # without it, the tests of the emulator do not run
 ```
 

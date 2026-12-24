@@ -1,0 +1,3911 @@
+{
+ "alpine/usr/lib/debug/lib/ld-musl-x86_64.so.1.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 32,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2079,
+    "dynamic": 0
+   },
+   "hints": 2080,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 1813,
+    "types": 27425,
+    "lines": 37077,
+    "globals": 301
+   },
+   "coverage": {
+    "decoded": 131259,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/bbbq": {
+  "kind": "program",
+  "summary": {
+   "relocations": 390,
+   "needed": 3,
+   "sections": 31,
+   "imports": 61,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 443,
+   "unwindRecords": 440,
+   "debug": null,
+   "coverage": {
+    "decoded": 19322,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/calc": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 24,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 67,
+    "dynamic": 0
+   },
+   "hints": 70,
+   "unwindRecords": 2,
+   "debug": {
+    "functions": 52,
+    "types": 1284,
+    "lines": 1108,
+    "globals": 19
+   },
+   "coverage": {
+    "decoded": 7976,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/chroot_test": {
+  "kind": "program",
+  "summary": {
+   "relocations": 10,
+   "needed": 1,
+   "sections": 30,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 8,
+    "dynamic": 0
+   },
+   "hints": 16,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 5737,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/adams": {
+  "kind": "program",
+  "summary": {
+   "relocations": 63,
+   "needed": 1,
+   "sections": 35,
+   "imports": 54,
+   "functionSymbols": {
+    "static": 73,
+    "dynamic": 0
+   },
+   "hints": 144,
+   "unwindRecords": 68,
+   "debug": {
+    "functions": 62,
+    "types": 127,
+    "lines": 1959,
+    "globals": 9
+   },
+   "coverage": {
+    "decoded": 14773,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/basenc": {
+  "kind": "program",
+  "summary": {
+   "relocations": 59,
+   "needed": 1,
+   "sections": 33,
+   "imports": 52,
+   "functionSymbols": {
+    "static": 151,
+    "dynamic": 0
+   },
+   "hints": 300,
+   "unwindRecords": 146,
+   "debug": {
+    "functions": 140,
+    "types": 542,
+    "lines": 2031,
+    "globals": 28
+   },
+   "coverage": {
+    "decoded": 20787,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/deep_expr": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 1,
+   "sections": 28,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 6018,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/degenerate_jump_table": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 9,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 12,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1806,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/fmt": {
+  "kind": "program",
+  "summary": {
+   "relocations": 88,
+   "needed": 1,
+   "sections": 36,
+   "imports": 56,
+   "functionSymbols": {
+    "static": 107,
+    "dynamic": 0
+   },
+   "hints": 213,
+   "unwindRecords": 103,
+   "debug": {
+    "functions": 93,
+    "types": 777,
+    "lines": 1588,
+    "globals": 39
+   },
+   "coverage": {
+    "decoded": 20342,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/fmt_rust": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1660,
+   "needed": 3,
+   "sections": 35,
+   "imports": 71,
+   "functionSymbols": {
+    "static": 6299,
+    "dynamic": 0
+   },
+   "hints": 12565,
+   "unwindRecords": 6263,
+   "debug": null,
+   "coverage": {
+    "decoded": 808454,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/decompiler/lighttpd": {
+  "kind": "program",
+  "summary": {
+   "relocations": 545,
+   "needed": 1,
+   "sections": 39,
+   "imports": 154,
+   "functionSymbols": {
+    "static": 844,
+    "dynamic": 452
+   },
+   "hints": 2140,
+   "unwindRecords": 841,
+   "debug": {
+    "functions": 669,
+    "types": 8324,
+    "lines": 20266,
+    "globals": 97
+   },
+   "coverage": {
+    "decoded": 107664,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/df_gcc_-O1": {
+  "kind": "program",
+  "summary": {
+   "relocations": 104,
+   "needed": 1,
+   "sections": 38,
+   "imports": 98,
+   "functionSymbols": {
+    "static": 185,
+    "dynamic": 0
+   },
+   "hints": 368,
+   "unwindRecords": 180,
+   "debug": null,
+   "coverage": {
+    "decoded": 30077,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/dwdiff": {
+  "kind": "program",
+  "summary": {
+   "relocations": 194,
+   "needed": 2,
+   "sections": 38,
+   "imports": 72,
+   "functionSymbols": {
+    "static": 119,
+    "dynamic": 0
+   },
+   "hints": 237,
+   "unwindRecords": 115,
+   "debug": {
+    "functions": 111,
+    "types": 1019,
+    "lines": 2729,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 23118,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/elfcore_freebsd_amd64.core": {
+  "kind": "unsupported",
+  "reason": "the core dump is from FreeBSD, and only those of Linux are supported"
+ },
+ "angr/tests/x86_64/elfcore_linux_x32.core": {
+  "kind": "unsupported",
+  "reason": "only 64-bit little-endian ELF files are supported"
+ },
+ "angr/tests/x86_64/elfcore_netbsd_amd64.core": {
+  "kind": "unsupported",
+  "reason": "the core dump is from NetBSD, and only those of Linux are supported"
+ },
+ "angr/tests/x86_64/go/go1.22.5/asserts": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 22,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 1980,
+    "dynamic": 0
+   },
+   "hints": 1981,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 1978,
+    "types": 1688,
+    "lines": 28376,
+    "globals": 324
+   },
+   "coverage": {
+    "decoded": 119100,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/go/go1.27.1/swap": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 25,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2523,
+    "dynamic": 0
+   },
+   "hints": 2524,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 2519,
+    "types": 2000,
+    "lines": 37277,
+    "globals": 394
+   },
+   "coverage": {
+    "decoded": 169682,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/go/go1.4.3/basics_stripped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 10,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1201,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/hello_clang": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 27,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5360,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/hello_world": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 1,
+   "sections": 28,
+   "imports": 6,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5923,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/inet_ntoa": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 1,
+   "sections": 28,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5702,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/langdetect_clang_dyn": {
+  "kind": "program",
+  "summary": {
+   "relocations": 10,
+   "needed": 1,
+   "sections": 30,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 9,
+    "dynamic": 0
+   },
+   "hints": 17,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 5750,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/langdetect_rust": {
+  "kind": "program",
+  "summary": {
+   "relocations": 2145,
+   "needed": 0,
+   "sections": 41,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2203,
+    "dynamic": 0
+   },
+   "hints": 4027,
+   "unwindRecords": 1791,
+   "debug": {
+    "functions": 415,
+    "types": 0,
+    "lines": 19966,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 237943,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/lighttpd_gcc17.0.0_O2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 170,
+   "needed": 1,
+   "sections": 38,
+   "imports": 164,
+   "functionSymbols": {
+    "static": 744,
+    "dynamic": 444
+   },
+   "hints": 1930,
+   "unwindRecords": 739,
+   "debug": {
+    "functions": 736,
+    "types": 9413,
+    "lines": 19785,
+    "globals": 106
+   },
+   "coverage": {
+    "decoded": 94316,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/manysum": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 29,
+   "imports": 2,
+   "functionSymbols": {
+    "static": 12,
+    "dynamic": 0
+   },
+   "hints": 22,
+   "unwindRecords": 7,
+   "debug": null,
+   "coverage": {
+    "decoded": 5709,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/minigzip_gcc17.0.0_O2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 33,
+   "needed": 1,
+   "sections": 37,
+   "imports": 30,
+   "functionSymbols": {
+    "static": 136,
+    "dynamic": 0
+   },
+   "hints": 270,
+   "unwindRecords": 131,
+   "debug": {
+    "functions": 125,
+    "types": 733,
+    "lines": 4684,
+    "globals": 23
+   },
+   "coverage": {
+    "decoded": 15619,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/mv_0": {
+  "kind": "program",
+  "summary": {
+   "relocations": 164,
+   "needed": 1,
+   "sections": 36,
+   "imports": 114,
+   "functionSymbols": {
+    "static": 433,
+    "dynamic": 0
+   },
+   "hints": 861,
+   "unwindRecords": 425,
+   "debug": {
+    "functions": 388,
+    "types": 2794,
+    "lines": 6195,
+    "globals": 27
+   },
+   "coverage": {
+    "decoded": 44477,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/rust/FakeCrypt-stripped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1632,
+   "needed": 3,
+   "sections": 32,
+   "imports": 93,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 4188,
+   "unwindRecords": 4185,
+   "debug": null,
+   "coverage": {
+    "decoded": 80560,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/rust/fmt_arguments/fmtdemo-1.93.1": {
+  "kind": "program",
+  "summary": {
+   "relocations": 380,
+   "needed": 2,
+   "sections": 39,
+   "imports": 59,
+   "functionSymbols": {
+    "static": 453,
+    "dynamic": 0
+   },
+   "hints": 903,
+   "unwindRecords": 447,
+   "debug": {
+    "functions": 346,
+    "types": 0,
+    "lines": 19522,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 79847,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/rust/fmt_arguments/fmtdemo-1.98.1": {
+  "kind": "program",
+  "summary": {
+   "relocations": 378,
+   "needed": 2,
+   "sections": 39,
+   "imports": 59,
+   "functionSymbols": {
+    "static": 447,
+    "dynamic": 0
+   },
+   "hints": 891,
+   "unwindRecords": 441,
+   "debug": {
+    "functions": 345,
+    "types": 0,
+    "lines": 19333,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 96676,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/rust/hexyl": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1643,
+   "needed": 2,
+   "sections": 39,
+   "imports": 67,
+   "functionSymbols": {
+    "static": 1304,
+    "dynamic": 0
+   },
+   "hints": 2605,
+   "unwindRecords": 1298,
+   "debug": {
+    "functions": 416,
+    "types": 0,
+    "lines": 21239,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 234706,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/stack_smash": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 1,
+   "sections": 27,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 12,
+    "dynamic": 0
+   },
+   "hints": 22,
+   "unwindRecords": 7,
+   "debug": null,
+   "coverage": {
+    "decoded": 5623,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/test_killing_ref": {
+  "kind": "program",
+  "summary": {
+   "relocations": 11,
+   "needed": 1,
+   "sections": 29,
+   "imports": 8,
+   "functionSymbols": {
+    "static": 8,
+    "dynamic": 0
+   },
+   "hints": 15,
+   "unwindRecords": 4,
+   "debug": null,
+   "coverage": {
+    "decoded": 6037,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "angr/tests/x86_64/test_symbolic_flags_in_unicorn": {
+  "kind": "program",
+  "summary": {
+   "relocations": 14,
+   "needed": 1,
+   "sections": 30,
+   "imports": 10,
+   "functionSymbols": {
+    "static": 12,
+    "dynamic": 0
+   },
+   "hints": 24,
+   "unwindRecords": 9,
+   "debug": null,
+   "coverage": {
+    "decoded": 10436,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "arch/usr/lib/libz.so.1.4": {
+  "kind": "program",
+  "summary": {
+   "relocations": 86,
+   "needed": 1,
+   "sections": 26,
+   "imports": 22,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 95
+   },
+   "hints": 231,
+   "unwindRecords": 134,
+   "debug": null,
+   "coverage": {
+    "decoded": 12172,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-etch/usr/lib/debug/usr/lib/libgmodule-2.0.so.0.1200.4": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 35,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 16,
+    "dynamic": 0
+   },
+   "hints": 17,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 10,
+    "types": 106,
+    "lines": 386,
+    "globals": 4
+   },
+   "coverage": {
+    "decoded": 7190,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-jessie/lib/x86_64-linux-gnu/libz.so.1.2.8": {
+  "kind": "program",
+  "summary": {
+   "relocations": 79,
+   "needed": 1,
+   "sections": 27,
+   "imports": 22,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 78
+   },
+   "hints": 187,
+   "unwindRecords": 106,
+   "debug": null,
+   "coverage": {
+    "decoded": 10836,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-lenny/usr/lib/debug/usr/bin/miniunzip": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 38,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 53,
+    "dynamic": 0
+   },
+   "hints": 54,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 44,
+    "types": 235,
+    "lines": 1154,
+    "globals": 2
+   },
+   "coverage": {
+    "decoded": 8717,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-lenny/usr/lib/debug/usr/lib/ssl/engines/libgmp.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 32,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 0
+   },
+   "hints": 7,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 0,
+    "types": 28,
+    "lines": 19,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 4506,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/16/22adbeff2307292b678bd15dfa718d60cbbca7.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 110,
+    "dynamic": 0
+   },
+   "hints": 111,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 89,
+    "types": 36,
+    "lines": 3979,
+    "globals": 22
+   },
+   "coverage": {
+    "decoded": 13507,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/1e/54a6876c98fd381a0575e94736baf9fa392b9a.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 161,
+    "dynamic": 0
+   },
+   "hints": 162,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 133,
+    "types": 103,
+    "lines": 16336,
+    "globals": 38
+   },
+   "coverage": {
+    "decoded": 17893,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/30/73d8c428fd71113b0ac1b640b1ae29cae2ef3a.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 41,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 3604,
+    "dynamic": 0
+   },
+   "hints": 3605,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 3524,
+    "types": 49344,
+    "lines": 227785,
+    "globals": 391
+   },
+   "coverage": {
+    "decoded": 610588,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/47/1ca13187e12bd06a42f07ac1c0d741499e760c.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 287,
+    "dynamic": 0
+   },
+   "hints": 288,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 238,
+    "types": 6206,
+    "lines": 18939,
+    "globals": 36
+   },
+   "coverage": {
+    "decoded": 70596,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/49/542641c6cc51dcbad08896da8d14e7213e46f3.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 206,
+    "dynamic": 0
+   },
+   "hints": 207,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 171,
+    "types": 199,
+    "lines": 31367,
+    "globals": 55
+   },
+   "coverage": {
+    "decoded": 21648,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/5c/bdcc7eec1ade45cc24eb184eb4a03a221ac1d1.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 143,
+    "dynamic": 0
+   },
+   "hints": 144,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 118,
+    "types": 95,
+    "lines": 29674,
+    "globals": 48
+   },
+   "coverage": {
+    "decoded": 16899,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/6f/2632f6b40fd7b2653706f0dce8fc108877879c.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2629,
+    "dynamic": 0
+   },
+   "hints": 2629,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 2438,
+    "types": 49023,
+    "lines": 232416,
+    "globals": 154
+   },
+   "coverage": {
+    "decoded": 188077,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/72/a2bdf433aa8e1c8d53bc45579fcf99a2e384f3.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 123,
+    "dynamic": 0
+   },
+   "hints": 124,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 95,
+    "types": 208,
+    "lines": 8331,
+    "globals": 21
+   },
+   "coverage": {
+    "decoded": 14189,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/85/2844f594cfe868f6da4e4b7fcab576d96f1833.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 42,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 6224,
+    "dynamic": 0
+   },
+   "hints": 6224,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 4894,
+    "types": 63174,
+    "lines": 139985,
+    "globals": 283
+   },
+   "coverage": {
+    "decoded": 659874,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/a5/20e307ed3483306b5d9601cef33b57c54d88bd.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 43,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 3523,
+    "dynamic": 0
+   },
+   "hints": 3523,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 3988,
+    "types": 10988,
+    "lines": 39734,
+    "globals": 2868
+   },
+   "coverage": {
+    "decoded": 548613,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/bd/313d13bb4862cbd909632c19a2316f286a20ae.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 38,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 113,
+    "dynamic": 0
+   },
+   "hints": 113,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 96,
+    "types": 654,
+    "lines": 3778,
+    "globals": 44
+   },
+   "coverage": {
+    "decoded": 13982,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/d8/3083467d6205f8a0c31cfa6150b174172b9ef7.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 40,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 263,
+    "dynamic": 0
+   },
+   "hints": 264,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 231,
+    "types": 313,
+    "lines": 84160,
+    "globals": 74
+   },
+   "coverage": {
+    "decoded": 27420,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/e5/51144ce7a64252753cc13d07a8b6d619508bea.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 219,
+    "dynamic": 0
+   },
+   "hints": 220,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 195,
+    "types": 229,
+    "lines": 40217,
+    "globals": 53
+   },
+   "coverage": {
+    "decoded": 21173,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid-dbg/usr/lib/debug/.build-id/e7/fd8e4cac5a7113597cf8b8acf77a5fa6a1a1f7.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 39,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 174,
+    "dynamic": 0
+   },
+   "hints": 175,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 145,
+    "types": 116,
+    "lines": 10936,
+    "globals": 24
+   },
+   "coverage": {
+    "decoded": 17676,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-sid/usr/lib/klibc/bin/true": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 7,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1133,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-sid/usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 37,
+   "needed": 2,
+   "sections": 30,
+   "imports": 34,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 17
+   },
+   "hints": 52,
+   "unwindRecords": 33,
+   "debug": null,
+   "coverage": {
+    "decoded": 7628,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-sid/usr/lib/x86_64-linux-gnu/librt.so.1": {
+  "kind": "program",
+  "summary": {
+   "relocations": 10,
+   "needed": 2,
+   "sections": 30,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 5
+   },
+   "hints": 15,
+   "unwindRecords": 8,
+   "debug": null,
+   "coverage": {
+    "decoded": 5104,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-squeeze/usr/lib/libz.so.1.2.3.4": {
+  "kind": "program",
+  "summary": {
+   "relocations": 82,
+   "needed": 1,
+   "sections": 28,
+   "imports": 29,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 66
+   },
+   "hints": 160,
+   "unwindRecords": 91,
+   "debug": null,
+   "coverage": {
+    "decoded": 10125,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-stretch/usr/lib/debug/.build-id/4e/49714c557ce0472c798f39365ca10f9c0e1933.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 38,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 1062,
+    "dynamic": 0
+   },
+   "hints": 1063,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 577,
+    "types": 24825,
+    "lines": 34923,
+    "globals": 445
+   },
+   "coverage": {
+    "decoded": 83961,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-stretch/usr/lib/debug/.build-id/90/8b5a955d0a73fb8d31e0f927d0cdba810cb300.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 37,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 111,
+    "dynamic": 0
+   },
+   "hints": 112,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 102,
+    "types": 942,
+    "lines": 5871,
+    "globals": 18
+   },
+   "coverage": {
+    "decoded": 11837,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-wheezy/usr/bin/gofmt": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 19,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 2431,
+    "dynamic": 0
+   },
+   "hints": 2432,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 2430,
+    "types": 800,
+    "lines": 20450,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 163040,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "debian-wheezy/usr/lib/debug/lib/x86_64-linux-gnu/ld-2.13.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 33,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 264,
+    "dynamic": 0
+   },
+   "hints": 265,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 165,
+    "types": 10260,
+    "lines": 9030,
+    "globals": 87
+   },
+   "coverage": {
+    "decoded": 22353,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "debian-wheezy/usr/lib/debug/usr/bin/miniunzip": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 37,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 74,
+    "dynamic": 0
+   },
+   "hints": 75,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 65,
+    "types": 265,
+    "lines": 1613,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 9691,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc1-debug/usr/lib/debug/bin/gunzip.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 26,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2461,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc1/usr/lib64/libz.so.1.2.0.7": {
+  "kind": "program",
+  "summary": {
+   "relocations": 84,
+   "needed": 1,
+   "sections": 23,
+   "imports": 25,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 61
+   },
+   "hints": 162,
+   "unwindRecords": 98,
+   "debug": null,
+   "coverage": {
+    "decoded": 9418,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "fc2-debug/usr/lib/debug/bin/gunzip.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 27,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2534,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc2/usr/lib64/libz.so.1.2.1.1": {
+  "kind": "program",
+  "summary": {
+   "relocations": 83,
+   "needed": 1,
+   "sections": 25,
+   "imports": 25,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 62
+   },
+   "hints": 164,
+   "unwindRecords": 99,
+   "debug": null,
+   "coverage": {
+    "decoded": 9331,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "fc4-debug/usr/lib/debug/bin/gzip.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 37,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 87,
+    "dynamic": 0
+   },
+   "hints": 88,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 78,
+    "types": 640,
+    "lines": 2187,
+    "globals": 44
+   },
+   "coverage": {
+    "decoded": 16014,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc4/bin/su": {
+  "kind": "program",
+  "summary": {
+   "relocations": 110,
+   "needed": 5,
+   "sections": 38,
+   "imports": 81,
+   "functionSymbols": {
+    "static": 51,
+    "dynamic": 6
+   },
+   "hints": 104,
+   "unwindRecords": 44,
+   "debug": {
+    "functions": 41,
+    "types": 285,
+    "lines": 543,
+    "globals": 10
+   },
+   "coverage": {
+    "decoded": 19367,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "fc4/usr/lib64/libz.so.1.2.2.2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 84,
+   "needed": 1,
+   "sections": 25,
+   "imports": 26,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 66
+   },
+   "hints": 160,
+   "unwindRecords": 91,
+   "debug": null,
+   "coverage": {
+    "decoded": 9490,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "fc6-debug/usr/lib/debug/bin/bash.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 37,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 1758,
+    "dynamic": 0
+   },
+   "hints": 1759,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 1749,
+    "types": 8467,
+    "lines": 39512,
+    "globals": 920
+   },
+   "coverage": {
+    "decoded": 132082,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc6-debug/usr/lib/debug/bin/gunzip.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 26,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2465,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "fc6/usr/sbin/prelink": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 26,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1825,
+   "unwindRecords": 1824,
+   "debug": null,
+   "coverage": {
+    "decoded": 2376,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "freebsd-mid/usr/games/ppt": {
+  "kind": "program",
+  "summary": {
+   "relocations": 11,
+   "needed": 1,
+   "sections": 25,
+   "imports": 9,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 6,
+   "unwindRecords": 3,
+   "debug": null,
+   "coverage": {
+    "decoded": 3719,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "freebsd-old/usr/lib/pam_deny.so.2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 11,
+   "needed": 1,
+   "sections": 20,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 8
+   },
+   "hints": 19,
+   "unwindRecords": 8,
+   "debug": null,
+   "coverage": {
+    "decoded": 3552,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "freebsd/usr/local/bin/hello": {
+  "kind": "program",
+  "summary": {
+   "relocations": 64,
+   "needed": 2,
+   "sections": 26,
+   "imports": 58,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 114,
+   "unwindRecords": 111,
+   "debug": null,
+   "coverage": {
+    "decoded": 8097,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/android-relr.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 76,
+   "needed": 0,
+   "sections": 19,
+   "imports": 1,
+   "functionSymbols": {
+    "static": 5,
+    "dynamic": 2
+   },
+   "hints": 8,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2862,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/debug-names.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 29,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 38,
+    "lines": 12,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5307,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/dwarf2.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 26,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 38,
+    "lines": 12,
+    "globals": 7
+   },
+   "coverage": {
+    "decoded": 5061,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/dwarf3.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 26,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 38,
+    "lines": 12,
+    "globals": 7
+   },
+   "coverage": {
+    "decoded": 5061,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/dwarf4.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 26,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 38,
+    "lines": 12,
+    "globals": 7
+   },
+   "coverage": {
+    "decoded": 5061,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/dwarf5.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 29,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 40,
+    "lines": 12,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5307,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/dwarf64.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 29,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 40,
+    "lines": 12,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5307,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/emit-relocs.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 0,
+   "sections": 18,
+   "imports": 2,
+   "functionSymbols": {
+    "static": 2,
+    "dynamic": 1
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2778,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/flags.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 0,
+   "sections": 17,
+   "imports": 2,
+   "functionSymbols": {
+    "static": 2,
+    "dynamic": 1
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2718,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/frames.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 13,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 1,
+    "dynamic": 1
+   },
+   "hints": 3,
+   "unwindRecords": 1,
+   "debug": null,
+   "coverage": {
+    "decoded": 1831,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/no-sections.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 0,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 6
+   },
+   "hints": 6,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2125,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": [
+   "relocations: LLVM 0, gander 19"
+  ]
+ },
+ "made/old-hash.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 28,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 40,
+    "lines": 12,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5185,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/prelinked.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 1,
+   "sections": 32,
+   "imports": 4,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 7,
+   "unwindRecords": 4,
+   "debug": null,
+   "coverage": {
+    "decoded": 3943,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/textrel.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 2,
+   "needed": 0,
+   "sections": 13,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 0,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1967,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/tlsdesc.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 2,
+   "needed": 0,
+   "sections": 14,
+   "imports": 1,
+   "functionSymbols": {
+    "static": 2,
+    "dynamic": 1
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2145,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/type-units-4.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 27,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 58,
+    "lines": 84,
+    "globals": 7
+   },
+   "coverage": {
+    "decoded": 5138,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/type-units-5.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 19,
+   "needed": 0,
+   "sections": 30,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 6
+   },
+   "hints": 18,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 6,
+    "types": 60,
+    "lines": 84,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5384,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "made/zig-small": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 10,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 8,
+   "unwindRecords": 7,
+   "debug": null,
+   "coverage": {
+    "decoded": 1429,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "netbsd-mid/usr/games/snscore": {
+  "kind": "program",
+  "summary": {
+   "relocations": 22,
+   "needed": 1,
+   "sections": 28,
+   "imports": 15,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 0
+   },
+   "hints": 15,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 6834,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "netbsd-old/usr/games/snscore": {
+  "kind": "program",
+  "summary": {
+   "relocations": 24,
+   "needed": 1,
+   "sections": 25,
+   "imports": 15,
+   "functionSymbols": {
+    "static": 9,
+    "dynamic": 2
+   },
+   "hints": 24,
+   "unwindRecords": 10,
+   "debug": null,
+   "coverage": {
+    "decoded": 6671,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "netbsd/bin/gzip": {
+  "kind": "program",
+  "summary": {
+   "relocations": 181,
+   "needed": 1,
+   "sections": 30,
+   "imports": 86,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 155,
+   "unwindRecords": 152,
+   "debug": null,
+   "coverage": {
+    "decoded": 11860,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "object/dwarf/base-clang-macinfo": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 4,
+   "sections": 35,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 3,
+    "types": 14,
+    "lines": 17,
+    "globals": 3
+   },
+   "coverage": {
+    "decoded": 6060,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "object/dwarf/base-clang-macro": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 4,
+   "sections": 38,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 3,
+    "types": 14,
+    "lines": 17,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 6302,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "object/dwarf/base-clang-split-v4": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 4,
+   "sections": 36,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 0,
+    "types": 0,
+    "lines": 17,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 6150,
+    "unknown": 0
+   },
+   "problems": [
+    "debug information: 1 of 1 units have their functions in a separate .dwo file"
+   ]
+  },
+  "differences": []
+ },
+ "object/dwarf/tombstone-loc-addend": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 1,
+   "sections": 37,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 8,
+    "dynamic": 0
+   },
+   "hints": 14,
+   "unwindRecords": 3,
+   "debug": {
+    "functions": 1,
+    "types": 1,
+    "lines": 3,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5811,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "object/elf/base-aarch64": {
+  "kind": "unsupported",
+  "reason": "ELF machine 183 is not supported"
+ },
+ "object/elf/base-mold-2.2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 7,
+   "needed": 1,
+   "sections": 34,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 15,
+   "unwindRecords": 2,
+   "debug": null,
+   "coverage": {
+    "decoded": 7528,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "object/elf/base.o": {
+  "kind": "unsupported",
+  "reason": "object files, such as .o and .ko, are not supported"
+ },
+ "openbsd-mid/usr/games/pig": {
+  "kind": "program",
+  "summary": {
+   "relocations": 24,
+   "needed": 1,
+   "sections": 25,
+   "imports": 18,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 1
+   },
+   "hints": 12,
+   "unwindRecords": 10,
+   "debug": null,
+   "coverage": {
+    "decoded": 5205,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "openbsd-new/usr/games/pig": {
+  "kind": "program",
+  "summary": {
+   "relocations": 21,
+   "needed": 1,
+   "sections": 27,
+   "imports": 20,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 8,
+   "unwindRecords": 7,
+   "debug": null,
+   "coverage": {
+    "decoded": 4521,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "openbsd-old/usr/games/random": {
+  "kind": "program",
+  "summary": {
+   "relocations": 14,
+   "needed": 1,
+   "sections": 23,
+   "imports": 12,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 10,
+   "unwindRecords": 9,
+   "debug": null,
+   "coverage": {
+    "decoded": 3899,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "openbsd7.8/bin/bzip2recover": {
+  "kind": "program",
+  "summary": {
+   "relocations": 24,
+   "needed": 1,
+   "sections": 31,
+   "imports": 23,
+   "functionSymbols": {
+    "static": 7,
+    "dynamic": 0
+   },
+   "hints": 16,
+   "unwindRecords": 8,
+   "debug": null,
+   "coverage": {
+    "decoded": 7044,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "pypi/orjson/orjson.cpython-312-x86_64-linux-gnu.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 123,
+   "needed": 1,
+   "sections": 28,
+   "imports": 75,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 7
+   },
+   "hints": 24,
+   "unwindRecords": 15,
+   "debug": null,
+   "coverage": {
+    "decoded": 10014,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/dwarf/demo_dwo": {
+  "kind": "program",
+  "summary": {
+   "relocations": 13,
+   "needed": 1,
+   "sections": 39,
+   "imports": 6,
+   "functionSymbols": {
+    "static": 4,
+    "dynamic": 0
+   },
+   "hints": 11,
+   "unwindRecords": 4,
+   "debug": {
+    "functions": 0,
+    "types": 0,
+    "lines": 4,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5901,
+    "unknown": 0
+   },
+   "problems": [
+    "debug information: 1 of 1 units have their functions in a separate .dwo file"
+   ]
+  },
+  "differences": []
+ },
+ "rizin/elf/0pack": {
+  "kind": "program",
+  "summary": {
+   "relocations": 739,
+   "needed": 5,
+   "sections": 38,
+   "imports": 348,
+   "functionSymbols": {
+    "static": 9470,
+    "dynamic": 1856
+   },
+   "hints": 19759,
+   "unwindRecords": 8430,
+   "debug": {
+    "functions": 119,
+    "types": 2423,
+    "lines": 6818,
+    "globals": 28
+   },
+   "coverage": {
+    "decoded": 1388029,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/7786-utf16le": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 28,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 18,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 5442,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/ada_test_dwarf": {
+  "kind": "program",
+  "summary": {
+   "relocations": 85,
+   "needed": 2,
+   "sections": 33,
+   "imports": 38,
+   "functionSymbols": {
+    "static": 16,
+    "dynamic": 0
+   },
+   "hints": 31,
+   "unwindRecords": 12,
+   "debug": {
+    "functions": 6,
+    "types": 117,
+    "lines": 106,
+    "globals": 121
+   },
+   "coverage": {
+    "decoded": 21813,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/add": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 1,
+   "sections": 30,
+   "imports": 6,
+   "functionSymbols": {
+    "static": 8,
+    "dynamic": 0
+   },
+   "hints": 14,
+   "unwindRecords": 3,
+   "debug": null,
+   "coverage": {
+    "decoded": 5713,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/6921737e-08e3-11e6-998c-a8ddd566ab1c.jpg": {
+  "kind": "program",
+  "summary": {
+   "relocations": 24,
+   "needed": 2,
+   "sections": 36,
+   "imports": 26,
+   "functionSymbols": {
+    "static": 17,
+    "dynamic": 0
+   },
+   "hints": 32,
+   "unwindRecords": 12,
+   "debug": {
+    "functions": 8,
+    "types": 43,
+    "lines": 246,
+    "globals": 3
+   },
+   "coverage": {
+    "decoded": 9788,
+    "unknown": 0
+   },
+   "problems": [
+    "needed versions: 1 of 1 entries are outside the file"
+   ]
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/core.1159": {
+  "kind": "core",
+  "threads": 1,
+  "modules": 4,
+  "signal": 11
+ },
+ "rizin/elf/analysis/elf_overlapped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 30,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 18,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 5872,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/hello-freebsd-x86_64": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 25,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 6,
+   "unwindRecords": 3,
+   "debug": null,
+   "coverage": {
+    "decoded": 3311,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/main_nosect": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 0,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 8,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 1481,
+    "unknown": 6282
+   },
+   "problems": []
+  },
+  "differences": [
+   "relocations: LLVM 0, gander 4"
+  ]
+ },
+ "rizin/elf/analysis/pid_stripped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 22,
+   "needed": 0,
+   "sections": 35,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 3596,
+   "unwindRecords": 3573,
+   "debug": null,
+   "coverage": {
+    "decoded": 3653,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/rust_full": {
+  "kind": "program",
+  "summary": {
+   "relocations": 441,
+   "needed": 6,
+   "sections": 40,
+   "imports": 78,
+   "functionSymbols": {
+    "static": 477,
+    "dynamic": 0
+   },
+   "hints": 947,
+   "unwindRecords": 467,
+   "debug": {
+    "functions": 11,
+    "types": 112,
+    "lines": 85,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 96082,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/analysis/zigs_stripped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 27,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 9,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 3523,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/bash": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1438,
+   "needed": 3,
+   "sections": 24,
+   "imports": 288,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 1067
+   },
+   "hints": 2637,
+   "unwindRecords": 1567,
+   "debug": null,
+   "coverage": {
+    "decoded": 129819,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/core/core-linux-ppc64": {
+  "kind": "unsupported",
+  "reason": "only core dumps of x86-64 are supported"
+ },
+ "rizin/elf/core/core-linux-x86_64": {
+  "kind": "core",
+  "threads": 1,
+  "modules": 3,
+  "signal": 11
+ },
+ "rizin/elf/dlang_pet": {
+  "kind": "program",
+  "summary": {
+   "relocations": 141,
+   "needed": 4,
+   "sections": 46,
+   "imports": 104,
+   "functionSymbols": {
+    "static": 1663,
+    "dynamic": 1533
+   },
+   "hints": 4735,
+   "unwindRecords": 1536,
+   "debug": {
+    "functions": 18,
+    "types": 51,
+    "lines": 85,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 492884,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/dwarf/static_var": {
+  "kind": "program",
+  "summary": {
+   "relocations": 10,
+   "needed": 1,
+   "sections": 36,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 8,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 8,
+   "debug": {
+    "functions": 3,
+    "types": 17,
+    "lines": 14,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 6427,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/dwarf_attr_check": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 1,
+   "sections": 33,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 13,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 0,
+    "types": 0,
+    "lines": 0,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5928,
+    "unknown": 9528
+   },
+   "problems": [
+    "program headers: 1480 bytes of the segment at 0x0 are outside the file",
+    "section headers: 26388279061024 bytes of .fini_array are outside the file",
+    "section headers: 48 bytes of .debug_aranges are outside the file",
+    "dynamic strings: the address 0x458 has no bytes in the file",
+    "dynamic symbols: the address 0x3c8 has no bytes in the file",
+    "symbol versions: the address 0x4d6 has no bytes in the file",
+    "unwind table: 1 of 1 entries are outside the file",
+    "debug information: the unit at 0x0 of .debug_info was read only in part: unsigned LEB128 overflow"
+   ]
+  },
+  "differences": [
+   "relocations: LLVM 8, gander 0",
+   "unwind records: LLVM 6, gander 0"
+  ]
+ },
+ "rizin/elf/endbr-main": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 27,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 9,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 3628,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/float_ex1/float_ex1_globals": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 1,
+   "sections": 37,
+   "imports": 8,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": {
+    "functions": 3,
+    "types": 29,
+    "lines": 42,
+    "globals": 3
+   },
+   "coverage": {
+    "decoded": 6519,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/float_ex1/float_ex1_split-dwarf.debug": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 38,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 11,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 3,
+    "types": 16,
+    "lines": 31,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5389,
+    "unknown": 0
+   },
+   "problems": [
+    "file: it only has debug information. The code and the data are in the file of the program"
+   ]
+  },
+  "differences": []
+ },
+ "rizin/elf/hello-freebsd-x64": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 1,
+   "sections": 36,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 9,
+    "dynamic": 0
+   },
+   "hints": 13,
+   "unwindRecords": 1,
+   "debug": {
+    "functions": 6,
+    "types": 59,
+    "lines": 81,
+    "globals": 9
+   },
+   "coverage": {
+    "decoded": 5619,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/ld-2.32.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 51,
+   "needed": 0,
+   "sections": 27,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 327,
+    "dynamic": 20
+   },
+   "hints": 586,
+   "unwindRecords": 238,
+   "debug": null,
+   "coverage": {
+    "decoded": 28561,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/libstdc++.so.6": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4715,
+   "needed": 4,
+   "sections": 36,
+   "imports": 137,
+   "functionSymbols": {
+    "static": 4810,
+    "dynamic": 3976
+   },
+   "hints": 12852,
+   "unwindRecords": 4063,
+   "debug": {
+    "functions": 3827,
+    "types": 39407,
+    "lines": 70174,
+    "globals": 248
+   },
+   "coverage": {
+    "decoded": 1072042,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/padding_in_func": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 28,
+   "imports": 4,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5566,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/rust": {
+  "kind": "program",
+  "summary": {
+   "relocations": 245,
+   "needed": 5,
+   "sections": 33,
+   "imports": 66,
+   "functionSymbols": {
+    "static": 230,
+    "dynamic": 0
+   },
+   "hints": 458,
+   "unwindRecords": 225,
+   "debug": null,
+   "coverage": {
+    "decoded": 59757,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/rust_any": {
+  "kind": "program",
+  "summary": {
+   "relocations": 646,
+   "needed": 3,
+   "sections": 44,
+   "imports": 68,
+   "functionSymbols": {
+    "static": 533,
+    "dynamic": 0
+   },
+   "hints": 1043,
+   "unwindRecords": 507,
+   "debug": {
+    "functions": 404,
+    "types": 30,
+    "lines": 19667,
+    "globals": 4
+   },
+   "coverage": {
+    "decoded": 127814,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/rust_stripped": {
+  "kind": "program",
+  "summary": {
+   "relocations": 489,
+   "needed": 2,
+   "sections": 31,
+   "imports": 59,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 425,
+   "unwindRecords": 422,
+   "debug": null,
+   "coverage": {
+    "decoded": 21424,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/socket-syscall": {
+  "kind": "program",
+  "summary": {
+   "relocations": 8,
+   "needed": 1,
+   "sections": 26,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 17,
+   "unwindRecords": 4,
+   "debug": null,
+   "coverage": {
+    "decoded": 5685,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/stabs/stabs_hello": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 32,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 19,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5393,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/strenc-ctrlchars": {
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 1,
+   "sections": 28,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5504,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/tcache": {
+  "kind": "program",
+  "summary": {
+   "relocations": 7,
+   "needed": 1,
+   "sections": 28,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 11,
+    "dynamic": 0
+   },
+   "hints": 20,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 6198,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/true-invalid-section-offset": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 1,
+   "sections": 27,
+   "imports": 44,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 82,
+   "unwindRecords": 79,
+   "debug": null,
+   "coverage": {
+    "decoded": 6059,
+    "unknown": 0
+   },
+   "problems": [
+    "section headers: 1 of 30 entries are outside the file",
+    "section headers: the table with the section names is missing",
+    "section headers: 18446643670259055547 bytes of  are outside the file",
+    "section headers: 18446648059715632059 bytes of  are outside the file",
+    "section headers: 18446652449172208571 bytes of  are outside the file",
+    "section headers: 18446684429498698176 bytes of  are outside the file",
+    "section headers: 18446684429498698176 bytes of  are outside the file",
+    "section headers: 21474836484 bytes of  are outside the file",
+    "section headers: 4294936365 bytes of  are outside the file",
+    "section headers: 8589934592 bytes of  are outside the file",
+    "section headers: 34359738369 bytes of  are outside the file",
+    "section headers: 34359738368 bytes of  are outside the file",
+    "section headers: 34359738393 bytes of  are outside the file",
+    "section headers: 17179829940 bytes of  are outside the file",
+    "section headers: 68719437492 bytes of  are outside the file",
+    "section headers: 68719437492 bytes of  are outside the file",
+    "section headers: 68719437492 bytes of  are outside the file",
+    "section headers: 68719437492 bytes of  are outside the file",
+    "section headers: 17179829940 bytes of  are outside the file",
+    "section headers: 137438914228 bytes of  are outside the file",
+    "section headers: 17179829940 bytes of  are outside the file",
+    "section headers: 34359699124 bytes of  are outside the file",
+    "section headers: 34359699124 bytes of  are outside the file",
+    "section headers: 34359699124 bytes of  are outside the file",
+    "section headers: 137438914228 bytes of  are outside the file",
+    "section headers: 34359738368 bytes of  are outside the file",
+    "section headers: 34359699124 bytes of  are outside the file",
+    "section headers: 137438914228 bytes of  are outside the file",
+    "section headers: 137438914228 bytes of  are outside the file",
+    "import relocations: the address 0xd0000000fb0 has no bytes in the file"
+   ]
+  },
+  "differences": [
+   "llvm-readelf cannot read the file"
+  ]
+ },
+ "rizin/elf/vars-complex-x86_64-bp": {
+  "kind": "program",
+  "summary": {
+   "relocations": 10,
+   "needed": 1,
+   "sections": 29,
+   "imports": 7,
+   "functionSymbols": {
+    "static": 6,
+    "dynamic": 0
+   },
+   "hints": 15,
+   "unwindRecords": 6,
+   "debug": null,
+   "coverage": {
+    "decoded": 5269,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/vars_args/example.x64": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 1,
+   "sections": 35,
+   "imports": 6,
+   "functionSymbols": {
+    "static": 5,
+    "dynamic": 0
+   },
+   "hints": 12,
+   "unwindRecords": 4,
+   "debug": {
+    "functions": 2,
+    "types": 12,
+    "lines": 14,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 5566,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/varsub_2": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9,
+   "needed": 4,
+   "sections": 26,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 10,
+    "dynamic": 0
+   },
+   "hints": 17,
+   "unwindRecords": 4,
+   "debug": null,
+   "coverage": {
+    "decoded": 5717,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "rizin/elf/x86-common-relocs64.so": {
+  "kind": "program",
+  "summary": {
+   "relocations": 24,
+   "needed": 0,
+   "sections": 8,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 2,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1393,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": [
+   "dynamic function symbols: LLVM 1, gander 0"
+  ]
+ },
+ "rizin/fuzzed/03ff966ecc14f670bafc7b4e560e7c05": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 35,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 7,
+    "dynamic": 0
+   },
+   "hints": 15,
+   "unwindRecords": 5,
+   "debug": {
+    "functions": 0,
+    "types": 0,
+    "lines": 0,
+    "globals": 0
+   },
+   "coverage": {
+    "decoded": 6363,
+    "unknown": 0
+   },
+   "problems": [
+    "section headers: 28 bytes of .strtab are outside the file",
+    "symbol names: 28 of 571 bytes are outside the file",
+    "debug information: the unit at 0x0 of .debug_info was read only in part: invalid attribute name: zero"
+   ]
+  },
+  "differences": []
+ },
+ "rizin/fuzzed/crash0": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 0,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 64,
+    "unknown": 8340
+   },
+   "problems": [
+    "program headers: an entry has 8 bytes, and it needs 56"
+   ]
+  },
+  "differences": []
+ },
+ "rizin/fuzzed/eeabbc2bc2398039d6493717aa0a0705": {
+  "kind": "program",
+  "summary": {
+   "relocations": 52,
+   "needed": 7,
+   "sections": 26,
+   "imports": 37,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 3
+   },
+   "hints": 24,
+   "unwindRecords": 18,
+   "debug": null,
+   "coverage": {
+    "decoded": 6536,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": [
+   "relocations: LLVM 13, gander 52"
+  ]
+ },
+ "rizin/fuzzed/elf7": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4349,
+   "needed": 3,
+   "sections": 28,
+   "imports": 264,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 6
+   },
+   "hints": 13,
+   "unwindRecords": 4,
+   "debug": null,
+   "coverage": {
+    "decoded": 110080,
+    "unknown": 0
+   },
+   "problems": [
+    "section headers: 8 bytes of .fini_arraY are outside the file",
+    "section headers: 496 bytes of .dynamic are outside the file",
+    "relocations: 48038396025280948 of 48038396025285297 entries are outside the file",
+    "dynamic symbols: 4294962742 of 4294967296 entries are outside the file",
+    "needed versions: 1 of 1 entries are outside the file",
+    "needed versions: 1 of 1 entries are outside the file",
+    "interpreter: 152660 of 262172 bytes are outside the file"
+   ]
+  },
+  "differences": [
+   "relocations: LLVM 7, gander 4349",
+   "unwind records: LLVM 0, gander 4"
+  ]
+ },
+ "rizin/fuzzed/elf8": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 3,
+   "sections": 27,
+   "imports": 113,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 2
+   },
+   "hints": 233,
+   "unwindRecords": 228,
+   "debug": null,
+   "coverage": {
+    "decoded": 9545,
+    "unknown": 0
+   },
+   "problems": [
+    "relocations: the address 0x2000000000401640 has no bytes in the file",
+    "import relocations: the address 0x10004016e8 has no bytes in the file",
+    "unwind records: 7 of 228 records cannot be read",
+    "notes: 1 of 1 entries are outside the file"
+   ]
+  },
+  "differences": [
+   "relocations: LLVM 7, gander 0",
+   "unwind records: LLVM 0, gander 228"
+  ]
+ },
+ "rizin/fuzzed/fuzzelfquit": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 14,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 3057,
+    "unknown": 4845
+   },
+   "problems": [
+    "section headers: 12 of 37 entries are outside the file",
+    "section headers: the table with the section names is missing",
+    "section headers: 524288 bytes of  are outside the file",
+    "section headers: 524288 bytes of  are outside the file",
+    "section headers: 524288 bytes of  are outside the file",
+    "section headers: 30408704 bytes of  are outside the file",
+    "section headers: 524288 bytes of  are outside the file",
+    "section headers: 7340032 bytes of  are outside the file",
+    "section headers: 1048576 bytes of  are outside the file",
+    "section headers: 517914012982312960 bytes of  are outside the file",
+    "section headers: 5570560 bytes of  are outside the file",
+    "section headers: 1769472 bytes of  are outside the file",
+    "section headers: 4915200 bytes of  are outside the file",
+    "section headers: 5044031583258935296 bytes of  are outside the file",
+    "unwind table: the format 0x80 is not supported"
+   ]
+  },
+  "differences": [
+   "llvm-readelf cannot read the file"
+  ]
+ },
+ "rizin/fuzzed/hang_01.dms": {
+  "kind": "program",
+  "summary": {
+   "relocations": 4,
+   "needed": 1,
+   "sections": 27,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 8,
+   "unwindRecords": 5,
+   "debug": null,
+   "coverage": {
+    "decoded": 9744,
+    "unknown": 0
+   },
+   "problems": [
+    "section names: 281474976700912 of 281474976710656 bytes are outside the file",
+    "section headers: 21474836480 bytes of  are outside the file",
+    "section headers: 25769803776 bytes of  are outside the file",
+    "section headers: 576460752303423491 bytes of  are outside the file",
+    "section headers: 2305843009213693955 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 1729382256910270467 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 5188146770730811395 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 1873497444986126339 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 4611686018427387908 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 10520408729537478660 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 648518346341351429 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 1008806316530991109 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 3746994889972252677 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 17582052945254416390 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 576460752303423502 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 576460752303423502 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 576460752303423502 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 14987979559889010702 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 576460752303423503 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 3458764513820540944 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 1152921504606846992 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 576460752303423504 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 2594073385365405712 bytes of ELF\u0002\u0001\u0001 are outside the file",
+    "section headers: 281474976700912 bytes of ELF\u0002\u0001\u0001 are outside the file"
+   ]
+  },
+  "differences": [
+   "relocations: LLVM 0, gander 4"
+  ]
+ },
+ "rizin/fuzzed/id_000019_sig_11_src_002311_time_33421657_op_havoc_rep_8": {
+  "kind": "program",
+  "summary": {
+   "relocations": 5,
+   "needed": 1,
+   "sections": 33,
+   "imports": 5,
+   "functionSymbols": {
+    "static": 12,
+    "dynamic": 0
+   },
+   "hints": 23,
+   "unwindRecords": 8,
+   "debug": {
+    "functions": 0,
+    "types": 19,
+    "lines": 38,
+    "globals": 1
+   },
+   "coverage": {
+    "decoded": 6883,
+    "unknown": 10404
+   },
+   "problems": [
+    "section headers: 4111138816 bytes of .debug_str are outside the file",
+    ".debug_str: 1 of 1 entries are outside the file",
+    "debug information: the unit at 0x6e of .debug_info was read only in part: invalid abbreviation children: 0x8",
+    "debug information: the unit at 0x90 of .debug_info was read only in part: unexpected end of input"
+   ]
+  },
+  "differences": [
+   "unwind records: LLVM 0, gander 8"
+  ]
+ },
+ "rizin/fuzzed/pocs/tests_65176": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 0,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 24508,
+    "unknown": 467
+   },
+   "problems": [
+    "section headers: 1 of 1 entries are outside the file",
+    "program headers: 215 of 257 entries are outside the file"
+   ]
+  },
+  "differences": [
+   "llvm-readelf cannot read the file"
+  ]
+ },
+ "salwan/elf-Linux-x86-bash": {
+  "kind": "unsupported",
+  "reason": "only 64-bit little-endian ELF files are supported"
+ },
+ "salwan/elf-NetBSD-x86_64-echo": {
+  "kind": "program",
+  "summary": {
+   "relocations": 18,
+   "needed": 1,
+   "sections": 32,
+   "imports": 15,
+   "functionSymbols": {
+    "static": 4,
+    "dynamic": 0
+   },
+   "hints": 10,
+   "unwindRecords": 3,
+   "debug": null,
+   "coverage": {
+    "decoded": 6429,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "termux/data/data/com.termux/files/usr/bin/rg": {
+  "kind": "program",
+  "summary": {
+   "relocations": 22723,
+   "needed": 3,
+   "sections": 24,
+   "imports": 105,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 8242,
+   "unwindRecords": 8241,
+   "debug": null,
+   "coverage": {
+    "decoded": 618406,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ },
+ "termux/data/data/com.termux/files/usr/lib/libz.so.1.4": {
+  "kind": "program",
+  "summary": {
+   "relocations": 88,
+   "needed": 1,
+   "sections": 22,
+   "imports": 21,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 95
+   },
+   "hints": 248,
+   "unwindRecords": 153,
+   "debug": null,
+   "coverage": {
+    "decoded": 11233,
+    "unknown": 0
+   },
+   "problems": []
+  },
+  "differences": []
+ }
+}
