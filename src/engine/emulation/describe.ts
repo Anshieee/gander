@@ -3,7 +3,7 @@ import { decodeText, describeAddress, referenceText } from "../listing/reference
 import type { OpenImage } from "../openImage.ts";
 import type { Emulation, EmulationStop } from "./emulation.ts";
 import { integerOf, readInteger } from "./integers.ts";
-import { HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
+import { argumentIndex, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
 
 /** What a number means when it is an address: `main+0x12`, `argument 1+0x4` or `stack`. null: it is only a number. */
 export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint): string | null {
@@ -13,7 +13,7 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
     if (start === null) return referenceText(describeAddress(open, inImage));
     return `${open.names.ofFunction(start)}${offsetText(inImage - start)}`;
   }
-  const given = emulation.memory.find(({ at, bytes }) => value >= at && value <= at + BigInt(bytes.length));
+  const given = emulation.memory.find(({ index }) => index === argumentIndex(value));
   if (given) return `argument ${given.index + 1}${offsetText(value - given.at)}`;
   if (value === RETURN) return "the caller";
   if (value >= STACK && value < STACK + STACK_SIZE) return "stack";
@@ -28,7 +28,7 @@ export function addressText(open: OpenImage, emulation: Emulation, value: bigint
   return meaning === null ? hex(value) : meaning === "stack" || meaning === "malloc" ? `${hex(value)} (${meaning})` : meaning;
 }
 
-const offsetText = (offset: bigint) => (offset === 0n ? "" : `+${hex(offset)}`);
+export const offsetText = (offset: bigint) => (offset === 0n ? "" : offset < 0n ? `-${hex(-offset)}` : `+${hex(offset)}`);
 
 /** The text of the zero-terminated bytes. null: they are not text. */
 export function textIn(bytes: Uint8Array): string | null {

@@ -7,7 +7,7 @@ import type { Argument } from "./argument.ts";
 import { prepareCall } from "./call.ts";
 import { Heap } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "./integers.ts";
-import { ARGUMENT_SPACING, ARGUMENTS, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
+import { AFTER_ARGUMENT, ARGUMENT_SPACING, ARGUMENTS, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
 import { loadProgram } from "./loadProgram.ts";
 import { BadAccess, ProgramMemory } from "./programMemory.ts";
@@ -65,7 +65,7 @@ export class Emulation {
     }
     for (const { at, bytes } of memory) {
       await target.map(at, BigInt(bytes.length), { read: true, write: true, execute: false });
-      await target.write(at, bytes);
+      await target.write(at, Buffer.concat([bytes, Buffer.alloc(sizeAfter(bytes), AFTER_ARGUMENT)]));
     }
     // The address to return to is 8 bytes before a multiple of 16, as after a call.
     const entries = [RETURN, ...call.stack];
@@ -187,6 +187,9 @@ export class Emulation {
     return found ? { kind: "import", import: found, how: reason.how === "execute" ? "call" : "data" } : reason;
   }
 }
+
+/** How many bytes the function can use after an argument, because the memory starts at a multiple of 16. */
+export const sizeAfter = (bytes: Uint8Array): number => -bytes.length & 15;
 
 /** The end is where the memory ends, so going one byte over it stops the program. The start is a multiple of 16, as in malloc. */
 function placeOf(index: number, size: number): Address {

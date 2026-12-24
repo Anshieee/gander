@@ -52,8 +52,15 @@ emulatorTest("a function gets its arguments and gives its result", async () => {
 emulatorTest("the functions of libc do the same as the real ones", async () => {
   // The bytes are what the same code gives on a Mac.
   const real = "0d040408010d01ff00ff0501040000006f6f6e652074776f207468652d2d2d006f6f666f75720021";
-  const effects = await emulate("use_libc", ["zeros:40"]);
-  expect(effects).toEqual(["stopped: it returned", `out: ${real.slice(0, 64)}...`]);
+  const effects = await emulate("use_libc", ["zeros:56"]);
+  expect(effects).toEqual(["stopped: it returned", `out: ${real.slice(0, 64)}`, "out+0x20: 0x210072756f666f6f"]);
+});
+
+emulatorTest("a write after an argument is told, also when it does not stop the function", async () => {
+  // `use_libc` writes 40 bytes. The byte 38 is a zero. The memory of 38 has 10 bytes after it, and the one of 32 has none.
+  expect(await emulate("use_libc", ["zeros:38"])).toContain("over the end: it wrote out+0x26, and out has 38 bytes");
+  expect((await emulate("use_libc", ["zeros:32"]))[0]).toMatch(/^stopped: \w+ writes argument 1\+0x20, and it cannot$/);
+  expect((await emulate("use_libc", ["zeros:16"]))[0]).toMatch(/^stopped: \w+ writes argument 1\+0x1\w, and it cannot$/);
 });
 
 emulatorTest("a function that uses memory in a wrong way stops there", async () => {

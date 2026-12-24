@@ -11,6 +11,10 @@ export const IMAGE = 0x5555_5555_0000n;
 /** The memory that the user gives as arguments. Each one is alone, so going over its end stops the program. */
 export const ARGUMENTS = 0x7e00_0000_0000n;
 export const ARGUMENT_SPACING = 0x1_0000_0000n;
+/** The argument that an address is of, also when it is before or after its memory. null: it is of none. */
+export const argumentIndex = (at: bigint): number | null => (at >= ARGUMENTS && at < IMPORTS ? Number((at - ARGUMENTS) / ARGUMENT_SPACING) : null);
+/** What is in the bytes after an argument, up to a multiple of 16. The function can write them, and then they change. */
+export const AFTER_ARGUMENT = 0xa5;
 
 /** Nothing is here. Each import has some addresses, and using one stops the program. */
 export const IMPORTS = 0x7f00_0000_0000n;

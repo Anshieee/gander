@@ -4,14 +4,18 @@ import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
-import { addressText, findPlace, registerValue, stopText, textIn } from "./describe.ts";
-import type { Emulation } from "./emulation.ts";
+import { addressText, findPlace, offsetText, registerValue, stopText, textIn } from "./describe.ts";
+import { type Emulation, sizeAfter } from "./emulation.ts";
 import { integerOf } from "./integers.ts";
+import { AFTER_ARGUMENT } from "./layout.ts";
 
 /** Something that the function did. */
 export interface Effect { what: string; value: string }
 
 const MAX_BYTES = 32;
+const WORD = 8;
+/** One letter is more often a small number. */
+const MIN_TEXT = 2;
 
 /** What an emulated function did until now: why it stopped, its result and the memory that it changed. */
 export async function describeEmulation(open: OpenImage, start: Address, emulation: Emulation): Promise<Effect[]> {
@@ -24,10 +28,34 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   effects.push({ what: "instructions", value: String(emulation.steps) });
   const parameters = open.signatures.at(start)?.function.parameters;
   for (const { index, at, bytes } of emulation.memory) {
-    const now = (await emulation.target.read(at, bytes.length))!;
-    if (!Buffer.from(now).equals(bytes)) effects.push({ what: parameters?.[index]?.name ?? `argument ${index + 1}`, value: bytesText(now) });
+    const name = parameters?.[index]?.name ?? `argument ${index + 1}`;
+    const now = (await emulation.target.read(at, bytes.length + sizeAfter(bytes)))!;
+    effects.push(...changesOf(open, emulation, name, bytes, now.subarray(0, bytes.length)));
+    const after = now.subarray(bytes.length).findIndex((byte) => byte !== AFTER_ARGUMENT);
+    if (after >= 0) effects.push({ what: "over the end", value: `it wrote ${name}${offsetText(BigInt(bytes.length + after))}, and ${name} has ${bytes.length} bytes` });
   }
   return [...effects, ...(await findChanges(open, emulation))];
+}
+
+/** All of it when it is text, and only the words that changed when it is not. */
+function changesOf(open: OpenImage, emulation: Emulation, name: string, before: Uint8Array, now: Uint8Array): Effect[] {
+  if (Buffer.from(now).equals(before)) return [];
+  const text = textIn(now);
+  if (text !== null && text.length >= MIN_TEXT) return [{ what: name, value: JSON.stringify(text) }];
+  const isSame = (start: number) => {
+    for (let i = start; i < start + WORD; i++) if (now[i] !== before[i]) return false;
+    return true;
+  };
+  const changes: Effect[] = [];
+  for (let start = 0; start < now.length; start += WORD) {
+    if (isSame(start)) continue;
+    let end = start + WORD;
+    while (end < now.length && end < start + MAX_BYTES && !isSame(end)) end += WORD;
+    const bytes = now.subarray(start, end);
+    changes.push({ what: `${name}${offsetText(BigInt(start))}`, value: bytes.length === WORD ? addressText(open, emulation, integerOf(bytes)) : bytes.toHex() });
+    start = end - WORD;
+  }
+  return changes;
 }
 
 /** null: the function gives nothing back. */
