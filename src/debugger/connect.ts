@@ -94,8 +94,17 @@ export function runCommand(command: string): Connected & { process: Bun.Subproce
       },
       close() {
         process.stdin.end();
-        setTimeout(() => process.kill(), MAX_GOODBYE).unref(); // a command that does not end would keep gander alive
+        const timer = setTimeout(() => endGroup(process.pid), MAX_GOODBYE); // a command that does not end would keep gander alive
+        timer.unref();
+        ended.promise.then(() => clearTimeout(timer));
       },
     },
   };
+}
+
+/** Ends a detached command and all that it started, which can have its output open. */
+function endGroup(pid: number): void {
+  try {
+    globalThis.process.kill(-pid);
+  } catch {} // it ended by itself
 }
