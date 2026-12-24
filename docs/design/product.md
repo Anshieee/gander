@@ -62,6 +62,10 @@ import are those of its stubs and of the places where the system writes its addr
 In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010`.
 gander takes it as an address when the program has data there, so a few big constants can look like one.
 
+`gander rename <file> <address> <name>` and `gander comment <file> <address> <text>` keep what the user
+finds, and `undo` and `redo` go back and forth. The name of the file still finds a function with
+a new name.
+
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.
 

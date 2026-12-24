@@ -1,6 +1,7 @@
-import { createDataRow, describeUse, findUses, locate, type OpenImage, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
-import { type Address, address, hex } from "../../shared/index.ts";
-import type { CodeCommand, Problem } from "./command.ts";
+import { createDataRow, describeUse, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
+import { address, hex } from "../../shared/index.ts";
+import type { CodeCommand } from "./command.ts";
+import { findAddress } from "./findAddress.ts";
 
 const WIDTH = 16;
 
@@ -28,7 +29,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       const variable = opened.variables.at(at);
       if (!variable) return { problem: `the file does not say which type ${text} has` };
       const lines = new ValueLines(opened, variable, [], Infinity);
-      return lines.between(0, lines.total).map(({ address, text }) => ({ address: hex(address), value: text.map(({ text }) => text).join("") }));
+      return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments }));
     },
   },
   bytes: {
@@ -53,16 +54,10 @@ export const dataCommands: Record<string, CodeCommand> = {
           section: row.section,
           names: row.names.map(({ at, name }) => `${hex(at)} ${name}`),
           pointers: row.pointers.map(({ at, reference }) => `${hex(at)} ${referenceText(reference)}`),
+          comments: row.comments.map(({ at, comment }) => `${hex(at)} ${comment}`),
         };
       });
     },
   },
 };
 
-/** The address that text from the user means: a name or a number. */
-function findAddress({ names, memory }: OpenImage, text: string | undefined): Address | Problem {
-  if (text === undefined) return { problem: "say a name or an address" };
-  const found = names.find(text).filter((at) => memory.mappingOf(at));
-  if (found.length > 1) return { problem: `${text} can be ${found.map(hex).join(", ")}` };
-  return found[0] ?? { problem: `there is nothing at ${text}` };
-}

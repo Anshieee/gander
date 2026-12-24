@@ -21,6 +21,8 @@ export interface ValueLine {
     firstLine: number;
   } | null;
   text: readonly ValueText[];
+  /** What the user or an agent wrote about any of its bytes. An open part leaves it to its own lines. */
+  comments: readonly string[];
 }
 
 /** The parts that the user opened, by their index. Closed ones remember what is open inside them. */
@@ -52,7 +54,7 @@ export class ValueLines {
   between(first: number, end: number): ValueLine[] {
     if (this.rootParts) return [...this.linesOf(this.rootParts, this.opened, "", 0, 0, first, end)];
     const { at, size } = this.root;
-    return [{ line: 0, depth: 0, address: at, size, parts: null, text: lineText(this.image, this.root, this.columns) }];
+    return [{ line: 0, depth: 0, address: at, size, parts: null, text: lineText(this.image, this.root, this.columns), comments: this.commentsOf(this.root) }];
   }
 
   /** The line with an address, when nothing is open. */
@@ -66,6 +68,11 @@ export class ValueLines {
       if (at < part.at + BigInt(part.size)) return i;
     }
     return count - 1;
+  }
+
+  private commentsOf({ at, size }: Value): string[] {
+    const inside = Array.from(this.image.edits.comments.values()).filter(({ address }) => address >= at && address < at + BigInt(size));
+    return inside.sort((a, b) => (a.address < b.address ? -1 : 1)).map(({ value }) => value!);
   }
 
   /** null: the value is one line, so there is nothing to open. */
@@ -107,12 +114,12 @@ export class ValueLines {
       if (line >= first && line < end) {
         const columns = this.columns - 2 * depth - (label[0]?.text.length ?? 0);
         const text: ValueText[] = isOpen ? [{ kind: "plain", text: "{", to: null }] : lineText(this.image, value, columns);
-        yield { line, ...common, text: [...label, ...text] };
+        yield { line, ...common, text: [...label, ...text], comments: isOpen ? [] : this.commentsOf(value) };
       }
       if (isOpen) {
         yield* this.linesOf(own, node, `${path}${i}.`, depth + 1, line + 1, first, end);
         const last = line + extra;
-        if (last >= first && last < end) yield { line: last, ...common, text: [{ kind: "plain", text: "}", to: null }] };
+        if (last >= first && last < end) yield { line: last, ...common, text: [{ kind: "plain", text: "}", to: null }], comments: [] };
       }
       line += 1 + extra;
     }

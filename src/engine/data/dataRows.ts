@@ -18,6 +18,7 @@ export interface DataRow {
   /** The things with a name that start in the row. */
   names: readonly { at: Address; name: string }[];
   pointers: readonly { at: Address; reference: Reference }[];
+  comments: readonly { at: Address; comment: string }[];
 }
 
 /** How many rows a mapping has, and the one with an address, when each row has `width` bytes. */
@@ -29,7 +30,7 @@ export function placeOfRow(mapping: Mapping, width: number, at: Address): { inde
 }
 
 export function createDataRow(open: OpenImage, mapping: Mapping, width: number, index: number): DataRow {
-  const { image, memory, names } = open;
+  const { image, memory, names, edits } = open;
   const firstColumn = startOfRow(mapping.address, width) + BigInt(index * width);
   const skip = Math.max(0, Number(mapping.address - firstColumn));
   const start = address(firstColumn + BigInt(skip));
@@ -47,6 +48,10 @@ export function createDataRow(open: OpenImage, mapping: Mapping, width: number, 
     pointers: addresses.flatMap((at) => {
       const reference = pointerAt(open, at);
       return reference ? { at, reference } : [];
+    }),
+    comments: addresses.flatMap((at) => {
+      const edit = edits.comments.get(at);
+      return edit ? { at, comment: edit.value! } : [];
     }),
   };
 }

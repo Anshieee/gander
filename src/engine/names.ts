@@ -1,5 +1,6 @@
 import type { DebugInfo, Image } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
+import type { Edits } from "./edits/edits.ts";
 import type { Functions } from "./discovery/functions.ts";
 
 const PREFERENCE = { global: 0, weak: 1, local: 2 };
@@ -13,7 +14,7 @@ export class Names {
   /** The places of the addresses of imports. */
   private readonly slots = new Map<string, readonly Address[]>();
 
-  constructor(debug: DebugInfo, { symbols, imports }: Pick<Image, "symbols" | "imports">, private readonly functions: Functions) {
+  constructor(debug: DebugInfo, { symbols, imports }: Pick<Image, "symbols" | "imports">, private readonly functions: Functions, private readonly edits: Edits) {
     for (const { name, ranges } of debug.functions) if (name !== null) this.add(name, ranges[0]!.start);
     for (const { name, places: [first] } of debug.globals) if (name !== null && first?.place.kind === "address") this.add(name, first.place.address);
     for (const { name, address } of [...symbols].sort((a, b) => PREFERENCE[a.binding] - PREFERENCE[b.binding])) this.add(name, address);
@@ -22,11 +23,16 @@ export class Names {
   }
 
   /**
-   * The name that the file gives to an address. The name in the source comes first, as in `Shape::area`,
-   * and then the one of a global symbol. A stub has the name of its import.
+   * The name of an address. The one that the user or an agent gave comes first, then the name in the source,
+   * as in `Shape::area`, and then the one of a global symbol. A stub has the name of its import.
    */
   at(at: Address): string | null {
-    return this.byAddress.get(at) ?? this.functions.importAt(at)?.name ?? null;
+    return this.given(at) ?? this.byAddress.get(at) ?? this.functions.importAt(at)?.name ?? null;
+  }
+
+  /** The name that the user or an agent gave to an address. */
+  given(at: Address): string | null {
+    return this.edits.names.get(at)?.value ?? null;
   }
 
   /** How many bytes the file says that the thing at an address has. */
@@ -41,7 +47,7 @@ export class Names {
 
   /** The addresses that text such as `main`, `0x401000` or `sub_401000` can mean. */
   find(text: string): Address[] {
-    const named = this.byName.get(text) ?? [];
+    const named = [...this.givenTo(text), ...(this.byName.get(text) ?? [])];
     // The code can call an import without a stub, and then only the place of its address is known.
     const stubs = this.functions.stubs().find(([name]) => name === text)?.[1] ?? (named.length > 0 ? [] : this.slots.get(text)?.slice(0, 1) ?? []);
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
@@ -51,10 +57,15 @@ export class Names {
 
   /** All names, with the addresses of each one. */
   *all(): Generator<[name: string, addresses: readonly Address[]], void> {
+    for (const { value, address } of this.edits.names.values()) yield [value!, [address]];
     yield* this.byName;
     const stubs = new Map(this.functions.stubs());
     yield* stubs;
     for (const [name, slots] of this.slots) if (!stubs.has(name) && !this.byName.has(name)) yield [name, slots.slice(0, 1)];
+  }
+
+  private givenTo(name: string): Address[] {
+    return Array.from(this.edits.names.values()).filter(({ value }) => value === name).map(({ address }) => address);
   }
 
   private add(name: string, at: Address): void {

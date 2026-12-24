@@ -1,29 +1,37 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { openFile, userFolders } from "../engine/index.ts";
+import { type Author, openFile, readEdits, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
 import { dataCommands } from "./commands/data.ts";
+import { editCommands } from "./commands/edits.ts";
 import { imageCommands } from "./commands/image.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Row, toList, toText } from "./output.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands };
 
 const USAGE = `gander <file>                     read the file on the screen
 gander <command> <file> [--json]
 
-${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(24)}${summary}`).join("\n")}
+${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(26)}${summary}`).join("\n")}
+
+  --json                    print JSON
+  --agent                   the edit is by an agent and not by the user. undo and redo then change those edits
+  --reason <text>           why the agent makes the edit
 `;
 
+const OPTIONS = { json: { type: "boolean", default: false }, agent: { type: "boolean", default: false }, reason: { type: "string" } } as const;
+
 async function main(): Promise<number> {
-  const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: { json: { type: "boolean", default: false } } });
+  const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (name !== undefined && !command && path === undefined) return showFile(name);
   if (!command || path === undefined) return fail(USAGE);
 
+  const author: Author = { by: values.agent ? "agent" : "user", reason: values.reason ?? null };
   const diagnostics: Diagnostic[] = [];
   let rows: Row[] | Problem;
   if (command.needs === "image") {
@@ -31,13 +39,15 @@ async function main(): Promise<number> {
     if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
     diagnostics.push(...result.image.diagnostics);
     rows = command.run(result.image);
+  } else if (command.needs === "edits") {
+    rows = command.run(await readEdits(path, userFolders()), author);
   } else {
     const file = await openFile(path, userFolders());
     if ("problem" in file) return fail(`${path}: ${file.problem}`);
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
-    rows = command.run(file.image, args);
+    rows = command.run(file.image, args, author);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   if (values.json) {

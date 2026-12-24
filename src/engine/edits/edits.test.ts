@@ -1,0 +1,110 @@
+import { Database } from "bun:sqlite";
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { address } from "../../shared/index.ts";
+import { createDataRow, placeOfRow } from "../data/dataRows.ts";
+import { createListing } from "../listing/listing.ts";
+import { openFile, readEdits } from "../storage/openFile.ts";
+import { ValueLines } from "../values/valueLines.ts";
+import { type Author, comment, rename } from "./edit.ts";
+import { EditFile } from "./editFile.ts";
+import { Edits } from "./edits.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "gander-"));
+afterAll(() => rm(folder, { recursive: true }));
+const VALUES = join(import.meta.dir, "../../../tests/fixtures/elf/values.so");
+const USER: Author = { by: "user", reason: null };
+const AGENT: Author = { by: "agent", reason: "it adds a number to itself" };
+const TWICE = address(0x15e0n);
+
+/** `data`: the folder for the edits, so that each test has its own. */
+async function open(data: string, path = VALUES) {
+  const file = await openFile(path, { data: join(folder, data), cache: join(folder, "cache") });
+  if ("problem" in file) throw new Error(file.problem);
+  for (const _ of file.image.functions.discover());
+  return file.image;
+}
+
+test("a name and a comment are there the next time, in all the places that show them", async () => {
+  const first = await open("next");
+  const chosen = first.names.find("chosen")[0]!;
+  rename(first, TWICE, "double_it", USER);
+  rename(first, chosen, "the_choice", USER);
+  comment(first, TWICE, "only for tests", USER);
+  comment(first, chosen, "points to a word", USER);
+
+  const next = await open("next");
+  expect(next.names.ofFunction(TWICE)).toBe("double_it");
+  expect(next.names.find("double_it")).toEqual([TWICE]);
+  expect(next.names.find("twice")).toEqual([TWICE]); // the name of the file still finds it
+  expect(createListing(next, next.functions.at(TWICE)!).map((row) => row.comment)).toEqual(["only for tests", null, null, null, null]);
+  const variable = next.variables.at(chosen)!;
+  expect(variable.name).toBe("the_choice");
+  expect(new ValueLines(next, variable, [], Infinity).between(0, 1)[0]!.comments).toEqual(["points to a word"]);
+  const mapping = next.memory.mappingOf(chosen)!;
+  expect(createDataRow(next, mapping, 16, placeOfRow(mapping, 16, chosen).index).comments).toEqual([{ at: chosen, comment: "points to a word" }]);
+});
+
+test("the user and the agents undo only what is theirs", async () => {
+  const image = await open("undo");
+  const { edits, names } = image;
+  rename(image, TWICE, "by_agent", AGENT);
+  rename(image, TWICE, "by_user", USER);
+  expect(rename(image, TWICE, "agent_again", AGENT)).toEqual({ problem: 'the user already gave it the name "by_user"' });
+  edits.undo("agent");
+  expect(names.at(TWICE)).toBe("by_user");
+  edits.undo("user");
+  expect(names.at(TWICE)).toBe("twice");
+  edits.redo("agent");
+  expect(names.at(TWICE)).toBe("by_agent");
+  edits.redo("user");
+  expect(names.at(TWICE)).toBe("by_user");
+  expect([edits.redo("user"), edits.redo("agent")]).toEqual([null, null]);
+
+  edits.undo("user");
+  rename(image, TWICE, "new_way", USER);
+  expect(edits.redo("user")).toBeNull(); // a new edit ends what could be done again
+  expect((await readEdits(VALUES, { data: join(folder, "undo"), cache: "" })).history.map(({ value, undone, reason }) => [value, undone, reason])).toEqual([
+    ["by_agent", false, AGENT.reason], ["by_user", true, null], ["new_way", false, null],
+  ]);
+});
+
+test("an empty name gives back the one of the file", async () => {
+  const image = await open("empty");
+  expect(rename(image, TWICE, "", USER)).toEqual({ problem: "it has no name to take away" });
+  rename(image, TWICE, "double_it", USER);
+  rename(image, TWICE, "", USER);
+  expect(image.names.at(TWICE)).toBe("twice");
+});
+
+test("an edit that would confuse the user is refused, and nothing is written", async () => {
+  const image = await open("refused", join(import.meta.dir, "../../../tests/fixtures/elf/hello"));
+  const main = address(0x1001690n);
+  const stub = image.functions.stubs().next().value![1][0]!;
+  const problems = [
+    rename(image, main, "sub_401000", USER), rename(image, main, "a\x1b[2J", USER), rename(image, stub, "mine", USER),
+    rename(image, address(1n), "nothing", USER), comment(image, address(main + 2n), "inside an instruction", USER),
+  ].map((edit) => "problem" in edit);
+  expect(problems).toEqual([true, true, true, true, true]);
+  expect(await readdir(folder)).not.toContain("refused");
+});
+
+test("two ganders with the same file see what the other one does", () => {
+  const path = join(folder, "shared.db");
+  const [one, two] = [new Edits(new EditFile(path)), new Edits(new EditFile(path))];
+  const high = address(0xffffffff81000000n); // the kernel is there, and SQLite has no unsigned numbers
+  one.add({ ...USER, kind: "name", address: high, value: "start_kernel" });
+  expect(two.refresh()).toBe(true);
+  expect(two.names.get(high)!.value).toBe("start_kernel");
+  expect(two.refresh()).toBe(false);
+  one.add({ ...USER, kind: "name", address: high, value: "newer" });
+  expect(two.undo("user")!.value).toBe("newer"); // it did not call refresh
+});
+
+test("a file of a newer gander is not touched", () => {
+  const path = join(folder, "newer.db");
+  new Database(path).run("PRAGMA user_version = 99");
+  expect(() => new Edits(new EditFile(path))).toThrow("a newer gander wrote");
+});

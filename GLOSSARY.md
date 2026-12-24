@@ -67,6 +67,11 @@ Where a **Claim** comes from: the user, debug information, a type library,
 an agent, inference, or an observed run.
 _Avoid_: provenance, source
 
+**Edit**:
+A name or a comment that the user or an agent gave to an address. An **Edit** can be undone, and it is
+never deleted.
+_Avoid_: annotation, note
+
 **Discovery queue**:
 The work that finds code and publishes **Facts** in **Batches**.
 

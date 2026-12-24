@@ -1,4 +1,4 @@
-import type { OpenImage } from "../../engine/index.ts";
+import type { Author, Edits, OpenImage } from "../../engine/index.ts";
 import type { Image } from "../../loaders/index.ts";
 import type { Row } from "../output.ts";
 
@@ -15,6 +15,9 @@ interface Help {
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Row[] }
 
 /** A command that needs the functions of the file and its debug information. */
-export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[]): Row[] | Problem }
+export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Row[] | Problem }
 
-export type Command = ImageCommand | CodeCommand;
+/** A command that only needs what the user and agents wrote. */
+export interface EditCommand extends Help { needs: "edits"; run(edits: Edits, author: Author): Row[] | Problem }
+
+export type Command = ImageCommand | CodeCommand | EditCommand;

@@ -3,6 +3,7 @@ import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
 import { Code } from "./code/code.ts";
 import type { AnalysisResult } from "./discovery/result.ts";
+import { Edits } from "./edits/edits.ts";
 import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
@@ -21,16 +22,18 @@ export interface OpenImage {
   variables: Variables;
   pointers: PointerIndex;
   functions: Functions;
+  /** What the user and agents wrote. */
+  edits: Edits;
 }
 
 /** Opens an image with the functions that the file names. `functions.discover` finds the others. */
-export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array): OpenImage {
+export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, edits = new Edits()): OpenImage {
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = new Functions(code, memory, image, debug.functions);
-  const names = new Names(debug, image, functions);
+  const names = new Names(debug, image, functions, edits);
   return {
-    image, debug, memory, code, functions, names,
+    image, debug, memory, code, functions, names, edits,
     debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),
     pointers: new PointerIndex(image, memory),
     variables: new Variables(debug, memory, names),

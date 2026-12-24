@@ -20,7 +20,7 @@ export const codeCommands: Record<string, CodeCommand> = {
           switches: entry.kind === "code" ? entry.switches.length : 0,
           computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,
           source: debug ? describeLine(debug.declared) : null,
-          signature: debug ? signatureText(types, debug) : null,
+          signature: debug ? signatureText(types, { ...debug, name: names.given(entry.address) ?? debug.name }) : null,
         };
       }),
   },
@@ -63,7 +63,7 @@ export const codeCommands: Record<string, CodeCommand> = {
     run: (opened, args) => {
       const found = findFunctionByText(opened, args[0]);
       if ("problem" in found) return found;
-      return createListing(opened, found).map((row) => ({ ...describeRow(row), source: describeLine(row.kind === "instruction" ? row.source : null) }));
+      return createListing(opened, found).map((row) => ({ ...describeRow(row), source: describeLine(row.kind === "instruction" ? row.source : null), comment: row.comment }));
     },
   },
 };

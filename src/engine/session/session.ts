@@ -89,7 +89,7 @@ export class Session {
     const described = debugFunctions.get(start);
     return {
       name: names.ofFunction(start),
-      signature: described ? signatureText(debug.types, described) : null,
+      signature: described ? signatureText(debug.types, { ...described, name: names.given(start) ?? described.name }) : null,
       declared: described?.declared ?? null,
       first, total: rows.length,
       rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),

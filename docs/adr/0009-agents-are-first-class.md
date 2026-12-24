@@ -8,15 +8,17 @@ installed gander, so the two never disagree. Rex works this way.
 ```sh
 gander context --json                    # what the user is looking at
 gander xrefs memcpy --json --limit 50
-gander rename 0x401a20 parse_chunk --reason "reads the length and calls memcpy"
+gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads the length and calls memcpy"
 ```
 
 ## Rules
 
 - **One registry of actions** feeds the omnibox, the keys, the right click menu and the
   command line. A test fails when an action cannot be used from the command line.
-- **One owner of the data.** The command line talks to the open gander over a local socket
-  that only the user can use. When none is open, it opens the project itself.
+- **One owner of the data.** Names and comments are in a file that the command line and an open gander
+  share ([ADR 0007](0007-user-edits-apart-from-analysis.md)), and each one sees what the other did.
+  What only the open gander knows, such as what is on the screen, will need a local socket that only
+  the user can use.
 - **An agent has its own Origin, `agent`**, and gives a reason. The user can accept or reject
   each change, or undo a whole agent session. An agent never replaces a user's claim.
 - **Answers have a limit.** They say how much was left out and how to get it. One command

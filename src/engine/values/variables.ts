@@ -12,7 +12,7 @@ export class Variables {
   /** In the order of their addresses. */
   private readonly all: FixedVariable[] = [];
 
-  constructor({ globals, functions, types }: DebugInfo, memory: Memory, names: Names) {
+  constructor({ globals, functions, types }: DebugInfo, memory: Memory, private readonly names: Names) {
     const byAddress = new Map<Address, FixedVariable>();
     for (const { name, type, places: [first] } of [...globals, ...functions.flatMap(({ locals }) => locals)]) {
       if (first?.place.kind !== "address" || type === null || byAddress.has(first.place.address)) continue;
@@ -35,6 +35,6 @@ export class Variables {
       else high = middle;
     }
     const found = this.all[low - 1];
-    return found && at < found.address + BigInt(found.size) ? found : null;
+    return found && at < found.address + BigInt(found.size) ? { ...found, name: this.names.given(found.address) ?? found.name } : null;
   }
 }

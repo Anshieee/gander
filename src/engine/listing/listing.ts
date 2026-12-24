@@ -16,18 +16,24 @@ export type ListingRow =
     /** Where a jump or a call goes, when the instruction itself has the address. */
     target: Address | null;
     reference: Reference | null; source: SourceLine | null;
+    /** What the user or an agent wrote about it. */
+    comment: string | null;
   }
   /** Bytes inside the function that no known path reaches: data, padding, or code after a computed jump. */
-  | { kind: "gap"; address: Address; size: number };
+  | { kind: "gap"; address: Address; size: number; comment: string | null };
 
 export function createListing(open: OpenImage, entry: DiscoveredFunction): ListingRow[] {
-  const { code, debug } = open;
+  const { code, debug, edits } = open;
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
   let block: Block | undefined;
+  const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
 
   return Array.from(readFunction(code, entry), (piece): ListingRow => {
-    if (piece.kind === "gap") return { kind: "gap", address: code.addressOf(piece.position), size: piece.size };
+    if (piece.kind === "gap") {
+      const address = code.addressOf(piece.position);
+      return { kind: "gap", address, size: piece.size, comment: commentAt(address) };
+    }
     const { offset, size, flow } = piece.instruction;
     const address = code.addressOf(offset);
     if (!block || address > block.last) block = blocks.next().value!;
@@ -41,6 +47,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
       target,
       reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
+      comment: commentAt(address),
     };
   });
 }

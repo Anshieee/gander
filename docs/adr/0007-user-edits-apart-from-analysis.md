@@ -1,9 +1,27 @@
 # Keep user edits apart from analysis results
 
 Each binary has one SQLite file, named by its SHA-256, in
-`~/.local/share/gander/`. Names, comments and types from the user are in their own
-tables. Analysis results are a cache that a new version of gander may delete and
+`~/.local/share/gander/`. Names and comments are in it, and types will be. Analysis results are a cache that a new version of gander may delete and
 compute again. The user's work must survive that. The cache is not in this file:
 [ADR 0012](0012-the-analysis-is-a-flat-file.md) says where it is.
 
 Every change by the user can be undone.
+
+## How the file works
+
+There is one table, `edit`, where rows are only added. The last row of an address that is not undone is
+the one that counts. To undo is to mark a row, so the history is never lost and there is no second table
+that could disagree with the first one.
+
+```
+id  editor  kind  address   value        reason                 undone
+1   agent   name  0x401a20  parse_chunk  "calls memcpy"         0
+2   user    name  0x401a20  read_header                         0        <- this one counts
+```
+
+- The user and the agents undo only their own rows. An agent cannot replace what the user said.
+- All the edits are in memory while gander runs. 200,000 of them take less than half a second to read.
+- Several ganders can write to the same file. Each write takes the lock, reads what the others did,
+  and then decides. `PRAGMA data_version` says cheaply whether there is something new.
+- The journal is the normal one and not WAL, so the work of the user is one file that can be copied.
+- A gander does not touch a file that a newer one wrote.
