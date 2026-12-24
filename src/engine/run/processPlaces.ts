@@ -27,11 +27,24 @@ export class ProcessPlaces {
 
   /** Where the process has a place of a file. null: the file is not in its memory. */
   toProcess({ path, address: at }: Location): Address | null {
+    const found = this.fileIn(path);
+    return found && address(at + found.distance);
+  }
+
+  /** The module of a file, and what to add to an address of the file to have the one of the process. */
+  fileIn(path: string): { module: CoreModule; distance: bigint } | null {
     for (const module of this.modules()) {
       const file = this.files.locate(module, module.start);
-      if (file?.path === path) return address(at - file.address + module.start);
+      if (file?.path === path) return { module, distance: module.start - file.address };
     }
     return null;
+  }
+
+  /** Where the process has the variables that the program shares with its libraries. The linker copies some from a library to the program. */
+  variablesOfProgram(): Map<string, Address> {
+    const [program] = this.modules();
+    const file = program && this.files.of(program);
+    return new Map(file?.sharedVariables.map(({ name, address: at }) => [name, address(at - file.start + program!.start)]));
   }
 
   toRun(at: Address): Address | null {

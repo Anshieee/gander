@@ -11,7 +11,7 @@
 4. **Linux debugger**, through `gdbserver` in a virtual machine. Done: steps, breakpoints, registers, the stack and the
    calls of each thread, in the program and its libraries. The memory of the process is below the code. A core dump has
    the same panels. The variables of the program show their value of now, also the local ones of each call. Missing: the
-   variables of a library, and those of functions that the compiler copied into another one.
+   variables of functions that the compiler copied into another one.
 5. **QEMU user mode**, to debug a Linux program without an x86-64 machine. See [QEMU](#qemu).
 6. **Windows.** PE x86-64, PDB, then processes and the kernel.
 7. **Kernel of Linux**, live, through QEMU system mode. It shares the list of modules and the processors with the

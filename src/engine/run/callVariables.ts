@@ -8,10 +8,9 @@ import { rowText } from "../session/valuePage.ts";
 import { lineText } from "../values/lineText.ts";
 import { partsOf, shapeOf, sizeOf } from "../values/shape.ts";
 import { ValueLines } from "../values/valueLines.ts";
-import type { LiveMemory } from "./liveMemory.ts";
 import { CallPlaces } from "./callPlaces.ts";
 import { type CallState, type PlaceValue, placeValue } from "./placeValue.ts";
-import { type FileInRun, RunValues } from "./runValues.ts";
+import { type FileInRun, RunValues, type SettledMemory } from "./runValues.ts";
 
 /** What the screen asks about the variables of a call. `opened`: the paths of the ones that are open. */
 export interface CallQuestion { call: number; opened: readonly string[]; columns: number }
@@ -42,7 +41,7 @@ export class CallVariables {
   private before: ReadonlyMap<string, string> = new Map();
   private now = new Map<string, string>();
 
-  constructor(private readonly open: OpenImage, private readonly memory: LiveMemory, private readonly file: FileInRun) {
+  constructor(private readonly open: OpenImage, private readonly memory: SettledMemory, private readonly file: FileInRun) {
     this.places = new CallPlaces(open, memory, file);
   }
 

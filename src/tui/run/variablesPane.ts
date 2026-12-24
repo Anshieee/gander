@@ -1,6 +1,7 @@
 import type { VariableRow } from "../../engine/index.ts";
 import { SIDE_WIDTH } from "../model/layout.ts";
 import type { Project } from "../model/project.ts";
+import type { Workspace } from "../model/workspace.ts";
 
 /** The arguments and the local variables of the selected call. */
 export class VariablesPane {
@@ -9,15 +10,22 @@ export class VariablesPane {
   /** The paths of the open ones of each function, which stay open in the next call to it. */
   private readonly opened = new Map<string, Set<string>>();
   private asked = 0;
+  /** The file with the function of the call. */
+  file: Workspace | null = null;
 
   constructor(private readonly project: Project) {}
 
   /** Reads them again, because the code or the selected call changed. */
   async refresh(): Promise<void> {
     const asked = ++this.asked;
-    const { file, view, call } = this.project.runner;
-    const rows = !file || !view || view.ended ? null : await file.engine.variables({ call, opened: [...this.openedNow], columns: SIDE_WIDTH - 5 });
+    const { runner } = this.project;
+    const { view, call } = runner;
+    const path = view?.calls[call]?.at?.path;
+    const file = path === undefined ? null : this.project.openedFile(path);
+    const question = { call, opened: view ? [...this.openedNow] : [], columns: SIDE_WIDTH - 5 };
+    const rows = !file || !view || view.ended ? null : await (file === runner.file ? file.engine.variables(question) : file.engine.libraryVariables(runner.stops, question));
     if (asked !== this.asked) return; // the user already asked for something else
+    this.file = file;
     this.rows = rows;
     this.project.changed();
   }

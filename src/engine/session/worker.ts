@@ -19,7 +19,7 @@ self.onmessage = async ({ data }: MessageEvent<Start>) => {
   if ("problem" in opened) return send({ kind: "failed", problem: opened.problem });
   const links = new Links(data.path);
   const session = new Session(opened.image, data.path, links);
-  const running = new Running(opened.image, data.path, links, data.folders.cache);
+  const running = new Running(opened.image, data.path, links, data.folders.cache, (id, question) => send({ kind: "asksRun", id, question }));
   self.onmessage = async ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
     const owner = (topic in running ? running : session) as unknown as Record<Topic, (...ask: unknown[]) => unknown>;
     const answer = await owner[topic](...ask);

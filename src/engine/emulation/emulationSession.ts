@@ -23,6 +23,7 @@ import { resultText } from "./report.ts";
 
 /** A function that the screen emulates. */
 export class EmulationSession implements Run {
+  readonly shared = null;
   private readonly values: LiveValues;
   private readonly files: ModuleFiles;
   private calls: readonly EmulatedCall[] = [];

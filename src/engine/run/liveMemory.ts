@@ -3,6 +3,7 @@ import { type Address, address } from "../../shared/index.ts";
 import { placeOfRow } from "../data/dataRows.ts";
 import type { Rows } from "../session/rows.ts";
 import { integerOf } from "./integers.ts";
+import type { SettledMemory } from "./runValues.ts";
 import { type MemorySource, PageMemory } from "./pageMemory.ts";
 
 const POINTER_SIZE = 8;
@@ -34,7 +35,7 @@ interface Names {
 }
 
 /** The memory of code that does not run now, as the screen shows it. */
-export class LiveMemory {
+export class LiveMemory implements SettledMemory {
   private now: PageMemory;
   private before: PageMemory | null = null;
   private known: Promise<readonly Region[]> | null = null;
@@ -54,12 +55,10 @@ export class LiveMemory {
     return (await this.regions()).find(({ start, end }) => at >= start && at < end) ?? null;
   }
 
-  /** The bytes that were read already. For the others, `settle` does the work again. */
   read(at: Address, size: number): Uint8Array {
     return this.now.read(at, size);
   }
 
-  /** Makes something out of the memory, again and again until nothing that it reads is missing. */
   async settle<T>(make: (regions: readonly Region[]) => T): Promise<T> {
     const regions = await this.regions();
     for (;;) {

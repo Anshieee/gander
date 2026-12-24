@@ -13,6 +13,7 @@ import { readCalls } from "../../run/readCalls.ts";
 import { DWARF } from "../../run/registers.ts";
 import type { FoundInRun, Run, RunView } from "../../run/run.ts";
 import { runValuePage } from "../../run/runValues.ts";
+import { SharedRun } from "../../run/shareRun.ts";
 import type { ValuePage } from "../../session/rows.ts";
 import type { ValueQuestion } from "../../session/valuePage.ts";
 import { CoreMemory } from "./coreMemory.ts";
@@ -28,6 +29,7 @@ export class CoreSession implements Run {
   private thread: CoreThread;
   private readonly places: ProcessPlaces;
   private readonly memorySource: CoreMemory;
+  readonly shared: SharedRun;
   private live!: LiveMemory;
   private variablesOfCalls!: CallVariables;
 
@@ -35,6 +37,7 @@ export class CoreSession implements Run {
     this.thread = core.threads[0]!;
     this.places = new ProcessPlaces(open, path, files, () => core.modules);
     this.memorySource = new CoreMemory(core, () => this.places.files);
+    this.shared = new SharedRun(this.places, this.memorySource, async () => this.regions());
   }
 
   /** `path`: the one of the open file, which must be in the memory of the process. */
@@ -106,6 +109,7 @@ export class CoreSession implements Run {
     const { frames, states, missing } = await readCalls(registers, core.modules, new PageMemory(memorySource), memorySource, places.files);
     this.variablesOfCalls = new CallVariables(this.open, this.live, places);
     this.variablesOfCalls.stopped(states);
+    this.shared.calls = states;
     const calls = frames.map((frame) => places.callOf(frame));
     const crash = signal && signal.number !== 0 && signal.number !== SIGSTOP ? signalText(signal) : null;
     const why = crash === null ? "it did not crash" : thread === threads[0] ? crash : "another thread crashed";

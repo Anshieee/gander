@@ -22,7 +22,7 @@ export function Variables({ rows, runner }: { rows: readonly VariableRow[]; runn
           <text fg={theme.accent} wrapMode="none" flexShrink={0} paddingLeft={1 + 2 * depth}>
             {`${isOpen === null ? " " : isOpen ? MARKS.open : MARKS.closed} `}
           </text>
-          <ValueText text={text} workspace={runner.file!} isChanged={changed} />
+          <ValueText text={text} workspace={runner.variables.file!} isChanged={changed} />
         </Row>
       ))}
     </box>

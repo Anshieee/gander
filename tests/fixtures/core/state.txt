@@ -1,0 +1,10 @@
+$1 = {id = 1, name = 0x745f966a6011 "in memory", next = 0x5ce65d5762a0}
+$2 = (struct step *) 0x5ce65d5762a0
+$3 = {id = 43, name = 0x745f966a600c "made", next = 0x0}
+$4 = {5, 0, 42}
+$5 = (void *) 0x5ce65c1fa139 <main>
+#0  0x0000745f966a5199 in advance (from=0x5ce65c1fd020 <first>, times=42) at state.c:18
+        made = 0x5ce65d5762a0
+        nowhere = 0x8
+#1  0x00005ce65c1fa16d in main () at stateful.c:8
+        given = 40

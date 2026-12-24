@@ -13,6 +13,7 @@ import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
 import { ProcessPlaces, stoppedText } from "../run/processPlaces.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { runValuePage } from "../run/runValues.ts";
+import { SharedRun, type ShareQuestions } from "../run/shareRun.ts";
 import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
 import type { LibraryStore } from "./libraryStore.ts";
@@ -34,6 +35,13 @@ export class DebugSession implements Run {
   private readonly waiting = new Map<string, Location>();
   private readonly live: LiveMemory;
   private readonly variablesOfCalls: CallVariables;
+  private readonly sharedRun: SharedRun;
+  readonly shared: ShareQuestions = {
+    stop: (path) => this.whenStopped(() => this.sharedRun.stop(path), null),
+    regions: () => this.whenStopped(() => this.sharedRun.regions(), []),
+    bytes: (at, size) => this.whenStopped(() => this.sharedRun.bytes(at, size), null),
+    texts: (at) => this.sharedRun.texts(at),
+  };
   private readonly turns = new Turns();
 
   private readonly places: ProcessPlaces;
@@ -47,6 +55,7 @@ export class DebugSession implements Run {
       regionName: ({ name }) => basename(name),
     });
     this.variablesOfCalls = new CallVariables(open, this.live, this.places);
+    this.sharedRun = new SharedRun(this.places, process.target, () => process.regions());
   }
 
   /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
@@ -100,14 +109,12 @@ export class DebugSession implements Run {
     return this.turns.add(() => this.live.view(inside, around, margin, width)).catch(whenEnded(null));
   }
 
-  async value(question: ValueQuestion): Promise<ValuePage | null> {
-    if (this.process.ended) return null;
-    return this.turns.add(() => runValuePage(this.open, this.live, this.places, question)).catch(whenEnded(null));
+  value(question: ValueQuestion): Promise<ValuePage | null> {
+    return this.whenStopped(() => runValuePage(this.open, this.live, this.places, question), null);
   }
 
-  async variables(question: CallQuestion): Promise<VariableRow[] | null> {
-    if (this.process.ended) return null;
-    return this.turns.add(() => this.variablesOfCalls.read(question)).catch(whenEnded(null));
+  variables(question: CallQuestion): Promise<VariableRow[] | null> {
+    return this.whenStopped(() => this.variablesOfCalls.read(question), null);
   }
 
   async getLibrary(name: string): Promise<string | null> {
@@ -149,6 +156,11 @@ export class DebugSession implements Run {
     }
   }
 
+  /** Waits until the process stops. `ended`: the answer when there is no process. */
+  private async whenStopped<T>(answer: () => Promise<T>, ended: T): Promise<T> {
+    return this.process.ended ? ended : this.turns.add(answer).catch(whenEnded(ended));
+  }
+
   private async goOn(go: () => Promise<void>): Promise<RunView | null> {
     this.process.forgetInterrupt();
     const going = this.turns.add(() => this.runAndDescribe(go));
@@ -176,6 +188,7 @@ export class DebugSession implements Run {
     const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
     this.live.stopped(memory);
     this.variablesOfCalls.stopped(states);
+    this.sharedRun.calls = states;
     for (const [key, at] of this.waiting) if (this.places.toProcess(at) !== null) {
       this.waiting.delete(key);
       await this.setBreakpoint(at, true);

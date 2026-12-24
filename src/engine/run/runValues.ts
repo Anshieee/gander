@@ -7,7 +7,6 @@ import { type ValueQuestion, valuePage } from "../session/valuePage.ts";
 import { integerText } from "../values/integerText.ts";
 import type { ValueSource, ValueText } from "../values/valueSource.ts";
 import { integerOf } from "./integers.ts";
-import type { LiveMemory } from "./liveMemory.ts";
 
 const POINTER_SIZE = 8;
 /** Looking for something that is not zero in more bytes could take seconds through a network. */
@@ -23,8 +22,16 @@ export interface FileInRun {
   textOf(at: bigint): string;
 }
 
+/** The memory of code that does not run now. */
+export interface SettledMemory {
+  /** The bytes that were read already. For the others, `settle` does the work again. */
+  read(at: Address, size: number): Uint8Array;
+  /** Makes something out of the memory, again and again until nothing that it reads is missing. */
+  settle<T>(make: (regions: readonly Region[]) => T): Promise<T>;
+}
+
 /** The variables of the open file, with the values that they have now. null: the file is not in the memory. */
-export function runValuePage(open: OpenImage, memory: LiveMemory, file: FileInRun, question: ValueQuestion): Promise<ValuePage | null> {
+export function runValuePage(open: OpenImage, memory: SettledMemory, file: FileInRun, question: ValueQuestion): Promise<ValuePage | null> {
   if (file.toRun(question.variable) === null) return Promise.resolve(null);
   const variable = { read: (at: Address, size: number) => memory.read(file.toRun(at)!, size), comments: open.edits.comments, missingAt: () => null };
   return memory.settle((regions) => ({ ...valuePage(open, new RunValues(open, memory, file, regions, variable), question), isLive: true }));
@@ -37,7 +44,7 @@ export class RunValues implements ValueSource {
   readonly maxText = 4096;
   readonly maxLooks = 500;
 
-  constructor(private readonly open: OpenImage, private readonly memory: LiveMemory, private readonly file: FileInRun, private readonly regions: readonly Region[], private readonly variable: VariableBytes) {}
+  constructor(private readonly open: OpenImage, private readonly memory: SettledMemory, private readonly file: FileInRun, private readonly regions: readonly Region[], private readonly variable: VariableBytes) {}
 
   get types() {
     return this.open.debug.types;

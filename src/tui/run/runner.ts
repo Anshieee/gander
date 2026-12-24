@@ -1,4 +1,4 @@
-import type { Location, Module, Resume, RunView } from "../../engine/index.ts";
+import type { Location, Module, Resume, RunView, ShareQuestion } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Project } from "../model/project.ts";
 import type { Workspace } from "../model/workspace.ts";
@@ -14,6 +14,8 @@ export class Runner {
   question: Question | null = null;
   /** null: nothing runs. */
   view: RunView | null = null;
+  /** How many descriptions of the code came. The engines of the libraries know by it that the memory can be another one. */
+  stops = 0;
   readonly breakpoints = new Breakpoints();
   readonly memory: MemoryPane;
   readonly variables: VariablesPane;
@@ -41,6 +43,16 @@ export class Runner {
   /** The code of a file runs, and its memory can be read now. */
   isStoppedIn(file: Workspace): boolean {
     return this.file === file && this.view !== null && !this.isRunning;
+  }
+
+  /** A process is stopped, and can have a file as a library. */
+  isStoppedNear(file: Workspace): boolean {
+    return this.file !== file && this.view !== null && !this.view.ended && !this.isRunning;
+  }
+
+  /** Asks the engine that runs the code for what the engine of a library needs. */
+  async askFor(library: Workspace, id: number, question: ShareQuestion): Promise<void> {
+    await library.engine.shared(id, (await this.file?.engine.share(question)) ?? null);
   }
 
   /** The next instruction is there. */
@@ -149,7 +161,7 @@ export class Runner {
     this.file = null;
     this.memory.close();
     void this.variables.refresh();
-    file?.refreshValue(); // from the memory to the file
+    this.project.refreshValues(); // from the memory to the file
     this.project.changed();
     await file?.engine.stopRun();
   }
@@ -208,9 +220,10 @@ export class Runner {
   private update(file: Workspace, view: RunView | { problem: string } | null): boolean {
     if (this.file !== file || !view || "problem" in view) return false;
     this.view = view;
+    this.stops++;
     this.memory.refresh();
     void this.variables.refresh();
-    file.refreshValue();
+    this.project.refreshValues();
     this.project.changed();
     return true;
   }
@@ -250,7 +263,7 @@ export class Runner {
     if (view === null) {
       const isProcess = this.view?.kind === "process";
       this.view = null;
-      this.file?.refreshValue();
+      this.project.refreshValues();
       return this.project.active.editor.say(isProcess ? "The connection with gdbserver ended" : "The emulator ended because of a bug in it");
     }
     if (!("problem" in view)) return this.show(view);
@@ -260,6 +273,7 @@ export class Runner {
 
   private show(view: RunView): void {
     this.view = view;
+    this.stops++;
     // A crash is often in libc, and the user wants the code that they are reading.
     this.call = view.kind === "core" ? Math.max(0, view.calls.findIndex(({ at }) => at?.path === this.file!.path)) : 0;
     const at = view.calls[this.call]?.at ?? view.at;
@@ -267,7 +281,7 @@ export class Runner {
     if (view.ended) this.memory.close();
     else this.memory.refresh();
     void this.variables.refresh();
-    this.file!.refreshValue();
+    this.project.refreshValues();
     this.project.changed();
   }
 }
