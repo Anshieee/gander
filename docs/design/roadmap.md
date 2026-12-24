@@ -1,7 +1,7 @@
 # Roadmap
 
-1. **Spikes.** Requests and discovery (done, see `spikes/evaluator`), Capstone,
-   Icicle, ntoseye, and reading PDB and DWARF.
+1. **Spikes.** Requests and discovery (done, `spikes/evaluator`), Capstone (done,
+   `spikes/instruction-decoding`), Icicle, ntoseye, and reading PDB and DWARF.
 2. **First version, one thin slice.** A project with one image, ELF x86-64, DWARF, the listing, the omnibox,
    types for libc, types that spread inside a function, and emulation of one function.
    The command line and its skill for agents are part of it.

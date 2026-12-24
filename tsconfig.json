@@ -11,5 +11,6 @@
     "noUncheckedIndexedAccess": true,
     "types": ["bun"]
   },
-  "include": ["src", "tests", "spikes"]
+  "include": ["src", "tests", "spikes"],
+  "exclude": ["node_modules", "spikes/instruction-decoding"]
 }

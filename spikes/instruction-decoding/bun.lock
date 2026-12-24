@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "spike-instruction-decoding",
+      "dependencies": {
+        "iced-x86": "1.22.0",
+      },
+    },
+  },
+  "packages": {
+    "iced-x86": ["iced-x86@1.22.0", "", {}, "sha512-xv7XecGLN1ByJ8fc5LzpolAIOtSmf7C/Qfflgx4NgTLOmHF9mjypAssQNMcNMTKvHmm1HHnwKEVOSmUjSxU/ew=="],
+  }
+}

@@ -19,7 +19,7 @@ export async function loadProgram(path: string): Promise<Program> {
     const end = raw.indexOf(0);
     return new TextDecoder().decode(end < 0 ? raw : raw.subarray(0, end));
   };
-  if (u32(0) !== 0xfeedfacf || u32(4) !== 0x0100000c) throw new Error("expected a thin ARM64 Mach-O file");
+  if (u32(0) !== 0xfeedfacf || (u32(4) !== 0x0100000c && u32(4) !== 0x01000007)) throw new Error("expected a thin ARM64 or x86-64 Mach-O file");
 
   let base = 0, entryOffset = -1, startsAt = 0, startsSize = 0, symbols = 0, strings = 0, indirect = 0;
   let code: { address: number; size: number; offset: number } | null = null;
