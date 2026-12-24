@@ -1,9 +1,14 @@
+import { basename } from "node:path";
 import { ConnectionEnded } from "../../debugger/index.ts";
-import type { Address } from "../../shared/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { LiveValues, registerValue, STACK_SIZE } from "../run/liveValues.ts";
-import type { Resume, Run, RunView } from "../run/run.ts";
+import { findAddress } from "../run/findAddress.ts";
+import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
+import { Turns } from "../run/turns.ts";
+import { PageMemory } from "../run/pageMemory.ts";
+import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { ModuleFiles } from "../crash/core/moduleFiles.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
 import { type EmulatedCall, readEmulatedCalls } from "./calls.ts";
@@ -17,9 +22,23 @@ export class EmulationSession implements Run {
   private readonly values: LiveValues;
   private readonly files: ModuleFiles;
   private calls: readonly EmulatedCall[] = [];
+  private readonly live: LiveMemory;
+  private readonly turns = new Turns();
 
   private constructor(private readonly open: OpenImage, private readonly path: string, private readonly emulation: Emulation, private readonly start: Address) {
     this.files = new ModuleFiles(async () => path);
+    this.live = new LiveMemory(emulation.target, async () => emulation.target.regions, {
+      startingAt: (at) => {
+        const inFile = emulation.toImage(at);
+        return inFile && open.names.at(inFile);
+      },
+      meaningOf: (value) => meaningOf(open, emulation, value),
+      regionName: ({ start, end }) => {
+        // A region has whole pages, so its first address can be before what the file has.
+        const isFile = open.image.mappings.some(({ address: first, size }) => emulation.toProgram(first) < end && emulation.toProgram(address(first + size)) > start);
+        return isFile ? basename(path) : meaningOf(open, emulation, start)?.replace(/[+-]0x.*/, "") ?? "the thread";
+      },
+    });
     this.values = new LiveValues(emulation.target, (value) => {
       const name = meaningOf(open, emulation, value);
       // A name says more than the text of a string in the file, which it already is.
@@ -44,7 +63,7 @@ export class EmulationSession implements Run {
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
     try {
-      return await this.goOn(how);
+      return await this.turns.add(() => this.goOn(how));
     } catch (error) {
       if (!(error instanceof ConnectionEnded)) throw error;
       await this.stop();
@@ -82,6 +101,27 @@ export class EmulationSession implements Run {
     return { problem: "The emulator has only one thread" };
   }
 
+  find(what: Location | string): Promise<FoundInRun> {
+    return this.turns.add(() => this.findNow(what));
+  }
+
+  private async findNow(what: Location | string): Promise<FoundInRun> {
+    const { emulation, path } = this;
+    const at = typeof what === "string" ? findAddress(what, await emulation.target.registers()) : what.path === path ? emulation.toProgram(what.address) : null;
+    const region = at === null ? null : await this.live.regionOf(at);
+    if (at === null || !region) return { problem: `The function has no memory at ${typeof what === "string" ? what : hex(what.address)}` };
+    if (region.isCode && typeof what === "string") return { kind: "code", at: { path, address: emulation.toImage(at)! }, module: null };
+    return { kind: "memory", at: address(at) };
+  }
+
+  memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
+    return this.turns.add(() => this.live.view(inside, around, margin, width));
+  }
+
+  async getLibrary(): Promise<null> {
+    return null;
+  }
+
   interrupt(): void {
     this.emulation.interrupt();
   }
@@ -104,6 +144,7 @@ export class EmulationSession implements Run {
     const { open, emulation, start } = this;
     const { target, stop, steps } = emulation;
     const registers = await target.registers();
+    this.live.stopped(new PageMemory(target));
     const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
     this.calls = stop.kind === "returned" ? [] : await readEmulatedCalls(open, emulation, registers, this.files);
     const isPaused = stop.kind === "step" || stop.kind === "breakpoint";
@@ -116,7 +157,7 @@ export class EmulationSession implements Run {
       ended: stop.kind === "returned",
       result: stop.kind === "returned" ? resultText(open, start, emulation, registers) : null,
       steps, output: "", threads: [],
-      calls: this.calls.map(({ at: address }) => ({ at: { path: this.path, address }, module: null, where: codePlaceText(open, address) })),
+      calls: this.calls.map(({ at }) => ({ at: { path: this.path, address: at }, module: null, where: codePlaceText(open, at) })),
       ...(await this.values.describe(registers, (top) => target.read(top, STACK_SIZE))),
     };
   }

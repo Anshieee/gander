@@ -80,3 +80,26 @@ emulatorTest("a step out runs until the caller, and from the first function unti
   await screen.type("w");
   await screen.until("result 2");
 }, 20_000);
+
+emulatorTest("a click on a register shows its memory, which stays there while the function runs", async () => {
+  await openFunction("upper", "void upper");
+  await screen.typeAndEnter('"ab c"');
+  await screen.click('argument 1 "ab c"');
+  await screen.until((text) => /Memory  argument 1 /.test(text) && /61 62 20 63 00 a5/.test(text));
+  for (let steps = 1; steps <= 12; steps++) {
+    await screen.type("s");
+    await screen.until(` ${steps} instructions`);
+  }
+  await screen.until("41 62 20 63 00 a5"); // it wrote the first letter
+  await screen.type("g");
+  await screen.typeAndEnter("rsp+0x8");
+  await screen.until("Memory  stack");
+  await screen.escape();
+  await screen.until("Memory  argument 1");
+  await screen.escape();
+  await screen.until((text) => !text.includes("Memory"));
+  await screen.type("h"); // the bytes of the code, as they are in memory
+  await screen.until("Memory  emulate.so");
+  await screen.type("c");
+  await screen.until((text) => text.includes("it returned") && !text.includes("Memory"));
+}, 20_000);

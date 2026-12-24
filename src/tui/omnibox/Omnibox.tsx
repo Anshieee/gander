@@ -21,7 +21,7 @@ export function Omnibox({ workspace, width, height }: { workspace: Workspace; wi
 
   const type = (next: string) => {
     setText(next);
-    const search = findResults(next, workspace.engine);
+    const search = findResults(next, workspace);
     latest.current = search;
     void search.then((found) => {
       if (latest.current !== search) return;

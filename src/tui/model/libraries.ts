@@ -7,7 +7,8 @@ import type { Workspace } from "./workspace.ts";
 /** What the search for something in a library gives. */
 type Found =
   | { kind: "found"; open: () => void }
-  | { kind: "cannotOpen"; reason: string }
+  /** `library`: the right one could be in another place. */
+  | { kind: "cannotOpen"; reason: string; library?: string }
   | Extract<ImportLink, { kind: "libraryNotFound" | "ambiguous" }>
   | { kind: "wrongPlace"; problem: string };
 
@@ -44,7 +45,7 @@ export class Libraries {
       if ("problem" in link) return { kind: "wrongPlace", ...link };
       switch (link.kind) {
         case "found": return { kind: "found", open: () => open(link.path) };
-        case "otherVersion": return { kind: "cannotOpen", reason: `${link.path} is not the file of the log: its build ID is different` };
+        case "otherVersion": return { kind: "cannotOpen", reason: `${link.path} is not the file of the log: its build ID is different`, library: basename(module.path) };
         case "libraryNotFound": case "ambiguous": return link;
       }
     } });
@@ -64,7 +65,12 @@ export class Libraries {
   private async follow(wanted: Wanted, answer: string | null = null): Promise<void> {
     const { question } = this;
     const places = answer === null ? this.places : [...this.places.filter((place) => place !== resolve(answer)), resolve(answer)];
-    const found = await wanted.find(places);
+    let found = await wanted.find(places);
+    const missing = found.kind === "libraryNotFound" ? found.libraries : found.kind === "cannotOpen" && found.library !== undefined ? [found.library] : [];
+    if (missing.length > 0) {
+      const files = await this.project.runner.getLibraries(missing);
+      if (files.length > 0) found = await wanted.find([...places, ...files]);
+    }
     if (this.question !== question) return; // it was closed meanwhile
     if (found.kind !== "wrongPlace") this.places = places;
     this.question = this.ask(wanted, found, answer);

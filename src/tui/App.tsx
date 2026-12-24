@@ -4,6 +4,7 @@ import { pressKey } from "./keys.ts";
 import { layOut } from "./model/layout.ts";
 import type { Project } from "./model/project.ts";
 import { Omnibox } from "./omnibox/Omnibox.tsx";
+import { MemoryPanel } from "./run/MemoryPanel.tsx";
 import { RunPanel } from "./run/RunPanel.tsx";
 import { StackPanel } from "./stacks/StackPanel.tsx";
 import { theme } from "./theme.ts";
@@ -14,6 +15,9 @@ import { StatusBar } from "./view/StatusBar.tsx";
 import { TextInput } from "./view/TextInput.tsx";
 import { UseList } from "./view/UseList.tsx";
 import { ValueView } from "./view/ValueView.tsx";
+
+/** How much of the height the memory has, below the code. */
+const MEMORY_PART = 0.4;
 
 export function App({ project }: { project: Project }) {
   useSyncExternalStore(project.subscribe, project.getVersion);
@@ -27,6 +31,7 @@ export function App({ project }: { project: Project }) {
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
   const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
   const layout = layOut(width, { functionsShown, usesShown, sideShown: runner.view !== null || stacks.shown !== null });
+  const memoryHeight = runner.memory.at === null ? 0 : Math.floor((height - 1) * MEMORY_PART);
   useEffect(() => workspace.setLayout(layout), [workspace, layout.main, layout.uses]);
   return (
     <box width={width} height={height} flexDirection="column" backgroundColor={theme.background}>
@@ -34,7 +39,10 @@ export function App({ project }: { project: Project }) {
         {message === null ? (
           <>
             {layout.functions > 0 ? <FunctionList workspace={workspace} width={layout.functions} height={height - 1} /> : null}
-            <Main workspace={workspace} width={layout.main} height={height - 1} />
+            <box width={layout.main} height={height - 1} flexDirection="column">
+              <Main workspace={workspace} width={layout.main} height={height - 1 - memoryHeight} />
+              {memoryHeight > 0 ? <MemoryPanel project={project} width={layout.main} height={memoryHeight} /> : null}
+            </box>
             {layout.uses > 0 ? <UseList workspace={workspace} width={layout.uses} height={height - 1} /> : null}
             {runner.view ? <RunPanel runner={runner} width={layout.side} height={height - 1} /> : null}
             {stacks.shown && !runner.view ? <StackPanel stacks={stacks} width={layout.side} height={height - 1} /> : null}

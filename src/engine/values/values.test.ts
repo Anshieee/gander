@@ -101,7 +101,7 @@ test("damaged types never throw or hang", async () => {
       if (found) new ValueLines(opened, found, ["0", "1", "1.0"], 100).between(0, 50);
     }
   }
-});
+}, 20_000); // it takes 2 seconds, and more when other tests run
 
 async function loadedSections() {
   const loaded = loadImage(bytes);

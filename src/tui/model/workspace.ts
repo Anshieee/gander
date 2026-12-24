@@ -15,8 +15,8 @@ const WIDTH_BEFORE_VALUE = 16;
 
 const FILTERS: readonly FunctionFilter[] = ["all", "unmarked", "suspicious", "reviewed"];
 
-/** "main": the code or the data, in the centre. */
-export type Panel = "functions" | "main" | "uses";
+/** "main": the code or the data, in the centre. "memory": the one of the code that runs, below it. */
+export type Panel = "functions" | "main" | "memory" | "uses";
 
 export type FileState =
   | { kind: "opening" }
@@ -82,7 +82,7 @@ export class Workspace {
 
   /** The list that gets the keys. */
   get activeList() {
-    return { functions: this.functions, main: this.mainList, uses: this.uses }[this.panel];
+    return { functions: this.functions, main: this.mainList, memory: this.project.runner.memory.list, uses: this.uses }[this.panel];
   }
 
   private get mainList() {
@@ -127,7 +127,7 @@ export class Workspace {
 
   /** Goes to the next panel that is on the screen. */
   nextPanel(): void {
-    const panels = (["functions", "main", "uses"] as const).filter((panel) => this.layout[panel] > 0);
+    const panels = (["functions", "main", "memory", "uses"] as const).filter((panel) => (panel === "memory" ? this.project.runner.memory.at !== null : this.layout[panel] > 0));
     this.update({ panel: panels[(panels.indexOf(this.panel) + 1) % panels.length] });
   }
 
@@ -158,16 +158,18 @@ export class Workspace {
 
   /** Opens or closes the selected value when it has parts. In another row, goes to what it refers to. */
   follow(): void {
+    if (this.panel === "memory") return this.project.runner.memory.followRow();
     const parts = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.parts : null;
     if (parts) return this.toggle(parts);
     const target = this.selectedTarget();
     if (target) this.open(target);
   }
 
-  /** Goes from code or a value to its bytes, or from bytes to the code or the value that has them. */
+  /** Goes from code or a value to its bytes, which are the ones in memory while it runs, or from bytes to the code or the value that has them. */
   async switchView(): Promise<void> {
     if (!this.here) return;
     const { kind, at } = this.here;
+    if (kind !== "data" && (await this.project.runner.memory.openPlace({ path: this.path, address: at }))) return;
     if (kind === "code") {
       const row = this.listing.selected;
       return this.open({ kind: "data", at, size: row?.kind === "instruction" ? row.bytes.length : row?.size ?? 1 });

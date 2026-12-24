@@ -1,5 +1,7 @@
 import type { Module } from "../../loaders/index.ts";
 import type { Location } from "../project/linkScope.ts";
+import type { Address } from "../../shared/index.ts";
+import type { MemoryView } from "./liveMemory.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 
 /** How stopped code goes on. */
@@ -20,6 +22,13 @@ export interface RunCall {
   module: Module | null;
   where: string;
 }
+
+/** Where an address of the code that runs is. */
+export type FoundInRun =
+  /** Code of a file. `at` is null when gander does not have the file. */
+  | { kind: "code"; at: Location | null; module: Module | null }
+  | { kind: "memory"; at: Address }
+  | { problem: string };
 
 /** `id`: in the words of the target. `name`: with the number that the system gives it. */
 export interface RunThread { id: string; name: string; isActive: boolean }
@@ -58,6 +67,12 @@ export interface Run {
   interrupt(): void;
   /** Describes it again, with files that gander did not find before. null: the program that runs it is gone. */
   look(findFile: FindFile): Promise<RunView | null>;
+  /** Gets the file of a library from the computer of the process, by its name such as `libc.so.6`. null: it cannot. */
+  getLibrary(name: string): Promise<string | null>;
+  /** `what`: a place of a file, which always gives memory, or text such as "0x7ffe10" or "rsp+0x20". */
+  find(what: Location | string): Promise<FoundInRun>;
+  /** The rows of the region of memory that has the address `inside`. null: there is none. */
+  memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null>;
   /** Describes another thread, which is the one that the next steps run. */
   selectThread(id: string): Promise<RunView | { problem: string } | null>;
   /** The code does not run now. false: its memory does not have the file yet. */

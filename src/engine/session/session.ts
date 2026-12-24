@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { Import, Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
@@ -8,13 +9,15 @@ import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
 import { DebugSession } from "../debugging/debugSession.ts";
+import { LibraryStore } from "../debugging/libraryStore.ts";
 import { EmulationSession } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, Location, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
-import type { Resume, Run, RunView } from "../run/run.ts";
+import type { MemoryView } from "../run/liveMemory.ts";
+import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
 import { describeUse } from "../uses/describeUse.ts";
@@ -42,8 +45,8 @@ export class Session {
   private run: Promise<Run | null> = Promise.resolve(null);
   private readonly links: Links;
 
-  /** `path`: the one of the file, because a crash log knows it by its name. */
-  constructor(private readonly opened: OpenImage, private readonly path: string) {
+  /** `path`: the one of the file, because a crash log knows it by its name. `cache`: the folder for what gander can get again. */
+  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly cache: string) {
     this.links = new Links(path);
   }
 
@@ -196,7 +199,7 @@ export class Session {
 
   /** Starts the program, or takes control of a process of it. `how`: `host:port`, or a command that talks with gdbserver. `places`: where its libraries can be. */
   debug(how: string, breakpoints: readonly Location[], places: readonly string[]): Promise<RunView | { problem: string }> {
-    return this.startRun(() => DebugSession.start(this.opened, this.path, how, breakpoints, this.fileFinder(places)));
+    return this.startRun(() => DebugSession.start(this.opened, this.path, how, breakpoints, this.fileFinder(places), new LibraryStore(join(this.cache, "libraries"))));
   }
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
@@ -206,6 +209,21 @@ export class Session {
   /** Describes what runs again, after the user said where more libraries are. */
   async look(places: readonly string[]): Promise<RunView | null> {
     return (await this.run)?.look(this.fileFinder(places)) ?? null;
+  }
+
+  /** Gets the file of a library from the computer of the process that runs. null: it cannot. */
+  async getLibrary(name: string): Promise<string | null> {
+    return (await this.run)?.getLibrary(name) ?? null;
+  }
+
+  /** Finds an address of what runs: the one of a place of a file, or of text such as "rsp+0x20". */
+  async findInRun(what: Location | string): Promise<FoundInRun> {
+    return (await this.run)?.find(what) ?? { problem: "Nothing runs" };
+  }
+
+  /** The memory of what runs. null: it is not there. */
+  async memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
+    return (await this.run)?.memory(inside, around, margin, width) ?? null;
   }
 
   async selectThread(id: string): Promise<RunView | { problem: string } | null> {

@@ -1,4 +1,4 @@
-import { type Engine, fuzzyMatch } from "../../engine/index.ts";
+import { fuzzyMatch } from "../../engine/index.ts";
 import { ACTIONS } from "../actions.ts";
 import type { Workspace } from "../model/workspace.ts";
 
@@ -15,16 +15,20 @@ export interface Result {
 export interface Results { items: readonly Result[]; more: number }
 
 /** What the omnibox finds: actions for ">text", comments for ":text", and functions and data for anything else. */
-export async function findResults(text: string, engine: Engine): Promise<Results> {
+export async function findResults(text: string, { engine, project: { runner } }: Workspace): Promise<Results> {
   if (text.startsWith(">")) return { items: findActions(text.slice(1).trim()), more: 0 };
-  const { hits, more } = await (text.startsWith(":") ? engine.searchComments(text.slice(1).trim()) : engine.search(text.trim()));
-  return {
-    more,
-    items: hits.map(({ place, name, positions }) => ({
-      key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "code" ? "" : "data  "}${place.at.toString(16)}`,
-      choose: (workspace) => workspace.open(place),
-    })),
-  };
+  const isComment = text.startsWith(":");
+  const [{ hits, more }, live] = await Promise.all([
+    isComment ? engine.searchComments(text.slice(1).trim()) : engine.search(text.trim()),
+    isComment || !runner.file || runner.isRunning ? null : runner.file.engine.findInRun(text),
+  ]);
+  const value = text.trim();
+  const inRun: Result[] = live === null || "problem" in live ? [] : [{ key: "in the run", label: value, positions: [], detail: "in memory now", choose: () => void runner.memory.follow(value) }];
+  const inFile = hits.map(({ place, name, positions }): Result => ({
+    key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "code" ? "" : "data  "}${place.at.toString(16)}`,
+    choose: (workspace) => workspace.open(place),
+  }));
+  return { more, items: [...inRun, ...inFile] };
 }
 
 function findActions(text: string): Result[] {

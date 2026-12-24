@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PROGRAM, serverCommand } from "../../debugger/testServer.ts";
@@ -91,4 +91,36 @@ test("a click on another thread shows its calls", async () => {
   expect(await screen.until("1246<")).toMatch(/Calls of threads \d+[^]*worker\+0x16[^]*Other threads[^]*a<sleeper>/);
   await screen.click("a<sleeper>", "main");
   await screen.until((text) => /another thread stopped, in\s+libc.so.6[^]*Calls of a<sleeper> \d+[^]*sleeper\+0x/.test(text));
+}, 30_000);
+
+test("a library that is not here comes from the computer of the process", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  const program = join(folder, "program");
+  await copyFile(join(PROGRAM, "../../core/program"), program);
+  screen = await openScreen(program, SIZE, null, { server: serverCommand("library-remote-screen", join(folder, "log"), "env -i gdbserver - ./fx/program") });
+  isOpen = true;
+  await screen.until("it is paused");
+  await screen.type("g");
+  await screen.typeAndEnter("sub_1080");
+  await screen.until((text) => title(text).includes("sub_1080"));
+  await screen.click("call     walk");
+  await screen.enter();
+  await screen.until((text) => title(text).includes("walk") && text.includes("libwalk.so"));
+}, 30_000);
+
+test("a value of the stack goes to the memory of the process, and a pointer in it to the next one", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  screen = await openScreen(PROGRAM, SIZE, null, { server: serverCommand("start-memory-screen", join(folder, "log")) });
+  isOpen = true;
+  await screen.until("it is paused");
+  await screen.alt("m");
+  await screen.until("Memory  [stack]");
+  await screen.click("0x7fffffffe"); // a register or a value that points to the stack
+  await screen.until((text) => /7fffffffe\w+  /.test(text));
+  await screen.type("s");
+  await screen.until("1124<");
+  await screen.alt("m");
+  await screen.until((text) => !text.includes("Memory  "));
+  await screen.alt("m"); // it answers after the questions that the step made
+  await screen.until("Memory  [stack]");
 }, 30_000);

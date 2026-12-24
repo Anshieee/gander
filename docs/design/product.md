@@ -45,17 +45,17 @@ A click on a string, a symbol or an address in data shows its bytes in the centr
 hexadecimal and as text, and `escape` goes back to the code. The view shows all the memory
 around them, so padding and unknown bytes are visible. Names and pointers are at the right of
 their row: the pointers are the ones that the system writes, and in a file that never moves
-also the values that are the address of a function or a name. `x` changes between code and its bytes.
+also the values that are the address of a function or a name. `h` changes between code and its bytes.
 
 A variable with a type in the debug information shows its value and not its bytes. Each part
 has a row, as an initializer in C: `[13] = { .function = s_get_limits, .size = 0x28 }`. Parts
 with only zeros are left out of the row, which C fills with zeros too, and `enter` opens the
 row to show all of them. When a row is too long, `/* +2 */` says how many parts are missing. A
-string of Go, Rust or Zig, which is a pointer and a length, shows its text. `x` goes to the bytes.
+string of Go, Rust or Zig, which is a pointer and a length, shows its text. `h` goes to the bytes.
 
 A panel at the right shows what uses the thing in the centre: calls, jumps, reads, writes, code
 that computes its address, and pointers in the data. A wide screen has it from the start, and
-`u` shows or hides it in any other. Jumps inside a function are not uses of it. The uses of an
+`x` shows or hides it in any other. Jumps inside a function are not uses of it. The uses of an
 import are those of its stubs and of the places where the system writes its address, so
 `gander uses <file> recv` finds all the direct calls to `recv`.
 
@@ -144,7 +144,7 @@ On the screen, `m` emulates the function in the centre and asks for its argument
 and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,
 `o` runs a call to its end, `w` runs until the function returns, `b` goes back, `c` runs until something stops it,
 `t` runs until the selected row, and `d` stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
-The screen cannot change registers or memory yet, and it does not show live memory.
+The screen cannot change registers or memory yet.
 
 ## Debugging
 
@@ -160,17 +160,27 @@ gander ./a.out --debug box:5000
 `ctrl+d` asks for the same on the screen. A program that starts now stops at its entry point. The keys are those of
 the emulator: `s`, `o`, `w`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
 emulator, and `*` marks it. The keys of IDA and x64dbg do the same: `F2` breakpoint, `F4` to the row, `F7` one instruction,
-`F8` over a call, and `F9` continue.
+`F8` over a call, `F9` continue, and `ctrl+F7` out of the function.
 
 `s` always runs exactly one instruction, also when it goes to a library, as `stepi` in gdb. `w` goes back out, as `finish`.
 
 The panel shows the calls of the thread that stopped, also through libraries. When gander does not have the file of a
 library, it reads the rules for its calls from the memory of the process. A click goes to the code of a call, in
-its own file, and asks where a library is when gander does not find it. The other threads have one line each, as in Binary
+its own file. When gander does not find a library, it gets the file from the computer of the process, as gdb does, and
+keeps it by its build ID for the next time. It does this only when the user goes to its code, because libc takes 15 seconds
+through a slow network. gander asks where the library is only when that fails. The other threads have one line each, as in Binary
 Ninja. A click on one shows its calls and registers, and then the keys step that thread. `s` runs only that thread, and
 the other keys run all of them. The keys and the breakpoints work in
 all the files, so the process can stop in libc. A breakpoint of a library that the process does not have yet waits
 for a stop where it does.
+
+A click on a register or on a value of the stack goes to what it points to: code in the listing, and anything else in a
+panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as
+`[heap]` and `[stack]`, and a click on a pointer in it goes to the next place. It stays there while the program runs, and the bytes that
+changed since the last stop have another color. `escape` goes back, and from the first place it closes the panel. `alt+m`
+opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
+the code or the variable has in memory, and not those of the file. The value of a variable with a type is still the one of the file.
+All of this also works in the emulator.
 
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
 ran before gander goes on alone when gander ends, without breakpoints. One that gander started ends with it.

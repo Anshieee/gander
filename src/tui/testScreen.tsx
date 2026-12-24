@@ -69,6 +69,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     typeAndEnter: (keys: string) => act(async () => { await test.mockInput.typeText(keys); test.mockInput.pressEnter(); }),
     enter: () => act(async () => { test.mockInput.pressEnter(); }),
     control: (key: string) => act(async () => { test.mockInput.pressKey(key, { ctrl: true }); }),
+    alt: (key: string) => act(async () => { test.mockInput.pressKey(key, { meta: true }); }),
     /** A lone escape byte can start a longer key, so the terminal waits before it reports it. */
     escape: () => act(async () => { test.mockInput.pressEscape(); await Bun.sleep(50); }),
     close: () => act(async () => { await project.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),

@@ -128,6 +128,7 @@ export class Project {
   }
 
   back(): void {
+    if (this.active.panel === "memory") return this.runner.memory.back();
     const visit = this.history.back(this.here);
     if (visit) this.show(visit);
   }

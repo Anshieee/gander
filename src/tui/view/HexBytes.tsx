@@ -16,11 +16,13 @@ interface HexBytesProps {
   /** The columns to highlight: from the first to before the second. */
   marked: readonly [from: number, to: number];
   width: number;
-  onSelect: (column: number) => void;
+  /** The bytes that changed, by their index. */
+  changed?: readonly number[];
+  onSelect?: (column: number) => void;
 }
 
 /** The bytes of a row. A click selects one. */
-export function HexBytes({ as, skip, bytes, inFile, marked: [from, to], width, onSelect }: HexBytesProps) {
+export function HexBytes({ as, skip, bytes, inFile, marked: [from, to], width, changed = [], onSelect }: HexBytesProps) {
   const cellWidth = as === "hex" ? 3 : 1;
   const startOf = (column: number) => column * cellWidth + (as === "hex" ? Math.floor(column / GROUP) : 0);
   const cells: ReactNode[] = [];
@@ -31,7 +33,7 @@ export function HexBytes({ as, skip, bytes, inFile, marked: [from, to], width, o
     const gap = " ".repeat(startOf(column + 1) - startOf(column) - text.length);
     // The mark also covers the space up to the next byte of the same thing.
     const joined = isMarked && column + 1 < to && column + 1 < skip + bytes.length;
-    cells.push(<span key={column} fg={colorOf(byte, column - skip < inFile)} bg={isMarked ? theme.highlight : undefined}>{joined ? text + gap : text}</span>);
+    cells.push(<span key={column} fg={changed.includes(column - skip) ? theme.accent : colorOf(byte, column - skip < inFile)} bg={isMarked ? theme.highlight : undefined}>{joined ? text + gap : text}</span>);
     if (!joined) cells.push(gap);
   }
   return (
@@ -40,7 +42,7 @@ export function HexBytes({ as, skip, bytes, inFile, marked: [from, to], width, o
       onMouseDown={function ({ button, x }) {
         const at = x - this.x;
         const column = Array.from({ length: width }, (_, i) => i).findLast((column) => startOf(column) <= at)!;
-        if (button === MouseButton.LEFT && bytes[column - skip] !== undefined) onSelect(column);
+        if (button === MouseButton.LEFT && bytes[column - skip] !== undefined) onSelect?.(column);
       }}
     >
       {cells}

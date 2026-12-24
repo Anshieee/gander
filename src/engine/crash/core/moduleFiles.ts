@@ -44,10 +44,16 @@ export class ModuleFiles {
   /** Looks for the files of all the modules, because only the rules of one say which one is next in a stack. */
   async load(modules: readonly CoreModule[]): Promise<void> {
     await Promise.all(modules.map(async (module) => {
-      const key = `${module.path} ${module.buildId}`;
+      const key = keyOf(module);
       if (!this.files.has(key)) this.files.set(key, this.read(module));
       this.known.set(module, await this.files.get(key)!);
     }));
+  }
+
+  /** Looks again for the file of a module, because now there is one. */
+  async loadAgain(module: CoreModule): Promise<void> {
+    this.files.delete(keyOf(module));
+    await this.load([module]);
   }
 
   /** null: it is not there, or `load` did not look for it. */
@@ -81,6 +87,8 @@ export class ModuleFiles {
     return found === null ? null : ModuleFile.read(found);
   }
 }
+
+const keyOf = ({ path, buildId }: CoreModule) => `${path} ${buildId}`;
 
 async function readRules(target: Target, { start }: CoreModule): Promise<Rules | null> {
   const page = await target.read(address(start), PAGE);

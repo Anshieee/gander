@@ -35,7 +35,8 @@ also been tried. `gdbserver` 15.1 works.
 - `gdbserver` needs more care than the protocol says. It ends when nobody asked where the program is before it
   describes the registers. It does not go on from a breakpoint of the client, so the client takes the breakpoint
   away for one instruction. With its own input and output, it does not notice that the client is gone, and
-  the process stays stopped. So gander says goodbye when it ends.
+  the process stays stopped. So gander says goodbye when it ends. It also loses what arrives while the program runs, so
+  each question waits for the program to stop.
 - gander does the work of the common functions of libc itself (`src/engine/emulation/libc.ts`). `malloc` gives memory
   in its own pages, so going over the end or using memory after `free` stops the function.
 - Icicle does not implement every operation. A missing one stops the emulator, and never gives a wrong

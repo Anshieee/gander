@@ -15,7 +15,7 @@ const send = (message: WorkerMessage) => self.postMessage(message);
 self.onmessage = async ({ data }: MessageEvent<Start>) => {
   const opened = await open(data);
   if ("problem" in opened) return send({ kind: "failed", problem: opened.problem });
-  const session = new Session(opened.image, data.path);
+  const session = new Session(opened.image, data.path, data.folders.cache);
   self.onmessage = async ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
     const answer = await (session[topic] as (...ask: unknown[]) => unknown)(...ask);
     send({ kind: "answer", id, answer });
