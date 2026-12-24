@@ -20,7 +20,9 @@ export const emulateCommands: Record<string, RunCommand> = {
       for (const text of resultTexts) {
         const [, importName, value] = /^([^=]+)=(-?\d+|0x[0-9a-f]+)$/i.exec(text) ?? [];
         if (importName === undefined) return { problem: `${text} is not a result. It can be getpid=5` };
-        if (!opened.image.imports.some((entry) => entry.name === importName)) return { problem: `there is no import ${importName}` };
+        const imported = opened.image.imports.find((entry) => entry.name === importName);
+        if (!imported) return { problem: `there is no import ${importName}` };
+        if (imported.kind === "data") return { problem: `${importName} is data and not a function, so it gives nothing back` };
         results.set(importName, BigInt(value!));
       }
       const emulation = await Emulation.start(opened, entry.address, given, results);

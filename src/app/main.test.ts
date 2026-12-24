@@ -1,0 +1,61 @@
+import { afterAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
+
+const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
+afterAll(() => rm(folder, { recursive: true }));
+const NETWORK = join(import.meta.dir, "../../tests/fixtures/elf/network.so");
+const RECORDS = join(import.meta.dir, "../../tests/fixtures/elf/records");
+
+async function gander(...args: string[]) {
+  const run = Bun.spawn([process.execPath, join(import.meta.dir, "main.ts"), ...args], {
+    env: { ...process.env, XDG_CACHE_HOME: folder, XDG_DATA_HOME: folder }, stdout: "pipe", stderr: "pipe",
+  });
+  const [out, error, code] = await Promise.all([text(run.stdout), text(run.stderr), run.exited]);
+  return { out, error, code };
+}
+
+test("one command has what is needed to understand a function", async () => {
+  await gander("comment", NETWORK, "0x187c", "no socket", "--agent", "--reason", "a test");
+  const { out } = await gander("function", NETWORK, "dial", "--json");
+  const [dial] = JSON.parse(out).function;
+  expect(dial).toMatchObject({
+    signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
+    usedBy: ["call main+0x10", "pointer .got.plt+0x18"], strings: [], leftOut: [],
+  });
+  expect(dial.calls).toContain("import int socket(int domain, int type, int protocol)");
+  expect(dial.code).toContain("0x1869  mov edi, dword ptr [r14 + 4]                ; addrinfo->ai_family; domain");
+  expect(dial.code).toContain(`0x187c  test eax, eax                               ; comment: "no socket"`);
+});
+
+test("data without a name is there too", async () => {
+  const [main] = JSON.parse((await gander("function", RECORDS, "0x1001850", "--json")).out).function;
+  expect(main.data).toEqual(["0x1003db0 (no name)"]);
+  expect(main.code).toContain("0x100188e  lea rdi, [rip + 0x251b]                     ; 0x1003db0; ptr");
+});
+
+test("a limit says how many rows are left", async () => {
+  const all = JSON.parse((await gander("functions", NETWORK, "--json")).out);
+  expect(all.more).toBe(0);
+  const { out } = await gander("functions", NETWORK, "--limit", "3", "--skip", "2", "--json");
+  expect(JSON.parse(out)).toMatchObject({ functions: all.functions.slice(2, 5), more: all.functions.length - 5 });
+  expect((await gander("imports", NETWORK, "--limit", "4")).out).toEndWith("(6 more. --skip 4 shows them)\n");
+});
+
+test("the skill leads to the guide and does not touch the skills of others", async () => {
+  const skills = join(folder, "skills");
+  const file = join(skills, "gander/SKILL.md");
+  expect((await gander("skill", "setup", skills)).code).toBe(0);
+  expect(await readFile(file, "utf8")).toContain("follow the guide it prints");
+  expect((await gander("skill", "remove", skills)).code).toBe(0);
+  expect(existsSync(skills)).toBe(true);
+  expect(existsSync(join(skills, "gander"))).toBe(false);
+
+  await mkdir(join(skills, "gander"));
+  await writeFile(file, "mine");
+  for (const action of ["setup", "remove"]) expect((await gander("skill", action, skills)).code).toBe(1);
+  expect(await readFile(file, "utf8")).toBe("mine");
+});

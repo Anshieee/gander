@@ -21,6 +21,14 @@ bun src/app/main.ts type ./a.out "std::string"
 bun src/app/main.ts variables ./a.out main
 ```
 
+An LLM agent uses the same commands. `skill` prints the guide for it, and `skill setup` installs a skill for Claude Code that leads to the guide:
+
+```sh
+bun src/app/main.ts skill
+bun src/app/main.ts skill setup
+bun src/app/main.ts function ./a.out main    # all about one function, in one answer
+```
+
 The emulator is a small program in Rust that uses [Icicle](https://github.com/icicle-emu/icicle-emu). Build it once:
 
 ```sh

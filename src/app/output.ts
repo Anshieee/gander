@@ -1,6 +1,9 @@
 /** What a command prints: as JSON, or as one line of text for each row. */
 export type Row = Record<string, string | number | boolean | null | readonly string[]>;
 
+/** An array, or something that only makes the rows that are printed. */
+export interface Rows { length: number; slice(start: number, end: number): readonly Row[] }
+
 /** Longer cells, such as the names of C++ templates, move only their own row. */
 const MAX_WIDTH = 60;
 
@@ -13,5 +16,8 @@ export function toText(rows: readonly Row[]): string {
 
 /** One row reads better from top to bottom. */
 export function toList(row: Row): string {
-  return Object.entries(row).map(([title, value]) => `${title.padEnd(14)}${value === null ? "-" : Array.isArray(value) ? value.join(", ") : value}`).join("\n");
+  return Object.entries(row).map(([title, value]) => {
+    if (Array.isArray(value) && value.length > 1) return [title, ...value.map((line) => `  ${line}`)].join("\n");
+    return `${title.padEnd(14)}${value === null || (Array.isArray(value) && value.length === 0) ? "-" : value}`;
+  }).join("\n");
 }

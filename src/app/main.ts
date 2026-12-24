@@ -10,34 +10,55 @@ import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
 import { typeCommands } from "./commands/types.ts";
-import { type Row, toList, toText } from "./output.ts";
+import { type Rows, toList, toText } from "./output.ts";
+import { runSkill } from "./skill/skill.ts";
 
 const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...emulateCommands };
 
+const WIDTH = 34;
+
 const USAGE = `gander <file>                     read the file on the screen
 gander <command> <file> [--json]
+gander skill                      print the guide for agents
+gander skill setup [folder]       put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
 
-${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(26)}${summary}`).join("\n")}
+${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(WIDTH)}${summary}`).join("\n")}
 
-  --json                    print JSON
-  --agent                   the edit is by an agent and not by the user. undo and redo then change those edits
-  --reason <text>           why the agent makes the edit
-  --seconds <number>        how long emulate can run. Without it, 5
-  --returns <name>=<number> what an import gives back in emulate, such as getpid=5. It can be there many times
+  --json                            print JSON
+  --limit <number>                  how many rows to print at most. The answer says how many are left
+  --skip <number>                   how many rows to leave out at the start
+  --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
+  --reason <text>                   why the agent makes the edit
+  --seconds <number>                how long emulate can run. Without it, 5
+  --returns <name>=<number>         what an import gives back in emulate, such as getpid=5. It can be there many times
 `;
 
-const OPTIONS = { json: { type: "boolean", default: false }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (name === "skill") {
+    const answer = await runSkill(path === undefined ? [] : [path, ...args]);
+    if (typeof answer === "object") return fail(answer.problem);
+    console.log(answer);
+    return 0;
+  }
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (name !== undefined && !command && path === undefined) return showFile(name);
   if (!command || path === undefined) return fail(USAGE);
   if (!(Number(values.seconds) > 0)) return fail(`${values.seconds} is not a number of seconds`);
 
+  const limit = Number(values.limit);
+  const skip = Number(values.skip);
+  if (!(limit > 0 && skip >= 0)) return fail("--limit and --skip need a number of rows");
+
   const author: Author = { by: values.agent ? "agent" : "user", reason: values.reason ?? null };
   const diagnostics: Diagnostic[] = [];
-  let rows: Row[] | Problem;
+  let rows: Rows | Problem;
   if (command.needs === "image") {
     const result = loadImage(await Bun.file(path).bytes());
     if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
@@ -54,10 +75,13 @@ async function main(): Promise<number> {
     rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [] }) : command.run(file.image, args, author);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
+  const shown = rows.slice(skip, skip + limit);
+  const more = Math.max(0, rows.length - skip - shown.length);
   if (values.json) {
-    console.log(JSON.stringify({ [name!]: rows, diagnostics }, null, 2));
+    console.log(JSON.stringify({ [name!]: shown, more, diagnostics }, null, 2));
   } else {
-    console.log(name === "info" ? toList(rows[0]!) : toText(rows));
+    console.log(shown.length === 1 && (name === "info" || name === "function") ? toList(shown[0]!) : toText(shown));
+    if (more > 0) console.log(`(${more} more. --skip ${skip + shown.length} shows them)`);
     for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   }
   return 0;

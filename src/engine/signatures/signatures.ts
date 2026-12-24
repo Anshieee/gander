@@ -48,7 +48,12 @@ export class Signatures {
 
   /** As C declares it. */
   textAt(start: Address): string | null {
-    const signature = this.at(start);
-    return signature && signatureText(signature.types, signature.function);
+    return textOf(this.at(start));
+  }
+
+  textOfImport(imported: Import): string | null {
+    return textOf(this.ofImport(imported));
   }
 }
+
+const textOf = (signature: Signature | null) => signature && signatureText(signature.types, signature.function);

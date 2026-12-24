@@ -1,15 +1,18 @@
 import { createListing, findBlocks, type ListingRow, referenceText, search } from "../../engine/index.ts";
-import type { SourceLine } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
+import { describeLine } from "./describeLine.ts";
 import { findFunctionByText } from "./findFunction.ts";
+import { functionCommand } from "./function.ts";
 
 export const codeCommands: Record<string, CodeCommand> = {
   functions: {
     needs: "code",
     summary: "The functions that gander found",
-    run: ({ functions, names, debugFunctions, signatures }) =>
-      Array.from(functions, (entry) => {
+    run: ({ functions, names, debugFunctions, signatures }) => ({
+      length: functions.count,
+      slice: (start, end) => functions.addresses(start, end - start).map((address) => {
+        const entry = functions.at(address)!;
         const debug = debugFunctions.get(entry.address);
         return {
           address: hex(entry.address),
@@ -23,7 +26,9 @@ export const codeCommands: Record<string, CodeCommand> = {
           signature: signatures.textAt(entry.address),
         };
       }),
+    }),
   },
+  function: functionCommand,
   search: {
     needs: "code",
     summary: "The functions and data whose name has the letters of the text, best first",
@@ -76,5 +81,3 @@ function describeRow(row: ListingRow) {
     operand: row.meaning?.operand ?? null, argument: row.meaning?.argument ?? null,
   };
 }
-
-const describeLine = (line: SourceLine | null) => (line ? `${line.file}:${line.line}` : null);

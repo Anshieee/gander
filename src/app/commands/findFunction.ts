@@ -7,5 +7,5 @@ export function findFunctionByText({ names, functions }: OpenImage, text: string
   if (text === undefined) return { problem: "say which function, by name or address" };
   const found = names.find(text).flatMap((address) => functions.startOf(address) ?? []);
   if (found.length > 1) return { problem: `${text} can be ${found.map(hex).join(", ")}` };
-  return found.length === 0 ? { problem: `there is no function ${text}` } : functions.at(found[0]!)!;
+  return found.length === 0 ? { problem: `there is no function ${text}. The command search finds names` } : functions.at(found[0]!)!;
 }

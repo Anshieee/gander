@@ -1,0 +1,42 @@
+import { existsSync } from "node:fs";
+import { mkdir, rm, rmdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const MARK = `Installed by "gander skill setup"`;
+/** How an agent runs this gander, when it is not installed with its name. */
+const COMMAND = Bun.which("gander") ? "gander" : `${process.execPath} ${Bun.main}`;
+
+const STUB = `---
+name: gander
+description: Use the gander CLI to read, understand, annotate and emulate x86-64 ELF binaries - disassembly with names and types, callers and callees, libc types, and running one function safely in an emulator.
+---
+<!-- ${MARK}. Remove it with "gander skill remove". -->
+
+Run \`${COMMAND} skill\` and follow the guide it prints. The guide comes from the
+installed gander, so it describes the commands available in that version.
+`;
+
+/** Prints the guide for agents, or puts in a folder of skills the file that leads to it. */
+export async function runSkill([action, folder = join(homedir(), ".claude/skills")]: readonly string[]): Promise<string | { problem: string }> {
+  const place = join(folder, "gander");
+  const path = join(place, "SKILL.md");
+  const isOther = existsSync(path) && !(await Bun.file(path).text()).includes(MARK);
+  switch (action) {
+    case undefined: {
+      const guide = await Bun.file(join(import.meta.dir, "guide.md")).text();
+      return COMMAND === "gander" ? guide : `Here, \`gander\` is \`${COMMAND}\`.\n\n${guide}`;
+    }
+    case "setup":
+      if (isOther) return { problem: `${path} is not from gander` };
+      await mkdir(place, { recursive: true });
+      await Bun.write(path, STUB);
+      return `Installed ${path}`;
+    case "remove":
+      if (isOther || !existsSync(path)) return { problem: `there is no skill of gander in ${folder}` };
+      await rm(path);
+      await rmdir(place).catch(() => {}); // the user has something else there
+      return `Removed ${path}`;
+    default: return { problem: `there is no skill ${action}. It can be setup or remove` };
+  }
+}

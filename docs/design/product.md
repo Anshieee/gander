@@ -89,6 +89,11 @@ On the screen, `n` names what the selected row refers to, such as the function t
 row it names the function or the variable on screen. `;` writes a comment at the row, and `ctrl+z` undoes
 the last edit of the user. An open screen shows in half a second what a command or an agent writes.
 
+`gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
+what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
+has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
+`gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it.
+
 `gander emulate <file> <function> [arguments]` runs one function in an emulator. The function never touches the
 system: a system call stops it. The answer has the result, and the arguments and variables that changed:
 
@@ -99,6 +104,9 @@ result        0x7f8000000fd0 (malloc)
 instructions  29
 clients       0x7f8000000fd0 (malloc)
 ```
+
+The answer has only the words of an argument that changed, such as `argument 1+0x48`. It also tells when the function
+wrote in the few bytes between the end of an argument and the next multiple of 16.
 
 An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.
 gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the

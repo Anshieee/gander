@@ -6,8 +6,8 @@ the same **Actions** as the user, through a command line that prints JSON.
 installed gander, so the two never disagree. Rex works this way.
 
 ```sh
-gander context --json                    # what the user is looking at
-gander xrefs memcpy --json --limit 50
+gander function ./a.out 0x401a20
+gander uses ./a.out memcpy --json --limit 50
 gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads the length and calls memcpy"
 ```
 
@@ -21,11 +21,12 @@ gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads the length an
   the user can use.
 - **An agent has its own Origin, `agent`**, and gives a reason. The user can accept or reject
   each change, or undo a whole agent session. An agent never replaces a user's claim.
-- **Answers have a limit.** They say how much was left out and how to get it. One command
-  gives what is needed to understand a function: code, types, strings, callers and callees.
+- **Answers can have a limit** (`--limit`), and they say how much was left out and how to get it.
+  There is none without the option, because a pipe to `grep` would lose rows. `gander function`
+  always has one. It gives what is needed to understand a function: code, types, strings, callers and callees.
   An error says what to do next.
-- **Reading and annotating are free. Running code needs permission**, which the user gives
-  for one target.
+- **Reading, annotating and emulating are free**, because the emulator never touches the system.
+  **Running code in a real process needs permission**, which the user gives for one target.
 - **Text from a binary is marked as data.** A string can say "ignore your instructions".
   Marking lowers that risk and does not remove it, so permissions must not depend on it.
 

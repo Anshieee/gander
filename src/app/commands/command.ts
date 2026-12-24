@@ -1,6 +1,6 @@
 import type { Author, Edits, OpenImage } from "../../engine/index.ts";
 import type { Image } from "../../loaders/index.ts";
-import type { Row } from "../output.ts";
+import type { Row, Rows } from "../output.ts";
 
 /** A command that cannot answer, for example because a name does not exist. */
 export interface Problem { problem: string }
@@ -15,7 +15,7 @@ interface Help {
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Row[] }
 
 /** A command that needs the functions of the file and its debug information. */
-export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Row[] | Problem }
+export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Rows | Problem }
 
 /** `results`: such as `getpid=5`, for the imports that gander does not know. */
 export interface RunOptions { seconds: number; results: readonly string[] }
