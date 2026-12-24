@@ -1,0 +1,56 @@
+util/path: keep the links of a system inside its folder
+
+With -L, a link to /lib/libc.so.6 meant the file of the host. Most firmware images have such links.
+
+
+diff --git a/util/path.c b/util/path.c
+index 8e174eb43642e2578b8262d80d6996099a77914c..12529f47d0c3e04ac16a012469603c2a01f977ca 100644
+--- a/util/path.c
++++ b/util/path.c
+@@ -14,6 +14,37 @@ static const char *base;
+ static GHashTable *hash;
+ static QemuMutex lock;
+ 
++/* In the folder of a system, a link to `/lib/libc.so.6` means the file in that folder, and not the one of the container. */
++#include <linux/openat2.h>
++#include <sys/syscall.h>
++
++static char *find_in_root(const char *name)
++{
++    char *full = g_build_filename(base, name, NULL);
++    struct open_how how = { .flags = O_PATH | O_CLOEXEC, .resolve = RESOLVE_IN_ROOT };
++    int root = open(base, O_PATH | O_DIRECTORY | O_CLOEXEC);
++    int file = syscall(SYS_openat2, root, name, &how, sizeof(how));
++
++    if (file >= 0) {
++        g_autofree char *link = g_strdup_printf("/proc/self/fd/%d", file);
++        char *inside = g_file_read_link(link, NULL);
++        char *usual = realpath(full, NULL);
++        /* Without such a link both are the same, and the program keeps the name that it asked for. */
++        if (inside && (!usual || strcmp(inside, usual) != 0)) {
++            g_free(full);
++            full = inside;
++        } else {
++            g_free(inside);
++        }
++        free(usual);
++        close(file);
++    }
++    if (root >= 0) {
++        close(root);
++    }
++    return full;
++}
++
+ void init_paths(const char *prefix)
+ {
+     if (prefix[0] == '\0' || !strcmp(prefix, "/")) {
+@@ -50,7 +81,7 @@ const char *path(const char *name)
+         ret = value ? value : name;
+     } else {
+         char *save = g_strdup(name);
+-        char *full = g_build_filename(base, name, NULL);
++        char *full = find_in_root(name);
+ 
+         /* Look for the path; record the result, pass or fail.  */
+         if (access(full, F_OK) == 0) {

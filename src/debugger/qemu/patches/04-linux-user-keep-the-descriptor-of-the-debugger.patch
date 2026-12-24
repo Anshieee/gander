@@ -1,0 +1,141 @@
+linux-user: keep the descriptor of the debugger
+
+A daemon closes all its descriptors, and the one of the debugger was one of them. The program now gets the answer for a descriptor that is not open.
+
+
+diff --git a/gdbstub/user.c b/gdbstub/user.c
+index cfd1dd992eb2eb3a514589b53d2fb0ceded12e92..71a30dd930977139a2c73ba366dc44cd8821d2f3 100644
+--- a/gdbstub/user.c
++++ b/gdbstub/user.c
+@@ -1036,3 +1036,22 @@ void gdbserver_fork_end(CPUState *cpu, pid_t pid)
+     talk_to_gdb(cpu, 0, NULL, NULL, 0); /* no other thread is here, and fork already stopped them all */
+ }
+ 
++
++/* The one of the connection, which is not of the program. -1: there is no debugger. */
++int gdb_descriptor(void)
++{
++    return gdbserver_state.init ? gdbserver_user_state.fd : -1;
++}
++
++/* The program wants the number for a file of its own. */
++bool gdb_move_descriptor(void)
++{
++    int old = gdbserver_user_state.fd, moved = fcntl(old, F_DUPFD_CLOEXEC, old + 1);
++
++    if (moved < 0) {
++        return false;
++    }
++    gdbserver_user_state.fd = moved;
++    close(old);
++    return true;
++}
+diff --git a/include/gdbstub/user.h b/include/gdbstub/user.h
+index 654986d483b1adc2682ed39c51a8ce6036fdbdc3..6702c4676d3bb51bd7fdae4ac9b192f28af84d47 100644
+--- a/include/gdbstub/user.h
++++ b/include/gdbstub/user.h
+@@ -42,6 +42,8 @@ void gdb_signalled(CPUArchState *as, int sig);
+  * gdbserver_fork_start() - inform gdb of the upcoming fork()
+  */
+ void gdbserver_fork_start(void);
++int gdb_descriptor(void);
++bool gdb_move_descriptor(void);
+ 
+ /**
+  * gdbserver_fork_end() - inform gdb of the completed fork()
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index 5e742f55b82fe3702716b6d63b5bf3bdc61b99c9..6868d8d6b02101d4223d239c016da4776c21d658 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -481,6 +481,60 @@ static const bitmask_transtbl fcntl_flags_tbl[] = {
+ 
+ _syscall2(int, sys_getcwd1, char *, buf, size_t, size)
+ 
++/* A daemon closes all its descriptors, and must not close the one of the debugger. */
++#include "gdbstub/user.h"
++
++static int close_of_program(int fd)
++{
++    if (fd >= 0 && fd == gdb_descriptor()) {
++        errno = EBADF; /* the program did not open it */
++        return -1;
++    }
++    return close(fd);
++}
++
++#if defined(__NR_close_range) && defined(TARGET_NR_close_range)
++static int close_range_of_program(unsigned first, unsigned last, int flags)
++{
++    int own = gdb_descriptor();
++
++    if (own < 0 || own < first || own > last) {
++        return sys_close_range(first, last, flags);
++    }
++    if (own > first && sys_close_range(first, own - 1, flags) < 0) {
++        return -1;
++    }
++    return own < last ? sys_close_range(own + 1, last, flags) : 0;
++}
++#endif
++
++/* false: the program cannot have a copy of `from` in `to`. */
++static bool can_copy(int from, int to)
++{
++    int own = gdb_descriptor();
++
++    if (own < 0 || (from != own && to != own)) {
++        return true;
++    }
++    if (from != own && fcntl(from, F_GETFD) >= 0 && gdb_move_descriptor()) {
++        return true;
++    }
++    errno = EBADF;
++    return false;
++}
++
++static int dup2_of_program(int from, int to)
++{
++    return can_copy(from, to) ? dup2(from, to) : -1;
++}
++
++#if defined(CONFIG_DUP3) && defined(TARGET_NR_dup3)
++static int dup3_of_program(int from, int to, int flags)
++{
++    return can_copy(from, to) ? dup3(from, to, flags) : -1;
++}
++#endif
++
+ #if defined(TARGET_NR_utimensat) || defined(TARGET_NR_utimensat_time64)
+ #if defined(__NR_utimensat)
+ #define __NR_sys_utimensat __NR_utimensat
+@@ -9637,10 +9691,10 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+ #endif
+     case TARGET_NR_close:
+         fd_trans_unregister(arg1);
+-        return get_errno(close(arg1));
++        return get_errno(close_of_program(arg1));
+ #if defined(__NR_close_range) && defined(TARGET_NR_close_range)
+     case TARGET_NR_close_range:
+-        ret = get_errno(sys_close_range(arg1, arg2, arg3));
++        ret = get_errno(close_range_of_program(arg1, arg2, arg3));
+         if (ret == 0 && !(arg3 & CLOSE_RANGE_CLOEXEC)) {
+             abi_long fd, maxfd;
+             maxfd = MIN(arg2, target_fd_max);
+@@ -10197,7 +10251,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+         return ret;
+ #ifdef TARGET_NR_dup2
+     case TARGET_NR_dup2:
+-        ret = get_errno(dup2(arg1, arg2));
++        ret = get_errno(dup2_of_program(arg1, arg2));
+         if (ret >= 0) {
+             fd_trans_dup(arg1, arg2);
+         }
+@@ -10212,7 +10266,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
+             return -EINVAL;
+         }
+         host_flags = target_to_host_bitmask(arg3, fcntl_flags_tbl);
+-        ret = get_errno(dup3(arg1, arg2, host_flags));
++        ret = get_errno(dup3_of_program(arg1, arg2, host_flags));
+         if (ret >= 0) {
+             fd_trans_dup(arg1, arg2);
+         }

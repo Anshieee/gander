@@ -1,0 +1,45 @@
+gdbstub: give an error for memory with nothing behind it
+
+A page after the end of its file is mapped, and memcpy from it ended QEMU with SIGBUS.
+
+
+diff --git a/accel/tcg/user-exec.c b/accel/tcg/user-exec.c
+index b1ae2b832d921be89ecd38c550542772edf70ec5..89190c907b739507c1db31f4d320d9e0022a1dd4 100644
+--- a/accel/tcg/user-exec.c
++++ b/accel/tcg/user-exec.c
+@@ -37,6 +37,24 @@
+ #include "tcg/tcg-ldst.h"
+ #include "internal-common.h"
+ #include "internal-target.h"
++/*
++ * A page can be in memory without anything behind it, such as one after the end of
++ * its file. The system gives an error for it here, and with memcpy the debugger would end the program.
++ */
++#include <sys/uio.h>
++
++static bool copy_for_debugger(void *to, void *from, size_t size)
++{
++    struct iovec local = { to, size }, remote = { from, size };
++    ssize_t copied = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
++
++    if (copied < 0 && (errno == ENOSYS || errno == EPERM)) {
++        memcpy(to, from, size); /* the container does not let us */
++        return true;
++    }
++    return copied == size;
++}
++
+ #include "tb-internal.h"
+ 
+ __thread uintptr_t helper_retaddr;
+@@ -1027,7 +1045,9 @@ int cpu_memory_rw_debug(CPUState *cpu, vaddr addr,
+                 }
+             }
+         } else if (flags & PAGE_READ) {
+-            memcpy(buf, g2h(cpu, addr), l);
++            if (!copy_for_debugger(buf, g2h(cpu, addr), l)) {
++                goto out_close;
++            }
+         } else {
+             /* Bypass the host page protection using ptrace. */
+             if (fd == -1) {

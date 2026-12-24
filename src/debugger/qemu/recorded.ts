@@ -11,12 +11,12 @@ export interface RecordedFile {
   blocks: RecordedBlock[];
 }
 
-/** RECORD_HEAD of recordBlocks.c. It has the headers of the file, and most times its build ID. */
+/** RECORD_HEAD of our QEMU. It has the headers of the file, and most times its build ID. */
 export const HEAD_SIZE = 4096;
 /** The number of its file, the offset, the size and the times. */
 const BLOCK_SIZE = 32;
 
-/** Reads what recordBlocks.c wrote. Each process can have the same file and the same block. */
+/** Reads what our QEMU wrote. Each process can have the same file and the same block. */
 export function readRecorded(files: string, blocks: Uint8Array): RecordedFile[] {
   const byNumber = new Map<string, RecordedFile>();
   for (const line of files.split("\n")) {

@@ -3,7 +3,7 @@
  * pair of pipes. Each message starts with a letter, the number of the process, and the size of the data that follows:
  *   out: `o` a new process, with its number in the system   `d` data   `e` it ended the connection. For the first
  *        process, the data is the signal that ended it, or nothing
- *        `f` and `b` at the end, with GANDER_RECORD: a piece of each file that recordBlocks.c made
+ *        `f` and `b` at the end, with GANDER_RECORD: a piece of each file where QEMU counts the blocks
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
  * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
@@ -142,7 +142,7 @@ static int has_ended(void)
     return qemu_ended;
 }
 
-/* The files of recordBlocks.c. The first ones are open here, because the program can remove all that is in /tmp. */
+/* The files where QEMU counts the blocks. They are open here, because the program can remove all that is in /tmp. */
 static int recorded_files = -1, recorded_blocks = -1;
 
 static int make_record(const char *folder)

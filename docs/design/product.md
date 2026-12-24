@@ -240,10 +240,10 @@ threads, which shows who waits for whom.
 
 A program can make other processes, as most servers do. `gander run` stops in all of them, and `process` says in which one. A
 debugger has to choose between the program and its child (`follow-fork-mode` of gdb), and QEMU has the same limit. In the image, each
-process has a connection of its own (`children.c`), and `relay.c` puts them in one.
+process has a connection of its own, and `relay.c` puts them in one.
 
 A process can also start another program with `exec`. QEMU gives that to the system, which runs it without the debugger. Here
-(`startProgram.c`) QEMU starts itself again with the new program and the same connection, and tells it as gdbserver does (`exec:`).
+QEMU starts itself again with the new program and the same connection, and tells it as gdbserver does (`exec:`).
 gander then forgets the old memory, and the places to stop wait until a process has their file again. The image has a shell for x86-64,
 so `system("./worker")` stays in the debugger too. Programs of another processor run without it.
 
@@ -252,12 +252,12 @@ The relay is the first process of the container, so a program that sends a signa
 `gander run --record a.run` writes which code ran and how many times, and `gander ran` reads it. With two recordings it shows what is
 not the same, which leads to the code that decides. `run` only has what needs the program alive, and everything else is a question to a
 recording, as with `drcov` and Lighthouse. The file has its own format because the one of `drcov` has no number of times. In the image,
-`recordBlocks.c` adds a counter to each block that QEMU translates, in memory that all the processes share. So the numbers are exact, also
+QEMU adds a counter to each block that it translates, in memory that all the processes share. So the numbers are exact, also
 with threads and after `SIGKILL`. Node takes 40% more time with it. The offsets are those of the file, so it does not matter where a library was.
 
-The image has the QEMU of Debian with eight changes. Without `oneThread.c`, two threads that stop at the same moment mix
-their answers, and gander waits for ever. `lastTurn.c` does the same for the end of a process. `linksInRoot.c` makes a link to `/lib/libc.so.6` in the folder of `--libraries` stay in that folder.
-`descriptors.c` keeps the connection when a daemon closes all its descriptors. `readMemory.c` lets gander ask for
+The image has QEMU 10.0.13 with eight changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
+The connection stays when a daemon closes all its descriptors. gander can ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own
 `int3`, which gdb keeps, so its function for it runs. `ptrace(PTRACE_TRACEME)` still fails in QEMU, and a program can see the debugger with it.
 Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
