@@ -10,9 +10,18 @@ export class SortedPositions {
     return this.sorted.values();
   }
 
+  get size(): number {
+    return this.sorted.length;
+  }
+
   /** The positions from `start` to before `end`. */
   between(start: number, end: number): Int32Array {
     return this.sorted.subarray(this.countBefore(start), this.countBefore(end));
+  }
+
+  /** Up to `count` positions, after skipping the first ones. */
+  slice(skip: number, count: number): Int32Array {
+    return this.sorted.subarray(skip, skip + count);
   }
 
   /** The last position that is not after this one. */

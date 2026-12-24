@@ -11,6 +11,7 @@ interface Stub { import: Import; size: number }
 export class ImportFinder {
   private readonly bySlot: ReadonlyMap<Address, Import>;
   private readonly stubs = new Map<number, Stub | null>();
+  private readonly byName = new Map<string, number[]>();
 
   constructor(private readonly code: Code, image: Image) {
     this.bySlot = new Map(image.imports.flatMap((entry) => entry.slots.map((slot) => [slot, entry] as const)));
@@ -26,8 +27,16 @@ export class ImportFinder {
   /** The stub at a position, if the code there only jumps to an import. */
   stubAt(position: number): Stub | null {
     let stub = this.stubs.get(position);
-    if (stub === undefined) this.stubs.set(position, stub = this.readStub(position));
+    if (stub === undefined) {
+      this.stubs.set(position, stub = this.readStub(position));
+      if (stub) this.byName.set(stub.import.name, [...(this.byName.get(stub.import.name) ?? []), position]);
+    }
     return stub;
+  }
+
+  /** The stubs found so far, by the name of their import. */
+  get stubsByName(): ReadonlyMap<string, readonly number[]> {
+    return this.byName;
   }
 
   private readStub(position: number): Stub | null {

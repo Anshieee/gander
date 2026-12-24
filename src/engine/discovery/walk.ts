@@ -40,13 +40,14 @@ export interface Surroundings {
 export function walkFunction(start: number, { code, memory, fixedAddress, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
   const walk: Walk = { ranges: [], exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], openTables: [], invalid: [] };
   const reached = new Map<number, number>(); // position -> size
+  // Paths can share their values here: each one copies them when it starts.
   const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
 
   const isInside = (position: number | null) => position !== null && position >= start && position < limit;
   const jump = (from: number, to: Address, values: PathValues) => {
     const position = code.positionOf(to);
     if (position === null || !isInside(position)) walk.exits.push({ kind: "jump", from, to, slot: null });
-    else if (!reached.has(position)) queue.push({ position, values: values.fork() });
+    else if (!reached.has(position)) queue.push({ position, values });
   };
 
   const codeReference = ({ operation, memory: relative }: Instruction): Address | null => {
@@ -77,7 +78,9 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
   };
 
   while (queue.length > 0) {
-    const { position: first, values } = queue.pop()!;
+    const { position: first, values: shared } = queue.pop()!;
+    if (reached.has(first)) continue;
+    const values = shared.fork();
     let position: number | null = first;
     while (position !== null && position < limit && !reached.has(position)) {
       const block = code.block(position);
@@ -102,14 +105,15 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
           walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
           if (endsAt(instruction)) break;
         } else if (flow.kind === "jump") {
-          if (flow.to !== null) jump(offset, flow.to, values);
+          if (flow.to !== null) jump(offset, flow.to, values.fork());
           else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });
           else {
             const table = findJumpTable(instruction, values);
             const targets = table && targetsOf(table);
             if (targets) {
               walk.switches.push({ from: offset, table, targets });
-              for (const to of new Set(targets)) jump(offset, to, values);
+              const chosen = values.fork();
+              for (const to of new Set(targets)) jump(offset, to, chosen);
             } else walk.computedJumps.push(offset);
           }
         }

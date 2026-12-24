@@ -1,0 +1,23 @@
+import type { Engine, EngineEvent, Topic, WorkerMessage } from "./protocol.ts";
+
+/** Opens a file in another thread. A bug there goes to `onCrash`. */
+export function startEngine(path: string, onEvent: (event: EngineEvent) => void, onCrash: (message: string) => void): Engine {
+  const worker = new Worker(new URL("./worker.ts", import.meta.url));
+  const waiting = new Map<number, (answer: never) => void>();
+  let lastId = 0;
+
+  worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+    if (data.kind !== "answer") return onEvent(data);
+    waiting.get(data.id)!(data.answer as never);
+    waiting.delete(data.id);
+  };
+  worker.onerror = ({ message }) => onCrash(message);
+  worker.postMessage(path);
+
+  const ask = (topic: Topic) => (...ask: unknown[]) =>
+    new Promise<never>((resolve) => {
+      waiting.set(++lastId, resolve);
+      worker.postMessage({ id: lastId, topic, ask });
+    });
+  return { functions: ask("functions"), listing: ask("listing"), search: ask("search"), stop: () => worker.terminate() };
+}

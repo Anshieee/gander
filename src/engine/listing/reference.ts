@@ -1,6 +1,6 @@
 import type { Instruction } from "../../decoder/index.ts";
 import type { Import } from "../../loaders/index.ts";
-import type { Address } from "../../shared/index.ts";
+import { type Address, hex } from "../../shared/index.ts";
 import type { Switch } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 
@@ -18,26 +18,24 @@ export function findReference({ flow, memory }: Instruction, open: OpenImage, sl
   if (at === null) return null;
   const imported = slots.get(at);
   if (imported) return { kind: "import", import: imported };
-  const target = findFunction(open.functions, at);
-  if (target?.address === at) {
-    return target.kind === "importStub" ? { kind: "import", import: target.import } : { kind: "function", address: at, name: open.names.ofFunction(at) };
-  }
+  const stub = open.functions.importAt(at);
+  if (stub) return { kind: "import", import: stub };
+  if (open.functions.has(at)) return { kind: "function", address: at, name: open.names.ofFunction(at) };
   const name = open.names.at(at);
   if (name !== null) return { kind: "symbol", address: at, name };
   const text = open.code.isData(at) ? readString(open, at) : null;
   return text === null ? { kind: "address", address: at } : { kind: "string", address: at, text };
 }
 
-/** The last function that starts at an address or before it. The address can be after its end. */
-export function findFunction(functions: OpenImage["functions"], at: Address) {
-  let low = 0;
-  let high = functions.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (functions[middle]!.address <= at) low = middle + 1;
-    else high = middle;
+export function referenceText(reference: Reference): string {
+  switch (reference.kind) {
+    case "import": return `import ${reference.import.name}`;
+    case "function": return reference.name;
+    case "symbol": return reference.name;
+    case "string": return JSON.stringify(reference.text);
+    case "address": return hex(reference.address);
+    case "switch": return `switch with ${reference.switch.targets.length} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
   }
-  return functions[low - 1];
 }
 
 /** Short enough for formats such as "%d" and "rb". */

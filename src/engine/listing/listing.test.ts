@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
-import { hex } from "../../shared/index.ts";
-import { type OpenImage, openImage } from "../openImage.ts";
+import { address } from "../../shared/index.ts";
+import { analyzeImage, type OpenImage } from "../openImage.ts";
 import { createListing } from "./listing.ts";
+import { referenceText } from "./reference.ts";
 
 const decoder = await openDecoder();
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -12,20 +13,15 @@ const hello = await fixture("hello");
 
 async function open(bytes: Uint8Array): Promise<OpenImage | null> {
   const result = loadImage(bytes);
-  return result.kind === "loaded" ? openImage(decoder, result.image, await readDebugInfo(result.image, bytes), bytes) : null;
+  return result.kind === "loaded" ? analyzeImage(decoder, result.image, await readDebugInfo(result.image, bytes), bytes) : null;
 }
 
 test("the listing of main names what each instruction points to", async () => {
   const opened = (await open(hello))!;
-  const main = opened.functions.find(({ address }) => address === 0x1001690n);
-  if (main?.kind !== "code") throw new Error("main was not found");
-  const references = createListing(opened, main).flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
-  expect(references.map((reference) => {
-    if (reference.kind === "import") return reference.import.name;
-    if (reference.kind === "string") return reference.text;
-    if (reference.kind === "switch") return "switch";
-    return reference.kind === "address" ? hex(reference.address) : reference.name;
-  })).toEqual(["missing", "0x10016af", "missing", "stderr", "sub_1001700", "%d\n", "fprintf", "strtol"]);
+  const references = createListing(opened, opened.functions.at(address(0x1001690n))!).flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
+  expect(references.map(referenceText)).toEqual([
+    "import missing", "0x10016af", "import missing", "import stderr", "sub_1001700", '"%d\\n"', "import fprintf", "import strtol",
+  ]);
 });
 
 test("damaged files never throw or hang", async () => {
@@ -38,6 +34,6 @@ test("damaged files never throw or hang", async () => {
     const [from, size] = run % 2 === 0 ? [64, bytes.length - 64] : run % 4 === 1 ? [0x660, 288] : [0x4a8, 0x178];
     for (let i = 0; i < 8; i++) bytes[from + random(size)] = random(256);
     const opened = await open(bytes);
-    for (const entry of opened?.functions ?? []) if (entry.kind === "code") createListing(opened!, entry);
+    for (const entry of opened?.functions ?? []) createListing(opened!, entry);
   }
 });

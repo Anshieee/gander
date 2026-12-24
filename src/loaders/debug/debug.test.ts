@@ -55,4 +55,4 @@ test("damaged debug information gives a result or a problem, and never throws", 
     if ((await read(bytes))!.diagnostics.length > 0) withProblems++;
   }
   expect(withProblems).toBeGreaterThan(0);
-});
+}, 30_000); // Bun frees the memory of old WebAssembly modules slowly when the other tests use a lot

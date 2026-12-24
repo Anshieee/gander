@@ -1,17 +1,18 @@
 import type { InstructionText } from "../../decoder/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
-import type { CodeFunction } from "../discovery/function.ts";
+import type { DiscoveredFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 import { findReference, type Reference } from "./reference.ts";
 
 export type ListingRow =
-  | { kind: "instruction"; address: Address; bytes: Uint8Array; text: InstructionText; reference: Reference | null; source: SourceLine | null }
+  | { kind: "instruction"; address: Address; bytes: Uint8Array<ArrayBuffer>; text: InstructionText; reference: Reference | null; source: SourceLine | null }
   /** Bytes inside the function that no known path reaches: data, padding, or code after a computed jump. */
   | { kind: "gap"; address: Address; size: number };
 
-export function createListing(open: OpenImage, { ranges, switches }: CodeFunction): ListingRow[] {
+export function createListing(open: OpenImage, entry: DiscoveredFunction): ListingRow[] {
   const { code, image, debug } = open;
+  const { ranges, switches } = entry.kind === "code" ? entry : { ranges: [entry], switches: [] };
   const slots = new Map(image.imports.flatMap((entry) => entry.slots.map((slot) => [slot, entry] as const)));
   const jumps = new Map(switches.map((entry) => [code.positionOf(entry.from), entry]));
   const rows: ListingRow[] = [];
@@ -34,7 +35,7 @@ export function createListing(open: OpenImage, { ranges, switches }: CodeFunctio
         rows.push({
           kind: "instruction",
           address: code.addressOf(offset),
-          bytes: code.bytes(offset, size),
+          bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
           text: code.text(offset),
           reference: through ? { kind: "switch", switch: through } : findReference(instruction, open, slots),
           source: debug.lines.at(code.addressOf(offset)),

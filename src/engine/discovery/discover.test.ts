@@ -4,7 +4,7 @@ import type { Image } from "../../loaders/index.ts";
 import { address, fileOffset } from "../../shared/index.ts";
 import { Code } from "../code/code.ts";
 import { Memory } from "../memory.ts";
-import { discoverFunctions } from "./discover.ts";
+import { Functions } from "./functions.ts";
 
 const decoder = await openDecoder();
 const BASE = 0x1000n;
@@ -24,7 +24,9 @@ function discover(hex: string, {
     architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints, debugSections: [],
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
-  return discoverFunctions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
+  const functions = new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
+  for (const _ of functions.discover());
+  return [...functions];
 }
 
 const code = { kind: "code", calls: [], switches: [], computedJumps: [], invalid: [] } as const;

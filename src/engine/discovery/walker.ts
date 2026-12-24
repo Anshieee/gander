@@ -15,7 +15,7 @@ import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
  * of a function.
  */
 export class Walker {
-  readonly walks = new Map<number, Walk>();
+  private readonly walks = new Map<number, Walk>();
   starts: SortedPositions;
   private readonly known: Set<number>;
   private readonly entries: Set<number>;
@@ -32,25 +32,40 @@ export class Walker {
     this.starts = new SortedPositions(this.known);
   }
 
-  run(): void {
-    this.follow(this.starts);
-    this.closeTables();
+  /** Stops after each function, so that whoever runs it can do something else in between. */
+  *run(): Generator<void, void> {
+    yield* this.follow(this.starts);
+    yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
-    this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
-    if (this.image.fixedAddress) this.followPointers(findPointers(this.code, this.memory, this.image));
+    yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
+    if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.image));
   }
 
-  private followPointers(places: readonly number[]): void {
+  /** The walk of a function. When `run` did not get to it yet, this walks it now. */
+  walkOf(start: number): Walk {
+    return this.walks.get(start) ?? this.walk(start, new SortedPositions(this.entries));
+  }
+
+  /** The start of the function that has the code at a position. */
+  startOf(position: number): number | null {
+    const start = this.starts.atOrBefore(position);
+    if (start === undefined) return null;
+    const stub = this.imports.stubAt(start);
+    const ranges = stub ? [{ start, end: start + stub.size }] : this.walkOf(start).ranges;
+    return ranges.some((range) => position >= range.start && position < range.end) ? start : null;
+  }
+
+  private *followPointers(places: readonly number[]): Generator<void, void> {
     for (;;) {
       const changed = this.add([...places, ...this.codeReferences].filter((position) => !this.isReached(position)), "pointer");
       if (changed.length === 0) return;
-      this.follow(changed);
-      this.closeTables();
+      yield* this.follow(changed);
+      yield* this.closeTables();
     }
   }
 
   /** Walks these functions, and then what they lead to. */
-  private follow(pending: Iterable<number>): void {
+  private *follow(pending: Iterable<number>): Generator<void, void> {
     for (;;) {
       const entries = new SortedPositions(this.entries);
       const calls: number[] = [];
@@ -65,6 +80,7 @@ export class Walker {
           const position = to === null ? null : this.code.positionOf(to);
           if (position !== null) (kind === "call" ? calls : jumps).push(position);
         }
+        yield;
       }
       const changed = [...this.add(calls, "call"), ...this.add(jumps, "jump")];
       if (changed.length === 0) return;
@@ -100,11 +116,11 @@ export class Walker {
   }
 
   /** Uses the data that the code points to as the end of the jump tables that have no check. */
-  private closeTables(): void {
+  private *closeTables(): Generator<void, void> {
     for (let count = -1; count !== this.data.size;) {
       count = this.data.size;
       const dataAfter = this.dataAfter = findNext(this.data);
-      this.follow([...this.walks].filter(([, walk]) => walk.openTables.some(({ table, end }) => dataAfter(table) !== end)).map(([start]) => start));
+      yield* this.follow([...this.walks].filter(([, walk]) => walk.openTables.some(({ table, end }) => dataAfter(table) !== end)).map(([start]) => start));
     }
   }
 

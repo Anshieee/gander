@@ -2,12 +2,11 @@ import type { Decoder } from "../decoder/index.ts";
 import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
 import { Code } from "./code/code.ts";
-import { discoverFunctions } from "./discovery/discover.ts";
-import type { DiscoveredFunction } from "./discovery/function.ts";
+import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
 
-/** An image with its code decoded and its functions found. */
+/** An image with its code decoded. */
 export interface OpenImage {
   image: Image;
   debug: DebugInfo;
@@ -16,17 +15,24 @@ export interface OpenImage {
   memory: Memory;
   code: Code;
   names: Names;
-  /** In order of address. They never overlap. */
-  functions: readonly DiscoveredFunction[];
+  functions: Functions;
 }
 
+/** Opens an image with the functions that the file names. `functions.discover` finds the others. */
 export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array): OpenImage {
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
-  const functions = discoverFunctions(code, memory, image, debug.functions);
+  const functions = new Functions(code, memory, image, debug.functions);
   return {
     image, debug, memory, code, functions,
     debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),
     names: new Names(debug, image.symbols, functions),
   };
+}
+
+/** Opens an image and finds all its functions, which can take many seconds. */
+export function analyzeImage(...input: Parameters<typeof openImage>): OpenImage {
+  const opened = openImage(...input);
+  for (const _ of opened.functions.discover());
+  return opened;
 }

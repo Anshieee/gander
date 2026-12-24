@@ -1,0 +1,21 @@
+import type { Workspace } from "../model/workspace.ts";
+import { theme } from "../theme.ts";
+
+const HINTS = "^O go to   > actions   Enter follow   Esc back   q quit";
+
+export function StatusBar({ workspace: { file }, name }: { workspace: Workspace; name: string }) {
+  return (
+    <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between" backgroundColor={theme.bar} paddingX={1} overflow="hidden">
+      <box flexDirection="row" flexShrink={0}>
+        <text fg={theme.bright} wrapMode="none">{name}</text>
+        {file.kind === "open" ? (
+          <text fg={theme.muted} wrapMode="none">
+            {`  ${file.progress.functions.toLocaleString("en-US")} functions${file.progress.done ? "" : ", looking for more..."}`}
+          </text>
+        ) : null}
+        {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
+      </box>
+      <text fg={theme.dim} wrapMode="none" paddingLeft={3}>{HINTS}</text>
+    </box>
+  );
+}

@@ -1,4 +1,4 @@
-import { createListing, type ListingRow, type Reference, signatureText } from "../../engine/index.ts";
+import { createListing, type ListingRow, referenceText, searchFunctions, signatureText } from "../../engine/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
@@ -9,7 +9,7 @@ export const codeCommands: Record<string, CodeCommand> = {
     needs: "code",
     summary: "The functions that gander found",
     run: ({ functions, names, debugFunctions, debug: { types } }) =>
-      functions.map((entry) => {
+      Array.from(functions, (entry) => {
         const debug = debugFunctions.get(entry.address);
         return {
           address: hex(entry.address),
@@ -24,11 +24,20 @@ export const codeCommands: Record<string, CodeCommand> = {
         };
       }),
   },
+  search: {
+    needs: "code",
+    summary: "The functions whose name has the letters of the text, best first",
+    args: "<text>",
+    run: (opened, [text]) => {
+      if (text === undefined) return { problem: "say what to search for" };
+      return searchFunctions(opened, text, Infinity).hits.map(({ function: start, at, name }) => ({ address: hex(start), at: hex(at), name }));
+    },
+  },
   switches: {
     needs: "code",
     summary: "The jumps through tables, with the target of each case",
     run: ({ functions, names }) =>
-      functions.flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
+      [...functions].flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
         from: hex(from),
         function: names.ofFunction(entry.address),
         table: hex(table),
@@ -44,7 +53,6 @@ export const codeCommands: Record<string, CodeCommand> = {
     run: (opened, args) => {
       const found = findFunctionByText(opened, args[0]);
       if ("problem" in found) return found;
-      if (found.kind === "importStub") return { problem: `${args[0]} is a stub that jumps to the import ${found.import.name}` };
       return createListing(opened, found).map((row) => ({ ...describeRow(row), source: describeLine(row.kind === "instruction" ? row.source : null) }));
     },
   },
@@ -53,18 +61,7 @@ export const codeCommands: Record<string, CodeCommand> = {
 function describeRow(row: ListingRow) {
   if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "" };
   const { mnemonic, operands } = row.text;
-  return { address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? describeReference(row.reference) : "" };
+  return { address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "" };
 }
 
 const describeLine = (line: SourceLine | null) => (line ? `${line.file}:${line.line}` : null);
-
-function describeReference(reference: Reference): string {
-  switch (reference.kind) {
-    case "import": return `import ${reference.import.name}`;
-    case "function": return reference.name;
-    case "symbol": return reference.name;
-    case "string": return JSON.stringify(reference.text);
-    case "address": return hex(reference.address);
-    case "switch": return `switch with ${reference.switch.targets.length} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
-  }
-}

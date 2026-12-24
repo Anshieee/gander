@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { address } from "../../shared/index.ts";
-import { openImage } from "../openImage.ts";
+import { analyzeImage } from "../openImage.ts";
 
 test("the switches and the catch block of a C++ file are part of its functions", async () => {
   // Built from switches.cpp. The expected values come from llvm-objdump.
   const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/switches.so")).bytes();
   const loaded = loadImage(bytes);
   if (loaded.kind !== "loaded") throw new Error(loaded.reason);
-  const functions = openImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes).functions.filter((entry) => entry.kind === "code");
+  const functions = [...analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes).functions].filter((entry) => entry.kind === "code");
   expect(functions.map(({ ranges }) => ranges)).toEqual([
     [{ address: address(0x1620n), size: 105 }],
     [{ address: address(0x1690n), size: 105 }],

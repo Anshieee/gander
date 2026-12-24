@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import { openDecoder } from "../decoder/index.ts";
-import { openImage } from "../engine/index.ts";
+import { analyzeImage } from "../engine/index.ts";
 import { loadImage, readDebugInfo } from "../loaders/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
@@ -11,7 +11,8 @@ import { type Row, toList, toText } from "./output.ts";
 
 const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...typeCommands };
 
-const USAGE = `gander <command> <file> [--json]
+const USAGE = `gander <file>                     read the file on the screen
+gander <command> <file> [--json]
 
 ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name} ${args}`.padEnd(22)}${summary}`).join("\n")}
 `;
@@ -19,6 +20,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: { json: { type: "boolean", default: false } } });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (name !== undefined && !command && path === undefined) return showFile(name);
   if (!command || path === undefined) return fail(USAGE);
 
   const bytes = await Bun.file(path).bytes();
@@ -32,7 +34,7 @@ async function main(): Promise<number> {
   else {
     const debug = await readDebugInfo(image, bytes);
     diagnostics.push(...debug.diagnostics);
-    rows = command.run(openImage(await openDecoder(), image, debug, bytes), args);
+    rows = command.run(analyzeImage(await openDecoder(), image, debug, bytes), args);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   if (values.json) {
@@ -41,6 +43,16 @@ async function main(): Promise<number> {
     console.log(name === "info" ? toList(rows[0]!) : toText(rows));
     for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   }
+  return 0;
+}
+
+async function showFile(path: string): Promise<number> {
+  if (!(await Bun.file(path).exists())) return fail(`there is no command or file ${path}\n\n${USAGE}`);
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command:\n\n${USAGE}`);
+  // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
+  process.env.NODE_ENV = "production";
+  const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
+  await startTui(path);
   return 0;
 }
 

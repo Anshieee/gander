@@ -31,6 +31,13 @@ Functions are on the left and the listing is in the centre. Registers, stack and
 memory appear on the right while a target runs. The first version has no graph view,
 but the listing shows jumps with arrows in the margin.
 
+The first version of the screen has the functions, the listing of one function and the
+omnibox with functions, addresses and actions. Still missing: strings and comments in the
+omnibox, the right click menu, the summary on hover, the arrows for jumps, and a view of data.
+
+`gander <file>` opens the screen. The screen asks the engine only for the rows around what it
+shows, so it answers while the analysis of a large file still runs.
+
 ## Goals for speed
 
 | What | Goal |
