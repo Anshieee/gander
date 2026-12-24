@@ -93,3 +93,28 @@ test("the keys go through a listing whose part has lower addresses, and pass ove
   for (let i = 0; i < rows.length; i++) list.scroll(-1);
   expect(shown()).toEqual(["1000", "1001", "1002", "1003"]);
 });
+
+test("the heading of a part can be the first row that is loaded", async () => {
+  const parts = [{ address: address(0n), size: 600 }];
+  const row = (at: number, kind: "gap" | "part" = "gap") => ({ kind, address: address(BigInt(at)), goesTo: null }) as ListingLine;
+  const rows = [...range(1000, 1600).map((at) => row(at)), row(0, "part"), ...range(0, 600).map((at) => row(at))];
+  let loaded: ListingLine[] = [];
+  let before = 0;
+  const list = new ScrollList<ListingLine, Address, FunctionListing>(BY_LISTING, async (around, margin) => {
+    before = margin;
+    const first = Math.max(0, findRow(rows, parts, around) - margin);
+    loaded = rows.slice(first, first + 2 * margin);
+    return { first, total: rows.length, rows: loaded, parts } as Partial<FunctionListing> as FunctionListing;
+  }, () => {});
+  list.resize(4);
+  await list.show(address(0n));
+  await list.show(address(BigInt(before - 1)));
+  expect(loaded[0]!.kind).toBe("part");
+  list.select(address(2n));
+  list.move(-3);
+  expect(list.cursor).toBe(address(0n));
+
+  list.resize(601); // as many lines as the part has, with its heading
+  await list.toEnd();
+  expect(list.visible).toEqual(rows.slice(600));
+});

@@ -86,8 +86,8 @@ export class Parts {
     }
     for (const called of this.calledIn(walks, from.keys())) from.delete(called);
     for (const [part, [start, ...others]] of from) {
-      // When its function can be a part too, the next time says of which one.
-      if (others.length > 0 || this.isPart(start!)) continue;
+      // When a part jumps to it, the next time that jump is one of the function of that part.
+      if (others.length > 0 || this.has(start!) || this.isPart(start!)) continue;
       this.add(part, start!);
       changed.add(start!);
     }

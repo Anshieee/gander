@@ -29,8 +29,11 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
       )}
       list={listing} width={width} height={height} background={theme.background}
     >
-      {listing.visible.map((row, i) => (
-        <Row
+      {listing.visible.map((row, i) => {
+        const isHeading = row.kind === "part"; // the row after it has the same address, and the marks
+        const hasBreakpoint = !isHeading && runner.breakpoints.has({ path, address: row.address });
+        const isAt = !isHeading && runner.isAt(path, row.address);
+        return (<Row
           key={`${row.kind} ${row.address}`}
           selection={row !== listing.selected ? "none" : panel === "main" ? "active" : "elsewhere"}
           onClick={() => {
@@ -38,16 +41,16 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
             listing.select(row.address);
           }}
         >
-          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{runner.breakpoints.has({ path, address: row.address }) ? "*" : " "}{`${blockMark(row)} `}</text>
-          <text fg={runner.breakpoints.has({ path, address: row.address }) ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={runner.isAt(path, row.address) ? theme.highlight : undefined}>{row.address.toString(16)}</text>
-          <text fg={theme.accent} wrapMode="none" flexShrink={0}>{runner.isAt(path, row.address) ? "< " : "  "}</text>
+          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{hasBreakpoint ? "*" : " "}{`${blockMark(row)} `}</text>
+          <text fg={hasBreakpoint ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={isAt ? theme.highlight : undefined}>{row.address.toString(16)}</text>
+          <text fg={theme.accent} wrapMode="none" flexShrink={0}>{isAt ? "< " : "  "}</text>
           {row.kind === "instruction"
             ? renderInstruction(row, workspace)
             : <text fg={theme.dim} wrapMode="none" flexShrink={0}>{row.kind === "gap" ? `(${row.size} bytes not reached)` : `${row.name}:`}</text>}
           {row.comment === null ? null : <CommentText text={row.comment} />}
           {row.kind === "instruction" ? renderSource(row, listing.visible[i - 1]) : null}
-        </Row>
-      ))}
+        </Row>);
+      })}
     </Panel>
   );
 }

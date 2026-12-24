@@ -140,6 +140,12 @@ export class Functions {
     return start === null ? null : this.code.addressOf(start);
   }
 
+  /** Where the next function or part starts. null: it is the last one. */
+  nextStart(start: Address): Address | null {
+    const next = this.walker.starts.between(this.code.positionOf(start)! + 1, this.code.size)[0];
+    return next === undefined ? null : this.code.addressOf(next);
+  }
+
   /** The starts of the parts of the function that starts at an address. */
   partsOf(start: Address): Address[] {
     return this.walker.parts.of(this.code.positionOf(start)!).map((part) => this.code.addressOf(part));

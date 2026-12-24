@@ -48,14 +48,14 @@ export class CallerIndex {
 
   /**
    * `findUses` reads all the code of a function to know its parts, which takes seconds for thousands of them. Here
-   * a function goes until the next one, so a jump to a part that the compiler moved away does not count.
+   * a function goes until the next one, so a use of a part that the compiler moved away does not count.
    */
   private *usesOf(callee: Address): Generator<Pick<Use, "from" | "kind">, void> {
     const { code, functions, memory, pointers } = this.open;
     if (!functions.has(callee) || functions.importAt(callee)) return yield* findUses(this.open, locate(this.open, callee)!);
     const start = memory.offsetOf(callee)!;
-    const [next] = functions.addresses(functions.countBefore(callee) + 1, 1);
-    const end = (next === undefined ? null : memory.offsetOf(next)) ?? start + 1;
+    const next = functions.nextStart(callee);
+    const end = (next === null ? null : memory.offsetOf(next)) ?? start + 1;
     const others = [...functions.stubsOf(callee), ...functions.slotsOf(callee)].map((at) => memory.offsetOf(at)!);
     for (const [first, last] of [[start, end] as const, ...others.map((at) => [at, at + 1] as const)]) {
       for (const { from } of functions.referencesTo(first, last)) yield { from: code.addressOf(from), kind: "code" };

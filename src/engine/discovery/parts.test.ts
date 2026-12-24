@@ -83,6 +83,16 @@ test("only code that one function jumps to and nothing calls is a part", () => {
   expect(starts([0, 16, 18], "e809000000")).toEqual([at(0), at(16), at(18)]); // there is a call to it
 });
 
+test("no code is lost when a part jumps to another part", () => {
+  // 0: jne 8; 2: ret; 8: jne 16; 10: jmp 2; 16: jmp 2
+  for (const hints of [[0, 8, 16], [16, 8, 0]]) {
+    const functionHints = hints.map((offset) => ({ address: at(offset), origin: "symbol" as const }));
+    expect(discover("7506 c3 cccccccccc 7506 ebf4 cccccccc ebf0", { symbols: [8, 16].map(partAt), functionHints })).toMatchObject([
+      { address: at(0), ranges: [{ address: at(0), size: 3 }, { address: at(8), size: 4 }, { address: at(16), size: 2 }], parts: [{ address: at(8) }, { address: at(16) }] },
+    ]);
+  }
+});
+
 test("a function never returns when its part does not either", () => {
   // 0: call 7; 5: ret; 6: int3; 7: jne 13; 9: jmp 9; 11: int3; 12: nop; 13: jmp 13
   const functionHints = [0, 12].map((offset) => ({ address: at(offset), origin: "symbol" as const }));

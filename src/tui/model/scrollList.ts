@@ -33,13 +33,12 @@ export class ScrollList<Row, Key extends Address | number, Page extends Rows<Row
 
   /** The loaded rows that are on screen. */
   get visible(): readonly Row[] {
-    const start = this.indexOf(this.top);
-    return this.page?.rows.slice(start, start + this.height) ?? [];
+    return this.page?.rows.slice(this.topIndex, this.topIndex + this.height) ?? [];
   }
 
   /** The place of the screen in the whole list. */
   get firstVisible(): number {
-    return this.page ? this.page.first + this.indexOf(this.top) : 0;
+    return this.page ? this.page.first + this.topIndex : 0;
   }
 
   get selected(): Row | null {
@@ -108,7 +107,7 @@ export class ScrollList<Row, Key extends Address | number, Page extends Rows<Row
 
   /** Moves the screen and leaves the cursor where it is. */
   scroll(delta: number): void {
-    this.moveTop(this.skipHeading(this.indexOf(this.top) + delta, delta));
+    this.moveTop(this.skipHeading(this.topIndex + delta, delta));
     this.changed();
     this.loadAhead();
   }
@@ -133,9 +132,14 @@ export class ScrollList<Row, Key extends Address | number, Page extends Rows<Row
     if (nearStart || nearEnd) void this.refresh();
   }
 
+  /** The first loaded row on the screen. A heading can be there only at the end of the list, so that no line is empty. */
+  private get topIndex(): number {
+    return Math.max(0, Math.min(this.indexOf(this.top), (this.page?.rows.length ?? 0) - this.height));
+  }
+
   /** Scrolls only when the cursor is outside the screen. A cursor from far away goes to the first third. */
   private reveal(): void {
-    const start = this.indexOf(this.top);
+    const start = this.topIndex;
     const cursor = this.indexOf(this.cursor);
     const below = cursor - start - this.height;
     if (cursor === this.skipHeading(start - 1, -1)) this.moveTop(cursor);
@@ -157,7 +161,7 @@ export class ScrollList<Row, Key extends Address | number, Page extends Rows<Row
 
   /** Going up, the row after a heading comes just after the one before it. */
   private skipHeading(index: number, delta: number): number {
-    return delta < 0 && this.isHeading(index) ? index - 1 : index;
+    return delta < 0 && index > 0 && this.isHeading(index) ? index - 1 : index;
   }
 
   /** The key of a loaded row. */

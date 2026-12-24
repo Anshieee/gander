@@ -105,4 +105,6 @@ test("a log of another program says which one", () => {
 test("a log can name the part of a function that the compiler moved away", async () => {
   const log = "#0  0x00007ffff7fc1037 in update.cold () from /lib/cold.so\n#1  0x00007ffff7fc1066 in update () from /lib/cold.so\n";
   expect(find(log, await read("cold.so"), "/lib/cold.so")).toEqual([["", "0x1037", "0x1065"]]);
+  // With debug information, gdb writes the name of the function also for its part.
+  for (const name of ["update.cold", "update"]) expect(find(`#0  0x00007ffff7fc1037 in ${name} ()`, await read("cold.so"), "/lib/cold.so")).toEqual([["", "0x1037"]]);
 });
