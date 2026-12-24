@@ -9,11 +9,12 @@ export class Processes<Stop> {
   private isInterrupted = false;
   /** Those that the program made and are not ready. */
   private coming = 0;
-  /** The program made another one at some moment. */
-  hasMany = false;
+  /** All that were there at some moment. */
+  readonly all: DebugSession[] = [];
 
   constructor(readonly first: DebugSession, private readonly run: (process: DebugSession) => Promise<Stop>) {
     this.alive.set(first, null);
+    this.all.push(first);
     first.onFork((made) => this.add(made));
   }
 
@@ -43,9 +44,9 @@ export class Processes<Stop> {
     return Promise.all([...this.alive].flatMap(([process, stop]) => (stop === null ? [] : [stop.then((stop) => ({ process, stop }))])));
   }
 
-  /** How many stops their conditions did not want, of those that did not end. */
+  /** How many stops their conditions did not want. */
   get skipped(): number {
-    return [...this.alive.keys()].reduce((sum, { skipped }) => sum + skipped, 0);
+    return this.all.reduce((sum, { skipped }) => sum + skipped, 0);
   }
 
   /** Ends all of them. The first one is the last, because its connection has the others. */
@@ -55,11 +56,11 @@ export class Processes<Stop> {
   }
 
   private async add(coming: Promise<DebugSession | null>): Promise<void> {
-    this.hasMany = true;
     this.coming++;
     const made = await coming;
     this.coming--;
     if (made !== null) {
+      this.all.push(made);
       this.goOn(made);
       if (this.isInterrupted) made.interrupt();
     }

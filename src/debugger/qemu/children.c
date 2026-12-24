@@ -84,3 +84,23 @@ bool gdb_move_descriptor(void)
     close(old);
     return true;
 }
+
+/* `descriptor:<number>:<program>`: this process ran another program before, and the debugger still waits for its next stop. */
+bool gdbserver_start(const char *args, Error **errp)
+{
+    int fd, name;
+
+    if (sscanf(args, "descriptor:%d:%n", &fd, &name) != 1) {
+        return wait_for_gdb(args, errp);
+    }
+    qemu_set_cloexec(fd);
+    gdb_accept_init(fd);
+    gdbserver_state.allow_stop_reply = true;
+    g_autoptr(GString) reason = g_string_new("exec:");
+    for (const char *each = args + name; *each; each++) {
+        g_string_append_printf(reason, "%02x", (uint8_t)*each);
+    }
+    g_string_append_c(reason, ';');
+    gdb_handlesig(first_cpu, 5, reason->str, NULL, 0); /* SIGTRAP, as the system does */
+    return true;
+}

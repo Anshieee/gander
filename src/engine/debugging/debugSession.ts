@@ -6,7 +6,6 @@ import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { findAddress } from "../run/findAddress.ts";
-import { integerOf } from "../run/integers.ts";
 import { Turns } from "../run/turns.ts";
 import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
@@ -19,15 +18,14 @@ import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
 import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
+import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
 import { Process } from "./process.ts";
-import { MEMORY_SIGNALS, signalName } from "./signals.ts";
 import { takeSnapshot } from "./snapshot.ts";
+import { stopText } from "./stopText.ts";
 import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
 const MAX_WAIT = 2000;
-/** Where siginfo has the address of the memory. */
-const SIGNAL_ADDRESS = 16;
 
 /** A process that the user debugs. */
 export class DebugSession implements Run {
@@ -50,6 +48,8 @@ export class DebugSession implements Run {
   private readonly turns = new Turns();
 
   private readonly places: ProcessPlaces;
+  /** The programs that it started with `exec`. */
+  readonly started: string[] = [];
   /** Its number in the system. */
   readonly number: number;
 
@@ -99,7 +99,7 @@ export class DebugSession implements Run {
         const { caller } = this;
         return caller === null ? { problem: "gander does not know where this function returns" } : this.goOn(() => process.stepOut(caller));
       }
-      case "run": return this.goOn(() => process.run());
+      case "run": return this.goOn(() => process.run(), true);
       case "runTo": {
         const to = this.places.toProcess(how.at);
         return to === null ? { problem: `The process does not have ${basename(how.at.path)}` } : this.goOn(() => process.runTo(to));
@@ -222,18 +222,20 @@ export class DebugSession implements Run {
     return this.process.ended ? ended : this.turns.add(answer).catch(whenEnded(ended));
   }
 
-  private async goOn(go: () => Promise<void>): Promise<RunView | null> {
+  /** `isRun`: it goes on when the process starts another program. */
+  private async goOn(go: () => Promise<void>, isRun = false): Promise<RunView | null> {
     this.process.forgetInterrupt();
-    const going = this.turns.add(() => this.runAndDescribe(go));
+    const going = this.turns.add(() => this.runAndDescribe(go, isRun));
     this.running = going;
     const view = await going;
     this.running = null;
     return view;
   }
 
-  private async runAndDescribe(go: () => Promise<void>): Promise<RunView | null> {
+  private async runAndDescribe(go: () => Promise<void>, isRun: boolean): Promise<RunView | null> {
     try {
       await go();
+      while (await this.enterProgram() && isRun) await this.process.run();
       return await this.describe();
     } catch (error) {
       if (!(error instanceof ConnectionEnded)) throw error;
@@ -241,19 +243,43 @@ export class DebugSession implements Run {
     }
   }
 
-  private async describe(): Promise<RunView> {
+  /** After `exec`, the breakpoints wait until the process has their files again. false: it still has the same program. */
+  private async enterProgram(): Promise<boolean> {
     const { process } = this;
     const { reason } = process.stop;
-    const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
-    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output };
-    const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), this.stopText()]);
-    this.live.stopped(memory);
-    this.variablesOfCalls.stopped(states);
-    this.sharedRun.calls = states;
+    if (reason.kind !== "exec") return false;
+    this.started.push(reason.path);
+    for (const at of process.breakpoints) {
+      const module = this.places.moduleAt(at);
+      const place = module && this.places.files.locate(module, at);
+      if (place) this.waiting.set(keyOf(place), place);
+    }
+    await process.enter((await openFileIn(process.target, this.open, this.path)) ?? (await anyProgramIn(process.target, reason.path)));
+    if (process.ended) return false;
+    await process.modules.refresh();
+    await this.places.files.load(process.modules.list);
+    await this.putWaiting();
+    return process.stop.reason.kind === "exec"; // a signal can stop it before
+  }
+
+  /** Puts the breakpoints whose files are in memory now. */
+  private async putWaiting(): Promise<void> {
     for (const [key, at] of this.waiting) if (this.places.toProcess(at) !== null) {
       this.waiting.delete(key);
       await this.setBreakpoint(at, true);
     }
+  }
+
+  private async describe(): Promise<RunView> {
+    const { process } = this;
+    const { reason } = process.stop;
+    const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
+    if (process.ended) return { ...common, at: null, stopped: await stopText(process), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output };
+    const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), stopText(process)]);
+    this.live.stopped(memory);
+    this.variablesOfCalls.stopped(states);
+    this.sharedRun.calls = states;
+    await this.putWaiting();
     const [, second] = frames;
     this.caller = second ? address(second.pc!) : null;
     const calls = frames.map((frame) => this.places.callOf(frame));
@@ -264,21 +290,6 @@ export class DebugSession implements Run {
       threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
       stopped: stoppedText(stopped, first), calls,
     };
-  }
-
-  private async stopText(): Promise<string> {
-    const { reason, thread } = this.process.stop;
-    if (this.process.thread !== thread) return "another thread stopped";
-    switch (reason.kind) {
-      case "exited": return `it ended with ${reason.code}`;
-      case "killed": return `${signalName(reason.signal)} ended it`;
-      case "signal": {
-        const about = MEMORY_SIGNALS.has(reason.signal) ? await this.process.target.about("siginfo") : null;
-        return `${signalName(reason.signal)}${about && about.length >= SIGNAL_ADDRESS + 8 ? ` at ${hex(integerOf(about.subarray(SIGNAL_ADDRESS)))}` : ""}`;
-      }
-      case "interrupted": return "it was stopped while it ran";
-      default: return "it is paused";
-    }
   }
 }
 

@@ -1,15 +1,16 @@
 import { type Connected, numberOf, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
-import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
+import { type Decoder, openDecoder } from "../../decoder/index.ts";
 import { type Address, address, endsSoon } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { registerValue } from "../run/liveValues.ts";
+import { returnOfCallAt } from "./callAt.ts";
 import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
 import { NORMAL_SIGNALS, TRAP } from "./signals.ts";
+import type { LoadedProgram } from "./loadedProgram.ts";
 import { startTarget } from "./startTarget.ts";
 import { whenEnded } from "./whenEnded.ts";
 
-const MAX_INSTRUCTION = 15;
 /** For a server that does not end, in milliseconds. */
 const MAX_WAIT = 1000;
 /** The server says that the program ended before all that the program wrote is here. Not every server ends with it. */
@@ -17,7 +18,8 @@ const LAST_OUTPUT_WAIT = 300;
 
 /** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
-  private readonly breakpoints = new Set<Address>();
+  /** Where the user wants to stop. */
+  readonly breakpoints = new Set<Address>();
   private regionList: ProcessRegions | null = null;
   /** The end of `runTo`. */
   private temporary: Address | null = null;
@@ -39,29 +41,37 @@ export class Process {
   private known: Promise<RegisterValues> | null = null;
 
   private constructor(
-    readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, private readonly connected: Connected,
+    readonly target: Target, public modules: ProcessModules, private readonly decoder: Decoder, private readonly connected: Connected,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop,
   ) {}
 
   /** `path`: the one of the open file. `server`: `host:port`, a command that talks with gdbserver, or what QEMU has to run. `say`: gets what takes long. A program that starts now runs until its first instruction. */
-  static async start({ image, memory }: OpenImage, path: string, server: string | QemuProgram, say: (text: string) => void): Promise<Process | { problem: string }> {
-    const started = await startTarget(image, memory, server, say);
+  static async start(open: OpenImage, path: string, server: string | QemuProgram, say: (text: string) => void): Promise<Process | { problem: string }> {
+    const started = await startTarget(open, path, server, say);
     if ("problem" in started) return started;
-    const { target, connected, wasRunning, moved, ready } = started;
+    const { target, connected, wasRunning, program } = started;
     const { output } = connected;
-    const [first, last] = [image.mappings[0]!, image.mappings.at(-1)!];
-    const modules = new ProcessModules(target, { path, start: first.address + moved, end: last.address + last.size + moved, buildId: image.details.elf.buildId });
-    const process = new Process(target, modules, await openDecoder(), connected, wasRunning, target.start);
+    const process = new Process(target, new ProcessModules(target, program.module), await openDecoder(), connected, wasRunning, target.start);
     await process.stopped(target.start);
     // Before its first instruction, the loader puts the libraries in memory. A static program is there already.
-    if (!wasRunning && (await process.place()).pc !== ready) await process.runTo(ready);
+    if (!wasRunning && (await process.place()).pc !== program.ready) await process.runTo(program.ready);
     if (process.ended) {
       await process.close();
       return { problem: `the program ended before its first instruction${output.text === "" ? "" : `: ${output.text.trim()}`}` };
     }
     if (typeof server === "string") output.text = ""; // gdbserver wrote it, and not the program
     return process;
+  }
+
+  /** After `exec`: forgets all about the old program, and runs until the first instruction of the new one. */
+  async enter({ module, ready }: LoadedProgram): Promise<void> {
+    const { reason } = this.stop;
+    for (const old of [this.breakpoints, this.signals, this.places, this.unfinished]) old.clear();
+    this.regionList = null;
+    this.modules = new ProcessModules(this.target, module);
+    if ((await this.place()).pc !== ready) await this.runTo(ready);
+    if (this.stop.reason.kind === "breakpoint") this.stop = { ...this.stop, reason };
   }
 
   /** Gives each process that the program makes with `fork`, as soon as it is there. It waits until it is told to go on, with the breakpoints of this one. null: it ended before. */
@@ -89,8 +99,7 @@ export class Process {
   }
 
   async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
-    if (isOn) this.breakpoints.add(at);
-    else this.breakpoints.delete(at);
+    this.breakpoints[isOn ? "add" : "delete"](at);
     await this.target.setBreakpoint(at, isOn);
   }
 
@@ -133,9 +142,7 @@ export class Process {
     return this.stop.reason.kind !== "step" || this.explain();
   }
 
-  /**
-   * Runs the instruction of a breakpoint. A signal that comes first, such as the one of a timer, waits until after it. If not, its function would return to the breakpoint, which would stop again.
-   */
+  /** Runs the instruction of a breakpoint. A signal that comes first, such as the one of a timer, waits until after it. If not, its function would return to the breakpoint, which would stop again. */
   private async leaveBreakpoint(thread: string | null, pc: Address): Promise<void> {
     let waiting: number | null = null;
     for (;;) {
@@ -171,8 +178,7 @@ export class Process {
 
   /** Runs until the function of the active thread returns to `caller`. */
   async stepOut(caller: Address): Promise<void> {
-    const { stack } = await this.place();
-    await this.runTo(caller, stack + 1n); // the same function can also return there from a call inside this one
+    await this.runTo(caller, (await this.place()).stack + 1n); // the same function can also return there from a call inside this one
   }
 
   /** Makes another thread the active one, until the process runs. false: it is gone. */
@@ -196,9 +202,8 @@ export class Process {
   /** Runs one instruction, and all that it calls. */
   async stepOver(): Promise<void> {
     const { pc, stack } = await this.place();
-    const instruction = await this.instructionAt(pc);
-    if (instruction?.flow.kind !== "call") return this.step();
-    await this.runTo(address(pc + BigInt(instruction.size)), stack);
+    const end = await returnOfCallAt(this.target, this.decoder, pc);
+    await (end === null ? this.step() : this.runTo(end, stack));
   }
 
   /** Runs until an address. `stack`: a call to the same function from inside has a lower one, and does not count. */
@@ -252,11 +257,6 @@ export class Process {
 
   registers(): Promise<RegisterValues> {
     return (this.known ??= this.target.registers());
-  }
-
-  private async instructionAt(pc: Address): Promise<Instruction | null> {
-    const bytes = await this.target.read(pc, MAX_INSTRUCTION);
-    return bytes && (this.decoder.load(pc, bytes).block(0)[0] ?? null);
   }
 
   /** Most targets do not run the instruction of a breakpoint, so the breakpoint has to go away for a moment. */

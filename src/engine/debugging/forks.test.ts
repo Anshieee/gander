@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { imageName } from "../../debugger/qemu/startQemu.ts";
-import { FORKS, SERVICE } from "../../debugger/testServer.ts";
+import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
 import { afterPrologue } from "./afterPrologue.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram } from "./qemuServer.ts";
@@ -59,3 +59,24 @@ test.skipIf(!hasQemu)("a signal that comes while the program is stopped does not
   const stops = await run("t", 50, 20, SERVICE);
   expect(stops.map(({ stopped, variables }) => variables[0] ?? stopped)).toEqual([...Array.from({ length: 20 }, (_, number) => `number = ${number}`), "it ended with 0"]);
 }, 30_000);
+
+/** What the variables or the stop say, without the place of the program. */
+async function runStarter(kind: string) {
+  const stops = await run(kind, 9, 20, STARTER);
+  return { stops: stops.map(({ stopped, variables }) => variables[0] ?? stopped), notes: stops.at(-1)!.notes.map((note) => note.replace(/ \S*\/(\w+)/, " $1")) };
+}
+
+test.skipIf(!hasQemu)("the places to stop wait until the program is there again after exec", async () => {
+  const [itself, script, shell, hidden] = await Promise.all(["e", "s", "c", "m"].map(runStarter));
+  expect(itself).toEqual({ stops: ["number = 1", "number = 2", "it ended with 7"], notes: ["it started starter"] });
+  expect(script).toEqual({ stops: ["number = 2", "it ended with 7"], notes: ["it started sh", "it started starter"] });
+  expect(shell).toEqual({ stops: ["number = 2", "number = 7", "it ended with 0"], notes: ["it started sh", "it started starter"] });
+  expect(hidden!.stops).toEqual(["number = 2", "it ended with 7"]); // only the memory has the file
+}, 60_000);
+
+test.skipIf(!hasQemu)("exec keeps what a system keeps, and fails as in a system", async () => {
+  // 0: the variable, the descriptors and the ignored signal are not as in the system.
+  expect(await runStarter("v")).toEqual({ stops: ["number = 100", "it ended with 7"], notes: ["it started starter"] });
+  // The errors of a file that is not there, one without permission, and one that is not a program.
+  expect((await runStarter("f")).stops).toEqual(["number = 2", "number = 13", "number = 8", "it ended with 0"]);
+}, 60_000);

@@ -12,6 +12,8 @@ export const RACING = join(FIXTURES, "racing");
 export const FORKS = join(FIXTURES, "forks");
 /** It does what services do, such as to close all its descriptors. It has debug information. */
 export const SERVICE = join(FIXTURES, "service");
+/** It starts itself again with `exec`, in many ways. It has debug information. */
+export const STARTER = join(FIXTURES, "starter");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

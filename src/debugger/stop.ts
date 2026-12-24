@@ -17,6 +17,8 @@ export type StopReason =
   /** `signal` has the number that GDB gives it, which is not always the one of the system. */
   | { kind: "signal"; signal: number }
   | { kind: "exited"; code: number }
+  /** The process runs another program now, from its first instruction. */
+  | { kind: "exec"; path: string }
   /** A signal ended the program. */
   | { kind: "killed"; signal: number };
 
@@ -59,6 +61,8 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
     case "step": case "breakpoint": case "interrupted": case "division": case "systemCall": case "notInstruction": case "notSupported":
       return { kind: reason };
   }
+  const program = fields.get("exec");
+  if (program !== undefined) return { kind: "exec", path: Buffer.from(program, "hex").toString() };
   if (fields.has("swbreak") || fields.has("hwbreak")) return { kind: "breakpoint" };
   return signal === TRAP || signal === 0 ? { kind: "step" } : signal === INTERRUPT ? { kind: "interrupted" } : { kind: "signal", signal };
 }

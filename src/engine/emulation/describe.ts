@@ -55,7 +55,7 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
     case "notInstruction": return "there is no instruction here";
     case "notSupported": return "the emulator does not know this instruction";
     case "step": case "breakpoint": return "it is paused";
-    case "signal": case "exited": case "killed": return stop.kind; // only a process has these
+    case "signal": case "exited": case "killed": case "exec": return stop.kind; // only a process has these
   }
 }
 

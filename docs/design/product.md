@@ -235,10 +235,16 @@ threads, which shows who waits for whom.
 
 A program can make other processes, as most servers do. `gander run` stops in all of them, and `process` says in which one. A
 debugger has to choose between the program and its child (`follow-fork-mode` of gdb), and QEMU has the same limit. In the image, each
-process has a connection of its own (`children.c`), and `relay.c` puts them in one. A process that starts another program leaves the debugger.
+process has a connection of its own (`children.c`), and `relay.c` puts them in one.
+
+A process can also start another program with `exec`. QEMU gives that to the system, which runs it without the debugger. Here
+(`startProgram.c`) QEMU starts itself again with the new program and the same connection, and tells it as gdbserver does (`exec:`).
+gander then forgets the old memory, and the places to stop wait until a process has their file again. The image has a shell for x86-64,
+so `system("./worker")` stays in the debugger too. Programs of another processor run without it.
+
 The relay is the first process of the container, so a program that sends a signal to all processes does not end it.
 
-The image has the QEMU of Debian with four changes. Without `oneThread.c`, two threads that stop at the same moment mix
+The image has the QEMU of Debian with five changes. Without `oneThread.c`, two threads that stop at the same moment mix
 their answers, and gander waits for ever. `linksInRoot.c` makes a link to `/lib/libc.so.6` in the folder of `--libraries` stay in that folder.
 `descriptors.c` keeps the connection when a daemon closes all its descriptors. gander does not hide everything from a program that looks
 for a debugger: `ptrace(PTRACE_TRACEME)` fails, and the function that a program has for its own `int3` does not run.
