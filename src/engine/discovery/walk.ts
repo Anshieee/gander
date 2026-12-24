@@ -121,7 +121,9 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
           }
           if (called && neverReturns(called)) break;
         } else if (flow.kind === "jump") {
+          const known = knownTarget(instruction, code, values);
           if (flow.to !== null) jump(offset, flow.to, values.fork());
+          else if (known !== null) jump(offset, known, values.fork());
           else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });
           else {
             const table = findJumpTable(instruction, values);
@@ -147,4 +149,11 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     else walk.ranges.push({ start: position, end: position + size });
   }
   return walk;
+}
+
+/** The code that a jump to a register reaches, when the function gave a fixed address to the register, as in `mov eax, 0x401000; jmp rax`. */
+function knownTarget({ operation }: Instruction, code: Code, values: PathValues): Address | null {
+  if (operation.kind !== "jumpToRegister") return null;
+  const value = values.register(operation.register);
+  return value.kind === "address" && !code.isData(value.at) ? value.at : null;
 }

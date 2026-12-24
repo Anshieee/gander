@@ -121,6 +121,11 @@ test("main is the first argument of __libc_start_main, at any address", () => {
   expect(found("puts")).toEqual([at(0)]); // the number can be anything
 });
 
+test("a jump to a register goes to the address that the function put there", () => {
+  // 0: mov eax, 0x1009; 5: jmp rax; 7: int3; 8: int3; 9: ret
+  expect(discover("b809100000 ffe0 cc cc c3")).toMatchObject([{ ranges: [{ address: at(0), size: 7 }, { address: at(9), size: 1 }], computedJumps: [] }]);
+});
+
 test("in an image that never moves, a number can be the address of a function", () => {
   // 0: mov edi, 0x1010; 5: ret; int3 until 16; 16: ret; int3 until 32; 32: ret; int3 until 48; 48: ret; int3 until 63; 63: ret; 64: ret
   const hex = `bf10100000 c3 ${"cc".repeat(10)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(14)} c3 c3`;

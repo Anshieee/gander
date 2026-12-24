@@ -1522,5 +1522,32 @@
    "from: termux",
    "note: Android 1"
   ]
+ },
+ {
+  "name": "alpine-v3.15/usr/bin/fzf",
+  "sha256": "defe85fba0122ef5ca9cb0ace3db8b7750d1e23c63d9052133ca3551fa8cd630",
+  "url": "https://dl-cdn.alpinelinux.org/alpine/v3.15/community/x86_64/fzf-0.28.0-r2.apk",
+  "member": "usr/bin/fzf",
+  "why": [
+   "the table of functions of Go 1.16 and 1.17"
+  ]
+ },
+ {
+  "name": "alpine-v3.17/usr/bin/fzf",
+  "sha256": "97575716e2c42769d7103665d2e46f37cc32e586e9b994483cbc9983061f9cf7",
+  "url": "https://dl-cdn.alpinelinux.org/alpine/v3.17/community/x86_64/fzf-0.35.1-r4.apk",
+  "member": "usr/bin/fzf",
+  "why": [
+   "the table of functions of Go 1.18 and 1.19, in an image that moves"
+  ]
+ },
+ {
+  "name": "alpine-v3.25/usr/bin/fzf",
+  "sha256": "4b6fba8f729764017dac3df0678d287d001747578f160514e14276946c40d730",
+  "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64/fzf-0.75.0-r0.apk",
+  "member": "usr/bin/fzf",
+  "why": [
+   "a table of functions of Go without the start of the code, in a program that also has C"
+  ]
  }
 ]

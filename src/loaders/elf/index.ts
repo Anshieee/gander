@@ -7,6 +7,7 @@ import { CHOSEN, type ElfDetails, type ElfRelocation } from "./details.ts";
 import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";
 import { ElfFile } from "./elfFile.ts";
+import { readGoFunctions } from "./goFunctions.ts";
 import { type ElfHeader, readHeader } from "./header.ts";
 import { describeDebugSections } from "./debugSections.ts";
 import { describeImports, describePointers } from "./imports.ts";
@@ -55,7 +56,9 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const versions = readSymbolVersions(file, dynamic, dynamicSymbols.length);
   const fromStatic = describeSymbols(linked?.symbols ?? staticSymbols, "static");
   const fromDynamic = describeSymbols(dynamicSymbols, "dynamic", versions.versionOf);
-  const symbols = [...fromStatic.named, ...fromDynamic.named];
+  const written = [...fromStatic.named, ...fromDynamic.named];
+  const known = new Set(written.map(({ address }) => address));
+  const symbols = [...written, ...readGoFunctions(file, elfSections, mappings, relocations).filter(({ address }) => !known.has(address))];
   const { starts, extents, landingPads } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);

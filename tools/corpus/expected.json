@@ -1,4 +1,105 @@
 {
+ "alpine-v3.15/usr/bin/fzf": {
+  "kind": "program",
+  "summary": {
+   "relocations": 0,
+   "needed": 0,
+   "sections": 13,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 2409,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 40029,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "92c731bfa5",
+    "mappings": "39e677a7c9",
+    "sections": "fd4bc86ed6",
+    "symbols": "a2e602ee29",
+    "functionHints": "1a555a6a15",
+    "codeExtents": "6e5a7abbd6",
+    "coverage": "d303846ff7",
+    "callFrames": "88bf20b786"
+   }
+  },
+  "differences": []
+ },
+ "alpine-v3.17/usr/bin/fzf": {
+  "kind": "program",
+  "summary": {
+   "relocations": 9620,
+   "needed": 0,
+   "sections": 27,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 0
+   },
+   "hints": 2500,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 253959,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "c249f7c101",
+    "mappings": "7b0a442683",
+    "sections": "3dc487187c",
+    "symbols": "a44af489dd",
+    "functionHints": "6a17332adf",
+    "codeExtents": "0c89df8155",
+    "pointers": "3253883e6c",
+    "coverage": "c3bb4a9686",
+    "relocations": "d12e665b78",
+    "callFrames": "7516fe9698"
+   }
+  },
+  "differences": []
+ },
+ "alpine-v3.25/usr/bin/fzf": {
+  "kind": "program",
+  "summary": {
+   "relocations": 21608,
+   "needed": 1,
+   "sections": 29,
+   "imports": 35,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 3
+   },
+   "hints": 4986,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 563166,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "072a809c8a",
+    "mappings": "ad9d95664a",
+    "sections": "af032e99b7",
+    "symbols": "f338992190",
+    "imports": "067eed14f4",
+    "functionHints": "ed0f348d20",
+    "codeExtents": "548ae1cc5d",
+    "pointers": "c72a5a4ee8",
+    "coverage": "97f6cc164e",
+    "relocations": "db8e4ed83b",
+    "callFrames": "46b16e7bf3"
+   }
+  },
+  "differences": []
+ },
  "alpine/usr/lib/debug/lib/ld-musl-x86_64.so.1.debug": {
   "kind": "program",
   "summary": {
@@ -562,7 +663,7 @@
     "globals": 324
    },
    "coverage": {
-    "decoded": 119100,
+    "decoded": 134928,
     "unknown": 0
    },
    "problems": [],
@@ -574,7 +675,7 @@
     "functionHints": "b2312203bd",
     "codeExtents": "31e5bb509f",
     "debugSections": "0d8ef8ea15",
-    "coverage": "5db34018d7",
+    "coverage": "c409da5793",
     "otherSymbols": "7adfae6a7a",
     "callFrames": "01f053e1a0",
     "functions": "2d3fa0e973",
@@ -605,7 +706,7 @@
     "globals": 394
    },
    "coverage": {
-    "decoded": 169682,
+    "decoded": 189854,
     "unknown": 0
    },
    "problems": [],
@@ -617,7 +718,7 @@
     "functionHints": "f0700cef9b",
     "codeExtents": "96dc067a25",
     "debugSections": "7aa929b822",
-    "coverage": "025c6752f7",
+    "coverage": "1ed98c3d5e",
     "otherSymbols": "7adfae6a7a",
     "callFrames": "4091604bee",
     "functions": "60d3bb3e38",
@@ -639,11 +740,11 @@
     "static": 0,
     "dynamic": 0
    },
-   "hints": 1,
+   "hints": 1097,
    "unwindRecords": 0,
    "debug": null,
    "coverage": {
-    "decoded": 1201,
+    "decoded": 18745,
     "unknown": 0
    },
    "problems": [],
@@ -651,9 +752,11 @@
     "header": "f6e641703f",
     "mappings": "2cd9181913",
     "sections": "6e47ad2ddc",
-    "functionHints": "f07463e8c6",
-    "coverage": "774c856e54",
-    "callFrames": "d0ca3afac7"
+    "symbols": "22aae32da1",
+    "functionHints": "321c1889bb",
+    "codeExtents": "6b05201f8b",
+    "coverage": "eeaaae35f9",
+    "callFrames": "9bd2c2a4ee"
    }
   },
   "differences": []
@@ -2538,7 +2641,9 @@
     "decoded": 163040,
     "unknown": 0
    },
-   "problems": [],
+   "problems": [
+    "table of Go functions: gander does not know this version"
+   ],
    "fingerprints": {
     "header": "fb5cfe35ef",
     "mappings": "769a5d84eb",
@@ -2548,6 +2653,7 @@
     "codeExtents": "6db45d2a4b",
     "debugSections": "5b60064d21",
     "coverage": "95320d51af",
+    "diagnostics": "38929e6f17",
     "callFrames": "eff278ba86",
     "functions": "01624db26f",
     "types": "4db4f2b45e",

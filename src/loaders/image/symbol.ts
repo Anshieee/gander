@@ -8,8 +8,8 @@ export interface ImageSymbol {
   /** "resolver": a function that returns the address of the real one (IFUNC in ELF). */
   kind: "function" | "resolver" | "data" | "unknown";
   binding: "local" | "global" | "weak";
-  /** "dynamic": the loader of the system uses it. "static": only for people and debuggers. */
-  table: "static" | "dynamic";
+  /** "dynamic": the loader of the system uses it. "static": only for people and debuggers. "go": the table that a program of Go has for its stacks. */
+  table: "static" | "dynamic" | "go";
   /** Only a dynamic symbol can have one. */
   version: SymbolVersion | null;
 }
