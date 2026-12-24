@@ -27,7 +27,7 @@ export function readRelocations(file: ElfFile, dynamic: Dynamic, mappings: reado
   ];
 }
 
-function readTable(file: ElfFile, what: string, offset: bigint, size: bigint): ElfRelocation[] {
+export function readTable(file: ElfFile, what: string, offset: bigint, size: bigint): ElfRelocation[] {
   return file.table({ what, offset, count: size / BigInt(ENTRY_SIZE), entrySize: ENTRY_SIZE }, (view, at) => ({
     address: address(view.getBigUint64(at, true)),
     type: view.getUint32(at + 8, true),

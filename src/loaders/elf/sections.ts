@@ -3,13 +3,13 @@ import type { Section } from "../image/section.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfHeader } from "./header.ts";
 
-export const SectionType = { null: 0, symbols: 2, relocations: 4, notes: 7, noBytes: 8, dynamicSymbols: 11 } as const;
+export const SectionType = { null: 0, symbols: 2, relocations: 4, notes: 7, noBytes: 8, dynamicSymbols: 11, symbolSections: 18 } as const;
 
-export interface ElfSection { name: string; type: number; flags: bigint; address: bigint; offset: bigint; size: bigint; link: number }
+export interface ElfSection { name: string; type: number; flags: bigint; address: bigint; offset: bigint; size: bigint; link: number; info: number; alignment: bigint }
 
 const ENTRY_SIZE = 64;
 export const IN_MEMORY = 2n;
-const EXECUTABLE = 4n;
+export const EXECUTABLE = 4n;
 
 export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
   const { offset, count, entrySize } = header.sections;
@@ -26,6 +26,8 @@ export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
     offset: view.getBigUint64(at + 24, true),
     size: view.getBigUint64(at + 32, true),
     link: view.getUint32(at + 40, true),
+    info: view.getUint32(at + 44, true),
+    alignment: view.getBigUint64(at + 48, true),
   }));
   const table = entries[header.sectionNames];
   if (!table) file.report("section headers", "the table with the section names is missing");

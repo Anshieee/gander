@@ -341,6 +341,15 @@
   ]
  },
  {
+  "name": "debian-etch/lib/modules/2.6.18-6-amd64/kernel/lib/crc-ccitt.ko",
+  "sha256": "2194c9034fc0651fdba347f3142dbb864e8b474620bb096a1206e9961252aee6",
+  "url": "http://archive.debian.org/debian/pool/main/l/linux-kernel-di-amd64-2.6/crc-modules-2.6.18-6-amd64-di_1.21etch5_amd64.udeb",
+  "member": "lib/modules/2.6.18-6-amd64/kernel/lib/crc-ccitt.ko",
+  "why": [
+   "a kernel module of 2006"
+  ]
+ },
+ {
   "name": "debian-etch/usr/lib/debug/usr/lib/libgmodule-2.0.so.0.1200.4",
   "sha256": "24d65154b42eb514a03f2a014e4a621adc10620906accbfcd9fb75dc5f6a9b65",
   "url": "http://archive.debian.org/debian/pool/main/g/glib2.0/libglib2.0-0-dbg_2.12.4-2+etch1_amd64.deb",
@@ -621,12 +630,30 @@
   ]
  },
  {
+  "name": "debian-squeeze/lib/modules/2.6.32-5-amd64/kernel/drivers/block/loop.ko",
+  "sha256": "2c2656c3c94ef1ec7e62fb080ba2c52b894dc509917c19c640e308e02df97c21",
+  "url": "http://archive.debian.org/debian/pool/main/l/linux-kernel-di-amd64-2.6/loop-modules-2.6.32-5-amd64-di_1.76+squeeze9_amd64.udeb",
+  "member": "lib/modules/2.6.32-5-amd64/kernel/drivers/block/loop.ko",
+  "why": [
+   "a kernel module of 2009"
+  ]
+ },
+ {
   "name": "debian-squeeze/usr/lib/libz.so.1.2.3.4",
   "sha256": "e07b9f5c9bbf53612f82250b1de04686e5eee18cbc063f03ad6e45b726ad7c1e",
   "url": "http://archive.debian.org/debian/pool/main/z/zlib/zlib1g_1.2.3.4.dfsg-3_amd64.deb",
   "member": "usr/lib/libz.so.1.2.3.4",
   "why": [
    "from: debian-squeeze"
+  ]
+ },
+ {
+  "name": "debian-stretch/lib/modules/4.9.0-13-amd64/kernel/fs/udf/udf.ko",
+  "sha256": "1078740a0431790368f3f793aaf141481e0131516c4ecbbffc42877547e54c79",
+  "url": "http://archive.debian.org/debian/pool/main/l/linux/udf-modules-4.9.0-13-amd64-di_4.9.228-1_amd64.udeb",
+  "member": "lib/modules/4.9.0-13-amd64/kernel/fs/udf/udf.ko",
+  "why": [
+   "a large kernel module, of 2016"
   ]
  },
  {
@@ -646,6 +673,15 @@
   "why": [
    "compiler: GCC: 6.3",
    "from: debian-stretch"
+  ]
+ },
+ {
+  "name": "debian-wheezy/lib/modules/3.2.0-4-amd64/kernel/drivers/block/nbd.ko",
+  "sha256": "89a4d37d4f569e5d3428321f993ab29b310adb043037ea53c6de4c0afcf36358",
+  "url": "http://archive.debian.org/debian/pool/main/l/linux/nbd-modules-3.2.0-4-amd64-di_3.2.78-1_amd64.udeb",
+  "member": "lib/modules/3.2.0-4-amd64/kernel/drivers/block/nbd.ko",
+  "why": [
+   "a kernel module of 2012"
   ]
  },
  {

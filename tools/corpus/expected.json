@@ -1328,6 +1328,41 @@
   },
   "differences": []
  },
+ "debian-etch/lib/modules/2.6.18-6-amd64/kernel/lib/crc-ccitt.ko": {
+  "kind": "program",
+  "summary": {
+   "relocations": 7,
+   "needed": 0,
+   "sections": 18,
+   "imports": 0,
+   "functionSymbols": {
+    "static": 1,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 2839,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "e13c0d3758",
+    "mappings": "76054de1ec",
+    "sections": "36922a8ad3",
+    "symbols": "3ee554d916",
+    "functionHints": "ca6666dcfb",
+    "codeExtents": "ff598a7b67",
+    "pointers": "af480509c1",
+    "coverage": "8c758d8dcc",
+    "relocations": "22a313fd24",
+    "otherSymbols": "86d8ba0ded",
+    "callFrames": "dfb380a433"
+   }
+  },
+  "differences": []
+ },
  "debian-etch/usr/lib/debug/usr/lib/libgmodule-2.0.so.0.1200.4": {
   "kind": "program",
   "summary": {
@@ -2244,6 +2279,42 @@
   },
   "differences": []
  },
+ "debian-squeeze/lib/modules/2.6.32-5-amd64/kernel/drivers/block/loop.ko": {
+  "kind": "program",
+  "summary": {
+   "relocations": 273,
+   "needed": 0,
+   "sections": 37,
+   "imports": 69,
+   "functionSymbols": {
+    "static": 32,
+    "dynamic": 0
+   },
+   "hints": 32,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 15144,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "1935025ae3",
+    "mappings": "3392e841be",
+    "sections": "fd6bed9000",
+    "symbols": "ee6441a374",
+    "imports": "3c52ef6e60",
+    "functionHints": "35ca96cdf1",
+    "codeExtents": "8672a9c39d",
+    "pointers": "e0588c5ff7",
+    "coverage": "1b0ff1488c",
+    "relocations": "c9e882f8ad",
+    "otherSymbols": "6140447f41",
+    "callFrames": "04fe3955f1"
+   }
+  },
+  "differences": []
+ },
  "debian-squeeze/usr/lib/libz.so.1.2.3.4": {
   "kind": "program",
   "summary": {
@@ -2276,6 +2347,42 @@
     "relocations": "8fd96dee95",
     "otherSymbols": "c70d7f8999",
     "callFrames": "26b1e25164"
+   }
+  },
+  "differences": []
+ },
+ "debian-stretch/lib/modules/4.9.0-13-amd64/kernel/fs/udf/udf.ko": {
+  "kind": "program",
+  "summary": {
+   "relocations": 1748,
+   "needed": 0,
+   "sections": 36,
+   "imports": 150,
+   "functionSymbols": {
+    "static": 146,
+    "dynamic": 0
+   },
+   "hints": 146,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 59070,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "38c5c8c432",
+    "mappings": "81592e445a",
+    "sections": "d44ed0edde",
+    "symbols": "f7e2d01bc8",
+    "imports": "5426e667fd",
+    "functionHints": "e2883fc732",
+    "codeExtents": "cf298550e0",
+    "pointers": "508fb6be3b",
+    "coverage": "f23180a0af",
+    "relocations": "0c10b1ac98",
+    "otherSymbols": "bb256f17f8",
+    "callFrames": "5f007e2a7c"
    }
   },
   "differences": []
@@ -2368,6 +2475,42 @@
     "globals": "445da4f247",
     "types": "81d5caa6ff",
     "lines": "5d814ab365"
+   }
+  },
+  "differences": []
+ },
+ "debian-wheezy/lib/modules/3.2.0-4-amd64/kernel/drivers/block/nbd.ko": {
+  "kind": "program",
+  "summary": {
+   "relocations": 256,
+   "needed": 0,
+   "sections": 32,
+   "imports": 60,
+   "functionSymbols": {
+    "static": 16,
+    "dynamic": 0
+   },
+   "hints": 16,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 12947,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "f3392586b9",
+    "mappings": "496a93af55",
+    "sections": "1b741a31f5",
+    "symbols": "1140b3ac1b",
+    "imports": "c5e93bc23e",
+    "functionHints": "6a46735185",
+    "codeExtents": "701500518c",
+    "pointers": "8ee912eff6",
+    "coverage": "0b0391074c",
+    "relocations": "00abc07c88",
+    "otherSymbols": "399b3890b4",
+    "callFrames": "6a4bc24b3a"
    }
   },
   "differences": []
@@ -3437,6 +3580,88 @@
    "relocations: LLVM 0, gander 19"
   ]
  },
+ "made/object-fixed.o": {
+  "kind": "program",
+  "summary": {
+   "relocations": 23,
+   "needed": 0,
+   "sections": 14,
+   "imports": 3,
+   "functionSymbols": {
+    "static": 3,
+    "dynamic": 0
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1969,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "e13c0d3758",
+    "mappings": "8177bbece7",
+    "sections": "0eb9fe8cbf",
+    "symbols": "58ba635d01",
+    "imports": "4a9927e955",
+    "functionHints": "5eb5e990a3",
+    "codeExtents": "c0412bb796",
+    "pointers": "965a93f7fa",
+    "coverage": "23fae65b03",
+    "relocations": "0d7b6ce977",
+    "otherSymbols": "9db37cfd73",
+    "callFrames": "3bce2b35e9"
+   }
+  },
+  "differences": []
+ },
+ "made/object.o": {
+  "kind": "program",
+  "summary": {
+   "relocations": 23,
+   "needed": 0,
+   "sections": 36,
+   "imports": 4,
+   "functionSymbols": {
+    "static": 3,
+    "dynamic": 0
+   },
+   "hints": 3,
+   "unwindRecords": 0,
+   "debug": {
+    "functions": 3,
+    "types": 18,
+    "lines": 19,
+    "globals": 6
+   },
+   "coverage": {
+    "decoded": 5235,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "e13c0d3758",
+    "mappings": "3fdc55bb3d",
+    "sections": "623dc9aac5",
+    "symbols": "65dd7c2a23",
+    "imports": "79733a8a93",
+    "functionHints": "5eb5e990a3",
+    "codeExtents": "b14da0c42f",
+    "pointers": "40f54ab86f",
+    "debugSections": "c84f581031",
+    "coverage": "24b2bfa436",
+    "relocations": "8c391a361a",
+    "otherSymbols": "f2e844cd07",
+    "callFrames": "199553e420",
+    "functions": "bcc7a8af0f",
+    "globals": "2572e38c36",
+    "types": "0b78f51b3a",
+    "lines": "0fba2aa0d2"
+   }
+  },
+  "differences": []
+ },
  "made/old-hash.so": {
   "kind": "program",
   "summary": {
@@ -3519,11 +3744,11 @@
  },
  "made/split-4.FIRST.dwo": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "made/split-4.OTHER.dwo": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "made/split-4.so": {
   "kind": "program",
@@ -3617,7 +3842,7 @@
  },
  "made/split-5.so.dwp": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "made/textrel.so": {
   "kind": "program",
@@ -4046,7 +4271,7 @@
  },
  "object/dwarf/base-clang-split-v4-base.dwo": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "object/dwarf/base-clang-split-v5": {
   "kind": "program",
@@ -4096,7 +4321,7 @@
  },
  "object/dwarf/base-clang-split-v5.dwp": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "object/dwarf/base-gcc-split": {
   "kind": "program",
@@ -4146,7 +4371,7 @@
  },
  "object/dwarf/base-gcc-split.dwp": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "object/dwarf/tombstone-loc-addend": {
   "kind": "program",
@@ -4234,8 +4459,39 @@
   "differences": []
  },
  "object/elf/base.o": {
-  "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "kind": "program",
+  "summary": {
+   "relocations": 3,
+   "needed": 0,
+   "sections": 14,
+   "imports": 2,
+   "functionSymbols": {
+    "static": 1,
+    "dynamic": 0
+   },
+   "hints": 2,
+   "unwindRecords": 1,
+   "debug": null,
+   "coverage": {
+    "decoded": 1395,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "e13c0d3758",
+    "mappings": "57db5099e8",
+    "sections": "544ec78efc",
+    "symbols": "dd73aae3b6",
+    "imports": "c828705fd6",
+    "functionHints": "fd256a96a9",
+    "codeExtents": "bb5beec845",
+    "coverage": "e69b73b26f",
+    "relocations": "45c2f33d43",
+    "otherSymbols": "c69291493b",
+    "callFrames": "b776b62381"
+   }
+  },
+  "differences": []
  },
  "openbsd-mid/usr/games/pig": {
   "kind": "program",
@@ -4459,7 +4715,7 @@
  },
  "rizin/dwarf/demo_dwo-demo.dwo": {
   "kind": "unsupported",
-  "reason": "object files, such as .o and .ko, are not supported"
+  "reason": "it only has debug information. Open the program that was built with it"
  },
  "rizin/elf/0pack": {
   "kind": "program",
@@ -5882,8 +6138,8 @@
     "unknown": 0
    },
    "problems": [
-    "section headers: 28 bytes of .strtab are outside the file",
     "symbol names: 28 of 571 bytes are outside the file",
+    "section headers: 28 bytes of .strtab are outside the file",
     "debug information: the unit at 0x0 of .debug_info was read only in part: invalid attribute name: zero"
    ],
    "fingerprints": {
@@ -5896,7 +6152,7 @@
     "codeExtents": "7855c637f3",
     "debugSections": "3ac49ebbb3",
     "coverage": "16daccae35",
-    "diagnostics": "e6999e433f",
+    "diagnostics": "d0f84d16d1",
     "relocations": "a691958b13",
     "otherSymbols": "f0358b23b8",
     "callFrames": "11a79ee50f"

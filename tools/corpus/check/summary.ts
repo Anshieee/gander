@@ -18,7 +18,7 @@ export interface Summary {
   fingerprints: Record<string, string>;
 }
 
-export interface Reading { summary: Summary; image: Image; contents: Record<string, readonly unknown[]>; functions: DebugInfo["functions"]; globals: DebugInfo["globals"] }
+export interface Reading { summary: Summary; image: Image; bytes: Uint8Array; contents: Record<string, readonly unknown[]>; functions: DebugInfo["functions"]; globals: DebugInfo["globals"] }
 
 /** `splitFiles`: the .dwo and .dwp files of a program. */
 export async function readFile(bytes: Uint8Array, splitFiles: readonly Uint8Array[] = []): Promise<Reading | Extract<LoadResult, { kind: "unsupported" }>> {
@@ -26,13 +26,13 @@ export async function readFile(bytes: Uint8Array, splitFiles: readonly Uint8Arra
   if (result.kind === "unsupported") return result;
   const { image } = result;
   const hasDebugInfo = image.debugSections.some(({ name }) => name === ".debug_info");
-  const info = hasDebugInfo ? await readDebugInfo(image, bytes, splitFiles) : null;
+  const info = hasDebugInfo ? await readDebugInfo(image, result.bytes, splitFiles) : null;
   const sum = (kind: string) => Number(image.coverage.filter((range) => range.kind === kind).reduce((total, { size }) => total + size, 0n));
   const functions = (table: string) => image.symbols.filter((symbol) => symbol.table === table && (symbol.kind === "function" || symbol.kind === "resolver")).length;
   const { elf } = image.details;
   const contents = contentsOf(image, info, bytes);
   return {
-    image, contents, functions: info?.functions ?? [], globals: info?.globals ?? [],
+    image, bytes: result.bytes, contents, functions: info?.functions ?? [], globals: info?.globals ?? [],
     summary: {
       relocations: elf.relocations.length,
       needed: elf.needed.length,

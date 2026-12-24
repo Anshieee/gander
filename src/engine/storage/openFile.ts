@@ -29,10 +29,10 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const hashing = hashOf(bytes);
   const loaded = loadImage(bytes);
   if (loaded.kind === "unsupported") return { problem: loaded.reason };
-  const debug = await readAllDebugInfo(path, loaded.image, bytes);
+  const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes);
   const decoder = await openDecoder();
   const hash = await hashing;
-  const image = openImage(decoder, loaded.image, debug, bytes, {
+  const image = openImage(decoder, loaded.image, debug, loaded.bytes, {
     edits: openEdits(folders, hash),
     libc: loaded.image.imports.length > 0 ? await readLibc() : null,
   });

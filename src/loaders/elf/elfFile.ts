@@ -5,12 +5,15 @@ interface Table { what: string; offset: bigint; count: bigint; entrySize: number
 
 /** The bytes of the file, and what the loader learned about them so far. */
 export class ElfFile {
-  readonly diagnostics: Diagnostic[] = [];
-  readonly claims: CoverageClaim[] = [];
   private readonly view: DataView;
 
-  constructor(readonly bytes: Uint8Array) {
+  constructor(readonly bytes: Uint8Array, readonly diagnostics: Diagnostic[] = [], readonly claims: CoverageClaim[] = []) {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+
+  /** The same file with other bytes. What the loader learns goes to both. */
+  withBytes(bytes: Uint8Array): ElfFile {
+    return new ElfFile(bytes, this.diagnostics, this.claims);
   }
 
   report(part: string, problem: string): void {

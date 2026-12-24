@@ -1,4 +1,3 @@
-import { inflateSync, zstdDecompressSync } from "node:zlib";
 import { hex } from "../../shared/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
 import { findCodeRanges } from "../image/codeRanges.ts";
@@ -8,6 +7,7 @@ import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable } from "./lineTable.ts";
 import type { TypeTable } from "./types.ts";
 import type { DebugVariable } from "./variables.ts";
+import { unpack } from "./unpack.ts";
 import { PACKAGE_SECTIONS, readModule, SECTIONS, type Sections } from "./readModule.ts";
 import { readSplitSections } from "../elf/debugSections.ts";
 
@@ -64,12 +64,4 @@ function isRemoved({ sections }: Image, { places: [first] }: DebugVariable): boo
   if (first?.place.kind !== "address" || sections.length === 0) return false;
   const at = first.place.address;
   return !sections.some(({ address, size }) => address !== null && at >= address && at < address + size);
-}
-
-function unpack({ offset, size, compression }: DebugSection, bytes: Uint8Array): Uint8Array {
-  const stored = bytes.subarray(Number(offset), Number(offset + size));
-  if (!compression) return stored;
-  // The limit stops a few bytes that say that they are gigabytes. It cannot be 0.
-  const options = { maxOutputLength: Math.max(1, Number(compression.size)) };
-  return compression.format === "zstd" ? zstdDecompressSync(stored, options) : inflateSync(stored, options);
 }

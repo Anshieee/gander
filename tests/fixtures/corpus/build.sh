@@ -34,6 +34,10 @@ link dwarf64.so dwarf64.o
 link debug-names.so --debug-names names.o
 link no-sections.so -z nosectionheader dwarf5.o
 link old-hash.so --hash-style=sysv dwarf5.o
+# An object for a linker, with each kind of relocation that a compiler writes.
+compile object -g -gz -fcommon -ffunction-sections object.c
+compile object-fixed -fno-pic -mno-red-zone -mcmodel=kernel object.c
+mv "$objects/object.o" "$objects/object-fixed.o" .
 # Version 4 has a .dwo file for each unit, and version 5 has both units in a .dwp file.
 cp split.cpp "$objects"
 for version in 4 5; do

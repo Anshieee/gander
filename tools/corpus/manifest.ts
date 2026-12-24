@@ -36,9 +36,9 @@ export async function readEntries(): Promise<Entry[]> {
 
 /** A program goes before the .dwo and .dwp files that start with its name. */
 export function readMade(): Made[] {
-  const files = [...new Glob("*.{so,dwo,dwp}").scanSync(MADE)].sort();
+  const files = [...new Glob("*.{so,o,dwo,dwp}").scanSync(MADE)].sort();
   return files.map((file) => {
-    const needs = file.endsWith(".so") ? files.filter((other) => !other.endsWith(".so") && other.startsWith(file.replace("so", ""))).map((other) => `made/${other}`) : [];
+    const needs = file.endsWith(".so") ? files.filter((other) => /dw[op]$/.test(other) && other.startsWith(file.replace("so", ""))).map((other) => `made/${other}`) : [];
     return { kind: "made", name: `made/${file}`, path: join(MADE, file), ...(needs.length > 0 && { needs }) };
   });
 }

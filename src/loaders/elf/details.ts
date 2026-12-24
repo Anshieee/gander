@@ -11,7 +11,8 @@ export interface ElfRelocation { address: Address; type: number; symbol: number;
 export interface OtherElfSymbol { name: string; table: ImageSymbol["table"]; type: number; section: number; value: bigint; size: bigint }
 
 export interface ElfDetails {
-  type: "executable" | "shared";
+  /** "object": the compiler wrote it for a linker, such as a .o or a .ko. gander gives its addresses. */
+  type: "executable" | "shared" | "object";
   interpreter: string | null;
   /** The libraries that the system loads with this one, in search order. */
   needed: readonly string[];
