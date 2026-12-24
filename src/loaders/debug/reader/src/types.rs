@@ -100,8 +100,9 @@ impl Types {
                 output.children.push(Child { name, of, value: *value, bit_offset: *bit_offset, bit_size: *bit_size, kind: *kind as u32 });
             }
             let name = entities.full_name(*at, output);
+            let (file, line) = entities.declared_at(*at);
             output.types.push(Type {
-                kind: kind_of(*tag).unwrap_or(OTHER), name, size: *size, of: self.index_of(entities.type_of(*at)), first_child, children: children.len() as u32, extra: *extra,
+                kind: kind_of(*tag).unwrap_or(OTHER), name, size: *size, of: self.index_of(entities.type_of(*at)), first_child, children: children.len() as u32, extra: *extra, file, line,
             });
         }
     }

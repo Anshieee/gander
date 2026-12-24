@@ -45,7 +45,7 @@ test("the values of an enum have a sign only when its type has one", () => {
 });
 
 test("a type that is only announced has no size", () => {
-  expect(only("hidden")).toEqual({ kind: "struct", name: "hidden", size: null, members: [] });
+  expect(only("hidden")).toEqual({ kind: "struct", name: "hidden", size: null, members: [], declared: null });
 });
 
 test("the variables of a function have their type, and where they are", () => {
