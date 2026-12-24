@@ -98,7 +98,8 @@ agent have another color.
 kernel of Linux, also when the file has no symbols. It finds where the file was in memory from the calls that say it, or from
 the names and the last three digits of the addresses. `gander crash a.out core` does the same with a core dump of
 Linux: one stack for each thread, with the unwind rules of each file, as gdb does. It needs the libraries of the computer that crashed, and it
-says which one is missing. It does not guess calls.
+says which one is missing. It does not guess calls. A dump of Linux before 3.7 does not say which files the process had, so gander
+reads them from the list that the dynamic linker has in memory, as gdb does.
 
 On the screen, `gander a.out --crash asan.txt` or the key `l` shows the stacks of the log at the right and goes to the instruction that
 failed. `]` goes to the caller and `[` goes back to what it called.

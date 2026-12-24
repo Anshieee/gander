@@ -5,19 +5,6 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
-### 1. A core dump of Linux before 3.7 has only one call
-
-Linux 3.7 added the note `NT_FILE`, which has the files of the process. Without it gander knows no modules.
-We took that note out of a core dump with six calls:
-
-```
-with NT_FILE:     sleep < wait_here < main < ? < __libc_start_main < _start
-without NT_FILE:  ?
-```
-
-gdb finds the files without the note: it reads the list of libraries (`r_debug`) from the memory of the process.
-gander can do the same, starting at `AT_PHDR` of the note `NT_AUXV`.
-
 ### 2. A crash of the kernel gives no stack
 
 gander reads the line `segfault at 8 ip ...` about a program. It does not read an oops, which is what a `.ko` needs:

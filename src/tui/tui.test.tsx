@@ -10,8 +10,8 @@ const title = (text: string) => text.split("\n")[0]!.slice(33).trim();
 
 test("a file opens at its entry point, with the functions at the left", async () => {
   screen = await openScreen("hello");
-  const text = await screen.until((text) => text.includes("7 functions") && title(text).startsWith("sub_1001660"));
-  expect(text).toContain("fprintf");
+  // The list gets the new functions a little after the count.
+  await screen.until((text) => text.includes("7 functions") && title(text).startsWith("sub_1001660") && text.includes("fprintf"));
 });
 
 test("the omnibox goes to a function by its name or address, and escape goes back", async () => {
@@ -45,7 +45,7 @@ test("a click follows a reference in the listing, and a function in the list", a
 
 test("a call shows the name of the function in the place of its address", async () => {
   screen = await openScreen("types.so");
-  const line = (await screen.until("call ")).split("\n").find((text) => text.includes("call "));
+  const line = (await screen.until("read_item  ")).split("\n").find((text) => text.includes("call "));
   expect(line!.slice(33).trim().split(/\s+/)).toEqual(["\u2502", "13cd", "call", "read_item", "types.c:25"]);
 });
 
