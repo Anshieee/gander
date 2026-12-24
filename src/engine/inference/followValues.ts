@@ -1,9 +1,10 @@
-import type { Instruction, Operand, Register } from "../../decoder/index.ts";
+import type { Instruction, Operand, Operation, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
 import { type Argument, argumentsOf, CHANGED_BY_CALLS, RESULT } from "./convention.ts";
+import { type Origin, originOf } from "./evidence.ts";
 import { readGraph } from "./graph.ts";
 import { createNode, type Node, type Source } from "./node.ts";
 import { copyState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
@@ -26,6 +27,14 @@ export interface ValueFlow {
   stackAddresses: ReadonlyMap<number, Node>;
   /** The offset that `rbp` has as the base of the frame. null: the function uses it for other things. */
   frame: number | null;
+  /** The registers when the function starts. */
+  start: readonly Node[];
+  /** The values that an instruction reads from a register. The arguments of a call are not here. */
+  read: ReadonlySet<Node>;
+  /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
+  calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
+  /** What the function gives back, at each place where it ends. */
+  results: ReadonlyMap<Address, Node>;
 }
 
 /** Real functions need 2 or 3. */
@@ -41,13 +50,18 @@ class Follower {
   /** By the place that makes them, so that a second look at the same code gives the same ones. */
   private readonly nodes = new Map<string, Node>();
   private readonly stackAddresses = new Map<number, Node>();
-  private readonly signatures = new Map<Address, Signature>();
+  /** By the place of the call. */
+  private readonly signatures = new Map<Address, { signature: Signature; origin: Origin }>();
   private frame: number | null = null;
+  private start: readonly Node[] = [];
+  private readonly calls = new Map<Address, { registers: readonly Node[]; result: Node | null }>();
+  private readonly results = new Map<Address, Node>();
+  private readonly read = new Set<Node>();
 
   constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
     for (const { from, to } of entry.calls) {
       const signature = to.kind === "function" ? open.signatures.at(to.address) : to.kind === "import" ? open.signatures.ofImport(to.import) : null;
-      if (signature) this.signatures.set(from, signature);
+      if (signature) this.signatures.set(from, { signature, origin: originOf(signature, to.kind === "function" ? open.functions.realStart(to.address) : from) });
     }
   }
 
@@ -69,18 +83,20 @@ class Follower {
       // The blocks after a jump back were done before what they depend on.
       changed = new Set([...blocks.keys()].filter((i) => blocks[i]!.before.some((block) => next.has(block) && block >= i)));
     }
-    for (const step of this.steps.values()) for (const { type, value } of step.arguments) if (type) value.claims.push(type);
-    return { steps: this.steps, nodes: [...this.nodes.values()], stackAddresses: this.stackAddresses, frame: this.frame };
+    for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
+    const { steps, nodes, stackAddresses, frame, start, read, calls, results } = this;
+    return { steps, nodes: [...nodes.values()], stackAddresses, frame, start, read, calls, results };
   }
 
   private atStart(): State {
     const state = this.withoutPast(this.entry.address);
     state.registers[RSP] = this.stackAddress(0);
+    this.start = [...state.registers];
     const signature = this.open.signatures.at(this.entry.address);
     for (const { register, name, type } of signature ? argumentsOf(signature) : []) {
       const node = state.registers[register]!;
       node.name = name;
-      node.declared = type;
+      node.declared = type && { ...type, origin: originOf(signature!, this.entry.address) };
     }
     return state;
   }
@@ -96,12 +112,15 @@ class Follower {
   private apply(state: State, address: Address, instruction: Instruction): void {
     const { operation, access, writes, flow } = instruction;
     const operand = access ?? (operation.kind === "address" ? operation.of : null);
-    const signature = this.signatures.get(address);
+    const { signature, origin } = this.signatures.get(address) ?? {};
     const step: Step = {
       instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null,
       arguments: signature ? argumentsOf(signature).map((argument) => ({ ...argument, value: state.registers[argument.register]!, writtenBy: state.writtenBy[argument.register]! })) : [],
     };
     this.steps.set(address, step);
+    for (const register of registersRead(operation, operand)) this.read.add(state.registers[register]!);
+    if (flow.kind === "return") this.results.set(address, state.registers[RESULT]!);
+    else if (flow.kind !== "next") this.calls.set(address, { registers: [...state.registers], result: null });
 
     const result = this.resultOf(state, address, instruction);
     const movedStack = (writes >> RSP) & 1 ? this.moveStack(state, address, instruction) : null;
@@ -112,8 +131,9 @@ class Follower {
     if (flow.kind === "call") {
       this.forgetWhatCallsWrite(state, step);
       for (const register of CHANGED_BY_CALLS) write(register, this.node(`${address} ${register}`));
+      this.calls.get(address)!.result = state.registers[RESULT]!;
       const returned = signature?.function.returns;
-      if (returned != null) state.registers[RESULT]!.claims = [{ types: signature!.types, id: returned }];
+      if (returned != null) state.registers[RESULT]!.claims = [{ types: signature!.types, id: returned, origin: origin! }];
       return;
     }
     for (let register = 0; writes >> register; register++) {
@@ -243,6 +263,18 @@ class Follower {
     node.source = source;
     return node;
   }
+}
+
+/** To push a register only keeps its value for the end of the function. */
+function registersRead(operation: Operation, operand: Operand | null): Register[] {
+  const all = [operand?.base, operand?.index];
+  switch (operation.kind) {
+    case "copy": case "store": case "add": all.push(operation.from); break;
+    case "compareRegister": case "addNumber": case "jumpToRegister": all.push(operation.register); break;
+    case "mask": all.push(operation.to); break;
+    case "other": case "load": case "address": case "compareMemory": case "push": case "pop": case "leave": case "jumpToMemory": break;
+  }
+  return all.filter((register) => register != null);
 }
 
 export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? source.offset : null);

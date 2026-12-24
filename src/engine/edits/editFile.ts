@@ -6,28 +6,46 @@ import { type Address, address } from "../../shared/index.ts";
 /** Who made an edit. */
 export type Editor = "user" | "agent";
 
-/** What a person or an agent says about an address. A mark is of the function that starts there, as in `mark.ts`. */
-export interface NewEdit {
+/** What an edit is about. A mark and a prototype are of the function that starts at the address. */
+export type Subject =
+  | { kind: "name" | "comment" | "mark"; address: Address }
+  /** `name`: the one that the function has in the text in C. */
+  | { kind: "prototype"; address: Address; name: string }
+  /** A type in C, by its name, such as `struct conn`. An `#include` is one too. */
+  | { kind: "type"; name: string };
+
+/** What a person or an agent says. */
+export type NewEdit = Subject & {
   by: Editor;
   /** Why an agent thinks so, or why a function has its mark. */
   reason: string | null;
-  kind: "name" | "comment" | "mark";
-  address: Address;
-  /** null: it takes away the one that the address had. */
+  /** null: it takes away the one that there was. */
   value: string | null;
-}
+};
 
-export interface Edit extends NewEdit {
+export type Edit = NewEdit & {
   id: number;
   /** In milliseconds, as `Date.now` gives it. */
   time: number;
   undone: boolean;
-}
+};
 
-/** The version 1 had no marks, and it cannot read them. */
-const VERSION = 2;
+/** An edit about something in the program. */
+export type AddressEdit = Extract<Edit, { address: Address }>;
+export type PrototypeEdit = Extract<Edit, { kind: "prototype" }>;
+export type TypeEdit = Extract<Edit, { kind: "type" }>;
 
-/** Nothing here is ever deleted. The last row of an address that is not undone is the one that counts. */
+/** The version 1 had no marks, and the version 2 no declarations. They cannot read them. */
+const VERSION = 3;
+
+/** Nothing here is ever deleted. The last row of a subject that is not undone is the one that counts. */
+const DECLARATIONS = `
+ALTER TABLE edit ADD COLUMN name TEXT; -- of a prototype or a type
+CREATE TABLE compiled ( -- the declarations as the compiler describes them, so that nobody needs the compiler to read them
+  key      TEXT PRIMARY KEY, -- a hash of the source and of the flags of the compiler
+  object   BLOB NOT NULL
+) STRICT;
+`;
 const SCHEMA = `
 CREATE TABLE edit (
   id       INTEGER PRIMARY KEY,
@@ -35,18 +53,25 @@ CREATE TABLE edit (
   editor   TEXT NOT NULL,
   reason   TEXT,
   kind     TEXT NOT NULL,
-  address  INTEGER NOT NULL, -- 64 bits with a sign, because SQLite has no others
+  address  INTEGER NOT NULL, -- 64 bits with a sign, because SQLite has no others. 0 for a type
   value    TEXT,
   undone   INTEGER NOT NULL DEFAULT 0
 ) STRICT;
+${DECLARATIONS}
 PRAGMA user_version = ${VERSION};
 `;
 
-interface Row { id: bigint; time: bigint; editor: Editor; reason: string | null; kind: Edit["kind"]; address: bigint; value: string | null; undone: bigint }
+interface Row { id: bigint; time: bigint; editor: Editor; reason: string | null; kind: Edit["kind"]; address: bigint; name: string | null; value: string | null; undone: bigint }
 
-const toEdit = ({ editor, ...row }: Row): Edit => ({
-  ...row, by: editor, id: Number(row.id), time: Number(row.time), address: address(BigInt.asUintN(64, row.address)), undone: row.undone === 1n,
-});
+function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, undone }: Row): Edit {
+  const edit = { id: Number(id), time: Number(time), by, reason, value, undone: undone === 1n };
+  const start = address(BigInt.asUintN(64, at));
+  switch (kind) {
+    case "type": return { ...edit, kind, name: name! };
+    case "prototype": return { ...edit, kind, address: start, name: name! };
+    case "name": case "comment": case "mark": return { ...edit, kind, address: start };
+  }
+}
 
 /** The edits of one image on disk. Several ganders can use the same file at the same time. */
 export class EditFile {
@@ -76,9 +101,20 @@ export class EditFile {
     return this.opened ? this.opened.query<Row, []>("SELECT * FROM edit ORDER BY id").all().map(toEdit) : [];
   }
 
-  add({ by, reason, kind, address, value }: NewEdit): Edit {
-    return toEdit(this.open().query<Row, (string | bigint | null)[]>("INSERT INTO edit (time, editor, reason, kind, address, value) VALUES (?, ?, ?, ?, ?, ?) RETURNING *")
-      .get(BigInt(Date.now()), by, reason, kind, BigInt.asIntN(64, address), value)!);
+  add(edit: NewEdit): Edit {
+    const at = edit.kind === "type" ? 0n : BigInt.asIntN(64, edit.address);
+    return toEdit(this.open().query<Row, (string | bigint | null)[]>("INSERT INTO edit (time, editor, reason, kind, address, name, value) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *")
+      .get(BigInt(Date.now()), edit.by, edit.reason, edit.kind, at, "name" in edit ? edit.name : null, edit.value)!);
+  }
+
+  /** The object file that the compiler made from the declarations, by its key. */
+  compiled(key: string): Uint8Array<ArrayBuffer> | null {
+    if (!this.opened && !existsSync(this.path)) return null;
+    return this.open().query<{ object: Uint8Array<ArrayBuffer> }, [string]>("SELECT object FROM compiled WHERE key = ?").get(key)?.object ?? null;
+  }
+
+  keepCompiled(key: string, object: Uint8Array): void {
+    this.open().query("INSERT OR IGNORE INTO compiled VALUES (?, ?)").run(key, object);
   }
 
   setUndone(id: number, undone: boolean): void {
@@ -99,7 +135,7 @@ export class EditFile {
       database.close();
       throw Object.assign(new Error(`a newer gander wrote ${this.path}`), { code: "NEWER_VERSION" });
     }
-    if (version < VERSION) database.run(`PRAGMA user_version = ${VERSION}`);
+    if (version < VERSION) database.transaction(() => void (versionOf() < VERSION && database.run(`${DECLARATIONS} PRAGMA user_version = ${VERSION};`))).immediate();
     return (this.opened = database);
   }
 }

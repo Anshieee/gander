@@ -8,17 +8,17 @@ import { findFunctionByText } from "./findFunction.ts";
 export const typeCommands: Record<string, CodeCommand> = {
   types: {
     needs: "code",
-    summary: "The types with a name, from the debug information",
-    run: ({ debug: { types } }) => findTypes(types).map((type) => ({ kind: type.kind, size: "size" in type ? sizeText(type.size) : null, name: type.name })),
+    summary: "The types with a name, from declarations and from the debug information",
+    run: ({ debug, declarations }) => [...(declarations.types ? [declarations.types] : []), debug.types].flatMap((types) => findTypes(types).map((type) => ({ kind: type.kind, size: "size" in type ? sizeText(type.size) : null, name: type.name }))),
   },
   type: {
     needs: "code",
-    summary: "What a type of the program or of libc has inside, and where",
+    summary: "What a declared type, or one of the program or of libc, has inside, and where",
     args: "<name>",
-    run: ({ debug, libc }, [name]) => {
+    run: ({ debug, libc, declarations }, [name]) => {
       if (name === undefined) return { problem: "say which type, by name" };
-      // The ones of the program first, because it can be for another version of libc.
-      const types = [debug.types, ...(libc ? [libc.types] : [])].find((types) => findTypes(types, name).length > 0);
+      // What the user says first, and then the program, because it can be for another version of libc.
+      const types = [...(declarations.types ? [declarations.types] : []), debug.types, ...(libc ? [libc.types] : [])].find((types) => findTypes(types, name).length > 0);
       if (!types) return { problem: `there is no type ${name}` };
       const found = findTypes(types, name);
       // `findTypes` gives one of these only when the image has nothing better.

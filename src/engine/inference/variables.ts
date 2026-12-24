@@ -14,6 +14,8 @@ export function registerOf(name: string): Register | null {
   return register < 0 ? null : register;
 }
 
+export const nameOfRegister = (register: Register) => NAMES[register]!;
+
 /** Finds the variables of a function by where the code keeps them. */
 export class LocalVariables {
   private readonly all: readonly DebugVariable[];

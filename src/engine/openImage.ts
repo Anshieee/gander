@@ -2,6 +2,7 @@ import type { Decoder } from "../decoder/index.ts";
 import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
 import { Code } from "./code/code.ts";
+import { Declarations } from "./declarations/declarations.ts";
 import type { AnalysisResult } from "./discovery/result.ts";
 import { Edits } from "./edits/edits.ts";
 import { Functions } from "./discovery/functions.ts";
@@ -26,6 +27,8 @@ export interface OpenImage {
   /** What the user and agents wrote. */
   edits: Edits;
   signatures: Signatures;
+  /** The types that they declared, which count after `loadDeclarations`. */
+  declarations: Declarations;
   /** The types of libc, for an image that uses it. */
   libc: DebugInfo | null;
 }
@@ -40,9 +43,10 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const functions = new Functions(code, memory, image, debug.functions);
   const names = new Names(debug, image, functions, edits);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
+  const declarations = new Declarations();
   return {
-    image, debug, memory, code, functions, names, edits, debugFunctions, libc,
-    signatures: new Signatures(image, debug, debugFunctions, libc, functions, names),
+    image, debug, declarations, memory, code, functions, names, edits, debugFunctions, libc,
+    signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
     pointers: new PointerIndex(image, memory),
     variables: new Variables(debug, memory, names),
   };

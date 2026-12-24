@@ -138,6 +138,20 @@ gander comments ./a.out            # what is there already
 gander marks ./a.out unmarked      # the functions that nobody read. Without unmarked, the ones with a mark
 ```
 
+When you know what a struct has inside, declare it in C, and say which functions take it. This is worth more than a
+comment, because gander takes the type to the callers and to the functions that they call:
+
+```sh
+gander declare ./a.out "struct conn { int fd; char *buf; long used; };" --agent --reason "fd goes to read, and buf + used is where it writes"
+gander declare ./a.out 0x401a20 "int parse(struct conn *c)" --agent --reason "it reads all three members"
+gander function ./a.out 0x401b00      # a caller now shows conn->fd, and `fromOthers` says where the type came from
+gander undeclare ./a.out "struct conn" --agent --reason "the third member is not a length"
+```
+
+Declare the types first and then the functions. Start with a function that has many callers. Do not declare a function that takes any
+pointer (`void *`) as one that takes your struct: all its callers would get a wrong type. When two functions disagree, gander shows no type and says who says
+what, and then one of the declarations is probably wrong. It needs `zig`, or a clang in `GANDER_CC`.
+
 To audit a file, read the functions without a mark one by one, and mark each one that you read to the end.
 You cannot replace what the user wrote. Name only what you are sure about. If you only suspect it, write a comment that
 says so.

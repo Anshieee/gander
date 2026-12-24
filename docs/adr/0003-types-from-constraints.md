@@ -24,9 +24,35 @@ that its callers do not mix their types.
   agent, inference. An observed run is evidence, but it does not prove the general case.
 - Recursive types need a depth limit so that solving always ends.
 
+## Between functions
+
+A type that the user or an agent declared goes from one function to another, in `src/engine/spread/`. It goes in both
+directions: a function learns from its callers, and a caller learns from what it calls.
+
+```c
+int parse(struct conn *c);          // declared
+void loop(p) { fill(p); parse(p); } // p is a conn, because parse needs one
+void fill(q) { ... }                // q is a conn too, because loop gives one
+```
+
+- **What the code needs** and **what the callers give** are two limits, as in *Polymorphic Type Inference for Machine
+  Code*. A value that needs to be an `object` and a `client`, where a `client` starts with an `object`, is a `client`. A
+  function that gets a `client` and an `other`, which both start with an `object`, gets an `object`.
+- **When they cannot all be true, the value has no type**, and gander shows who disagrees: `first` gets a `conn` from `run`
+  and a `server` from `main`. Nothing goes on from there. No type is better than a wrong one.
+- **What one caller says is not true for the others.** The type of a result only goes to the callers when the function
+  itself knows it. A function that gives back its parameter, as `memcpy` does, is applied anew at each call.
+- **Only pointers to records go on.** Many functions take any `char *`, and it says little.
+- **A register is an argument only when the function reads it.** The others have what was there before.
+- Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
+  middle of 40 random ones, and 0.7 seconds in the worst one.
+
+Ghidra also spreads types only inside a function, and a person can ask it to commit what it found. angr's `typehoon` solves call
+groups from the callees to the callers.
+
 ## What is done
 
 Types spread inside one function, in `src/engine/inference/`. A copy of a value is the same value, so what a call
 says about it also counts for the code before the call. Each round of the solver only uses the types of the round
-before, so the order does not matter. Still missing: types between functions, structs that no source describes, and
-showing the sources that disagree.
+before, so the order does not matter. Declared types also spread between functions. Still missing: the types that only
+the debug information or libc knows do not go to other functions, and structs that no source describes.

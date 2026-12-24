@@ -4,7 +4,7 @@ import { registerOf } from "./variables.ts";
 import { isRecord, MAX_DEPTH, shapeOfTyped, sizeOfTyped, type Typed } from "./typed.ts";
 
 /** rdi, rsi, rdx, rcx, r8 and r9: the registers of the first arguments on Linux. */
-const ARGUMENTS: readonly Register[] = [7, 6, 2, 1, 8, 9];
+export const ARGUMENTS: readonly Register[] = [7, 6, 2, 1, 8, 9];
 export const RESULT: Register = 0;
 /** The registers that a called function may change: rax, rcx, rdx, rsi, rdi and r8 to r11. */
 export const CHANGED_BY_CALLS: readonly Register[] = [0, 1, 2, 6, 7, 8, 9, 10, 11];
@@ -14,7 +14,7 @@ export interface Argument { register: Register; name: string | null; type: Typed
 /** The arguments of a function that are in general registers. The ones on the stack and in vector registers are left out. */
 export function argumentsOf(signature: Signature): Argument[] {
   const { origin, function: { parameters, ranges: [code] }, types } = signature;
-  if (origin === "library") return inOrder(signature);
+  if (origin !== "debugInfo") return inOrder(signature);
   // The debug information says where each one is when the function starts. Go, for example, has an order of its own.
   const places = parameters.map(({ places }) => places.find(({ range }) => !range || range.start === code!.start)?.place);
   if (places.some((place) => place?.kind === "register")) {

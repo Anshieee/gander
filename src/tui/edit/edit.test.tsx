@@ -107,3 +107,19 @@ test("v and ! mark the function, and / leaves only some in the list", async () =
   await screen.type("//v");
   await screen.until((text) => listed(text).includes("sub_1001ad0") && listed(text)[0]!.startsWith("Functions "));
 });
+
+// Without the compiler, there is nothing to test.
+test.skipIf(!Bun.which("zig"))("y says in C what the function takes, and the other functions show it", async () => {
+  screen = await openScreen("declared.so");
+  await screen.until((text) => text.includes("functions") && text.includes("first"));
+  await screen.click("first");
+  await screen.until((text) => title(text).startsWith("long first(void *any)"));
+  await screen.type("y");
+  await screen.until("What first takes and returns, in C");
+  await screen.typeAndEnter(`${clear}long first(foo_t *c)`);
+  await screen.until("unknown type name 'foo_t'");
+  await screen.typeAndEnter(`${clear}struct mine { int number; }; long first(struct mine *c)`);
+  await screen.until((text) => title(text).startsWith("long first(mine *c)") && text.includes("c->number"));
+  await screen.control("z"); // the function, and not the type that came with it
+  await screen.until((text) => title(text).startsWith("long first(void *any)"));
+}, 20_000);

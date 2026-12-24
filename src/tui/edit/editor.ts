@@ -5,17 +5,17 @@ import type { Asked } from "../view/TextInput.tsx";
 
 /**
  * What the input for a name or a comment asks. Its text is the one that it has now, and no text takes it away.
- * For a mark, it asks why the function is suspicious, and the answer can be empty.
+ * For a mark, it asks why the function is suspicious, and the answer can be empty. A prototype is in C, and types can come with it.
  */
 export interface Question extends Asked {
-  kind: Edit["kind"];
+  kind: Exclude<Edit["kind"], "type">;
   at: Address;
 }
 
 /** A name that gander made up from the address is not worth editing. */
 const realName = (name: string) => (/^sub_[0-9a-f]+$/.test(name) ? "" : name);
 
-/** Changes names, comments and marks, and says what happened. */
+/** Changes names, comments, marks and declarations, and says what happened. */
 export class Editor {
   question: Question | null = null;
   /** For the bar at the bottom, until the next key. */
@@ -32,6 +32,13 @@ export class Editor {
   askComment(): void {
     const target = this.commentTarget();
     if (target) this.ask({ ...target, kind: "comment", title: `Comment at ${hex(target.at)}` });
+  }
+
+  /** For the function in the centre. */
+  askPrototype(): void {
+    const { current, listing: { page, moving } } = this.workspace;
+    if (current?.kind !== "code" || !page || moving) return this.say("Only a function can have a declaration");
+    this.ask({ at: current.function, kind: "prototype", title: `What ${page.name} takes and returns, in C`, text: page.prototype ?? page.signature ?? "" });
   }
 
   async answer(text: string): Promise<void> {
@@ -86,15 +93,16 @@ export class Editor {
 
   private sayEdit(edit: Edit | null, done: string, nothing: string): void {
     this.workspace.reload();
-    this.say(edit ? `${done}: ${edit.kind} of ${hex(edit.address)}, ${edit.value ?? "taken away"}` : nothing);
+    this.say(edit ? `${done}: ${edit.kind} ${edit.kind === "type" ? edit.name : `of ${hex(edit.address)}`}, ${edit.value ?? "taken away"}` : nothing);
   }
 
-  private write({ kind, at }: Question, text: string): Promise<Edit | { problem: string }> {
+  private write({ kind, at }: Question, text: string): Promise<Edit | readonly Edit[] | { problem: string }> {
     const { engine } = this.workspace;
     switch (kind) {
       case "name": return engine.rename(at, text);
       case "comment": return engine.comment(at, text);
       case "mark": return engine.mark(at, "suspicious", text || null);
+      case "prototype": return engine.declare(at, text);
     }
   }
 

@@ -31,5 +31,5 @@ export const crashCommands: Record<string, CodeCommand> = {
 
 function codeAt(opened: OpenImage, at: Address): string {
   const { functions } = opened;
-  return instructionText(createListing(opened, functions.at(functions.startOf(at)!)!).findLast(({ address }) => address <= at)!);
+  return instructionText(createListing(opened, functions.at(functions.startOf(at)!)!).findLast(({ address }) => address <= at)!, opened);
 }

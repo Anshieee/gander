@@ -89,6 +89,19 @@ On the screen, `n` names what the selected row refers to, such as the function t
 row it names the function or the variable on screen. `;` writes a comment at the row, and `ctrl+z` undoes
 the last edit of the user. An open screen shows in half a second what a command or an agent writes.
 
+`gander declare <file> <text>` says in C what a type has inside, or what a function takes and returns. gander takes the type to
+the functions around it, so one declaration can explain many functions:
+
+```
+$ gander declare app "struct conn { int fd; char *buf; };"
+$ gander declare app 0x10016f0 "int parse(struct conn *c)"
+```
+
+After that, the callers of `parse`, and the functions that they give the same pointer to, show `conn->fd` in the place of `[rbx]`.
+What came from another function has a dimmer color, and the title says from which one. When two functions disagree, gander shows no
+type, and says who says what. `undeclare` and `undo` take it back. On the screen, `y` declares the function in the centre. This
+needs a compiler of C: `zig cc`, or another clang in `GANDER_CC`.
+
 `gander mark <file> <function> suspicious "the length is not checked"` says what is known about a function that somebody
 read, and `reviewed` says that it is fine. `gander marks <file> unmarked` gives what is left to read. On the screen, `v`
 marks as reviewed, `!` marks as suspicious and asks why, and `/` leaves only some of the functions in the list. The marks of an

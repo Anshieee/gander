@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import type { DataRow } from "../data/dataRows.ts";
 import type { FunctionMark } from "../edits/mark.ts";
 import type { ListingRow } from "../listing/listing.ts";
+import type { IncomingText } from "../spread/describeIncoming.ts";
 import type { UseText } from "../uses/describeUse.ts";
 import type { ValueText } from "../values/valueSource.ts";
 import type { ValueLine } from "../values/valueLines.ts";
@@ -24,6 +25,9 @@ export type ListingLine = ListingRow & { goesTo: Target | null };
 export interface FunctionListing extends Rows<ListingLine> {
   name: string;
   signature: string | null;
+  /** What the user or an agent declared, in C. */
+  prototype: string | null;
+  fromOthers: readonly IncomingText[];
   neverReturns: boolean;
   declared: SourceLine | null;
   mark: FunctionMark | null;

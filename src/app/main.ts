@@ -1,13 +1,14 @@
 #!/usr/bin/env bun
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { type Author, LinkScope, openFile, readEdits, userFolders } from "../engine/index.ts";
+import { type Author, LinkScope, loadDeclarations, openFile, readEdits, spreadDeclarations, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
 import { crashCommands } from "./commands/crash.ts";
 import { dataCommands } from "./commands/data.ts";
+import { declareCommands } from "./commands/declare.ts";
 import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
@@ -18,7 +19,7 @@ import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...declareCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
 
 const WIDTH = 34;
 
@@ -87,7 +88,9 @@ async function main(): Promise<number> {
     if ("problem" in file) return fail(`${path}: ${file.problem}`);
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
-    diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
+    const undeclared = await loadDeclarations(file.image);
+    for (const _ of spreadDeclarations(file.image));
+    diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
     rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path, values.libraries ?? []);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);

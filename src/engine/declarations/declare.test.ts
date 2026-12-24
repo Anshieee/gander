@@ -1,0 +1,91 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { address } from "../../shared/index.ts";
+import type { Author } from "../edits/edit.ts";
+import type { OpenImage } from "../openImage.ts";
+import { openFile } from "../storage/openFile.ts";
+import { findTypes } from "../types/findTypes.ts";
+import { declare, loadDeclarations, undeclare } from "./declare.ts";
+import { writeSource } from "./writeSource.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "gander-"));
+afterAll(() => rm(folder, { recursive: true }));
+const USER: Author = { by: "user", reason: null };
+const AGENT: Author = { by: "agent", reason: "it reads a length" };
+const TWICE = address(0x15e0n);
+const CONN = "struct conn { int fd; char *buf; }";
+
+/** `data`: the folder for the edits, so that each test has its own. */
+async function open(data: string): Promise<OpenImage> {
+  const file = await openFile(join(import.meta.dir, "../../../tests/fixtures/elf/values.so"), { data: join(folder, data), cache: join(folder, "cache") });
+  if ("problem" in file) throw new Error(file.problem);
+  for (const _ of file.image.functions.discover());
+  await loadDeclarations(file.image);
+  return file.image;
+}
+
+const problemOf = (result: Awaited<ReturnType<typeof declare>>) => ("problem" in result ? result.problem : null);
+const signatureOf = (image: OpenImage) => image.signatures.textAt(TWICE);
+
+test("a type comes after the ones that it needs whole, and a pointer needs none", () => {
+  const types = new Map([["struct a", "struct a { struct b b; struct c *c; list_t list; }"], ["struct c", "struct c { struct a a; }"], ["struct b", "struct b { int x; }"], ["list_t", "typedef struct { struct a *first; } list_t"]]);
+  const names = writeSource({ types, prototypes: new Map() }).matchAll(/#line 1 "(.*)"/g);
+  expect(Array.from(names, ([, name]) => name)).toEqual(["struct b", "list_t", "struct a", "struct c"]);
+});
+
+// Without the compiler, there is nothing to test.
+describe.skipIf(!Bun.which("zig"))("with a compiler", () => {
+  test("a declaration is there the next time without the compiler, and undo takes it back", async () => {
+    const first = await open("next");
+    expect(signatureOf(first)).toBe("int twice(int value)");
+    expect(problemOf(await declare(first, `${CONN}; long twice(struct conn *c, ...)`, TWICE, USER))).toBeNull();
+    expect(signatureOf(first)).toBe("long twice(conn *c, ...)"); // the user counts more than the debug information
+
+    process.env.GANDER_CC = "no-such-compiler";
+    try {
+      const next = await open("next");
+      expect(signatureOf(next)).toBe("long twice(conn *c, ...)");
+      expect(problemOf(await declare(next, "struct other { int x; };", null, USER))).toContain("there is no no-such-compiler");
+      next.edits.undo("user");
+      expect(await loadDeclarations(next)).toEqual({ problem: expect.stringContaining("there is no no-such-compiler") }); // nobody compiled the type alone
+      expect(signatureOf(next)).toBe("int twice(int value)");
+    } finally {
+      delete process.env.GANDER_CC;
+    }
+  }, 20_000);
+
+  test("a text can use headers and types of before, and replace a type", async () => {
+    const image = await open("types");
+    expect(problemOf(await declare(image, "#include <netinet/in.h>\ntypedef struct peer { struct sockaddr_in at; } peer_t;", null, USER))).toBeNull();
+    expect(problemOf(await declare(image, "enum mode { A = 3 };\nstruct conn { peer_t peer; enum mode mode; };", null, USER))).toBeNull();
+    const sizeOf = (name: string) => findTypes(image.declarations.types!, name).map((type) => ("size" in type ? Number(type.size) : null));
+    expect([sizeOf("conn"), sizeOf("sockaddr_in")]).toEqual([[20], [16]]);
+    expect(problemOf(await declare(image, "struct conn { peer_t peers[2]; };", null, USER))).toBeNull();
+    expect(sizeOf("conn")).toEqual([32]);
+    expect(problemOf(await undeclare(image, "peer_t", USER))).toContain("unknown type name 'peer_t'"); // conn needs it
+    expect(image.edits.types.size).toBe(4);
+  }, 20_000);
+
+  test("a text that cannot be used says why, and nothing is written", async () => {
+    const image = await open("refused");
+    const problems = await Promise.all([
+      "int twice(foo_t *x)", "int nobody(int)", "int number;", "struct conn { int fd", "int twice(int x) { return x; }", "#define X 1\nstruct a { int b[X]; };", "",
+    ].map((text) => declare(image, text, null, USER).then(problemOf)));
+    expect(problems).toEqual([
+      "declaration:1:11: error: unknown type name 'foo_t'", "there is no function nobody. Say which address it has", expect.stringContaining("this is something else: int number"),
+      expect.stringContaining("expected '}'"), "write only what twice takes and returns, without its code", "gander only keeps the #include lines of the preprocessor", "the text declares nothing",
+    ]);
+    expect(image.edits.history).toEqual([]);
+  }, 20_000);
+
+  test("the debug information counts more than an agent, and the user more than both", async () => {
+    const image = await open("agent");
+    await declare(image, "long twice(char *text)", TWICE, AGENT);
+    expect(signatureOf(image)).toBe("int twice(int value)");
+    await declare(image, "unsigned twice(unsigned n)", TWICE, USER);
+    expect(signatureOf(image)).toBe("unsigned int twice(unsigned int n)");
+    expect(problemOf(await declare(image, "long twice(char *text)", TWICE, AGENT))).toContain("the user already gave it the prototype");
+  }, 20_000);
+});

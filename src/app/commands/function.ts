@@ -1,4 +1,4 @@
-import { type CallTarget, createListing, describeUse, findUses, type ListingRow, locate, markAt, type OpenImage, placeText, type Reference, referenceText, typeText } from "../../engine/index.ts";
+import { type CallTarget, createListing, describeIncoming, describeUse, findUses, type ListingRow, locate, markAt, type OpenImage, placeText, type Reference, referenceText, typeText } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -32,6 +32,7 @@ export const functionCommand: CodeCommand = {
       address: hex(address),
       name: opened.names.ofFunction(address),
       signature: opened.signatures.textAt(address),
+      fromOthers: describeIncoming(opened, address).map(({ place, text, isDisagreement }) => `${place}: ${text}${isDisagreement ? " (they disagree, so gander uses none)" : ""}`),
       returns: opened.functions.neverReturns({ kind: "function", address }) ? "never" : null,
       mark: mark && `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`,
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
@@ -39,7 +40,7 @@ export const functionCommand: CodeCommand = {
       calls: cut("calls", targets.map((to) => targetText(opened, to)), MAX_ENTRIES, "listing"),
       strings: cut("strings", references.flatMap((reference) => (reference.kind === "string" ? [`${hex(reference.address)} ${referenceText(reference)}`] : [])), MAX_ENTRIES, "listing"),
       data: cut("data", references.flatMap((reference) => (isData(opened, reference) ? [dataText(opened, reference)] : [])), MAX_ENTRIES, "listing"),
-      code: cut("code", rows.map((row) => `${hex(row.address)}  ${instructionText(row)}`), MAX_CODE, "listing"),
+      code: cut("code", rows.map((row) => `${hex(row.address)}  ${instructionText(row, opened)}`), MAX_CODE, "listing"),
       leftOut,
     }];
   },
@@ -69,12 +70,12 @@ function dataText({ variables, debug }: OpenImage, reference: DataReference): st
 }
 
 /** Such as `mov edi, dword ptr [r14 + 4]    ; addrinfo->ai_family; domain`. */
-export function instructionText(row: ListingRow): string {
+export function instructionText(row: ListingRow, { names }: OpenImage): string {
   const [instruction, ...notes] = row.kind === "gap" ? [`(${row.size} bytes not reached)`] : [
     `${row.text.mnemonic} ${row.text.operands}`.trim(),
     // A jump has its address in the operands, and what is relative to `rip` does not.
     row.reference && !row.text.operands.includes(referenceText(row.reference)) && referenceText(row.reference),
-    row.meaning?.operand,
+    row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${names.ofFunction(row.meaning.from)})`}`,
     row.meaning?.argument,
     row.neverReturns && "never returns",
   ];

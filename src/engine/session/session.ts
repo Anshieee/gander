@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
 import { readStacks } from "../crash/readStacks.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
+import { declare, undeclare } from "../declarations/declare.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
@@ -14,6 +15,7 @@ import { findRoutes } from "../routes/findRoutes.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { describeUse } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
+import { describeIncoming } from "../spread/describeIncoming.ts";
 import { FileValues } from "../values/fileValues.ts";
 import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
@@ -77,6 +79,8 @@ export class Session {
     return {
       name: names.ofFunction(start),
       signature: signatures.textAt(start),
+      prototype: edits.prototypes.get(start)?.value ?? null,
+      fromOthers: describeIncoming(this.opened, start),
       neverReturns: this.opened.functions.neverReturns({ kind: "function", address: start }),
       declared: described?.declared ?? null,
       mark: markAt(edits, start),
@@ -134,6 +138,12 @@ export class Session {
   /** Marks a function, or takes its mark away with null. */
   mark(start: Address, mark: Mark | null, why: string | null): Edit | { problem: string } {
     return this.edited(markFunction(this.opened, start, mark, { by: "user", reason: why }));
+  }
+
+  /** Says in C what a function takes and returns, and what types have inside. Without text, it takes the declaration of the function away. */
+  async declare(start: Address, text: string): Promise<readonly Edit[] | { problem: string }> {
+    const author = { by: "user", reason: null } as const;
+    return this.edited(await (text === "" ? undeclare(this.opened, start, author) : declare(this.opened, text, start, author)));
   }
 
   /** What an import is in the libraries of a program. `places`: the files and folders where they can be. */
