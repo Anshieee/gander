@@ -6,8 +6,14 @@ const WHAT = "unwind table";
 /** Version 1, with the encodings that GNU ld and lld write. */
 const EXPECTED = 0x3b03_1b01;
 
-/** The starts of functions in .eh_frame_hdr. A program without symbols still has them. */
-export function readUnwindStarts(file: ElfFile, segments: readonly Segment[]): Address[] {
+export interface UnwindEntry {
+  start: Address;
+  /** Where the full record of this code is, in .eh_frame. */
+  record: Address;
+}
+
+/** The index in .eh_frame_hdr. A program without symbols still has it. */
+export function readUnwindTable(file: ElfFile, segments: readonly Segment[]): UnwindEntry[] {
   const segment = segments.find(({ type }) => type === SegmentType.unwindTable);
   if (!segment) return [];
   const header = file.entry(WHAT, segment.offset, 12, (view, at) => ({ format: view.getUint32(at, true), count: view.getUint32(at + 8, true) }));
@@ -16,6 +22,9 @@ export function readUnwindStarts(file: ElfFile, segments: readonly Segment[]): A
     file.report(WHAT, `the format 0x${header.format.toString(16)} is not supported`);
     return [];
   }
-  return file.table({ what: WHAT, offset: segment.offset + 12n, count: BigInt(header.count), entrySize: 8 }, (view, at) =>
-    address(BigInt.asUintN(64, segment.address + BigInt(view.getInt32(at, true)))));
+  const relative = (value: number) => address(BigInt.asUintN(64, segment.address + BigInt(value)));
+  return file.table({ what: WHAT, offset: segment.offset + 12n, count: BigInt(header.count), entrySize: 8 }, (view, at) => ({
+    start: relative(view.getInt32(at, true)),
+    record: relative(view.getInt32(at + 4, true)),
+  }));
 }

@@ -1,6 +1,7 @@
 import type { Instruction } from "../../decoder/index.ts";
-import { findInFile, type Import } from "../../loaders/index.ts";
+import type { Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
+import type { Switch } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 
 /** What an instruction points to. */
@@ -9,7 +10,8 @@ export type Reference =
   | { kind: "function"; address: Address; name: string }
   | { kind: "symbol"; address: Address; name: string }
   | { kind: "string"; address: Address; text: string }
-  | { kind: "address"; address: Address };
+  | { kind: "address"; address: Address }
+  | { kind: "switch"; switch: Switch };
 
 export function findReference({ flow, memory }: Instruction, open: OpenImage, slots: ReadonlyMap<Address, Import>): Reference | null {
   const at = "to" in flow && flow.to !== null ? flow.to : memory;
@@ -22,7 +24,7 @@ export function findReference({ flow, memory }: Instruction, open: OpenImage, sl
   }
   const name = open.names.at(at);
   if (name !== null) return { kind: "symbol", address: at, name };
-  const text = open.code.positionOf(at) === null ? readString(open, at) : null;
+  const text = open.code.isData(at) ? readString(open, at) : null;
   return text === null ? { kind: "address", address: at } : { kind: "string", address: at, text };
 }
 
@@ -43,11 +45,8 @@ const MIN_STRING = 2;
 const MAX_STRING = 4096;
 
 /** Text that a program can read: printable, long enough, and with a zero byte at the end. */
-function readString({ image, bytes }: OpenImage, at: Address): string | null {
-  const place = findInFile(image.mappings, at);
-  if (!place) return null;
-  const start = Number(place.offset);
-  const data = bytes.subarray(start, start + Math.min(MAX_STRING, Number(place.available)));
+function readString({ memory }: OpenImage, at: Address): string | null {
+  const data = memory.read(at, MAX_STRING);
   const end = data.indexOf(0);
   if (end < MIN_STRING) return null;
   const text = new TextDecoder().decode(data.subarray(0, end));

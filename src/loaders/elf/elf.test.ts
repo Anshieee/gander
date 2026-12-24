@@ -4,8 +4,9 @@ import { address } from "../../shared/index.ts";
 import type { Image } from "../image/image.ts";
 import { loadElf } from "./index.ts";
 
-// Built from hello.c, next to it. The expected values come from llvm-readelf.
-const hello = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/hello")).bytes();
+// Built from the source files next to them. The expected values come from llvm-readelf.
+const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
+const hello = await fixture("hello");
 
 function load(bytes: Uint8Array): Image {
   const result = loadElf(bytes);
@@ -37,6 +38,13 @@ test("a file without symbols still says where its functions start", () => {
     { address: address(0x1001690n), origin: "unwindTable" },
     { address: address(0x1001700n), origin: "unwindTable" },
   ]);
+});
+
+test("unwind records say where functions end, and where an exception continues", async () => {
+  const { codeExtents, landingPads, pointers } = load(await fixture("switches.so"));
+  expect(codeExtents).toContainEqual({ start: address(0x1730n), size: 9n }); // it has no symbol
+  expect(landingPads).toEqual([address(0x1712n)]);
+  expect(pointers).toEqual([{ at: address(0x2780n), to: address(0x1730n) }]);
 });
 
 test("a file without section headers gives the same image, except for its sections", () => {

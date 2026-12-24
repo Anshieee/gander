@@ -16,8 +16,23 @@ export const codeCommands: Record<string, Command> = {
         kind: entry.kind,
         size: entry.kind === "code" ? entry.ranges.reduce((sum, { size }) => sum + size, 0) : entry.size,
         calls: entry.kind === "code" ? entry.calls.length : 0,
+        switches: entry.kind === "code" ? entry.switches.length : 0,
         computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,
       }));
+    },
+  },
+  switches: {
+    summary: "The jumps through tables, with the target of each case",
+    run: async (input) => {
+      const { functions, names } = await open(input);
+      return functions.flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
+        from: hex(from),
+        function: names.ofFunction(entry.address),
+        table: hex(table),
+        size,
+        cases: targets.length,
+        targets: targets.map(hex),
+      })));
     },
   },
   listing: {
@@ -60,5 +75,6 @@ function describeReference(reference: Reference): string {
     case "symbol": return reference.name;
     case "string": return JSON.stringify(reference.text);
     case "address": return hex(reference.address);
+    case "switch": return `switch with ${reference.switch.targets.length} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
   }
 }

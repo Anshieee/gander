@@ -9,6 +9,7 @@ export interface ElfSection { name: string; type: number; flags: bigint; address
 
 const ENTRY_SIZE = 64;
 const IN_MEMORY = 2n;
+const EXECUTABLE = 4n;
 
 export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
   const { offset, count, entrySize } = header.sections;
@@ -46,6 +47,7 @@ export function describeSections(file: ElfFile, sections: readonly ElfSection[])
       size: section.size,
       address: section.flags & IN_MEMORY ? address(section.address) : null,
       offset: inFile ? fileOffset(section.offset) : null,
+      hasCode: (section.flags & EXECUTABLE) !== 0n,
     };
   });
 }

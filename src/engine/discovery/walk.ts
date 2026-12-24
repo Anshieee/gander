@@ -1,59 +1,105 @@
 import type { Instruction } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
+import type { Memory } from "../memory.ts";
+import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
+import { PathValues } from "./values.ts";
 
 export interface Walk {
   /** Reached instructions, merged into ranges, in order. */
   ranges: { start: number; end: number }[];
   /** Calls, and jumps that leave the function. `to` is null when the program computes it. */
-  calls: { from: number; to: Address | null; slot: Address | null }[];
+  exits: { kind: "call" | "jump"; from: number; to: Address | null; slot: Address | null }[];
+  switches: { from: number; table: JumpTable; targets: Address[] }[];
   computedJumps: number[];
+  /** Data that the code points to. */
+  data: Address[];
+  /** A jump table has no exact size, so its size depends on what comes after it. */
+  hasOpenTable: boolean;
   invalid: number[];
 }
 
-/**
- * Follows the code of one function from its start. The function owns the positions before
- * `limit`, where the next function starts. `endsAt` says that the program does not come back
- * from a call.
- */
-export function walkFunction(code: Code, start: number, limit: number, endsAt: (call: Instruction) => boolean): Walk {
-  const walk: Walk = { ranges: [], calls: [], computedJumps: [], invalid: [] };
-  const reached = new Map<number, number>(); // position -> size
-  const queue = [start];
+/** What the walk of one function needs to know about the rest of the image. */
+export interface Surroundings {
+  code: Code;
+  memory: Memory;
+  /** Other places where the function can run: after an exception, or after a jump from outside. */
+  otherEntries: readonly number[];
+  /** The function owns the positions before this one, where the next function starts. */
+  limit: number;
+  /** The first data after a table that something else points to. null: it is too early to say. */
+  dataAfter: ((table: Address) => Address | null) | null;
+  /** The program does not come back from this call. */
+  endsAt(call: Instruction): boolean;
+}
 
-  /** Continues inside the function. A jump to another place is a call of that function. */
-  const jump = (from: number, to: Address | null) => {
-    const position = to === null ? null : code.positionOf(to);
-    if (position !== null && position >= start && position < limit) queue.push(position);
-    else walk.calls.push({ from, to, slot: null });
+/** Follows the code of one function from its start. */
+export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
+  const walk: Walk = { ranges: [], exits: [], switches: [], computedJumps: [], data: [], hasOpenTable: false, invalid: [] };
+  const reached = new Map<number, number>(); // position -> size
+  const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
+
+  const isInside = (position: number | null) => position !== null && position >= start && position < limit;
+  const jump = (from: number, to: Address, values: PathValues) => {
+    const position = code.positionOf(to);
+    if (position === null || !isInside(position)) walk.exits.push({ kind: "jump", from, to, slot: null });
+    else if (!reached.has(position)) queue.push({ position, values: values.fork() });
+  };
+
+  /** The targets of a table, or null when they are not credible. */
+  const targetsOf = (table: JumpTable): Address[] | null => {
+    if (table.limit.kind === "exact") {
+      const targets = [...readTargets(memory, table, null)];
+      return targets.every((to) => to !== null && code.positionOf(to) !== null) ? (targets as Address[]) : null;
+    }
+    walk.hasOpenTable = true;
+    if (!dataAfter) return null;
+    const targets: Address[] = [];
+    for (const to of readTargets(memory, table, dataAfter(table.address))) {
+      if (to === null || !isInside(code.positionOf(to))) break;
+      targets.push(to);
+    }
+    return targets.length > 1 ? targets : null;
   };
 
   while (queue.length > 0) {
-    let position: number | null = queue.pop()!;
+    const { position: first, values } = queue.pop()!;
+    let position: number | null = first;
     while (position !== null && position < limit && !reached.has(position)) {
       const block = code.block(position);
       position = null;
       for (const instruction of block) {
-        const { offset, size, flow, memory } = instruction;
+        const { offset, size, flow, memory: slot } = instruction;
         if (offset >= limit || reached.has(offset)) break;
         if (flow.kind === "invalid") {
           walk.invalid.push(offset);
           break;
         }
         reached.set(offset, size);
-        const isLast = instruction === block.at(-1);
-        if (flow.kind === "conditionalJump") jump(offset, flow.to);
-        if (flow.kind === "call") {
-          walk.calls.push({ from: offset, to: flow.to, slot: flow.to === null ? memory : null });
+        if (slot !== null && code.isData(slot)) walk.data.push(slot);
+        if (flow.kind === "conditionalJump" && flow.to !== null) {
+          const taken = values.fork();
+          taken.choose(instruction, true);
+          jump(offset, flow.to, taken);
+          values.choose(instruction, false);
+        } else if (flow.kind === "call") {
+          walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
           if (endsAt(instruction)) break;
+        } else if (flow.kind === "jump") {
+          if (flow.to !== null) jump(offset, flow.to, values);
+          else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });
+          else {
+            const table = findJumpTable(instruction, values);
+            const targets = table && targetsOf(table);
+            if (targets) {
+              walk.switches.push({ from: offset, table, targets });
+              for (const to of new Set(targets)) jump(offset, to, values);
+            } else walk.computedJumps.push(offset);
+          }
         }
-        if (flow.kind === "jump") {
-          if (flow.to !== null) jump(offset, flow.to);
-          else if (memory !== null) walk.calls.push({ from: offset, to: null, slot: memory });
-          else walk.computedJumps.push(offset);
-        }
+        values.apply(instruction);
         // The decoder gives a long block in parts.
-        if (isLast && (flow.kind === "next" || flow.kind === "call" || flow.kind === "conditionalJump")) position = offset + size;
+        if (instruction === block.at(-1) && (flow.kind === "next" || flow.kind === "call" || flow.kind === "conditionalJump")) position = offset + size;
       }
     }
   }

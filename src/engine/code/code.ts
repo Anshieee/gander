@@ -1,5 +1,5 @@
 import type { Decoder, Instruction, InstructionText, LoadedCode } from "../../decoder/index.ts";
-import type { Mapping } from "../../loaders/index.ts";
+import type { Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 
 interface Region { start: Address; end: bigint; first: number; loaded: LoadedCode; bytes: Uint8Array }
@@ -11,8 +11,10 @@ interface Region { start: Address; end: bigint; first: number; loaded: LoadedCod
 export class Code {
   readonly size: number;
   private readonly regions: Region[] = [];
+  /** Old linkers put data next to the code, in memory that the program can execute. */
+  private readonly dataBetweenCode: { start: bigint; end: bigint }[];
 
-  constructor(decoder: Decoder, mappings: readonly Mapping[], bytes: Uint8Array) {
+  constructor(decoder: Decoder, { mappings, sections }: Pick<Image, "mappings" | "sections">, bytes: Uint8Array) {
     let first = 0;
     for (const { address: start, source, permissions } of mappings) {
       if (!permissions.execute || !source) continue;
@@ -21,12 +23,19 @@ export class Code {
       first += code.length;
     }
     this.size = first;
+    this.dataBetweenCode = sections.flatMap(({ address: start, size, hasCode }) =>
+      hasCode || start === null || this.positionOf(start) === null ? [] : [{ start, end: start + size }]);
   }
 
   /** null: there is no code at this address. */
   positionOf(at: Address): number | null {
     for (const { start, end, first } of this.regions) if (at >= start && at < end) return first + Number(at - start);
     return null;
+  }
+
+  /** The address is outside the code, or in a section that the file describes as data. */
+  isData(at: Address): boolean {
+    return this.positionOf(at) === null || this.dataBetweenCode.some(({ start, end }) => at >= start && at < end);
   }
 
   addressOf(position: number): Address {

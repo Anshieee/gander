@@ -9,9 +9,10 @@ export type ListingRow =
   /** Bytes inside the function that no known path reaches: data, padding, or code after a computed jump. */
   | { kind: "gap"; address: Address; size: number };
 
-export function createListing(open: OpenImage, { ranges }: CodeFunction): ListingRow[] {
+export function createListing(open: OpenImage, { ranges, switches }: CodeFunction): ListingRow[] {
   const { code, image } = open;
   const slots = new Map(image.imports.flatMap((entry) => entry.slots.map((slot) => [slot, entry] as const)));
+  const jumps = new Map(switches.map((entry) => [code.positionOf(entry.from), entry]));
   const rows: ListingRow[] = [];
   let previousEnd: number | null = null;
   for (const range of ranges) {
@@ -28,12 +29,13 @@ export function createListing(open: OpenImage, { ranges }: CodeFunction): Listin
           position = end;
           break;
         }
+        const through = jumps.get(offset);
         rows.push({
           kind: "instruction",
           address: code.addressOf(offset),
           bytes: code.bytes(offset, size),
           text: code.text(offset),
-          reference: findReference(instruction, open, slots),
+          reference: through ? { kind: "switch", switch: through } : findReference(instruction, open, slots),
         });
         position = offset + size;
       }

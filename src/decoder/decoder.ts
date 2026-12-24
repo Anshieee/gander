@@ -1,12 +1,9 @@
 import { join } from "node:path";
-import { type Address, address } from "../shared/index.ts";
-import type { Flow, Instruction, InstructionText } from "./instruction.ts";
+import type { Address } from "../shared/index.ts";
+import type { Instruction, InstructionText } from "./instruction.ts";
+import { readRecord, RECORD_SIZE } from "./record.ts";
 
-/** Must match `Record` in capstone/decode.c. */
-const RECORD_SIZE = 24;
 const MAX_RECORDS = 256;
-const HAS_TARGET = 1;
-const HAS_MEMORY = 2;
 const TEXT_SIZE = 256;
 
 interface Exports {
@@ -57,29 +54,4 @@ export async function openDecoder(): Promise<Decoder> {
       };
     },
   };
-}
-
-function readRecord(view: DataView, at: number, base: number): Instruction {
-  const has = view.getUint8(at + 22);
-  const target = has & HAS_TARGET ? address(view.getBigUint64(at, true)) : null;
-  return {
-    offset: base + view.getUint32(at + 16, true),
-    size: view.getUint8(at + 20),
-    flow: readFlow(view.getUint8(at + 21), target),
-    memory: has & HAS_MEMORY ? address(view.getBigUint64(at + 8, true)) : null,
-  };
-}
-
-/** The numbers are the enum `Flow` in capstone/decode.c. */
-function readFlow(flow: number, to: Address | null): Flow {
-  switch (flow) {
-    case 0: return { kind: "next" };
-    case 1: return { kind: "jump", to };
-    case 2: return { kind: "conditionalJump", to };
-    case 3: return { kind: "call", to };
-    case 4: return { kind: "return" };
-    case 5: return { kind: "stop" };
-    case 6: return { kind: "invalid" };
-    default: throw new Error(`capstone/decode.c gave the unknown flow ${flow}`);
-  }
 }

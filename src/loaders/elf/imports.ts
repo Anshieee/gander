@@ -1,10 +1,22 @@
-import type { Address } from "../../shared/index.ts";
+import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { Import, ImportLibrary } from "../image/import.ts";
 import type { ElfRelocation } from "./details.ts";
+import type { Pointer } from "../image/pointer.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
 
 /** The relocations of x86-64 that write the address of a symbol: 64, GLOB_DAT and JUMP_SLOT. */
 const WRITES_ADDRESS = new Set([1, 6, 7]);
+
+const RELATIVE = 8;
+
+export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Pointer[] {
+  return relocations.flatMap(({ address: at, type, symbol: index, addend }) => {
+    const symbol = symbols[index];
+    if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)) }];
+    if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)) }];
+    return [];
+  });
+}
 
 export function describeImports(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], libraryOf: (symbol: number) => ImportLibrary): Import[] {
   const slots = new Map<number, Address[]>();

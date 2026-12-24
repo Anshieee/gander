@@ -3,11 +3,22 @@ import type { Address } from "../../shared/index.ts";
 
 export type CallTarget =
   | { kind: "function"; address: Address }
+  /** Code in the middle of a function, which two functions share. */
+  | { kind: "insideFunction"; address: Address; function: Address }
   | { kind: "import"; import: Import }
   /** The program computes the address when it runs. */
   | { kind: "computed" }
   /** There is no code at the address. */
   | { kind: "outside"; address: Address };
+
+/** A jump through a table with one target for each case. */
+export interface Switch {
+  from: Address;
+  table: Address;
+  targets: readonly Address[];
+  /** "checked": the program compares the index. "inferred": the table ends where other data starts. */
+  size: "checked" | "inferred";
+}
 
 export interface Call { from: Address; to: CallTarget }
 
@@ -19,7 +30,8 @@ export interface CodeFunction {
   ranges: readonly { address: Address; size: number }[];
   /** A jump to another function counts as a call. */
   calls: readonly Call[];
-  /** Jumps whose targets are not known yet, such as those of a switch. Code can be missing after them. */
+  switches: readonly Switch[];
+  /** Jumps whose targets are not known. Code can be missing after them. */
   computedJumps: readonly Address[];
   /** Places that the code reaches and that are not instructions. */
   invalid: readonly Address[];

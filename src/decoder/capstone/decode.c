@@ -5,17 +5,29 @@
 #include <string.h>
 
 enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
-enum { HAS_TARGET = 1, HAS_MEMORY = 2 };
+enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8 };
+// What the discovery of code needs to follow a value into a jump table.
+enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK };
+enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE };
+enum { NO_REGISTER = 0xff };
 
 typedef struct {
   uint64_t target; // of a direct jump or call
   uint64_t memory; // the fixed address that the instruction reads, writes or computes
+  int64_t displacement;
+  int64_t immediate;
   uint32_t offset;
+  uint16_t writes; // one bit for each general register
   uint8_t size;
   uint8_t flow;
   uint8_t has;
-  uint8_t unused;
-} Record;
+  uint8_t operation;
+  uint8_t condition;
+  uint8_t width; // bytes that a load or a comparison reads
+  uint8_t to, from, base, index; // general registers, from 0 to 15
+  uint8_t scale;
+  uint8_t unused[7];
+} Record; // 56 bytes
 
 static csh handle;
 static cs_insn *instruction;
@@ -25,6 +37,89 @@ static void open(void) {
   if (cs_open(CS_ARCH_X86, CS_MODE_64, &handle)) abort();
   cs_option(handle, CS_OPT_DETAIL, CS_OPT_ON);
   instruction = cs_malloc(handle);
+}
+
+// The same number for all parts of a register, such as rax, eax, ax and al.
+static uint8_t general(x86_reg reg) {
+  switch (reg) {
+#define PARTS(n, a, b, c, d) case X86_REG_##a: case X86_REG_##b: case X86_REG_##c: case X86_REG_##d: return n;
+    PARTS(0, RAX, EAX, AX, AL) PARTS(1, RCX, ECX, CX, CL) PARTS(2, RDX, EDX, DX, DL) PARTS(3, RBX, EBX, BX, BL)
+    PARTS(4, RSP, ESP, SP, SPL) PARTS(5, RBP, EBP, BP, BPL) PARTS(6, RSI, ESI, SI, SIL) PARTS(7, RDI, EDI, DI, DIL)
+    PARTS(8, R8, R8D, R8W, R8B) PARTS(9, R9, R9D, R9W, R9B) PARTS(10, R10, R10D, R10W, R10B) PARTS(11, R11, R11D, R11W, R11B)
+    PARTS(12, R12, R12D, R12W, R12B) PARTS(13, R13, R13D, R13W, R13B) PARTS(14, R14, R14D, R14W, R14B) PARTS(15, R15, R15D, R15W, R15B)
+#undef PARTS
+    case X86_REG_AH: return 0; case X86_REG_CH: return 1; case X86_REG_DH: return 2; case X86_REG_BH: return 3;
+    default: return NO_REGISTER;
+  }
+}
+
+static enum Condition condition_of(unsigned id) {
+  switch (id) {
+    case X86_INS_JB: return BELOW;
+    case X86_INS_JBE: return BELOW_OR_EQUAL;
+    case X86_INS_JAE: return ABOVE_OR_EQUAL;
+    case X86_INS_JA: return ABOVE;
+    default: return ANY;
+  }
+}
+
+static bool is_high_byte(x86_reg reg) {
+  return reg == X86_REG_AH || reg == X86_REG_BH || reg == X86_REG_CH || reg == X86_REG_DH;
+}
+
+static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const cs_x86_op *b) {
+  bool from_register = b->type == X86_OP_REG && !is_high_byte(b->reg);
+  switch (in->id) {
+    case X86_INS_MOV: case X86_INS_MOVZX: case X86_INS_MOVSX: case X86_INS_MOVSXD:
+      if (a->type != X86_OP_REG || a->size < 4) return OTHER;
+      return b->type == X86_OP_MEM ? LOAD : from_register ? COPY : OTHER;
+    case X86_INS_LEA: return a->size == 8 ? ADDRESS : OTHER;
+    case X86_INS_ADD: return a->type == X86_OP_REG && a->size == 8 && from_register ? ADD : OTHER;
+    case X86_INS_CMP:
+      if (b->type != X86_OP_IMM) return OTHER;
+      return a->type == X86_OP_MEM ? COMPARE_MEMORY : is_high_byte(a->reg) ? OTHER : COMPARE_REGISTER;
+    case X86_INS_AND: return a->type == X86_OP_REG && !is_high_byte(a->reg) && b->type == X86_OP_IMM ? MASK : OTHER;
+    default: return OTHER;
+  }
+}
+
+static void describe_operands(const cs_insn *in, Record *r) {
+  const cs_x86 *x86 = &in->detail->x86;
+  bool known = true;
+  r->to = r->from = r->base = r->index = NO_REGISTER;
+  for (int i = 0; i < x86->op_count; i++) {
+    const cs_x86_op *op = &x86->operands[i];
+    if (op->type == X86_OP_MEM) {
+      if (op->access & CS_AC_WRITE) r->has |= WRITES_MEMORY;
+      r->width = op->size;
+      // A register that is not general, or a segment, makes the address unknown.
+      known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER);
+      if (!known) continue;
+      r->base = general(op->mem.base);
+      r->index = general(op->mem.index);
+      r->scale = op->mem.scale;
+      r->displacement = op->mem.disp;
+    }
+    if (op->type == X86_OP_IMM) r->immediate = op->imm;
+  }
+  if (x86->op_count == 2) {
+    const cs_x86_op *a = &x86->operands[0], *b = &x86->operands[1];
+    r->operation = known ? operation_of(in, a, b) : OTHER;
+    if (a->type == X86_OP_REG) r->to = general(a->reg);
+    if (b->type == X86_OP_REG) r->from = general(b->reg);
+    // The compared number has the size of the operand: cmp al, 0xf0 compares with 240.
+    if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;
+  } else if (x86->op_count == 1 && x86->operands[0].type == X86_OP_REG) {
+    r->from = general(x86->operands[0].reg);
+  }
+  cs_regs read, write;
+  uint8_t reads, writes;
+  if (cs_regs_access(handle, in, read, &reads, write, &writes)) return;
+  for (int i = 0; i < writes; i++) {
+    if (write[i] == X86_REG_EFLAGS) r->has |= WRITES_FLAGS;
+    uint8_t reg = general(write[i]);
+    if (reg != NO_REGISTER) r->writes |= 1 << reg;
+  }
 }
 
 static enum Flow flow_of(const cs_insn *in) {
@@ -44,6 +139,8 @@ static enum Flow flow_of(const cs_insn *in) {
 static void describe(const cs_insn *in, Record *r) {
   const cs_x86 *x86 = &in->detail->x86;
   r->flow = flow_of(in);
+  r->condition = condition_of(in->id);
+  describe_operands(in, r);
   for (int i = 0; i < x86->op_count; i++) {
     const cs_x86_op *op = &x86->operands[i];
     if (op->type == X86_OP_IMM && (r->flow == JUMP || r->flow == CONDITIONAL_JUMP || r->flow == CALL)) {

@@ -1,0 +1,33 @@
+/** Positions in order, without repeats, to look for the closest one. */
+export class SortedPositions {
+  private readonly sorted: Int32Array;
+
+  constructor(positions: Iterable<number>) {
+    this.sorted = Int32Array.from(new Set(positions)).sort();
+  }
+
+  [Symbol.iterator]() {
+    return this.sorted.values();
+  }
+
+  /** The positions from `start` to before `end`. */
+  between(start: number, end: number): Int32Array {
+    return this.sorted.subarray(this.countBefore(start), this.countBefore(end));
+  }
+
+  /** The last position that is not after this one. */
+  atOrBefore(position: number): number | undefined {
+    return this.sorted[this.countBefore(position + 1) - 1];
+  }
+
+  private countBefore(limit: number): number {
+    let low = 0;
+    let high = this.sorted.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.sorted[middle]! < limit) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+}

@@ -16,4 +16,5 @@ bun src/app/main.ts info ./a.out
 bun src/app/main.ts imports ./a.out --json
 bun src/app/main.ts functions ./a.out
 bun src/app/main.ts listing ./a.out main
+bun src/app/main.ts switches ./a.out
 ```

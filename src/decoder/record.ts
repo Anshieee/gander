@@ -1,0 +1,82 @@
+import { address } from "../shared/index.ts";
+import type { Condition, Flow, Instruction, Operand, Operation } from "./instruction.ts";
+
+/** Must match `Record` and the enums in capstone/decode.c. */
+export const RECORD_SIZE = 56;
+const HAS_TARGET = 1;
+const HAS_MEMORY = 2;
+const WRITES_MEMORY = 4;
+const WRITES_FLAGS = 8;
+const CONDITIONS: readonly Condition[] = ["other", "below", "belowOrEqual", "aboveOrEqual", "above"];
+const OTHER: Operation = { kind: "other" };
+
+export function readRecord(view: DataView, at: number, base: number): Instruction {
+  const has = view.getUint8(at + 40);
+  const flow = readFlow(view, at, has);
+  const memory = has & HAS_MEMORY ? address(view.getBigUint64(at + 8, true)) : null;
+  return {
+    offset: base + view.getUint32(at + 32, true),
+    size: view.getUint8(at + 38),
+    flow,
+    memory,
+    operation: flow.kind === "jump" && flow.to === null ? readJump(view, at) : readOperation(view, at),
+    writes: view.getUint16(at + 36, true),
+    writesMemory: (has & WRITES_MEMORY) !== 0,
+    writesFlags: (has & WRITES_FLAGS) !== 0,
+  };
+}
+
+function readFlow(view: DataView, at: number, has: number): Flow {
+  const flow = view.getUint8(at + 39);
+  const to = has & HAS_TARGET ? address(view.getBigUint64(at, true)) : null;
+  switch (flow) {
+    case 0: return { kind: "next" };
+    case 1: return { kind: "jump", to };
+    case 2: return { kind: "conditionalJump", to, condition: CONDITIONS[view.getUint8(at + 42)]! };
+    case 3: return { kind: "call", to };
+    case 4: return { kind: "return" };
+    case 5: return { kind: "stop" };
+    case 6: return { kind: "invalid" };
+    default: throw new Error(`capstone/decode.c gave the unknown flow ${flow}`);
+  }
+}
+
+function readRegister(view: DataView, at: number): number | null {
+  const register = view.getUint8(at);
+  return register === 0xff ? null : register;
+}
+
+function readOperand(view: DataView, at: number): Operand {
+  // An address relative to the instruction is already a fixed one.
+  const fixed = view.getUint8(at + 40) & HAS_MEMORY;
+  return {
+    base: readRegister(view, at + 46),
+    index: readRegister(view, at + 47),
+    scale: view.getUint8(at + 48),
+    displacement: fixed ? view.getBigUint64(at + 8, true) : view.getBigInt64(at + 16, true),
+  };
+}
+
+function readJump(view: DataView, at: number): Operation {
+  const register = readRegister(view, at + 45);
+  if (register !== null) return { kind: "jumpToRegister", register };
+  return { kind: "jumpToMemory", from: readOperand(view, at) };
+}
+
+function readOperation(view: DataView, at: number): Operation {
+  const operation = view.getUint8(at + 41);
+  if (operation === 0) return OTHER;
+  const to = view.getUint8(at + 44);
+  const from = view.getUint8(at + 45);
+  const immediate = view.getBigInt64(at + 24, true);
+  switch (operation) {
+    case 1: return { kind: "copy", to, from };
+    case 2: return { kind: "load", to, from: readOperand(view, at), width: view.getUint8(at + 43) };
+    case 3: return { kind: "address", to, of: readOperand(view, at) };
+    case 4: return { kind: "add", to, from };
+    case 5: return { kind: "compareRegister", register: to, with: immediate };
+    case 6: return { kind: "compareMemory", operand: readOperand(view, at), with: immediate };
+    case 7: return { kind: "mask", to, with: immediate };
+    default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
+  }
+}

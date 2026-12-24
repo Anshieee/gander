@@ -3,26 +3,31 @@ import { openDecoder } from "../../decoder/index.ts";
 import type { Image } from "../../loaders/index.ts";
 import { address, fileOffset } from "../../shared/index.ts";
 import { Code } from "../code/code.ts";
+import { Memory } from "../memory.ts";
 import { discoverFunctions } from "./discover.ts";
 
 const decoder = await openDecoder();
 const BASE = 0x1000n;
 const at = (offset: number) => address(BASE + BigInt(offset));
 
-/** Discovers functions in code at 0x1000. The first byte is the entry point. */
-function discover(hex: string, imports: Image["imports"] = []) {
-  const bytes = Uint8Array.fromHex(hex.replaceAll(/\s/g, ""));
-  const size = BigInt(bytes.length);
-  const mappings = [{ address: address(BASE), size, source: { offset: fileOffset(0n), size }, permissions: { read: true, write: false, execute: true } }];
+/** Discovers functions in code at 0x1000, with data at 0x2000. The first byte is the entry point. */
+function discover(hex: string, {
+  imports = [], codeExtents = [], pointers = [], sections = [], functionHints = [{ address: at(0), origin: "entry" }],
+}: Partial<Image> = {}, data = new BigUint64Array()) {
+  const code = Uint8Array.fromHex(hex.replaceAll(/\s/g, ""));
+  const bytes = new Uint8Array([...code, ...new Uint8Array(data.buffer)]);
+  const map = (at: bigint, from: number, length: number, execute: boolean) => ({
+    address: address(at), size: BigInt(length), source: { offset: fileOffset(BigInt(from)), size: BigInt(length) }, permissions: { read: true, write: false, execute },
+  });
+  const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
   const image: Image = {
-    architecture: "x86-64", entry: at(0), mappings, sections: [], symbols: [], imports, coverage: [], diagnostics: [],
-    functionHints: [{ address: at(0), origin: "entry" }],
+    architecture: "x86-64", entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints,
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
-  return discoverFunctions(new Code(decoder, mappings, bytes), image);
+  return discoverFunctions(new Code(decoder, image, bytes), new Memory(image, bytes), image);
 }
 
-const code = { kind: "code", calls: [], computedJumps: [], invalid: [] } as const;
+const code = { kind: "code", calls: [], switches: [], computedJumps: [], invalid: [] } as const;
 
 test("a function follows both sides of a condition, and leaves out what nothing reaches", () => {
   // 0: je 4; 2: jmp 6; 4: ret; 5: int3; 6: ret
@@ -44,11 +49,42 @@ test("jumps that the program computes and bytes that are not code are part of th
 
 test("the code after a call to an import continues only if the import returns", () => {
   // 0: call 7; 5: ret; 6: int3; 7: endbr64; 11: jmp [slot]
-  const callStub = (name: string) => discover("e802000000 c3 cc f30f1efa ff25ef000000", [
+  const callStub = (name: string) => discover("e802000000 c3 cc f30f1efa ff25ef000000", { imports: [
     { name, kind: "function", optional: false, from: { kind: "any" }, slots: [at(0x100)] },
-  ]);
+  ] });
   const [caller, stub] = callStub("puts");
   expect(stub).toMatchObject({ kind: "importStub", address: at(7), size: 10, import: { name: "puts" } });
   expect(caller).toMatchObject({ ranges: [{ address: at(0), size: 6 }], calls: [{ from: at(0), to: { kind: "import", import: { name: "puts" } } }] });
   expect(callStub("exit")[0]).toMatchObject({ ranges: [{ address: at(0), size: 5 }] });
+});
+
+test("a switch with a table of addresses has one case for each value that passes the check", () => {
+  // 0: cmp edi, 2; 3: jae 14; 5: mov eax, edi; 7: jmp [rax*8 + 0x2000]; 14: ret; 15: ret; 16: ret
+  const [entry] = discover("83ff02 7309 89f8 ff24c500200000 c3 c3 c3", {}, BigUint64Array.of(at(15), at(16), at(14)));
+  expect(entry).toEqual({
+    ...code, address: at(0), ranges: [{ address: at(0), size: 17 }],
+    switches: [{ from: at(7), table: address(0x2000n), targets: [at(15), at(16)], size: "checked" }],
+  });
+});
+
+test("a table without a check ends where the code points to other data", () => {
+  // 0: mov eax, [0x2010]; 7: jmp [rdi*8 + 0x2000]; 14: ret; 15: ret
+  const [entry] = discover("8b042510200000 ff24fd00200000 c3 c3", {}, BigUint64Array.of(at(14), at(15), at(14)));
+  expect(entry).toMatchObject({ switches: [{ targets: [at(14), at(15)], size: "inferred" }], computedJumps: [] });
+});
+
+test("a jump into the middle of a function that the file describes does not start a new one", () => {
+  // 0: jmp 4; 2: int3; 3: nop; 4: ret. The function at 3 has two bytes.
+  const functionHints = [0, 3].map((offset) => ({ address: at(offset), origin: "symbol" as const }));
+  const found = discover("eb02 cc 90 c3", { functionHints, codeExtents: [{ start: at(3), size: 2n }] });
+  expect(found).toMatchObject([{ address: at(0), calls: [{ to: { kind: "insideFunction", address: at(4), function: at(3) } }] }, { address: at(3) }]);
+  expect(discover("eb02 cc 90 c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(3), at(4)]);
+});
+
+test("a pointer leads to a function, unless other code already reaches the place or it is data", () => {
+  // 0: jmp 3; 2: int3; 3: ret; 4: ret
+  const pointers = [3, 4].map((to) => ({ at: address(0x2000n), to: at(to) }));
+  expect(discover("eb01 cc c3 c3", { pointers }).map(({ address }) => address)).toEqual([at(0), at(4)]);
+  const sections = [{ name: ".rodata", address: at(4), size: 1n, offset: null, hasCode: false }];
+  expect(discover("eb01 cc c3 c3", { pointers, sections }).map(({ address }) => address)).toEqual([at(0)]);
 });

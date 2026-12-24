@@ -8,4 +8,6 @@ export interface Section {
   address: Address | null;
   /** null: the section has no bytes in the file, such as .bss. */
   offset: FileOffset | null;
+  /** The file says that the section has instructions. */
+  hasCode: boolean;
 }

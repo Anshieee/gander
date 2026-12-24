@@ -38,6 +38,13 @@ An **Image** and an address in it.
 An address that the file says is the start of a function, with the place that says
 so.
 
+**Code extent**:
+The start and the size of a piece of code that the file describes as one function.
+
+**Landing pad**:
+Code inside a function where the program continues after an exception, such as a
+`catch` block.
+
 **Coverage**:
 What gander knows about each byte of a file: decoded, recognized but not decoded,
 padding, or unknown.

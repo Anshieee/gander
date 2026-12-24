@@ -8,10 +8,10 @@ const load = (hex: string) => decoder.load(start, Uint8Array.fromHex(hex.replace
 
 test("each instruction says where the program goes next", () => {
   // je +2; call +0; jmp rax
-  expect(load("7402 e800000000 ffe0 90").block(0)).toEqual([
-    { offset: 0, size: 2, flow: { kind: "conditionalJump", to: address(start + 4n) }, memory: null },
-    { offset: 2, size: 5, flow: { kind: "call", to: address(start + 7n) }, memory: null },
-    { offset: 7, size: 2, flow: { kind: "jump", to: null }, memory: null },
+  expect(load("7402 e800000000 ffe0 90").block(0).map(({ offset, size, flow }) => ({ offset, size, flow }))).toEqual([
+    { offset: 0, size: 2, flow: { kind: "conditionalJump", to: address(start + 4n), condition: "other" } },
+    { offset: 2, size: 5, flow: { kind: "call", to: address(start + 7n) } },
+    { offset: 7, size: 2, flow: { kind: "jump", to: null } },
   ]);
   for (const [bytes, kind] of [["c3", "return"], ["0f0b", "stop"], ["cc", "stop"], ["06", "invalid"]] as const) {
     expect(load(`${bytes} 90`).block(0).map(({ flow }) => flow)).toEqual([{ kind }]);
@@ -23,6 +23,27 @@ test("memory is the address in the image, and not one in the thread or in a regi
   const code = load("488d0510000000 64488b042528000000 488b4308 ff25faffffff");
   expect(code.block(0).map(({ memory }) => memory)).toEqual([address(start + 0x17n), null, null, address(start + 0x14n)]);
   expect(code.text(16)).toEqual({ mnemonic: "mov", operands: "rax, qword ptr [rbx + 8]" });
+});
+
+test("the instructions of a switch say what they do with the registers", () => {
+  // cmp sil, 0xf0; ja +0; movzx eax, sil; lea rcx, [rip+0x10]; movsxd rax, dword [rcx+rax*4]; add rax, rcx; jmp rax
+  const code = load("4080fef0 7700 400fb6c6 488d0d10000000 48630481 4801c8 ffe0");
+  expect(code.block(0).map(({ operation }) => operation)).toEqual([
+    { kind: "compareRegister", register: 6, with: 0xf0n },
+    { kind: "other" },
+    { kind: "copy", to: 0, from: 6 },
+    { kind: "address", to: 1, of: { base: null, index: null, scale: 1, displacement: start + 0x21n } },
+    { kind: "load", to: 0, from: { base: 1, index: 0, scale: 4, displacement: 0n }, width: 4 },
+    { kind: "add", to: 0, from: 1 },
+    { kind: "jumpToRegister", register: 0 },
+  ]);
+  const [compare, jump] = code.block(0);
+  expect(jump!.flow).toMatchObject({ condition: "above" });
+  expect([compare!.writesFlags, jump!.writesFlags]).toEqual([true, false]);
+  // xor eax, eax; mov dword [rbx], eax; mov rax, fs:[0x28]
+  expect(load("31c0 8903 64488b042528000000").block(0).map(({ operation, writes, writesMemory }) => [operation.kind, writes, writesMemory])).toEqual([
+    ["other", 1, false], ["other", 0, true], ["other", 1, false],
+  ]);
 });
 
 test("a long block continues where the last part ended", () => {

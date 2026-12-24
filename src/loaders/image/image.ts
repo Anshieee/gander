@@ -1,9 +1,11 @@
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import type { Coverage } from "../coverage/coverage.ts";
 import type { ElfDetails } from "../elf/details.ts";
+import type { CodeExtent } from "./codeExtent.ts";
 import type { FunctionHint } from "./functionHint.ts";
 import type { Import } from "./import.ts";
 import type { Mapping } from "./mapping.ts";
+import type { Pointer } from "./pointer.ts";
 import type { Section } from "./section.ts";
 import type { ImageSymbol } from "./symbol.ts";
 
@@ -19,6 +21,10 @@ export interface Image {
   symbols: readonly ImageSymbol[];
   imports: readonly Import[];
   functionHints: readonly FunctionHint[];
+  codeExtents: readonly CodeExtent[];
+  /** Code inside functions that only runs after an exception. */
+  landingPads: readonly Address[];
+  pointers: readonly Pointer[];
   coverage: Coverage;
   diagnostics: readonly Diagnostic[];
   details: FormatDetails;

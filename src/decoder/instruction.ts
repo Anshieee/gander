@@ -4,13 +4,40 @@ import type { Address } from "../shared/index.ts";
 export type Flow =
   | { kind: "next" }
   | { kind: "jump"; to: Address | null }
-  | { kind: "conditionalJump"; to: Address | null }
+  | { kind: "conditionalJump"; to: Address | null; condition: Condition }
   | { kind: "call"; to: Address | null }
   | { kind: "return" }
   /** An instruction that ends the program, such as ud2 or int3. */
   | { kind: "stop" }
   /** The bytes are not an instruction. */
   | { kind: "invalid" };
+
+/** The comparisons without sign, which protect a jump table. The jump happens when it is true. */
+export type Condition = "below" | "belowOrEqual" | "aboveOrEqual" | "above" | "other";
+
+/** A general register, from 0 to 15. eax and al count as rax. */
+export type Register = number;
+
+/** A place in memory: base + index * scale + displacement. */
+export interface Operand { base: Register | null; index: Register | null; scale: number; displacement: bigint }
+
+/**
+ * What an instruction does with the general registers, for the few that lead to a jump table.
+ * It is not the full meaning of the instruction.
+ */
+export type Operation =
+  | { kind: "other" }
+  /** Also with a change of size, such as movzx. */
+  | { kind: "copy"; to: Register; from: Register }
+  | { kind: "load"; to: Register; from: Operand; width: number }
+  | { kind: "address"; to: Register; of: Operand }
+  | { kind: "add"; to: Register; from: Register }
+  | { kind: "compareRegister"; register: Register; with: bigint }
+  | { kind: "compareMemory"; operand: Operand; with: bigint }
+  | { kind: "mask"; to: Register; with: bigint }
+  /** A jump to an address in a register or in memory. */
+  | { kind: "jumpToRegister"; register: Register }
+  | { kind: "jumpToMemory"; from: Operand };
 
 export interface Instruction {
   /** The place in the loaded code. */
@@ -19,6 +46,12 @@ export interface Instruction {
   flow: Flow;
   /** The fixed address that it reads, writes or computes, as in `lea rax, [rip + 8]`. */
   memory: Address | null;
+  operation: Operation;
+  /** The general registers that it changes, with one bit for each. */
+  writes: number;
+  writesMemory: boolean;
+  /** It changes the result of the last comparison. */
+  writesFlags: boolean;
 }
 
 export interface InstructionText { mnemonic: string; operands: string }

@@ -7,13 +7,14 @@ import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";
 import { ElfFile } from "./elfFile.ts";
 import { readHeader } from "./header.ts";
-import { describeImports } from "./imports.ts";
+import { describeImports, describePointers } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { readRelocations } from "./relocations.ts";
 import { describeSections, type ElfSection, readSections, SectionType } from "./sections.ts";
 import { readMappings, readSegments, type Segment, SegmentType } from "./segments.ts";
 import { describeSymbols, type ElfSymbol, readSymbols, SYMBOL_SIZE } from "./symbols.ts";
-import { readUnwindStarts } from "./unwindTable.ts";
+import { readUnwindRecords } from "./unwindRecords.ts";
+import { readUnwindTable, type UnwindEntry } from "./unwindTable.ts";
 import { readSymbolLibraries } from "./versions.ts";
 
 const X86_64 = 62;
@@ -40,6 +41,8 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const fromStatic = describeSymbols(readStaticSymbols(file, elfSections), "static");
   const fromDynamic = describeSymbols(dynamicSymbols, "dynamic");
   const symbols = [...fromStatic.named, ...fromDynamic.named];
+  const unwindTable = readUnwindTable(file, segments);
+  const { extents, landingPads } = readUnwindRecords(file, mappings, unwindTable);
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -50,7 +53,10 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     sections,
     symbols,
     imports: describeImports(dynamicSymbols, relocations, readSymbolLibraries(file, dynamic, dynamicSymbols.length)),
-    functionHints: collectHints(entry, dynamic, symbols, readUnwindStarts(file, segments)),
+    functionHints: collectHints(entry, dynamic, symbols, unwindTable),
+    codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
+    landingPads,
+    pointers: describePointers(dynamicSymbols, relocations),
     details: { format: "elf", elf: {
       type,
       interpreter: readInterpreter(file, segments),
@@ -81,7 +87,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], unwindStarts: readonly Address[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], unwindTable: readonly UnwindEntry[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -91,6 +97,6 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
   for (const symbol of symbols) {
     if (symbol.kind === "function" || symbol.kind === "resolver") hints.push({ address: symbol.address, origin: "symbol" });
   }
-  for (const start of unwindStarts) hints.push({ address: start, origin: "unwindTable" });
+  for (const { start } of unwindTable) hints.push({ address: start, origin: "unwindTable" });
   return hints;
 }

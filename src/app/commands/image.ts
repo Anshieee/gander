@@ -33,8 +33,8 @@ export const imageCommands: Record<string, Command> = {
   },
   sections: {
     summary: "The named ranges of the file",
-    run: ({ image: { sections } }) => sections.map(({ name, address, offset, size }) => ({
-      address: address === null ? null : hex(address), fileOffset: offset === null ? null : hex(offset), size: Number(size), name,
+    run: ({ image: { sections } }) => sections.map(({ name, address, offset, size, hasCode }) => ({
+      address: address === null ? null : hex(address), fileOffset: offset === null ? null : hex(offset), size: Number(size), hasCode, name,
     })),
   },
   symbols: {
