@@ -47,7 +47,7 @@ test("a click follows a reference in the listing, and a function in the list", a
 test("a call shows the name of the function in the place of its address", async () => {
   screen = await openScreen("types.so");
   const line = (await screen.until("call ")).split("\n").find((text) => text.includes("call "));
-  expect(line!.slice(33).trim().split(/\s+/)).toEqual(["13cd", "call", "read_item", "types.c:25"]);
+  expect(line!.slice(33).trim().split(/\s+/)).toEqual(["\u2502", "13cd", "call", "read_item", "types.c:25"]);
 });
 
 test("a click on a register highlights it in all the instructions", async () => {

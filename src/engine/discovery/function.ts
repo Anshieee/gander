@@ -28,6 +28,8 @@ export interface CodeFunction {
   address: Address;
   /** The code that was reached, in order. A gap between two ranges was not reached. */
   ranges: readonly { address: Address; size: number }[];
+  /** Other places inside where it can start running: after an exception, or after a jump from another function. */
+  otherEntries: readonly Address[];
   /** A jump to another function counts as a call. */
   calls: readonly Call[];
   switches: readonly Switch[];

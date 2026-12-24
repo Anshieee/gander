@@ -17,7 +17,8 @@ const REFERENCE_COLORS: Record<Reference["kind"], string> = {
 /** The code of one function. */
 export function Listing({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
   const { listing, panel } = workspace;
-  const { page } = listing;
+  const { page, selected } = listing;
+  const selectedBlock = selected?.kind === "instruction" ? selected.block.first : null;
   return (
     <Panel
       title={<text fg={theme.bright} wrapMode="none" truncate>{page?.signature ?? page?.name ?? ""}</text>}
@@ -32,7 +33,8 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
             listing.select(row);
           }}
         >
-          <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1} paddingRight={2}>{row.address.toString(16)}</text>
+          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{` ${blockMark(row)} `}</text>
+          <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingRight={2}>{row.address.toString(16)}</text>
           {row.kind === "gap"
             ? <text fg={theme.dim} wrapMode="none">{`(${row.size} bytes not reached)`}</text>
             : renderInstruction(row, listing.visible[i - 1], workspace)}
@@ -40,6 +42,14 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
       ))}
     </Panel>
   );
+}
+
+/** Joins the instructions of a block with a line. */
+function blockMark(row: ListingLine): string {
+  if (row.kind === "gap") return " ";
+  const { address, block: { first, last } } = row;
+  if (first === last) return "\u2576";
+  return address === first ? "\u250c" : address === last ? "\u2514" : "\u2502";
 }
 
 /** Not a component, because React in development cannot take props with lists of bigints. */

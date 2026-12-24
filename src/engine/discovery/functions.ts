@@ -95,6 +95,7 @@ export class Functions {
       kind: "code",
       address: at,
       ranges: walk.ranges.map((range) => ({ address: code.addressOf(range.start), size: range.end - range.start })),
+      otherEntries: walk.otherEntries.map((position) => code.addressOf(position)),
       calls: walk.exits.map((exit) => ({ from: code.addressOf(exit.from), to: this.describeTarget(exit) })),
       switches: walk.switches.map(({ from, table, targets }) => ({
         from: code.addressOf(from), table: table.address, targets, size: table.limit.kind === "exact" ? "checked" : "inferred",

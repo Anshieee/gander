@@ -29,7 +29,7 @@
 
 Functions are on the left and the listing is in the centre. Registers, stack and
 memory appear on the right while a target runs. The first version has no graph view,
-but the listing shows jumps with arrows in the margin.
+but the listing marks the basic blocks. Arrows for the jumps can come later.
 
 The first version of the screen has the functions, the listing of one function and the
 omnibox with functions, addresses and actions. Still missing: strings and comments in the
@@ -37,8 +37,9 @@ omnibox, the right click menu, the summary on hover, the arrows for jumps, and a
 
 Registers have the plain color, because they are the most common part of a listing and color
 on them hides the rest. A click on one highlights it in all the instructions, under any of its
-names. A jump or a call shows the name of its target in the place of the address. These ideas
-come from loupe.
+names. A jump or a call shows the name of its target in the place of the address. A line at the
+left joins the instructions of a basic block, and has another color for the selected block.
+These ideas come from loupe.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.

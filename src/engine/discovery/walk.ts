@@ -8,6 +8,8 @@ import { PathValues } from "./values.ts";
 export interface Walk {
   /** Reached instructions, merged into ranges, in order. */
   ranges: { start: number; end: number }[];
+  /** The `otherEntries` of its surroundings. */
+  otherEntries: readonly number[];
   /** Calls, and jumps that leave the function. `to` is null when the program computes it. */
   exits: { kind: "call" | "jump"; from: number; to: Address | null; slot: Address | null }[];
   switches: { from: number; table: JumpTable; targets: Address[] }[];
@@ -38,7 +40,7 @@ export interface Surroundings {
 
 /** Follows the code of one function from its start. */
 export function walkFunction(start: number, { code, memory, fixedAddress, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], openTables: [], invalid: [] };
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], openTables: [], invalid: [] };
   const reached = new Map<number, number>(); // position -> size
   // Paths can share their values here: each one copies them when it starts.
   const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));

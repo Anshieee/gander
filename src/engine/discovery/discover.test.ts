@@ -29,7 +29,7 @@ function discover(hex: string, {
   return [...functions];
 }
 
-const code = { kind: "code", calls: [], switches: [], computedJumps: [], invalid: [] } as const;
+const code = { kind: "code", otherEntries: [], calls: [], switches: [], computedJumps: [], invalid: [] } as const;
 
 test("a function follows both sides of a condition, and leaves out what nothing reaches", () => {
   // 0: je 4; 2: jmp 6; 4: ret; 5: int3; 6: ret

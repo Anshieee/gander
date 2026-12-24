@@ -1,4 +1,4 @@
-import { createListing, type ListingRow, referenceText, searchFunctions, signatureText } from "../../engine/index.ts";
+import { createListing, findBlocks, type ListingRow, referenceText, searchFunctions, signatureText } from "../../engine/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
@@ -45,6 +45,16 @@ export const codeCommands: Record<string, CodeCommand> = {
         cases: targets.length,
         targets: targets.map(hex),
       }))),
+  },
+  blocks: {
+    needs: "code",
+    summary: "The basic blocks of a function, with their first and last instruction",
+    args: "<function>",
+    run: (opened, args) => {
+      const found = findFunctionByText(opened, args[0]);
+      if ("problem" in found) return found;
+      return findBlocks(opened.code, found).map(({ first, last, instructions }) => ({ first: hex(first), last: hex(last), instructions }));
+    },
   },
   listing: {
     needs: "code",
