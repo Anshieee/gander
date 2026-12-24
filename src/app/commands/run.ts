@@ -42,7 +42,7 @@ export const runCommands: Record<string, ProcessCommand> = {
         const link = "problem" in scope ? null : await scope.findModule(module);
         return link?.kind === "found" ? link.path : null;
       };
-      const program = server ?? qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
+      const program = server ?? await qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
     },

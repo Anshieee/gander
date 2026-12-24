@@ -80,7 +80,11 @@ export class Process {
     const ready = address(entry + moved);
     // Before its first instruction, the loader puts the libraries in memory. A static program is there already.
     if (!wasRunning && (await process.place()).pc !== ready) await process.runTo(ready);
-    output.text = ""; // only gdbserver wrote until now
+    if (process.ended) {
+      await process.close();
+      return { problem: `the program ended before its first instruction${output.text === "" ? "" : `: ${output.text.trim()}`}` };
+    }
+    if (typeof server === "string") output.text = ""; // gdbserver wrote it, and not the program
     return process;
   }
 

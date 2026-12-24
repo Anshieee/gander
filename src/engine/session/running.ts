@@ -46,7 +46,7 @@ export class Running {
 
   /** Starts the program, or takes control of a process of it. `how`: `qemu` with the arguments of the program, `host:port`, or a command that talks with gdbserver. `places`: where its libraries can be. */
   debug(how: string, breakpoints: readonly Location[], places: readonly string[]): Promise<RunView | { problem: string }> {
-    return this.start(() => DebugSession.start(this.opened, this.path, readServer(how, this.opened.image, this.path, places), breakpoints, this.fileFinder(places), new LibraryStore(join(this.cache, "libraries"))));
+    return this.start(async () => DebugSession.start(this.opened, this.path, await readServer(how, this.opened.image, this.path, places), breakpoints, this.fileFinder(places), new LibraryStore(join(this.cache, "libraries"))));
   }
 
   /** Opens a core dump of the program. `places`: where its libraries can be. */

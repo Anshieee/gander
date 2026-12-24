@@ -14,6 +14,7 @@ console.error("Process ./program created"); // gdbserver writes to the same plac
 
 const stop = async () => {
   if (++stops === 2) process.stderr.write("ready\n"); // as the program does after its entry point
+  if (stage.next!.answer === "W7f") console.error("./program: error while loading shared libraries: libc.so.6: cannot open shared object file"); // as the loader does
   isRunning = false;
   if (stage.next!.answer === null) await end();
   answer(stage.next!.answer!);
