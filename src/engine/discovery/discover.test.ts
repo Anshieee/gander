@@ -112,6 +112,15 @@ test("a function is found when the code computes its address", () => {
   expect(discover("488d3d01000000 c3 c3").map(({ address }) => address)).toEqual([at(0), at(8)]);
 });
 
+test("main is the first argument of __libc_start_main, at any address", () => {
+  // 0: mov rdi, 0x100f; 7: call [0x2000]; 13: int3; 14: int3; 15: ret
+  const found = (name: string) => discover("48c7c70f100000 ff15f30f0000 cc cc c3", {
+    fixedAddress: true, imports: [{ name, kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
+  }, new BigUint64Array(1)).map(({ address }) => address);
+  expect(found("__libc_start_main")).toEqual([at(0), at(15)]);
+  expect(found("puts")).toEqual([at(0)]); // the number can be anything
+});
+
 test("in an image that never moves, a number can be the address of a function", () => {
   // 0: mov edi, 0x1010; 5: ret; int3 until 16; 16: ret; int3 until 32; 32: ret; int3 until 48; 48: ret; int3 until 63; 63: ret; 64: ret
   const hex = `bf10100000 c3 ${"cc".repeat(10)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(14)} c3 c3`;

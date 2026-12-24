@@ -1,9 +1,12 @@
 import type { Instruction } from "../../decoder/index.ts";
+import type { Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
+import { neverReturns } from "./noReturn.ts";
 import { numberReference } from "./numberReference.ts";
+import { mainOf } from "./programStart.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
 import { PathValues } from "./values.ts";
 
@@ -37,12 +40,12 @@ export interface Surroundings {
   limit: number;
   /** The first data after a table that something else points to. null: it is too early to say. */
   dataAfter: ((table: Address) => Address | null) | null;
-  /** The program does not come back from this call. */
-  endsAt(call: Instruction): boolean;
+  /** What a call reaches in another library. */
+  importOf(call: Instruction): Import | null;
 }
 
 /** Follows the code of one function from its start. */
-export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
+export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, importOf }: Surroundings): Walk {
   const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, openTables: [], invalid: [] };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
@@ -50,6 +53,7 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     if (to !== null) references.push(from, to);
   };
   const reached = new Map<number, number>(); // position -> size
+  const numbers = new Map<bigint, number>(); // a plain number -> the last instruction that has it
   // Paths can share their values here: each one copies them when it starts.
   const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
 
@@ -96,6 +100,7 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
         }
         reached.set(offset, size);
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
+        if (instruction.operation.kind === "address" && instruction.operation.of.base === null) numbers.set(instruction.operation.of.displacement, offset);
         const used = slot ?? numberReference(instruction, code, memory);
         if (used !== null) refer(offset, used);
         if (used !== null && instruction.operation.kind === "address" && !code.isData(used)) walk.codeReferences.push(code.positionOf(used)!);
@@ -107,7 +112,14 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
         } else if (flow.kind === "call") {
           walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
           if (flow.to !== null) refer(offset, flow.to);
-          if (endsAt(instruction)) break;
+          const called = importOf(instruction);
+          const main = called && mainOf(called, values);
+          const mainAt = main && !code.isData(main) ? code.positionOf(main)! : null;
+          if (mainAt !== null && !walk.codeReferences.includes(mainAt)) {
+            walk.codeReferences.push(mainAt);
+            refer(numbers.get(main!) ?? offset, main!);
+          }
+          if (called && neverReturns(called)) break;
         } else if (flow.kind === "jump") {
           if (flow.to !== null) jump(offset, flow.to, values.fork());
           else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });

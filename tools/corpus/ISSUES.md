@@ -43,18 +43,18 @@ start:  call helper
 
 A global `NOTYPE` symbol in a section with code can be a hint. A label inside a function is also `NOTYPE`, but local.
 
-### 4. `main` is not found when its address is not a multiple of 16
+### 4. A function that is not aligned is not found when its address is only a number
 
-`_start` gives the address to `__libc_start_main`, but gander takes a number for a function only when it is aligned:
+gander takes a number for a function only when it is a multiple of 16, and `gcc -O1` does not align functions:
 
 ```
-mov rdi, 0x403893
-call __libc_start_main
+mov edi, 0x40573e
+call atexit
 ```
 
-`gcc -O1` does not align functions. Without symbols and `.eh_frame`, gander finds 3 of the 179 functions of
-`df_gcc_-O1`, and Ghidra finds 134. The first argument of `__libc_start_main` is always a function. The same is true for
-other functions of libc that take one, such as `atexit` and `qsort`, and gander has their types.
+gander knows that `main` is an argument of `__libc_start_main`, but not the arguments of `atexit`, `qsort` and others.
+Without symbols and `.eh_frame`, it finds 106 of the 179 functions of `df_gcc_-O1`, and Ghidra finds 134.
+The types of libc say which arguments are functions.
 
 The numbers of Ghidra here and below are without symbols and without DWARF, which it would read.
 

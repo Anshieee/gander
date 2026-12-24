@@ -58,5 +58,5 @@ test("a new result of the analysis has a new version", async () => {
     for (const [part, values] of Object.entries(analysisOf(analyzeImage(...await read(name)))!)) hasher.update(`${name} ${part} ${values.join(" ")}\n`);
   }
   // When this fails, the saved analyses are old: change ANALYSIS_VERSION, and put both new values here.
-  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([3, "c536bd6f7bb13da5"]);
+  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([4, "c536bd6f7bb13da5"]);
 });

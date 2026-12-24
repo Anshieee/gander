@@ -4,7 +4,6 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
-import { neverReturns } from "./noReturn.ts";
 import { type Reference, referencesBetween, sortReferences } from "./references.ts";
 import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
@@ -152,9 +151,9 @@ export class Walker {
     return walkFunction(start, {
       code, memory, limit, dataAfter,
       otherEntries: [...entries.between(start + 1, limit)],
-      endsAt: ({ flow, memory: slot }) => {
+      importOf: ({ flow, memory: slot }) => {
         const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
-        return target?.kind === "import" && neverReturns(target.import);
+        return target?.kind === "import" ? target.import : null;
       },
     });
   }
