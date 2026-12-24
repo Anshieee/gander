@@ -9,11 +9,11 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
 440 of the 42898 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 10407 of 37203 pointers their type (28%).
+declarations give 10375 of 37203 pointers their type (28%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
-- `spread` counts 74 wrong types and 379 where one record starts with the other. Declaring a function that takes `void *` as
+- `spread` counts 71 wrong types and 379 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
 - The name of a C++ function gives its types only when the code proves that it is a method. `Shape &Shape::add()`, which gives back
   `this`, looks like a static function with a place for its result, so it has no type. Neither do methods of templates and of
