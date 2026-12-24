@@ -15,6 +15,8 @@ const START_SIZE = 0x400;
 const MAX_INSTRUCTION = 15;
 /** For a server that does not end, in milliseconds. */
 const MAX_WAIT = 1000;
+/** The server says that the program ended before all that the program wrote is here. Not every server ends with it. */
+const LAST_OUTPUT_WAIT = 300;
 
 /** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
@@ -255,7 +257,8 @@ export class Process {
     this.stop = stop;
     this.selected = null;
     this.known = null;
-    if (!this.ended) this.places.set(stop.thread, (await this.place()).pc);
+    if (this.ended) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
+    else this.places.set(stop.thread, (await this.place()).pc);
     if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 

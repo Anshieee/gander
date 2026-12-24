@@ -20,8 +20,8 @@ export async function startTui(path: string, places: readonly string[], crashLog
   });
   // The terminal was closed, or something asks the program to end.
   for (const signal of ["SIGHUP", "SIGTERM"] as const) process.once(signal, () => ended.resolve());
-  createRoot(renderer).render(<App project={project} />);
   try {
+    createRoot(renderer).render(<App project={project} />); // with a bug here, the terminal and the program that it debugs also need an end
     await ended.promise;
   } finally {
     renderer.destroy();

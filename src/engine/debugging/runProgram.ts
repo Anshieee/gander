@@ -30,8 +30,8 @@ export interface ProgramStop {
 }
 
 export interface RunLimits {
-  /** Where to stop, and what the user called it. `address` null: a function of a library, such as `malloc` or `libc:malloc`. Without any, only a signal or the end stops it. */
-  places: readonly { text: string; address: Address | null }[];
+  /** Where to stop, and what the user called it. `address` null: a function of a library, such as `malloc` or `libc:malloc`. `isImport`: the address is only the code that jumps to the library. Without any, only a signal or the end stops it. */
+  places: readonly { text: string; address: Address | null; isImport?: boolean }[];
   /** Which stops at `places` to give. null: all of them. */
   condition: Condition | null;
   /** What to read at each stop, such as `rsi:32` or `rsp+0x20:8`. */
@@ -64,9 +64,11 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const timers: Timer[] = [];
   const missing = new Map<string, string>();
   try {
-    for (const { text, address } of limits.places) {
+    for (const { text, address, isImport = false } of limits.places) {
       const [, library, name] = /^([^:]+):([^:].*)$/.exec(text) ?? [];
-      const at = address === null ? await run.findFunction(name ?? text, library ?? null) : { path, address };
+      const inLibrary = address === null || isImport ? await run.findFunction(name ?? text, library ?? null) : null;
+      // In the library, it also stops for the calls of other libraries. Without one place there, the calls of the program are what is left.
+      const at = address !== null && (inLibrary === null || "problem" in inLibrary) ? { path, address } : inLibrary!;
       if ("problem" in at) return at;
       missing.set(keyOf(at), text);
       await run.setBreakpoint(at, true);

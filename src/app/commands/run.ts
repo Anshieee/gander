@@ -14,15 +14,17 @@ export const runCommands: Record<string, ProcessCommand> = {
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
     run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, server }) => {
-      const stopAt: { text: string; address: Address | null }[] = [];
+      const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       for (const text of at) {
         if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
-          stopAt.push({ text, address: null }); // a library can have it, and the process knows which ones there are
+          stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
         }
         const found = findAddress(opened, text);
         if (typeof found === "object") return found;
-        stopAt.push({ text, address: /^0x/i.test(text) ? found : afterPrologue(opened, found) }); // an address means exactly that instruction
+        if (/^0x/i.test(text)) stopAt.push({ text, address: found, isImport: false });
+        else if (opened.functions.startOf(found) === null) stopAt.push({ text, address: null, isImport: true }); // only the place of its address, which is not code
+        else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
       const wants = condition === null ? null : parseCondition(condition);
       if (wants !== null && "problem" in wants) return wants;

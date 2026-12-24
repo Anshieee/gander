@@ -77,6 +77,13 @@ test("a place can be a function of a library, and an unknown one says where gand
   await run.stop();
 });
 
+test("a function on one line of the source has its arguments after the instructions that keep them", async () => {
+  const crash = await openProgram(join(CRASH, "../oneline"));
+  const placeOf = (name: string) => Number(afterPrologue(crash, crash.names.find(name)[0]!) - crash.names.find(name)[0]!);
+  // The places come from llvm-objdump.
+  expect(["add", "scale", "_start"].map(placeOf)).toEqual([0xb, 0xd, 0]);
+});
+
 test("qemu has the arguments of the program, and any other text is a server", () => {
   expect(readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, loader: "/lib64/ld-linux-x86-64.so.2", system: null });
   expect(readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");

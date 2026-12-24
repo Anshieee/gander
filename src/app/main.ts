@@ -118,6 +118,8 @@ async function showFile(path: string, places: readonly string[], crashLog: strin
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command:\n\n${USAGE}`);
   // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
   process.env.NODE_ENV = "production";
+  // Outside of the folder of gander, Bun compiles JSX for the slower mode, and React does not have the function for it in this one.
+  require("react/jsx-dev-runtime").jsxDEV = require("react/jsx-runtime").jsx;
   const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
   await startTui(path, places, crashLog, server);
   return 0;
