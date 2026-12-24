@@ -16,3 +16,12 @@ env -i ./threads || true
 env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -x expected.py ./threads dump > /dev/null 2>&1
 gzip -9 -c dump > threads.core.gz
 rm dump
+
+# Two files whose code and data are in the same page, as linkers made them before 2018. Only the core dump stays.
+echo 'int n = 5; int *p = &n; int walk(int *q) { return *q + *p; }' > small-library.c
+echo 'int walk(int *); int main(void) { return walk((int *)0x20); }' > small.c
+gcc -O1 -shared -fPIC -Wl,-z,noseparate-code small-library.c -o libsmall.so
+gcc -O1 -Wl,-z,noseparate-code small.c -L. -lsmall -Wl,-rpath,'$ORIGIN' -o small
+env -i ./small || true
+gzip -9 -c dump > small.core.gz
+rm dump small small.c libsmall.so small-library.c

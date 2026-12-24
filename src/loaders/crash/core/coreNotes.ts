@@ -29,6 +29,7 @@ export function readNotes(file: ElfFile, segment: Segment): Note[] {
   return notes;
 }
 
+const SIGNAL = 12;
 const THREAD_ID = 32;
 const REGISTERS = 112;
 /** Where the kernel puts each register, in the order of the numbers of DWARF: rax, rdx, rcx, rbx, rsi, rdi, rbp, rsp, r8 to r15, and rip. */
@@ -54,6 +55,17 @@ export function readThreads(notes: readonly Note[]): CoreThread[] {
     }
   }
   return threads;
+}
+
+/** The signal that a thread got, for a dump without the note that says more. */
+export function readThreadSignal({ view }: Note): Signal | null {
+  const number = view.byteLength < THREAD_ID ? 0 : view.getInt16(SIGNAL, true);
+  return number === 0 ? null : { number, code: 0, address: null };
+}
+
+/** The name of the program, which the system cuts to 15 letters. */
+export function readProgramName({ view }: Note): string {
+  return view.byteLength < 56 ? "" : new TextDecoder().decode(new Uint8Array(view.buffer, view.byteOffset + 40, 16)).replace(/\0.*$/s, "");
 }
 
 /** The signals that say which memory: SIGILL, SIGTRAP, SIGBUS, SIGFPE and SIGSEGV. */

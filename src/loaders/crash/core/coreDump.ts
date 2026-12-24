@@ -2,12 +2,13 @@ import { ElfFile } from "../../elf/elfFile.ts";
 import { readHeader } from "../../elf/header.ts";
 import { readLoadedFile } from "../../elf/loadedFile.ts";
 import { readSegments, type Segment, SegmentType } from "../../elf/segments.ts";
-import { type MappedFile, type Note, readMappedFiles, readNotes, readSignal, readThreads, type Signal } from "./coreNotes.ts";
+import { type MappedFile, readMappedFiles, readNotes, readProgramName, readSignal, readThreads, readThreadSignal, type Signal } from "./coreNotes.ts";
+import { readLinkedFiles } from "./linkedFiles.ts";
 
 const CORE_FILE = 4;
 const X86_64 = 62;
 const PAGE = 0x1000;
-const Kind = { files: 0x46494c45, signal: 0x53494749 } as const;
+const Kind = { thread: 1, program: 3, start: 6, files: 0x46494c45, signal: 0x53494749 } as const;
 
 /** A file that was in the memory of the process. */
 export interface CoreModule {
@@ -65,10 +66,14 @@ export class CoreDump {
     if (threads.length === 0) return { problem: "the core dump has no threads" };
     const all = segments.filter(({ type }) => type === SegmentType.load);
     const memory = all.filter(({ fileSize }) => fileSize > 0n);
-    const mapped = of(Kind.files).flatMap((note: Note) => readMappedFiles(note));
-    const regions = all.map((segment) => regionOf(segment, mapped));
-    const dump = new CoreDump(bytes, memory, threads, of(Kind.signal).map(readSignal)[0] ?? null, [], regions);
-    return new CoreDump(bytes, memory, threads, dump.signal, joinModules(mapped).map((module) => ({ ...module, buildId: readLoadedFile(dump.read(module.start, PAGE))?.buildId ?? null })), regions);
+    const signal = of(Kind.signal).map(readSignal)[0] ?? of(Kind.thread).map(readThreadSignal)[0] ?? null;
+    const reader = new CoreDump(bytes, memory, threads, signal, [], []);
+    const listed = of(Kind.files).flatMap(readMappedFiles);
+    const [start] = of(Kind.start);
+    const mapped = listed.length > 0 || !start ? listed : readLinkedFiles(start.view, of(Kind.program).map(readProgramName)[0] ?? "", {
+      read: (at, size) => reader.read(at, size), starts: memory.map(({ address }) => address),
+    });
+    return new CoreDump(bytes, memory, threads, signal, joinModules(mapped, reader), all.map((segment) => regionOf(segment, mapped)));
   }
 
   /** The bytes at an address, up to the end of the memory that the dump has together. */
@@ -90,12 +95,17 @@ function regionOf({ address, memorySize, flags }: Segment, mapped: readonly Mapp
 }
 
 /** The system lists each part of a file. The parts are one after the other, and the first one is the start of the file. */
-function joinModules(mapped: readonly MappedFile[]): Omit<CoreModule, "buildId">[] {
-  const modules: Omit<CoreModule, "buildId">[] = [];
+function joinModules(mapped: readonly MappedFile[], reader: Pick<CoreDump, "read">): CoreModule[] {
+  const modules: (CoreModule & { size: bigint })[] = [];
   for (const { path, start, end, offset } of mapped) {
     const last = modules.at(-1);
-    if (offset !== 0n && last?.path === path) last.end = end;
-    else modules.push({ path, start, end });
+    // The data of a small file is in its first page too, so the file can be there two times.
+    if (last?.path === path && (offset !== 0n || start < last.start + last.size)) {
+      last.end = end;
+    } else {
+      const file = readLoadedFile(reader.read(start, PAGE));
+      modules.push({ path, start, end, size: file?.size ?? 0n, buildId: file?.buildId ?? null });
+    }
   }
-  return modules;
+  return modules.map(({ size: _, ...module }) => module);
 }
