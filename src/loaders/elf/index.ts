@@ -81,6 +81,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
       type,
       interpreter: readInterpreter(file, segments),
       needed: dynamic.all(DynamicTag.needed).map((name) => dynamic.strings.at(Number(name))),
+      dynamicTable: findDynamicTable(segments),
       soname: soname === null ? null : dynamic.strings.at(Number(soname)),
       buildId: readBuildId(file, segments, elfSections),
       relocations,
@@ -97,6 +98,11 @@ function readContent(file: ElfFile, header: ElfHeader, sections: readonly ElfSec
   if (!hasOnlyDebugInfo(sections)) return segments;
   file.report("file", "it only has debug information. The code and the data are in the file of the program");
   return segments.filter(({ type }) => type === SegmentType.load).map((segment) => ({ ...segment, fileSize: 0n }));
+}
+
+function findDynamicTable(segments: readonly Segment[]): Address | null {
+  const segment = segments.find(({ type }) => type === SegmentType.dynamic);
+  return segment ? address(segment.address) : null;
 }
 
 function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | null {

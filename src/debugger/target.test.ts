@@ -98,3 +98,12 @@ test("the bytes about a process arrive as they are, also in parts", async () => 
   expect((await (await target).about("auxv")).toHex()).toBe("809fff");
   expect(await (await target).about("siginfo")).toBeEmpty();
 });
+
+test("a target without a list of threads as a file, or the size of files, still gives them", async () => {
+  const { target } = connectTo({
+    ...DESCRIPTION, qfThreadInfo: "m01,02", qsThreadInfo: "l", "qThreadExtraInfo,01": Buffer.from("CPU#0").toString("hex"), "qThreadExtraInfo,02": Buffer.from("CPU#1").toString("hex"),
+    "vFile:open:2f61,0,0": "F5", "vFile:pread:5,2000,0": "F3;abc", "vFile:close:5": "F0",
+  });
+  expect(await (await target).threads()).toEqual([{ id: "01", name: "CPU#0" }, { id: "02", name: "CPU#1" }]);
+  expect(await (await target).readFile("/a")).toEqual(Buffer.from("abc"));
+});

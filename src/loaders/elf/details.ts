@@ -17,6 +17,8 @@ export interface ElfDetails {
   /** The libraries that the system loads with this one, in search order. */
   needed: readonly string[];
   soname: string | null;
+  /** The table for the loader of the system, which writes there where its list of libraries is. null: a static program. */
+  dynamicTable: Address | null;
   buildId: string | null;
   relocations: readonly ElfRelocation[];
   otherSymbols: readonly OtherElfSymbol[];

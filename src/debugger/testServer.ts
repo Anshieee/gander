@@ -2,6 +2,8 @@ import { join } from "node:path";
 
 const FIXTURES = join(import.meta.dir, "../../tests/fixtures/debugger");
 export const PROGRAM = join(FIXTURES, "program");
+/** It frees the same memory twice. */
+export const CRASH = join(FIXTURES, "crash");
 
 /** Such as `ssh linux`, to record the sessions again. */
 const machine = process.env.GANDER_RECORD;

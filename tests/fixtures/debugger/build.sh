@@ -7,3 +7,7 @@ cd "$(dirname "$0")"
 for name in program threads; do
   gcc -Og -g0 -fno-inline -Wl,--build-id "$name.c" -o "$name"
 done
+
+# "crash" and its session are of QEMU, with an image of Debian 13 that has qemu-user, socat and gcc-x86-64-linux-gnu:
+#   docker run --rm -v "$PWD:/w" -w /w <image> x86_64-linux-gnu-gcc -Og -g0 -fno-inline -Wno-use-after-free -Wl,--build-id crash.c -o crash
+#   GANDER_RECORD="docker run --rm -i -v $PWD:/w -w /w <image> sh -c" bun test src/engine/debugging/plainServer.test.ts

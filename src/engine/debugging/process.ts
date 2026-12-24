@@ -34,9 +34,7 @@ export class Process {
     readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, readonly output: Output,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop,
-  ) {
-    this.stopped(stop);
-  }
+  ) {}
 
   /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. A program that starts now runs until its first instruction. */
   static async start({ image, memory }: OpenImage, path: string, how: string): Promise<Process | { problem: string }> {
@@ -65,8 +63,9 @@ export class Process {
       return { problem: "the process is of another file" };
     }
     await target.ignoreSignals(NORMAL_SIGNALS);
-    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId });
+    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId }, details.elf.dynamicTable && address(details.elf.dynamicTable + moved));
     const process = new Process(target, modules, await openDecoder(), output, wasRunning, target.start);
+    await process.stopped(target.start);
     if (!wasRunning) await process.runTo(address(entry + moved)); // before that, the system puts the libraries in memory
     output.text = ""; // only gdbserver wrote until now
     return process;
@@ -82,7 +81,12 @@ export class Process {
     await this.target.setBreakpoint(at, isOn);
   }
 
+  /** Runs until something stops the process that the user wants to know about. */
   async run(): Promise<void> {
+    do await this.goOn(); while (this.stop.reason.kind === "signal" && NORMAL_SIGNALS.includes(this.stop.reason.signal)); // not every target passes them without a stop
+  }
+
+  private async goOn(): Promise<void> {
     for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
       await this.stepInstruction(thread, pc);
       if (this.stop.reason.kind !== "step") return;
@@ -94,7 +98,9 @@ export class Process {
     const signals = new Map(this.signals);
     this.signals.clear();
     this.places.clear();
-    this.stopped(await this.target.run(signals));
+    await this.stopped(await this.target.run(signals));
+    // A target does not have to say that it was a breakpoint.
+    if (this.stop.reason.kind === "step" && this.stopsAt((await this.place()).pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
   }
 
   /** Runs one instruction of the active thread, also when it leaves its file. */
@@ -191,15 +197,15 @@ export class Process {
     if (isStop) this.sendBreakpoint(pc, false);
     const signal = this.signals.get(thread ?? "") ?? null;
     this.signals.delete(thread ?? "");
-    this.stopped(await this.target.step(thread, signal));
+    await this.stopped(await this.target.step(thread, signal));
     if (isStop && !this.ended) this.sendBreakpoint(pc, true);
   }
 
-  private stopped(stop: Stop): void {
+  private async stopped(stop: Stop): Promise<void> {
     this.stop = stop;
     this.selected = null;
     this.known = null;
-    if (stop.place) this.places.set(stop.thread, stop.place.pc);
+    if (!this.ended) this.places.set(stop.thread, (await this.place()).pc);
     if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 
