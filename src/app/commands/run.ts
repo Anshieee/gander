@@ -1,5 +1,5 @@
-import { basename, join } from "node:path";
-import { afterPrologue, LibraryStore, LinkScope, parseCondition, type Peer, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
+import { basename, join, resolve } from "node:path";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, parseCondition, type Peer, qemuProgram, quoteWord, type RecordedFile, runProgram, userFolders, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
@@ -13,7 +13,7 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server }) => {
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       for (const text of at) {
         if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
@@ -37,6 +37,8 @@ export const runCommands: Record<string, ProcessCommand> = {
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
+      if (server !== null && record !== null) return { problem: "only the QEMU of gander can record, so --record does not go with --debug" };
+      if (record !== null && (await Bun.file(record).exists()) && !(await isRecording(record))) return { problem: `${record} is another file, and --record would write over it` };
       const strange = variables.find((variable) => !/^[^=]+=/.test(variable));
       if (strange !== undefined) return { problem: `${strange} is not a variable of the environment. It has a name and a value, such as LANG=C` };
       const peers: Peer[] = [];
@@ -52,9 +54,21 @@ export const runCommands: Record<string, ProcessCommand> = {
         const link = "problem" in scope ? null : await scope.findModule(module);
         return link?.kind === "found" ? link.path : null;
       };
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers });
+      let files: RecordedFile[] | null = null;
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (recorded) => { files = recorded; } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
-      return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
+      if ("problem" in answer) return answer;
+      if (record !== null) answer.at(-1)!.notes.push(await save(record, files, path));
+      return answer.map((stop) => ({ ...stop }));
     },
   },
 };
+
+/** Writes a recording, and says it. `path`: the program, which can have another name in the container. */
+async function save(record: string, files: RecordedFile[] | null, path: string): Promise<string> {
+  if (files === null) return "there is no recording, because QEMU did not end well";
+  const program = await findRecorded({ files }, await Bun.file(path).bytes());
+  if (program) program.path = resolve(path);
+  await writeRecording(record, { files });
+  return `${record} has the code of ${files.length} files that ran`;
+}

@@ -1,6 +1,7 @@
 import type { Channel } from "../../shared/index.ts";
 import type { Connected } from "../connect.ts";
 import { encodePacket } from "../gdb/packets.ts";
+import { type RecordedFile, readRecorded } from "./recorded.ts";
 
 /** A letter, the number of the process, and the size of the data that follows. */
 const HEADER = 9;
@@ -12,10 +13,11 @@ interface Line { connected: Connected; receive: (bytes: Uint8Array) => void; end
 
 /**
  * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
- * and its `onFork` gets the others.
+ * and its `onFork` gets the others. `record`: gets the code that ran in all of them, before the end of the connection.
  */
-export function splitProcesses(all: Connected): Connected {
+export function splitProcesses(all: Connected, record: ((files: RecordedFile[]) => void) | null = null): Connected {
   const lines: Line[] = [];
+  const recorded = { f: [] as Uint8Array[], b: [] as Uint8Array[] };
   const tell = (kind: "d" | "i", id: number, data: Uint8Array = new Uint8Array()) => {
     const message = Buffer.alloc(HEADER + data.length, kind);
     message.writeUInt32LE(id, 1);
@@ -72,8 +74,13 @@ export function splitProcesses(all: Connected): Connected {
         // A signal that QEMU cannot see also ends it, such as SIGKILL, and then nobody told it to the debugger.
         if (size > 0) lines[id]?.receive(encodePacket(`X${Number(Buffer.from(data).toString()).toString(16).padStart(2, "0")}`));
         lines[id]?.end();
+      } else if (kind === "f" || kind === "b") {
+        recorded[kind].push(data);
       }
     }
-  }, () => { for (const line of lines) line.end(); });
+  }, () => {
+    record?.(readRecorded(Buffer.concat(recorded.f).toString(), Buffer.concat(recorded.b)));
+    for (const line of lines) line.end();
+  });
   return first.connected;
 }

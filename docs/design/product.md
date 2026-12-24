@@ -249,7 +249,13 @@ so `system("./worker")` stays in the debugger too. Programs of another processor
 
 The relay is the first process of the container, so a program that sends a signal to all processes does not end it.
 
-The image has the QEMU of Debian with seven changes. Without `oneThread.c`, two threads that stop at the same moment mix
+`gander run --record a.run` writes which code ran and how many times, and `gander ran` reads it. With two recordings it shows what is
+not the same, which leads to the code that decides. `run` only has what needs the program alive, and everything else is a question to a
+recording, as with `drcov` and Lighthouse. The file has its own format because the one of `drcov` has no number of times. In the image,
+`recordBlocks.c` adds a counter to each block that QEMU translates, in memory that all the processes share. So the numbers are exact, also
+with threads and after `SIGKILL`. Node takes 40% more time with it. The offsets are those of the file, so it does not matter where a library was.
+
+The image has the QEMU of Debian with eight changes. Without `oneThread.c`, two threads that stop at the same moment mix
 their answers, and gander waits for ever. `lastTurn.c` does the same for the end of a process. `linksInRoot.c` makes a link to `/lib/libc.so.6` in the folder of `--libraries` stay in that folder.
 `descriptors.c` keeps the connection when a daemon closes all its descriptors. `readMemory.c` lets gander ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own

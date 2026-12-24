@@ -70,11 +70,12 @@ static int start_again(const char *name, int fd, GPtrArray *args, char **envp)
 {
     g_autoptr(GPtrArray) words = g_ptr_array_new_with_free_func(g_free);
     g_autofree char *processes = g_strdup_printf("GANDER_PROCESSES=%s", getenv("GANDER_PROCESSES") ?: "");
-    char *own_env[] = { processes, NULL };
+    g_autofree char *record = getenv("GANDER_RECORD") ? g_strdup_printf("GANDER_RECORD=%s", getenv("GANDER_RECORD")) : NULL;
+    char *own_env[] = { processes, record, NULL };
     int debugger = gdb_descriptor(), ret, error;
     /* The file can be only in a descriptor, which the program can have opened to be closed now. */
     bool is_descriptor = strstr(name, "/fd/") != NULL;
-    const char *start[] = { "qemu-x86_64", "-L", interp_prefix, "-seed", "1", "-U", "GANDER_PROCESSES", "-0", args->len > 0 ? g_ptr_array_index(args, 0) : "" };
+    const char *start[] = { "qemu-x86_64", "-L", interp_prefix, "-seed", "1", "-U", "GANDER_PROCESSES", "-U", "GANDER_RECORD", "-0", args->len > 0 ? g_ptr_array_index(args, 0) : "" };
 
     for (int i = 0; i < ARRAY_SIZE(start); i++) {
         g_ptr_array_add(words, g_strdup(start[i]));

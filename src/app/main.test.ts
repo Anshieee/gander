@@ -78,3 +78,23 @@ test("marks say what is left to read", async () => {
   expect(JSON.parse((await gander("marks", RECORDS, "unmarked", "--json")).out).marks).toHaveLength(5);
   expect((await gander("mark", RECORDS, "0x1001a20", "good")).error).toContain("good is not a mark");
 });
+
+test("two recordings show only what is not the same", async () => {
+  const bytes = await Bun.file(CRASH).bytes();
+  const functions: { address: string; name: string }[] = JSON.parse((await gander("functions", CRASH, "--json")).out).functions;
+  const offsetOf = (wanted: string) => Number(BigInt(functions.find(({ name }) => name === wanted)!.address) - code.address) + code.offset;
+  const [mapping] = JSON.parse((await gander("mappings", CRASH, "--json")).out).mappings.filter(({ permissions }: { permissions: string }) => permissions.includes("x"));
+  const code = { address: BigInt(mapping.address), offset: Number(mapping.fileOffset) };
+  const write = async (name: string, blocks: number[][]) => {
+    const head = new Bun.CryptoHasher("sha256").update(bytes.subarray(0, 4096)).digest("hex");
+    await writeFile(join(folder, name), JSON.stringify({ gander: "recording", version: 1, files: [{ path: "/a", size: bytes.length, head, blocks }] }));
+    return join(folder, name);
+  };
+  const good = await write("good.run", [[offsetOf("main"), 1, 1], [offsetOf("put"), 1, 7], [offsetOf("tell"), 1, 1]]);
+  const bad = await write("bad.run", [[offsetOf("main"), 1, 1], [offsetOf("put"), 1, 2]]);
+  expect(JSON.parse((await gander("ran", CRASH, good, bad, "--json")).out).ran).toMatchObject([
+    { difference: `function only in ${good}`, where: "tell", first: 1, second: 0 },
+    { difference: "other number of times", where: "put", first: 7, second: 2 },
+  ]);
+  expect((await gander("ran", NETWORK, good)).error).toContain("has no code of this file. It has a");
+});

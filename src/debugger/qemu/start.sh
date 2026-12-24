@@ -53,7 +53,7 @@ END
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
 set -- -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@"
 if command -v gander-relay >/dev/null; then # our own QEMU, where each process that the program makes has a connection too
-  exec gander-relay "$folder" env --default-signal qemu-x86_64 -U GANDER_PROCESSES "$@" 5<"$input" 3<&-
+  exec gander-relay "$folder" env --default-signal qemu-x86_64 -U GANDER_PROCESSES -U GANDER_RECORD "$@" 5<"$input" 3<&-
 fi
 # With a terminal, a program writes each line at once. With a pipe it keeps them, and a crash loses them.
 socat -u "PTY,link=$folder/screen,raw,echo=0,wait-slave,pty-interval=0.01" STDERR 3<&- &
