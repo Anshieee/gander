@@ -1,4 +1,4 @@
-import type { Author, Edits, OpenImage } from "../../engine/index.ts";
+import type { Author, Edits, LinkScope, OpenImage } from "../../engine/index.ts";
 import type { Image } from "../../loaders/index.ts";
 import type { Row, Rows } from "../output.ts";
 
@@ -23,7 +23,10 @@ export interface RunOptions { seconds: number; results: readonly string[]; setti
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Row[] | Problem> }
 
+/** A command that needs the libraries of the file. */
+export interface LinkCommand extends Help { needs: "libraries"; run(image: Image, scope: LinkScope): Row[] }
+
 /** A command that only needs what the user and agents wrote. */
 export interface EditCommand extends Help { needs: "edits"; run(edits: Edits, author: Author): Row[] | Problem }
 
-export type Command = ImageCommand | CodeCommand | RunCommand | EditCommand;
+export type Command = ImageCommand | CodeCommand | RunCommand | LinkCommand | EditCommand;

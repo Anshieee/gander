@@ -64,6 +64,18 @@ not mean that nothing gets there: calls through a register are missing, and `(po
 To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`,
 and read each function that has one.
 
+## Follow a call into a library
+
+```sh
+gander libraries ./a.out --libraries ./rootfs    # which files are its libraries
+gander links ./a.out --libraries ./rootfs        # the file and the address of each import
+gander function ./rootfs/lib/libfoo.so 0x1410    # and then read it there
+```
+
+`--libraries` is a folder, such as the root of a firmware image, or one library. The folder of the file is searched without
+it. gander never uses the libraries of this computer unless you give their folder. `ambiguous` means that different files
+have the name: give the right one with one more `--libraries`.
+
 ## Start from a crash
 
 ```sh
@@ -126,5 +138,5 @@ says so.
 ## What gander does not do yet
 
 It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
-It does not read PE or Mach-O, follow calls into another library, debug a process, or list strings. Calls through a
+It does not read PE or Mach-O, debug a process, or list strings. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.

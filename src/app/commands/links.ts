@@ -1,0 +1,33 @@
+import type { ImportLink } from "../../engine/index.ts";
+import { hex } from "../../shared/index.ts";
+import type { LinkCommand } from "./command.ts";
+
+export const linkCommands: Record<string, LinkCommand> = {
+  libraries: {
+    needs: "libraries",
+    summary: "The libraries that the system loads with the file, and where they are",
+    run: (_, { libraries }) => libraries.slice(1).map((library) => ({ // the first one is the file
+      library: library.name,
+      status: library.kind,
+      paths: library.kind === "found" ? [library.path] : library.kind === "ambiguous" ? library.candidates : [],
+    })),
+  },
+  links: {
+    needs: "libraries",
+    summary: "The function or the data in a library that each import is",
+    run: ({ imports }, scope) => imports.map((imported) => {
+      const link = scope.link(imported);
+      return { name: imported.name, status: link.kind, address: link.kind === "linked" ? hex(link.target.address) : null, paths: pathsOf(link), libraries: link.kind === "libraryNotFound" ? link.libraries : [] };
+    }),
+  },
+};
+
+function pathsOf(link: ImportLink): readonly string[] {
+  switch (link.kind) {
+    case "linked": return [link.target.path];
+    case "noAddress": return [link.path];
+    case "ambiguous": return link.candidates;
+    case "libraryNotFound":
+    case "exportNotFound": return [];
+  }
+}

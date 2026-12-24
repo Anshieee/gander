@@ -22,6 +22,12 @@ bun src/app/main.ts variables ./a.out main
 bun src/app/main.ts ./a.out --crash asan.txt    # the screen, with the code of each call in a crash log
 ```
 
+`links` says which function of which library each import is. `--libraries` is where to look for them:
+
+```sh
+bun src/app/main.ts links ./rootfs/bin/httpd --libraries ./rootfs
+```
+
 An LLM agent uses the same commands. `skill` prints the guide for it, and `skill setup` installs a skill for Claude Code that leads to the guide:
 
 ```sh

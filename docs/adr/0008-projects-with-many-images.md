@@ -5,7 +5,7 @@ libraries. A click on a call to an import goes to the function in the right libr
 To make that possible, every place in the engine is a pair, from the first version:
 
 ```ts
-interface Location { image: ImageId; address: Address }
+interface Location { path: string; address: Address }
 ```
 
 An address alone means nothing in a project, because two images often use the same
@@ -16,12 +16,13 @@ An **Import link** is a fact with its own type:
 ```ts
 type ImportLink =
   | { kind: "linked"; target: Location }
-  | { kind: "libraryNotLoaded"; library: string }
-  | { kind: "exportNotFound"; image: ImageId }
-  | { kind: "ambiguous"; candidates: readonly Location[] };
+  | { kind: "noAddress"; path: string }                       // a thread variable
+  | { kind: "libraryNotFound"; libraries: readonly string[] } // it can be in any of them
+  | { kind: "ambiguous"; library: string; candidates: readonly string[] }
+  | { kind: "exportNotFound" };
 ```
 
-A click on `libraryNotLoaded` offers to add the library to the project.
+A click on `libraryNotFound` offers to add the library to the project.
 
 ## Rules
 

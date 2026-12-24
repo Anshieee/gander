@@ -43,7 +43,9 @@ export const imageCommands: Record<string, ImageCommand> = {
   symbols: {
     needs: "image",
     summary: "The names that the file gives to addresses",
-    run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name }) => ({ address: hex(address), size: Number(size), kind, binding, table, name })),
+    run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name, version }) => ({
+      address: hex(address), size: Number(size), kind, binding, table, version: version?.name ?? null, name,
+    })),
   },
   imports: {
     needs: "image",

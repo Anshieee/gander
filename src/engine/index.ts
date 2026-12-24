@@ -1,5 +1,6 @@
 export { analyzeImage, openImage, type OpenImage } from "./openImage.ts";
 export type { CallTarget, CodeFunction, DiscoveredFunction, SlotTarget, Stub } from "./discovery/function.ts";
+export { type ImportLink, type Library, LinkScope, type Location } from "./project/linkScope.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";

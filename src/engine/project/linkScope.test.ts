@@ -1,0 +1,76 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadImage } from "../../loaders/index.ts";
+import { LinkScope } from "./linkScope.ts";
+
+const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf/project");
+let root: string;
+beforeAll(async () => { root = await mkdtemp(join(tmpdir(), "gander-links-")); });
+afterAll(() => rm(root, { recursive: true }));
+
+async function linksOf(program: string, places: string[], of = program) {
+  const scope = await LinkScope.open(program, places);
+  const loaded = loadImage(await Bun.file(of).bytes());
+  if ("problem" in scope || loaded.kind === "unsupported") throw new Error("the fixture does not open");
+  return Object.fromEntries(loaded.image.imports.map((imported) => [imported.name, scope.link(imported)]));
+}
+
+/** An empty folder for the root of a system, with the program alone in `bin`. */
+async function system(name: string) {
+  const folder = join(root, name);
+  await cp(join(FIXTURES, "app"), join(folder, "bin/app"));
+  await mkdir(join(folder, "lib"));
+  return { folder, app: join(folder, "bin/app"), greet: (path: string) => cp(join(FIXTURES, "libgreet.so.1"), join(folder, path)) };
+}
+
+test("each import goes to its version of a function in a library", async () => {
+  const path = join(FIXTURES, "libgreet.so.1");
+  const app = join(FIXTURES, "app");
+  expect(await linksOf(app, [])).toMatchObject({
+    greet: { kind: "linked", target: { path, address: 0x1410n } },
+    count: { kind: "linked", target: { path: join(FIXTURES, "libcount.so"), address: 0x1350n } },
+    missing: { kind: "libraryNotFound", libraries: ["libmissing.so"] },
+    depth: { kind: "noAddress", path },
+  });
+  // The same name, with the version for old programs.
+  expect(await linksOf(app, [], join(FIXTURES, "libcount.so"))).toMatchObject({ greet: { kind: "linked", target: { path, address: 0x1400n } } });
+});
+
+test("an export that no library has is not the same as a library that is not there", async () => {
+  const { folder, app, greet } = await system("complete");
+  await greet("lib/libgreet.so.1");
+  await cp(join(FIXTURES, "libcount.so"), join(folder, "lib/libcount.so"));
+  await cp(join(FIXTURES, "libcount.so"), join(folder, "lib/libmissing.so"));
+  expect((await linksOf(app, [folder])).missing).toEqual({ kind: "exportNotFound" });
+});
+
+test("a link in the root of a system does not leave it", async () => {
+  const { folder, app, greet } = await system("links");
+  expect((await linksOf(app, [folder])).greet).toEqual({ kind: "libraryNotFound", libraries: ["libgreet.so.1"] });
+  await mkdir(join(folder, "opt"));
+  await greet("opt/greet");
+  await symlink("/opt/greet", join(folder, "lib/libgreet.so.1"));
+  await symlink("../../../../lib/libgreet.so.1", join(folder, "opt/libgreet.so.1"));
+  await symlink("circle", join(folder, "lib/circle"));
+  await symlink("..", join(folder, "lib/up"));
+  expect((await linksOf(app, [folder])).greet).toMatchObject({ kind: "linked", target: { path: join(folder, "opt/greet") } });
+});
+
+test("the user chooses between different files with the same name", async () => {
+  const { folder, app, greet } = await system("many");
+  await greet("lib/libgreet.so.1");
+  await greet("copy/libgreet.so.1");
+  await writeFile(join(folder, "bin/libgreet.so.1"), "not a library");
+  expect((await linksOf(app, [folder])).greet).toMatchObject({ kind: "linked" });
+
+  const other = join(folder, "other/libgreet.so.1");
+  await cp(join(FIXTURES, "libcount.so"), other);
+  const link = (await linksOf(app, [folder])).greet;
+  if (link?.kind !== "ambiguous") throw new Error(`${link?.kind} and not ambiguous`);
+  expect(link.candidates).toContain(other);
+  expect(link.candidates).toHaveLength(2);
+  const chosen = join(folder, "lib/libgreet.so.1");
+  expect((await linksOf(app, [folder, chosen])).greet).toMatchObject({ kind: "linked", target: { path: chosen } });
+});

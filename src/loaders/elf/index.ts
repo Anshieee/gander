@@ -16,7 +16,7 @@ import { readMappings, readSegments, type Segment, SegmentType } from "./segment
 import { describeSymbols, type ElfSymbol, readSymbols, SYMBOL_SIZE } from "./symbols.ts";
 import { readUnwindRecords } from "./unwindRecords.ts";
 import { readUnwindTable, type UnwindEntry } from "./unwindTable.ts";
-import { readSymbolLibraries } from "./versions.ts";
+import { readSymbolVersions } from "./versions.ts";
 
 const X86_64 = 62;
 const TYPES: Record<number, "executable" | "shared"> = { 2: "executable", 3: "shared" };
@@ -39,8 +39,9 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const dynamic = readDynamic(file, segments, mappings);
   const relocations = readRelocations(file, dynamic);
   const dynamicSymbols = readDynamicSymbols(file, dynamic, elfSections, relocations);
+  const versions = readSymbolVersions(file, dynamic, dynamicSymbols.length);
   const fromStatic = describeSymbols(readStaticSymbols(file, elfSections), "static");
-  const fromDynamic = describeSymbols(dynamicSymbols, "dynamic");
+  const fromDynamic = describeSymbols(dynamicSymbols, "dynamic", versions.versionOf);
   const symbols = [...fromStatic.named, ...fromDynamic.named];
   const unwindTable = readUnwindTable(file, segments);
   const { extents, landingPads } = readUnwindRecords(file, mappings, unwindTable);
@@ -54,7 +55,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     fixedAddress: type === "executable",
     sections,
     symbols,
-    imports: describeImports(dynamicSymbols, relocations, readSymbolLibraries(file, dynamic, dynamicSymbols.length)),
+    imports: describeImports(dynamicSymbols, relocations, versions.libraryOf),
     functionHints: collectHints(entry, dynamic, symbols, unwindTable),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,

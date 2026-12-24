@@ -10,4 +10,15 @@ export interface ImageSymbol {
   binding: "local" | "global" | "weak";
   /** "dynamic": the loader of the system uses it. "static": only for people and debuggers. */
   table: "static" | "dynamic";
+  /** Only a dynamic symbol can have one. */
+  version: SymbolVersion | null;
+}
+
+/** A library can have many functions with one name, each with its own version. */
+export interface SymbolVersion {
+  name: string;
+  /** New programs are built with this one. */
+  isDefault: boolean;
+  /** The first version of the library. */
+  isFirst: boolean;
 }

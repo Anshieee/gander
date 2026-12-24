@@ -1,0 +1,2 @@
+GREET_1 { global: greet; local: *; };
+GREET_2 { global: greet; depth; } GREET_1;

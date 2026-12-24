@@ -1,5 +1,5 @@
 import { address } from "../../shared/index.ts";
-import type { ImageSymbol } from "../image/symbol.ts";
+import type { ImageSymbol, SymbolVersion } from "../image/symbol.ts";
 import type { OtherElfSymbol } from "./details.ts";
 import type { ElfFile, StringTable } from "./elfFile.ts";
 
@@ -30,18 +30,18 @@ export const symbolKind = (symbol: ElfSymbol) => KINDS[symbol.type];
 export const isWeak = (symbol: ElfSymbol) => symbol.binding === 2;
 
 /** Separates the names of addresses from the symbols that mean something else. */
-export function describeSymbols(symbols: readonly ElfSymbol[], table: ImageSymbol["table"]): { named: ImageSymbol[]; other: OtherElfSymbol[] } {
+export function describeSymbols(symbols: readonly ElfSymbol[], table: ImageSymbol["table"], versionOf: (symbol: number) => SymbolVersion | null = () => null): { named: ImageSymbol[]; other: OtherElfSymbol[] } {
   const named: ImageSymbol[] = [];
   const other: OtherElfSymbol[] = [];
-  for (const symbol of symbols) {
+  for (const [index, symbol] of symbols.entries()) {
     if (isUndefined(symbol)) continue;
     const { name, type, section, value, size } = symbol;
     const kind = symbolKind(symbol);
     if (kind && name !== "" && section !== ABSOLUTE_SECTION) {
       const binding = symbol.binding === 0 ? "local" : isWeak(symbol) ? "weak" : "global";
-      named.push({ name, address: address(value), size, kind, binding, table });
+      named.push({ name, address: address(value), size, kind, binding, table, version: versionOf(index) });
     } else {
-      other.push({ name, type, section, value, size });
+      other.push({ name, table, type, section, value, size });
     }
   }
   return { named, other };

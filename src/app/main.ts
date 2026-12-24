@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { type Author, openFile, readEdits, userFolders } from "../engine/index.ts";
+import { type Author, LinkScope, openFile, readEdits, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
@@ -10,13 +10,14 @@ import { dataCommands } from "./commands/data.ts";
 import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
+import { linkCommands } from "./commands/links.ts";
 import { markCommands } from "./commands/marks.ts";
 import { routeCommands } from "./commands/routes.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...linkCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
 
 const WIDTH = 34;
 
@@ -31,6 +32,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --json                            print JSON
   --limit <number>                  how many rows to print at most. The answer says how many are left
   --skip <number>                   how many rows to leave out at the start
+  --libraries <path>                a folder to search for libraries, such as the root of a firmware image, or one library. It can be there many times
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate can run. Without it, 5
@@ -38,7 +40,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -65,11 +67,16 @@ async function main(): Promise<number> {
   const author: Author = { by: values.agent ? "agent" : "user", reason: values.reason ?? null };
   const diagnostics: Diagnostic[] = [];
   let rows: Rows | Problem;
-  if (command.needs === "image") {
+  if (command.needs === "image" || command.needs === "libraries") {
     const result = loadImage(await Bun.file(path).bytes());
     if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
     diagnostics.push(...result.image.diagnostics);
-    rows = command.run(result.image);
+    if (command.needs === "image") {
+      rows = command.run(result.image);
+    } else {
+      const scope = await LinkScope.open(path, values.libraries ?? []);
+      rows = "problem" in scope ? scope : command.run(result.image, scope);
+    }
   } else if (command.needs === "edits") {
     rows = command.run(await readEdits(path, userFolders()), author);
   } else {
