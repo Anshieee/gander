@@ -146,6 +146,29 @@ test("a pointer to a part of a variable goes to its row, and x returns to the va
   await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
 });
 
+test("u shows what uses the thing in the centre, and enter goes there", async () => {
+  screen = await openScreen("values.so");
+  await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
+  await screen.type("u");
+  await screen.until((text) => text.includes("Used by 1") && text.includes("pointer  table+0x28"));
+  await screen.enter();
+  await screen.until((text) => title(text).startsWith("3708  entry table[16]"));
+  // The uses are of the new thing now.
+  await screen.until("pointer  chosen");
+  await screen.type("uu"); // to the panel, and then hidden
+  await screen.until((text) => !text.includes("Used by"));
+});
+
+test("a wide screen shows the uses from the start", async () => {
+  screen = await openScreen("hello", { width: 160, height: 20 });
+  await screen.until("7 functions");
+  await screen.click("sub_1001700");
+  await screen.until((text) => text.includes("Used by 1") && text.includes("call     sub_1001690+0x31"));
+  await screen.type("\t\t\t\t");
+  await screen.enter();
+  await screen.until((text) => title(text).startsWith("sub_1001690"));
+});
+
 test("a file that gander cannot read shows the reason", async () => {
   screen = await openScreen("hello.c");
   await screen.until("the file format is not known");

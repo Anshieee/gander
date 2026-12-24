@@ -24,6 +24,14 @@ test("the listing of main names what each instruction points to", async () => {
   ]);
 });
 
+test("a number that is the address of a string shows it", async () => {
+  const bytes = hello.slice();
+  bytes.set(Uint8Array.fromHex("bfb80500019090"), 0x6af); // mov edi, 0x10005b8
+  const opened = (await open(bytes))!;
+  const row = createListing(opened, opened.functions.at(address(0x1001690n))!).find((row) => row.address === 0x10016afn);
+  expect(row).toMatchObject({ text: { mnemonic: "mov" }, reference: { kind: "string", text: "%d\n" } });
+});
+
 test("damaged files never throw or hang", async () => {
   const switches = await fixture("switches.so");
   let seed = 1;

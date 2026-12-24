@@ -1,7 +1,8 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { History } from "./history.ts";
+import type { Layout } from "./layout.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
 type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
@@ -12,7 +13,7 @@ const WIDTH_FOR_16 = 84;
 const WIDTH_BEFORE_VALUE = 16;
 
 /** "main": the code or the data, in the centre. */
-export type Panel = "functions" | "main";
+export type Panel = "functions" | "main" | "uses";
 
 export type FileState =
   | { kind: "opening" }
@@ -25,6 +26,8 @@ export class Workspace {
   file: FileState = { kind: "opening" };
   panel: Panel = "main";
   functionsShown = true;
+  /** null: only when the screen is wide enough. */
+  usesShown: boolean | null = null;
   omniboxOpen = false;
   /** The register to show in all the instructions, as `splitOperands` calls it. */
   register: string | null = null;
@@ -35,8 +38,9 @@ export class Workspace {
   readonly value: ScrollList<ValueRow, number, ValuePage>;
   /** What is in the centre: where the user went last. `here` also knows where the cursor moved to. */
   current: Place | null = null;
-  /** The columns of the centre. */
-  private width = 0;
+  /** What uses the thing in the centre. */
+  readonly uses: ScrollList<UseRow, Address>;
+  private layout: Layout = { functions: 0, main: 0, uses: 0 };
   private readonly history = new History<Place>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
@@ -49,8 +53,9 @@ export class Workspace {
     this.data = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
     this.value = new ScrollList(BY_LINE, (line, margin) => {
       const { variable, opened } = this.current as PlaceOf<"value">;
-      return this.engine.value(variable, opened, line, margin, this.width - WIDTH_BEFORE_VALUE);
+      return this.engine.value(variable, opened, line, margin, this.layout.main - WIDTH_BEFORE_VALUE);
     }, () => this.changed());
+    this.uses = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.uses(this.current!, at, margin), () => this.changed());
   }
 
   /** For React: calls the listener after each change, and gives a number that is new after each one. */
@@ -61,14 +66,14 @@ export class Workspace {
   readonly getVersion = () => this.version;
 
   /** Changes what this object shows, and draws it. */
-  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "omniboxOpen" | "register">>): void {
+  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "usesShown" | "omniboxOpen" | "register">>): void {
     Object.assign(this, change);
     this.changed();
   }
 
   /** The list that gets the keys. */
   get activeList() {
-    return this.panel === "functions" ? this.functions : this.mainList;
+    return { functions: this.functions, main: this.mainList, uses: this.uses }[this.panel];
   }
 
   private get mainList() {
@@ -88,14 +93,27 @@ export class Workspace {
 
   /** For the data. */
   get bytesPerRow(): number {
-    return this.width >= WIDTH_FOR_16 ? 16 : 8;
+    return this.layout.main >= WIDTH_FOR_16 ? 16 : 8;
   }
 
-  /** The width of the centre changes what is in each row of data and of a value. */
-  setWidth(width: number): void {
-    const { here } = this;
-    this.width = width;
-    if (here && here.kind !== "code") this.load(here);
+  setLayout(layout: Layout): void {
+    const { here, layout: before } = this;
+    this.layout = layout;
+    // The width changes what is in each row of data and of a value.
+    if (here && here.kind !== "code" && layout.main !== before.main) this.load(here);
+    if (before.uses === 0) this.loadUses();
+  }
+
+  /** Shows the uses and goes to them, or hides them when the user is already there. */
+  toggleUses(): void {
+    const usesShown = this.layout.uses === 0 || this.panel !== "uses";
+    this.update({ usesShown, panel: usesShown ? "uses" : "main" });
+  }
+
+  /** Goes to the next panel that is on the screen. */
+  nextPanel(): void {
+    const panels = (["functions", "main", "uses"] as const).filter((panel) => this.layout[panel] > 0);
+    this.update({ panel: panels[(panels.indexOf(this.panel) + 1) % panels.length] });
   }
 
   /** Goes to a place, and remembers this one for `back`. */
@@ -143,6 +161,7 @@ export class Workspace {
     this.current = { kind: "data", at, size: 1 };
     this.panel = "main";
     this.data.select(at);
+    this.loadUses();
   }
 
   back(): void {
@@ -169,6 +188,7 @@ export class Workspace {
       const start = this.functions.selected?.address;
       return start === undefined ? null : { kind: "code", function: start, at: start };
     }
+    if (this.panel === "uses") return this.uses.selected?.goesTo ?? null;
     if (this.current?.kind === "value") return this.value.selected?.text.find(({ goesTo }) => goesTo)?.goesTo ?? null;
     if (this.current?.kind === "data") return this.data.selected?.pointers.find(({ goesTo }) => goesTo)?.goesTo ?? null;
     return this.listing.selected?.goesTo ?? null;
@@ -177,7 +197,12 @@ export class Workspace {
   private show(place: Place): void {
     this.panel = "main";
     this.load(place);
+    this.loadUses();
     if (place.kind === "code") void this.functions.show(place.function);
+  }
+
+  private loadUses(): void {
+    if (this.current && this.layout.uses > 0) void this.uses.toStart();
   }
 
   private load(place: Place): void {
@@ -200,6 +225,8 @@ export class Workspace {
         if (this.file.kind === "open") this.file.progress = event.progress;
         void this.functions.refresh();
         if (this.current) void this.mainList.refresh();
+        // Only at the end, because in a large program it takes the time of many steps of the analysis.
+        if (this.current && this.layout.uses > 0 && event.progress.done) void this.uses.refresh();
         break;
     }
     this.changed();

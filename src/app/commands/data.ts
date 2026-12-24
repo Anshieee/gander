@@ -1,10 +1,23 @@
-import { createDataRow, type OpenImage, placeOfRow, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
+import { createDataRow, describeUse, findUses, locate, type OpenImage, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand, Problem } from "./command.ts";
 
 const WIDTH = 16;
 
 export const dataCommands: Record<string, CodeCommand> = {
+  uses: {
+    needs: "code",
+    summary: "The code that calls a function or uses data, and the pointers to it",
+    args: "<address>",
+    run: (opened, [text]) => {
+      const at = findAddress(opened, text);
+      if (typeof at === "object") return at;
+      return findUses(opened, locate(opened, at)!).map((use) => {
+        const described = describeUse(opened, use);
+        return { from: hex(use.from), how: described.how, where: placeText(described), to: hex(use.to) };
+      });
+    },
+  },
   value: {
     needs: "code",
     summary: "The value of a variable, with its type. What is left out inside { } is zero",

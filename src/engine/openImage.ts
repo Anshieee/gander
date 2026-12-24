@@ -25,7 +25,7 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = new Functions(code, memory, image, debug.functions);
-  const names = new Names(debug, image.symbols, functions);
+  const names = new Names(debug, image, functions);
   return {
     image, debug, memory, code, functions, names,
     debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),

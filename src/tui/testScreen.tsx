@@ -5,7 +5,7 @@ import { act } from "react";
 import { startEngine } from "../engine/index.ts";
 import { App } from "./App.tsx";
 import { type Panel, Workspace } from "./model/workspace.ts";
-import { FUNCTIONS_WIDTH } from "./view/FunctionList.tsx";
+import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 
 /** Opens a fixture on a screen for tests, with the real engine in its thread. */
 export async function openScreen(fixture: string, size = { width: 110, height: 20 }) {

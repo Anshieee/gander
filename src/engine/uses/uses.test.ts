@@ -1,0 +1,76 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { openDecoder } from "../../decoder/index.ts";
+import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { analyzeImage } from "../openImage.ts";
+import { locate } from "../session/place.ts";
+import { describeUse, placeText } from "./describeUse.ts";
+import { findUses } from "./findUses.ts";
+
+const decoder = await openDecoder();
+
+/** Gives the uses of a name or an address in a fixture. The expected ones come from llvm-objdump. */
+async function open(name: string, change: (bytes: Uint8Array) => void = () => {}) {
+  const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
+  change(bytes);
+  const loaded = loadImage(bytes);
+  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
+  const opened = analyzeImage(decoder, loaded.image, await readDebugInfo(loaded.image, bytes), bytes);
+  return (text: string) => findUses(opened, locate(opened, opened.names.find(text)[0]!)!).map((use) => {
+    const described = describeUse(opened, use);
+    return `${use.from.toString(16)} ${described.how} ${placeText(described)}`;
+  });
+}
+
+test("code uses functions and data in different ways", async () => {
+  const hello = await open("hello");
+  expect(hello("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31"]);
+  expect(hello("0x10005b8")).toEqual(["10016c6 address sub_1001690+0x36"]);
+  expect((await open("values.so"))("count.calls")).toEqual(["15f4 read count+0x4", "15fd write count+0xd"]);
+});
+
+test("a pointer in the data is a use, also to the middle of a variable", async () => {
+  const values = await open("values.so");
+  expect(values("twice")).toEqual(["3708 pointer table+0x28"]);
+  expect(values("table")).toEqual(["3960 pointer chosen"]);
+});
+
+test("the value of an aligned pointer counts in an image that never moves, but not in a table of the file", async () => {
+  const write = (at: number) => (bytes: Uint8Array) => new DataView(bytes.buffer).setBigUint64(at, 0x1001700n, true);
+  expect((await open("hello", write(0x780)))("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31", "1002780 pointer .tdata"]);
+  // The relocations have the places of the imports.
+  expect((await open("hello"))("0x1002920")).toEqual(["10016d4 call sub_1001690+0x44"]);
+});
+
+test("a number is an address of data only in an image that never moves", async () => {
+  // mov edi, 0x10005b8 in the place of a load of 7 bytes, and nops.
+  const hello = await open("hello", (bytes) => bytes.set(Uint8Array.fromHex("bfb80500019090"), 0x6af));
+  expect(hello("0x10005b8")).toEqual(["10016af address sub_1001690+0x1f", "10016c6 address sub_1001690+0x36"]);
+  // mov edi, 0x540, which is the address of a string in an image that can move.
+  const values = await open("values.so", (bytes) => bytes.set(Uint8Array.fromHex("bf40050000"), 0x5e0));
+  expect(values("0x540")).toEqual((await open("values.so"))("0x540"));
+  // The start of the image has the header of the file, and numbers such as 0x1000000 are common.
+  const header = await open("hello", (bytes) => bytes.set(Uint8Array.fromHex("bf000000019090"), 0x6af));
+  expect(header("0x1000000")).toEqual([]);
+});
+
+test("an import is used through its stub and through the place of its address", async () => {
+  const hello = await open("hello");
+  expect(hello("fprintf")).toEqual(["10016d4 call sub_1001690+0x44"]);
+  expect(hello("stderr")).toEqual(["10016af read sub_1001690+0x1f"]); // it has no stub
+});
+
+test("the jumps inside a function are not uses of it", async () => {
+  const switches = await open("switches.so");
+  expect(switches("checked")).toEqual([]);
+});
+
+test("a function that calls itself is a use", async () => {
+  // The call to 0x1001700 at 0x10016c1 goes to its own function, 0x1001690.
+  const uses = await open("hello", (bytes) => new DataView(bytes.buffer).setInt32(0x6c2, 0x1001690 - 0x10016c6, true));
+  expect(uses("0x1001690")).toContain("10016c1 call sub_1001690+0x31");
+});
+
+test("an address without uses gives nothing", async () => {
+  expect((await open("hello"))("0x1002940")).toEqual([]);
+});

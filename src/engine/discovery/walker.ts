@@ -7,7 +7,7 @@ import { findPointers } from "./findPointers.ts";
 import type { ImportFinder } from "./importStubs.ts";
 import { neverReturns } from "./noReturn.ts";
 import { SortedPositions } from "./sorted.ts";
-import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
+import { type References, type Surroundings, type Walk, walkFunction } from "./walk.ts";
 
 /**
  * Walks all functions. A function ends where the next one starts, so when a new start appears, the
@@ -44,6 +44,11 @@ export class Walker {
   /** The walk of a function. When `run` did not get to it yet, this walks it now. */
   walkOf(start: number): Walk {
     return this.walks.get(start) ?? this.walk(start, new SortedPositions(this.entries));
+  }
+
+  /** What each function uses, for the ones that `run` got to. */
+  *references(): Generator<References, void> {
+    for (const { references } of this.walks.values()) yield references;
   }
 
   /** The start of the function that has the code at a position. */
@@ -92,7 +97,7 @@ export class Walker {
     const { code, memory, imports, dataAfter } = this;
     const limit = Math.min(this.starts.between(start + 1, code.size)[0] ?? Infinity, code.regionEnd(start));
     return walkFunction(start, {
-      code, memory, limit, dataAfter, fixedAddress: this.image.fixedAddress,
+      code, memory, limit, dataAfter,
       otherEntries: [...entries.between(start + 1, limit)],
       endsAt: ({ flow, memory: slot }) => {
         const target = flow.kind === "call" ? imports.reachedBy(flow.to, slot) : undefined;

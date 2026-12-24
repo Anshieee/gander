@@ -7,6 +7,8 @@ import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { search, type SearchResult } from "../search/search.ts";
 import { signatureText, typeText } from "../types/typeText.ts";
+import { describeUse, type UseText } from "../uses/describeUse.ts";
+import { findUses, type Use } from "../uses/findUses.ts";
 import type { ValueText } from "../values/simpleValue.ts";
 import { type ValueLine, ValueLines } from "../values/valueLines.ts";
 import { locate, type Place } from "./place.ts";
@@ -43,12 +45,18 @@ export interface ValuePage extends Rows<ValueRow> {
   declaration: string;
 }
 
+/** `goesTo`: the place that has the use. */
+export interface UseRow extends UseText { address: Address; goesTo: Place }
+
 const MAX_HITS = 50;
 
 /** Answers what the screen asks about an open image, with plain data. It never sends a whole list. */
 export class Session {
   /** The last listing, because scrolling asks for parts of the same one. */
   private last: { function: Address; rows: readonly ListingRow[] } | null = null;
+
+  /** The same for the last uses. */
+  private lastUses: { key: string; uses: readonly Use[] } | null = null;
 
   constructor(private readonly opened: OpenImage) {}
 
@@ -117,6 +125,16 @@ export class Session {
     };
   }
 
+  /** What uses the thing in a place. */
+  uses(place: Place, around: Address, margin: number): Rows<UseRow> {
+    const uses = this.usesOf(place);
+    const first = Math.max(0, uses.findLastIndex(({ from }) => from <= around) - margin);
+    return {
+      first, total: uses.length,
+      rows: uses.slice(first, first + 2 * margin).map((use) => ({ ...describeUse(this.opened, use), address: use.from, goesTo: this.locate(use.from)! })),
+    };
+  }
+
   search(text: string): SearchResult {
     return search(this.opened, text, MAX_HITS);
   }
@@ -124,6 +142,14 @@ export class Session {
   /** The analysis went on, so what this remembers can be old. */
   refresh(): void {
     this.last = null;
+    this.lastUses = null;
+  }
+
+  private usesOf(place: Place): readonly Use[] {
+    // Not the row that is selected, because the uses are of the whole thing.
+    const key = place.kind === "code" ? `code ${place.function}` : place.kind === "value" ? `value ${place.variable}` : `data ${place.at} ${place.size}`;
+    if (this.lastUses?.key !== key) this.lastUses = { key, uses: findUses(this.opened, place) };
+    return this.lastUses.uses;
   }
 
   private rowsOf(start: Address): readonly ListingRow[] {

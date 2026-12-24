@@ -68,7 +68,7 @@ function pointerAt(open: OpenImage, at: Address): Reference | null {
   if (imported) return { kind: "import", import: imported };
   if (memory.hasPointer(at)) return describeAddress(open, memory.readPointer(at)!);
   // The system does not write pointers in an image that never moves, so only the value can say it.
-  if (!image.fixedAddress || at % 8n !== 0n) return null;
+  if (!image.fixedAddress || at % 8n !== 0n || memory.isFileTable(at)) return null;
   const to = memory.readPointer(at);
   return to !== null && (functions.has(to) || names.at(to) !== null) ? describeAddress(open, to) : null;
 }

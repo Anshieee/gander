@@ -2,6 +2,7 @@ import type { InstructionText } from "../../decoder/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
+import { numberReference } from "../discovery/numberReference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { readFunction } from "./instructions.ts";
@@ -32,7 +33,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     if (!block || address > block.last) block = blocks.next().value!;
     const through = jumps.get(address);
     const target = "to" in flow ? flow.to : null;
-    const pointsTo = target ?? piece.instruction.memory;
+    const pointsTo = target ?? piece.instruction.memory ?? numberReference(piece.instruction, code, open.memory);
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread

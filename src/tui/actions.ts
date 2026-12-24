@@ -16,10 +16,8 @@ export const ACTIONS: readonly Action[] = [
   { title: "Go forward", keys: ["alt+right", "f"], run: (workspace) => workspace.forward() },
   { title: "Highlight a register of the selected instruction", keys: ["r"], run: (workspace) => workspace.highlightNextRegister() },
   { title: "Change between code or a value and its bytes", keys: ["x"], run: (workspace) => void workspace.switchView() },
-  {
-    title: "Switch between the functions and the centre", keys: ["tab"],
-    run: (workspace) => workspace.update({ panel: workspace.panel === "main" ? "functions" : "main", functionsShown: true }),
-  },
+  { title: "Show what uses this, or hide it", keys: ["u"], run: (workspace) => workspace.toggleUses() },
+  { title: "Go to the next panel", keys: ["tab"], run: (workspace) => workspace.nextPanel() },
   {
     title: "Show or hide the functions", keys: ["ctrl+b"],
     run: (workspace) => workspace.update({ functionsShown: !workspace.functionsShown, panel: "main" }),

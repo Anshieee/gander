@@ -78,6 +78,11 @@ A question the engine can answer from **Facts** and other **Requests**, such as
 "the types in this function". Its answer is remembered.
 _Avoid_: pass, query, job
 
+**Use**:
+A place that refers to a function or to data: an instruction that calls, jumps, reads,
+writes or computes the address, or a pointer in the data.
+_Avoid_: xref, cross-reference
+
 **Call group**:
 Functions that call each other in a cycle, and so are solved together. Most groups
 hold one function.

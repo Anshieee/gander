@@ -1,8 +1,9 @@
 import type { Instruction } from "../../decoder/index.ts";
-import { type Address, address } from "../../shared/index.ts";
+import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
+import { numberReference } from "./numberReference.ts";
 import { PathValues } from "./values.ts";
 
 export interface Walk {
@@ -18,16 +19,24 @@ export interface Walk {
   data: Address[];
   /** Code whose address the code computes, as when it gives a function to another one. */
   codeReferences: number[];
+  references: References;
   /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
   openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
+}
+
+/** Every place that the code of a function uses outside its own jumps. A large program has millions, so they are not objects. */
+export interface References {
+  /** Positions of instructions. */
+  from: Int32Array;
+  /** What each one uses, as `Memory.offsetOf` counts. */
+  to: Float64Array;
 }
 
 /** What the walk of one function needs to know about the rest of the image. */
 export interface Surroundings {
   code: Code;
   memory: Memory;
-  fixedAddress: boolean;
   /** Other places where the function can run: after an exception, or after a jump from outside. */
   otherEntries: readonly number[];
   /** The function owns the positions before this one, where the next function starts. */
@@ -38,9 +47,19 @@ export interface Surroundings {
   endsAt(call: Instruction): boolean;
 }
 
+const NOTHING: References = { from: new Int32Array(), to: new Float64Array() };
+
 /** Follows the code of one function from its start. */
-export function walkFunction(start: number, { code, memory, fixedAddress, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], openTables: [], invalid: [] };
+export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NOTHING, openTables: [], invalid: [] };
+  const from: number[] = [];
+  const to: number[] = [];
+  const refer = (position: number, at: Address) => {
+    const offset = memory.offsetOf(at);
+    if (offset === null) return;
+    from.push(position);
+    to.push(offset);
+  };
   const reached = new Map<number, number>(); // position -> size
   // Paths can share their values here: each one copies them when it starts.
   const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
@@ -48,18 +67,10 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
   const isInside = (position: number | null) => position !== null && position >= start && position < limit;
   const jump = (from: number, to: Address, values: PathValues) => {
     const position = code.positionOf(to);
-    if (position === null || !isInside(position)) walk.exits.push({ kind: "jump", from, to, slot: null });
-    else if (!reached.has(position)) queue.push({ position, values });
-  };
-
-  const codeReference = ({ operation, memory: relative }: Instruction): Address | null => {
-    if (operation.kind !== "address") return null;
-    if (relative !== null) return code.isData(relative) ? null : relative;
-    // A number in the code, which is an address only when the image cannot move.
-    const { base, index, displacement } = operation.of;
-    if (!fixedAddress || base !== null || index !== null) return null;
-    const number = address(BigInt.asUintN(64, displacement));
-    return code.looksLikeFunction(number) ? number : null;
+    if (position === null || !isInside(position)) {
+      walk.exits.push({ kind: "jump", from, to, slot: null });
+      refer(from, to);
+    } else if (!reached.has(position)) queue.push({ position, values });
   };
 
   /** The targets of a table, or null when they are not credible. */
@@ -96,8 +107,9 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
         }
         reached.set(offset, size);
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
-        const reference = codeReference(instruction);
-        if (reference !== null) walk.codeReferences.push(code.positionOf(reference)!);
+        const used = slot ?? numberReference(instruction, code, memory);
+        if (used !== null) refer(offset, used);
+        if (used !== null && instruction.operation.kind === "address" && !code.isData(used)) walk.codeReferences.push(code.positionOf(used)!);
         if (flow.kind === "conditionalJump" && flow.to !== null) {
           const taken = values.fork();
           taken.choose(instruction, true);
@@ -105,6 +117,7 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
           values.choose(instruction, false);
         } else if (flow.kind === "call") {
           walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
+          if (flow.to !== null) refer(offset, flow.to);
           if (endsAt(instruction)) break;
         } else if (flow.kind === "jump") {
           if (flow.to !== null) jump(offset, flow.to, values.fork());
@@ -126,6 +139,7 @@ export function walkFunction(start: number, { code, memory, fixedAddress, otherE
     }
   }
 
+  walk.references = { from: Int32Array.from(from), to: Float64Array.from(to) };
   for (const [position, size] of [...reached].sort(([a], [b]) => a - b)) {
     const last = walk.ranges.at(-1);
     if (last && position <= last.end) last.end = Math.max(last.end, position + size);

@@ -1,4 +1,4 @@
-import { findInFile, type Image, type Mapping } from "../loaders/index.ts";
+import { type Coverage, findInFile, type Image, type Mapping } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
 
 const POINTER_SIZE = 8;
@@ -9,14 +9,39 @@ export class Memory {
   /** The places of `pointers` and of the addresses of imports, in order. */
   private readonly written: BigUint64Array;
 
+  private readonly start: Address;
+  private readonly tables: Coverage;
+
   constructor(private readonly image: Image, private readonly bytes: Uint8Array) {
+    this.tables = image.coverage.filter(({ kind }) => kind === "decoded");
+    this.start = image.mappings.reduce((first, { address }) => (address < first ? address : first), image.mappings[0]?.address ?? address(0n));
     this.pointers = new Map(image.pointers.map(({ at, to }) => [at, to]));
     this.written = BigUint64Array.from([...this.pointers.keys(), ...image.imports.flatMap(({ slots }) => slots)]).sort();
+  }
+
+  /** The system never moves the image, so its code and data can have addresses as plain numbers. */
+  get fixedAddress(): boolean {
+    return this.image.fixedAddress;
+  }
+
+  /** How far an address is from the start of the image, which is a small number even when the address is not. null: outside the image. */
+  offsetOf(at: Address): number | null {
+    return this.mappingOf(at) ? Number(at - this.start) : null;
+  }
+
+  addressOf(offset: number): Address {
+    return address(this.start + BigInt(offset));
   }
 
   /** The range of memory that has an address. */
   mappingOf(at: Address): Mapping | null {
     return this.image.mappings.find(({ address, size }) => at >= address && at < address + size) ?? null;
+  }
+
+  /** The bytes are a table of the file format, such as the relocations, and not data of the program. */
+  isFileTable(at: Address): boolean {
+    const place = findInFile(this.image.mappings, at);
+    return place !== null && this.tables.some(({ offset, size }) => place.offset >= offset && place.offset < offset + size);
   }
 
   /** The system writes an address of this image here when it loads it. */

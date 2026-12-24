@@ -3,12 +3,10 @@ import { theme } from "../theme.ts";
 import { Panel } from "./Panel.tsx";
 import { Row } from "./Row.tsx";
 
-export const FUNCTIONS_WIDTH = 32;
-
-export function FunctionList({ workspace, height }: { workspace: Workspace; height: number }) {
+export function FunctionList({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
   const { functions, panel } = workspace;
   return (
-    <Panel title={<text fg={theme.muted}>Functions</text>} list={functions} height={height} width={FUNCTIONS_WIDTH} background={theme.sidebar}>
+    <Panel title={<text fg={theme.muted}>Functions</text>} list={functions} height={height} width={width} background={theme.sidebar}>
       {functions.visible.map((row) => (
         <Row
           key={String(row.address)}

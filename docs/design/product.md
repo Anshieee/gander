@@ -27,8 +27,8 @@
 
 ## The screen
 
-Functions are on the left and the listing is in the centre. Registers, stack and
-memory appear on the right while a target runs. The first version has no graph view,
+Functions are on the left and the listing is in the centre. What uses the function is at the
+right. Registers, stack and memory appear there while a target runs. The first version has no graph view,
 but the listing marks the basic blocks. Arrows for the jumps can come later.
 
 The first version of the screen has the functions, the listing of one function, the value and the bytes of
@@ -52,6 +52,15 @@ has a row, as an initializer in C: `[13] = { .function = s_get_limits, .size = 0
 with only zeros are left out of the row, which C fills with zeros too, and `enter` opens the
 row to show all of them. When a row is too long, `/* +2 */` says how many parts are missing. A
 string of Go, Rust or Zig, which is a pointer and a length, shows its text. `x` goes to the bytes.
+
+A panel at the right shows what uses the thing in the centre: calls, jumps, reads, writes, code
+that computes its address, and pointers in the data. A wide screen has it from the start, and
+`u` shows or hides it in any other. Jumps inside a function are not uses of it. The uses of an
+import are those of its stubs and of the places where the system writes its address, so
+`gander uses <file> recv` finds all the direct calls to `recv`.
+
+In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010`.
+gander takes it as an address when the program has data there, so a few big constants can look like one.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.
