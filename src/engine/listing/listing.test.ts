@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
-import { loadImage } from "../../loaders/index.ts";
+import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import { type OpenImage, openImage } from "../openImage.ts";
 import { createListing } from "./listing.ts";
@@ -10,13 +10,13 @@ const decoder = await openDecoder();
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
 const hello = await fixture("hello");
 
-function open(bytes: Uint8Array): OpenImage | null {
+async function open(bytes: Uint8Array): Promise<OpenImage | null> {
   const result = loadImage(bytes);
-  return result.kind === "loaded" ? openImage(decoder, result.image, bytes) : null;
+  return result.kind === "loaded" ? openImage(decoder, result.image, await readDebugInfo(result.image, bytes), bytes) : null;
 }
 
-test("the listing of main names what each instruction points to", () => {
-  const opened = open(hello)!;
+test("the listing of main names what each instruction points to", async () => {
+  const opened = (await open(hello))!;
   const main = opened.functions.find(({ address }) => address === 0x1001690n);
   if (main?.kind !== "code") throw new Error("main was not found");
   const references = createListing(opened, main).flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
@@ -37,7 +37,7 @@ test("damaged files never throw or hang", async () => {
     // Half of the runs damage only the code, or the tables of the switches and of the exceptions.
     const [from, size] = run % 2 === 0 ? [64, bytes.length - 64] : run % 4 === 1 ? [0x660, 288] : [0x4a8, 0x178];
     for (let i = 0; i < 8; i++) bytes[from + random(size)] = random(256);
-    const opened = open(bytes);
+    const opened = await open(bytes);
     for (const entry of opened?.functions ?? []) if (entry.kind === "code") createListing(opened!, entry);
   }
 });

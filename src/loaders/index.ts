@@ -1,5 +1,10 @@
 export type { Coverage, CoverageKind, CoverageRange } from "./coverage/coverage.ts";
+export type { DebugFunction, DebugInfo } from "./debug/debugInfo.ts";
+export { readDebugInfo } from "./debug/index.ts";
+export { LineTable, type SourceLine } from "./debug/lineTable.ts";
 export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";
+export { type CodeRange, findCodeRanges } from "./image/codeRanges.ts";
+export type { CodeExtent } from "./image/codeExtent.ts";
 export type { FunctionHint, FunctionHintOrigin } from "./image/functionHint.ts";
 export type { FormatDetails, Image } from "./image/image.ts";
 export type { Import, ImportLibrary } from "./image/import.ts";

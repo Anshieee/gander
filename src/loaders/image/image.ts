@@ -2,6 +2,7 @@ import type { Address, Diagnostic } from "../../shared/index.ts";
 import type { Coverage } from "../coverage/coverage.ts";
 import type { ElfDetails } from "../elf/details.ts";
 import type { CodeExtent } from "./codeExtent.ts";
+import type { DebugSection } from "./debugSection.ts";
 import type { FunctionHint } from "./functionHint.ts";
 import type { Import } from "./import.ts";
 import type { Mapping } from "./mapping.ts";
@@ -27,6 +28,8 @@ export interface Image {
   /** Code inside functions that only runs after an exception. */
   landingPads: readonly Address[];
   pointers: readonly Pointer[];
+  /** What `readDebugInfo` reads. */
+  debugSections: readonly DebugSection[];
   coverage: Coverage;
   diagnostics: readonly Diagnostic[];
   details: FormatDetails;

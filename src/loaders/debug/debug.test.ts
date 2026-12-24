@@ -1,0 +1,58 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { address } from "../../shared/index.ts";
+import { loadElf } from "../elf/index.ts";
+import { readDebugInfo } from "./index.ts";
+
+// Built from shapes.cpp. The expected values come from llvm-dwarfdump.
+const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
+const shapes = await fixture("shapes.so");
+
+async function read(bytes: Uint8Array) {
+  const loaded = loadElf(bytes);
+  return loaded.kind === "loaded" ? readDebugInfo(loaded.image, bytes) : null;
+}
+
+const functions = [
+  { name: "shapes::Square::area", ranges: [{ start: address(0x1360n), size: 11n }], declared: { file: "/src/shapes.cpp", line: 8 } },
+  { name: "total", ranges: [{ start: address(0x1370n), size: 15n }], declared: { file: "/src/shapes.cpp", line: 19 } },
+  { name: "shapes::(anonymous namespace)::twice", ranges: [{ start: address(0x1380n), size: 9n }], declared: { file: "/src/shapes.cpp", line: 12 } },
+];
+
+test("functions have their full name and the line where their code is, and removed ones are left out", async () => {
+  const debug = (await read(shapes))!;
+  expect(debug.diagnostics).toEqual([]);
+  expect([...debug.functions].sort((a, b) => Number(a.ranges[0]!.start - b.ranges[0]!.start))).toEqual(functions);
+});
+
+test("an address has the line of the code that the compiler moved there", async () => {
+  const { lines } = (await read(shapes))!;
+  const at = (value: bigint) => lines.at(address(value));
+  // `total` has the code of `area` inside it.
+  expect([0x1370n, 0x1375n, 0x137bn].map((value) => at(value)?.line)).toEqual([19, 9, 20]);
+  expect([at(0x135fn), at(0x1389n)]).toEqual([null, null]); // before and after the code
+});
+
+test("compressed debug information gives the same result", async () => {
+  const [plain, compressed] = [await read(shapes), await read(await fixture("shapes-zlib.so"))];
+  expect(compressed!.functions).toEqual(plain!.functions);
+  expect(compressed!.lines.at(address(0x1375n))).toEqual({ file: "/src/shapes.cpp", line: 9 });
+});
+
+test("damaged debug information gives a result or a problem, and never throws", async () => {
+  let seed = 1;
+  const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;
+  const sections = loadElf(shapes);
+  if (sections.kind !== "loaded") throw new Error(sections.reason);
+  const debug = sections.image.debugSections;
+  let withProblems = 0;
+  for (let run = 0; run < 1000; run++) {
+    const bytes = shapes.slice();
+    for (let i = 0; i < 4; i++) {
+      const { offset, size } = debug[random(debug.length)]!;
+      bytes[Number(offset) + random(Number(size))] = random(256);
+    }
+    if ((await read(bytes))!.diagnostics.length > 0) withProblems++;
+  }
+  expect(withProblems).toBeGreaterThan(0);
+});

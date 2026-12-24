@@ -21,10 +21,10 @@ function discover(hex: string, {
   });
   const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
   const image: Image = {
-    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints,
+    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints, debugSections: [],
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
-  return discoverFunctions(new Code(decoder, image, bytes), new Memory(image, bytes), image);
+  return discoverFunctions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
 }
 
 const code = { kind: "code", calls: [], switches: [], computedJumps: [], invalid: [] } as const;

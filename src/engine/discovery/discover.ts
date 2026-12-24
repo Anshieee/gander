@@ -1,4 +1,4 @@
-import type { Image } from "../../loaders/index.ts";
+import type { DebugFunction, Image } from "../../loaders/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { CallTarget, DiscoveredFunction } from "./function.ts";
@@ -7,9 +7,9 @@ import type { Walk } from "./walk.ts";
 import { Walker } from "./walker.ts";
 
 /** Finds functions from the hints of the file, and then from calls, jumps and pointers. */
-export function discoverFunctions(code: Code, memory: Memory, image: Image): DiscoveredFunction[] {
+export function discoverFunctions(code: Code, memory: Memory, image: Image, debugFunctions: readonly DebugFunction[]): DiscoveredFunction[] {
   const imports = new ImportFinder(code, image);
-  const walker = new Walker(code, memory, image, imports);
+  const walker = new Walker(code, memory, image, debugFunctions, imports);
   walker.run();
   const { starts, walks } = walker;
 

@@ -1,4 +1,4 @@
-import type { ImageSymbol } from "../loaders/index.ts";
+import type { DebugFunction, ImageSymbol } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
 import type { DiscoveredFunction } from "./discovery/function.ts";
 
@@ -9,12 +9,16 @@ export class Names {
   private readonly byAddress = new Map<Address, string>();
   private readonly byName = new Map<string, Address[]>();
 
-  constructor(symbols: readonly ImageSymbol[], functions: readonly DiscoveredFunction[]) {
+  constructor(debugFunctions: readonly DebugFunction[], symbols: readonly ImageSymbol[], functions: readonly DiscoveredFunction[]) {
+    for (const { name, ranges } of debugFunctions) if (name !== null) this.add(name, ranges[0]!.start);
     for (const { name, address } of [...symbols].sort((a, b) => PREFERENCE[a.binding] - PREFERENCE[b.binding])) this.add(name, address);
     for (const entry of functions) if (entry.kind === "importStub") this.add(entry.import.name, entry.address);
   }
 
-  /** The name that the file gives to an address. Of several, a global one is preferred. */
+  /**
+   * The name that the file gives to an address. The name in the source comes first, as in `Shape::area`,
+   * and then the one of a global symbol.
+   */
   at(at: Address): string | null {
     return this.byAddress.get(at) ?? null;
   }

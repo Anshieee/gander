@@ -1,10 +1,13 @@
 /** What a command prints: as JSON, or as one line of text for each row. */
 export type Row = Record<string, string | number | boolean | null | readonly string[]>;
 
+/** Longer cells, such as the names of C++ templates, move only their own row. */
+const MAX_WIDTH = 60;
+
 export function toText(rows: readonly Row[]): string {
   const cells = rows.map((row) => Object.values(row).map((value) => (value === null ? "-" : String(value))));
   const header = Object.keys(rows[0] ?? {});
-  const widths = header.map((title, i) => cells.reduce((width, row) => Math.max(width, row[i]!.length), title.length));
+  const widths = header.map((title, i) => cells.reduce((width, row) => Math.max(width, Math.min(MAX_WIDTH, row[i]!.length)), title.length));
   return [header, ...cells].map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd()).join("\n");
 }
 

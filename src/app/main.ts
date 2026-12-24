@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { loadImage } from "../loaders/index.ts";
+import { openDecoder } from "../decoder/index.ts";
+import { openImage } from "../engine/index.ts";
+import { loadImage, readDebugInfo } from "../loaders/index.ts";
 import { codeCommands } from "./commands/code.ts";
-import type { Command } from "./commands/command.ts";
+import type { Command, Problem } from "./commands/command.ts";
 import { imageCommands } from "./commands/image.ts";
-import { toList, toText } from "./output.ts";
+import { type Row, toList, toText } from "./output.ts";
 
 const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands };
 
@@ -23,13 +25,20 @@ async function main(): Promise<number> {
   if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
 
   const { image } = result;
-  const rows = await command.run({ image, bytes, args });
+  const diagnostics = [...image.diagnostics];
+  let rows: Row[] | Problem;
+  if (command.needs === "image") rows = command.run(image);
+  else {
+    const debug = await readDebugInfo(image, bytes);
+    diagnostics.push(...debug.diagnostics);
+    rows = command.run(openImage(await openDecoder(), image, debug, bytes), args);
+  }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   if (values.json) {
-    console.log(JSON.stringify({ [name!]: rows, diagnostics: image.diagnostics }, null, 2));
+    console.log(JSON.stringify({ [name!]: rows, diagnostics }, null, 2));
   } else {
     console.log(name === "info" ? toList(rows[0]!) : toText(rows));
-    for (const { part, problem } of image.diagnostics) console.error(`${part}: ${problem}`);
+    for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   }
   return 0;
 }

@@ -1,13 +1,14 @@
 import type { Image } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
-import type { Command } from "./command.ts";
+import type { ImageCommand } from "./command.ts";
 
 const permissions = ({ read, write, execute }: Image["mappings"][number]["permissions"]) => `${read ? "r" : "-"}${write ? "w" : "-"}${execute ? "x" : "-"}`;
 
-export const imageCommands: Record<string, Command> = {
+export const imageCommands: Record<string, ImageCommand> = {
   info: {
+    needs: "image",
     summary: "What the file is, and what it needs",
-    run: ({ image: { architecture, entry, symbols, imports, coverage, details: { elf } } }) => [{
+    run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => [{
       format: "elf",
       type: elf.type,
       architecture,
@@ -22,8 +23,9 @@ export const imageCommands: Record<string, Command> = {
     }],
   },
   mappings: {
+    needs: "image",
     summary: "What is in memory, and where it comes from",
-    run: ({ image: { mappings } }) => mappings.map((mapping) => ({
+    run: ({ mappings }) => mappings.map((mapping) => ({
       address: hex(mapping.address),
       size: Number(mapping.size),
       permissions: permissions(mapping.permissions),
@@ -32,18 +34,21 @@ export const imageCommands: Record<string, Command> = {
     })),
   },
   sections: {
+    needs: "image",
     summary: "The named ranges of the file",
-    run: ({ image: { sections } }) => sections.map(({ name, address, offset, size, hasCode }) => ({
+    run: ({ sections }) => sections.map(({ name, address, offset, size, hasCode }) => ({
       address: address === null ? null : hex(address), fileOffset: offset === null ? null : hex(offset), size: Number(size), hasCode, name,
     })),
   },
   symbols: {
+    needs: "image",
     summary: "The names that the file gives to addresses",
-    run: ({ image: { symbols } }) => symbols.map(({ address, size, kind, binding, table, name }) => ({ address: hex(address), size: Number(size), kind, binding, table, name })),
+    run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name }) => ({ address: hex(address), size: Number(size), kind, binding, table, name })),
   },
   imports: {
+    needs: "image",
     summary: "What the file takes from other libraries",
-    run: ({ image: { imports } }) => imports.map(({ name, kind, optional, from, slots }) => ({
+    run: ({ imports }) => imports.map(({ name, kind, optional, from, slots }) => ({
       name, kind, optional,
       library: from.kind === "named" ? from.library : null,
       version: from.kind === "named" ? from.version : null,
@@ -51,11 +56,13 @@ export const imageCommands: Record<string, Command> = {
     })),
   },
   hints: {
+    needs: "image",
     summary: "Where the file says that functions start",
-    run: ({ image: { functionHints } }) => functionHints.map(({ address, origin }) => ({ address: hex(address), origin })),
+    run: ({ functionHints }) => functionHints.map(({ address, origin }) => ({ address: hex(address), origin })),
   },
   coverage: {
+    needs: "image",
     summary: "What gander knows about each byte of the file",
-    run: ({ image: { coverage } }) => coverage.map(({ offset, size, kind, what }) => ({ fileOffset: hex(offset), size: Number(size), kind, what })),
+    run: ({ coverage }) => coverage.map(({ offset, size, kind, what }) => ({ fileOffset: hex(offset), size: Number(size), kind, what })),
   },
 };

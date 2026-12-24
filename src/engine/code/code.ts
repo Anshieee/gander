@@ -1,5 +1,5 @@
 import type { Decoder, Instruction, InstructionText, LoadedCode } from "../../decoder/index.ts";
-import type { Image } from "../../loaders/index.ts";
+import { type CodeRange, findCodeRanges, type Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 
 const FUNCTION_ALIGNMENT = 16n;
@@ -15,19 +15,18 @@ interface Region { start: Address; end: bigint; first: number; loaded: LoadedCod
 export class Code {
   readonly size: number;
   private readonly regions: Region[] = [];
-  /** The sections with code. Memory that the program can execute also has headers, and data from old linkers. */
-  private readonly sections: { start: bigint; end: bigint }[];
+  private readonly ranges: readonly CodeRange[];
 
-  constructor(decoder: Decoder, { mappings, sections }: Pick<Image, "mappings" | "sections">, bytes: Uint8Array) {
+  constructor(decoder: Decoder, image: Image, bytes: Uint8Array) {
     let first = 0;
-    for (const { address: start, source, permissions } of mappings) {
+    for (const { address: start, source, permissions } of image.mappings) {
       if (!permissions.execute || !source) continue;
       const code = bytes.subarray(Number(source.offset), Number(source.offset + source.size));
       this.regions.push({ start, end: start + source.size, first, loaded: decoder.load(start, code), bytes: code });
       first += code.length;
     }
     this.size = first;
-    this.sections = sections.flatMap(({ address: start, size, hasCode }) => (hasCode && start !== null ? [{ start, end: start + size }] : []));
+    this.ranges = findCodeRanges(image);
   }
 
   /** null: there is no code at this address. */
@@ -36,9 +35,9 @@ export class Code {
     return null;
   }
 
-  /** The address is outside the code. The sections decide it, when the file has them. */
+  /** The address is outside the code. */
   isData(at: Address): boolean {
-    return this.positionOf(at) === null || (this.sections.length > 0 && !this.sections.some(({ start, end }) => at >= start && at < end));
+    return this.positionOf(at) === null || !this.ranges.some(({ start, end }) => at >= start && at < end);
   }
 
   /**

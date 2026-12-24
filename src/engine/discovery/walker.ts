@@ -1,4 +1,4 @@
-import type { Image } from "../../loaders/index.ts";
+import type { DebugFunction, Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
@@ -25,9 +25,9 @@ export class Walker {
   private readonly codeReferences = new Set<number>();
   private dataAfter: Surroundings["dataAfter"] = null;
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, private readonly imports: ImportFinder) {
-    this.extents = new Extents(code, image);
-    this.known = new Set(this.positions(image.functionHints.map((hint) => hint.address)));
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly imports: ImportFinder) {
+    this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
+    this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.landingPads));
     this.starts = new SortedPositions(this.known);
   }

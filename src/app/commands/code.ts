@@ -1,15 +1,14 @@
-import { openDecoder } from "../../decoder/index.ts";
-import { createListing, type DiscoveredFunction, findFunction, type ListingRow, openImage, type OpenImage, type Reference } from "../../engine/index.ts";
+import { createListing, type DiscoveredFunction, findFunction, type ListingRow, type OpenImage, type Reference } from "../../engine/index.ts";
+import type { SourceLine } from "../../loaders/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
-import type { Command, Input, Problem } from "./command.ts";
+import type { CodeCommand, Problem } from "./command.ts";
 
-const open = async ({ image, bytes }: Input) => openImage(await openDecoder(), image, bytes);
-
-export const codeCommands: Record<string, Command> = {
+export const codeCommands: Record<string, CodeCommand> = {
   functions: {
+    needs: "code",
     summary: "The functions that gander found",
-    run: async (input) => {
-      const opened = await open(input);
+    run: (opened) => {
+      const declared = new Map(opened.debug.functions.map((entry) => [entry.ranges[0]!.start, entry.declared]));
       return opened.functions.map((entry) => ({
         address: hex(entry.address),
         name: opened.names.ofFunction(entry.address),
@@ -18,32 +17,32 @@ export const codeCommands: Record<string, Command> = {
         calls: entry.kind === "code" ? entry.calls.length : 0,
         switches: entry.kind === "code" ? entry.switches.length : 0,
         computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,
+        source: describeLine(declared.get(entry.address) ?? null),
       }));
     },
   },
   switches: {
+    needs: "code",
     summary: "The jumps through tables, with the target of each case",
-    run: async (input) => {
-      const { functions, names } = await open(input);
-      return functions.flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
+    run: ({ functions, names }) =>
+      functions.flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
         from: hex(from),
         function: names.ofFunction(entry.address),
         table: hex(table),
         size,
         cases: targets.length,
         targets: targets.map(hex),
-      })));
-    },
+      }))),
   },
   listing: {
+    needs: "code",
     summary: "The code of a function, by name or by an address in it",
     args: "<function>",
-    run: async (input) => {
-      const opened = await open(input);
-      const found = findByText(opened, input.args[0]);
+    run: (opened, args) => {
+      const found = findByText(opened, args[0]);
       if ("problem" in found) return found;
-      if (found.kind === "importStub") return { problem: `${input.args[0]} is a stub that jumps to the import ${found.import.name}` };
-      return createListing(opened, found).map(describeRow);
+      if (found.kind === "importStub") return { problem: `${args[0]} is a stub that jumps to the import ${found.import.name}` };
+      return createListing(opened, found).map((row) => ({ ...describeRow(row), source: describeLine(row.kind === "instruction" ? row.source : null) }));
     },
   },
 };
@@ -67,6 +66,8 @@ function describeRow(row: ListingRow) {
   const { mnemonic, operands } = row.text;
   return { address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? describeReference(row.reference) : "" };
 }
+
+const describeLine = (line: SourceLine | null) => (line ? `${line.file}:${line.line}` : null);
 
 function describeReference(reference: Reference): string {
   switch (reference.kind) {

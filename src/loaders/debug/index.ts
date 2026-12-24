@@ -1,0 +1,50 @@
+import { inflateSync, zstdDecompressSync } from "node:zlib";
+import { hex } from "../../shared/index.ts";
+import type { Diagnostic } from "../../shared/index.ts";
+import { findCodeRanges } from "../image/codeRanges.ts";
+import type { DebugSection } from "../image/debugSection.ts";
+import type { Image } from "../image/image.ts";
+import type { DebugInfo } from "./debugInfo.ts";
+import { LineTable } from "./lineTable.ts";
+import { readModule, SECTIONS } from "./readModule.ts";
+
+/** More than this does not fit in the memory of the reader. */
+const MAX_SIZE = 2n ** 31n;
+
+/** Reads the DWARF of an image. An image without it gives an empty result. */
+export async function readDebugInfo(image: Image, bytes: Uint8Array): Promise<DebugInfo> {
+  const diagnostics: Diagnostic[] = [];
+  const nothing = () => ({ functions: [], lines: LineTable.empty, diagnostics });
+  const sections = new Map<string, Uint8Array>();
+  let total = 0n;
+  for (const section of image.debugSections) {
+    if (!SECTIONS.includes(section.name)) continue;
+    total += section.compression?.size ?? section.size;
+    if (total > MAX_SIZE) {
+      diagnostics.push({ part: "debug information", problem: `it has more than ${hex(MAX_SIZE)} bytes, and gander cannot read that much` });
+      return nothing();
+    }
+    try {
+      sections.set(section.name, unpack(section, bytes));
+    } catch (error) {
+      diagnostics.push({ part: section.name, problem: `the compressed bytes cannot be read: ${(error as Error).message}` });
+    }
+  }
+  if (!sections.has(".debug_info")) return nothing();
+  try {
+    const info = await readModule(sections, findCodeRanges(image));
+    return { ...info, diagnostics: [...diagnostics, ...info.diagnostics] };
+  } catch (error) {
+    if (!(error instanceof WebAssembly.RuntimeError)) throw error;
+    diagnostics.push({ part: "debug information", problem: `the reader failed: ${error.message}` });
+    return nothing();
+  }
+}
+
+function unpack({ offset, size, compression }: DebugSection, bytes: Uint8Array): Uint8Array {
+  const stored = bytes.subarray(Number(offset), Number(offset + size));
+  if (!compression) return stored;
+  // The limit stops a few bytes that say that they are gigabytes. It cannot be 0.
+  const options = { maxOutputLength: Math.max(1, Number(compression.size)) };
+  return compression.format === "zstd" ? zstdDecompressSync(stored, options) : inflateSync(stored, options);
+}

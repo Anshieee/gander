@@ -7,6 +7,7 @@ import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";
 import { ElfFile } from "./elfFile.ts";
 import { readHeader } from "./header.ts";
+import { describeDebugSections } from "./debugSections.ts";
 import { describeImports, describePointers } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { readRelocations } from "./relocations.ts";
@@ -58,6 +59,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,
     pointers: describePointers(dynamicSymbols, relocations),
+    debugSections: describeDebugSections(file, elfSections),
     details: { format: "elf", elf: {
       type,
       interpreter: readInterpreter(file, segments),
