@@ -36,7 +36,7 @@ export function parseFrame(line: string): Found | null {
   return frame ? { frame, about: null } : parseKernel(line);
 }
 
-/** `#1 0x5555 in put /w/crash.c:10:43` of ASan, `#1 put (to=0x0) at crash.c:10` of gdb and `#1 0x5555 put (crash + 0x120d)` of systemd. */
+/** `#1 0x5555 in put /w/crash.c:10:43` of ASan, `#1 put /w/crash.c:10 (crash+0x120d)` of the other sanitizers, `#1 put (to=0x0) at crash.c:10` of gdb and `#1 0x5555 put (crash + 0x120d)` of systemd. */
 function parseNumbered(line: string): Frame | null {
   const [, index, pc, text] = /^#(\d{1,6})\s+(?:0x([0-9a-f]{1,16})\s+)?(?:in\s+)?(.*)$/.exec(line) ?? [];
   if (index === undefined) return null;
@@ -48,12 +48,19 @@ function parseNumbered(line: string): Frame | null {
 /** The function and where it is. */
 function parsePlace(text: string, buildId: string | null): Partial<Frame> {
   const inModule = /^(.*?)\s*\(([^()]+?) ?\+ ?0x([0-9a-f]{1,16})\)$/.exec(text);
-  if (inModule) return { name: nameOf(inModule[1]!), module: { path: inModule[2]!, offset: { from: "memory", value: number(inModule[3])! }, buildId } };
+  if (inModule) return { ...parseSource(inModule[1]!), module: { path: inModule[2]!, offset: { from: "memory", value: number(inModule[3])! }, buildId } };
   const from = /^(.*?) \(.*\) from (.+)$/.exec(text);
   if (from) return { name: nameOf(from[1]!), module: { path: from[2]!, offset: null, buildId } };
-  const source = /^(.*?) \(.*\) at (.+):(\d{1,9})$/.exec(text) ?? /^(.+) (\S+?):(\d{1,9})(?::\d+)?$/.exec(text);
+  const source = /^(.*?) \(.*\) at (.+):(\d{1,9})$/.exec(text);
   if (source) return { name: nameOf(source[1]!), source: { file: source[2]!, line: Number(source[3]) } };
-  return { name: nameOf(text.replace(/ \(.*\)$/, "")) };
+  const { name, source: after } = parseSource(text);
+  return after ? { name, source: after } : { name: nameOf(text.replace(/ \(.*\)$/, "")) };
+}
+
+/** `put /w/crash.c:10:43`, or only the name. */
+function parseSource(text: string): Pick<Frame, "name" | "source"> {
+  const [, name, file, line] = /^(.+) (\S+?):(\d{1,9})(?::\d+)?$/.exec(text) ?? [];
+  return name === undefined ? { name: nameOf(text), source: null } : { name: nameOf(name), source: { file: file!, line: Number(line) } };
 }
 
 /** `at 0x10920D: put (crash.c:10)`, and then `by` for the callers. */

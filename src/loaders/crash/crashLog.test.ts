@@ -49,3 +49,10 @@ test("a name can start with a parenthesis", () => {
   ]);
   expect(read("==1==    at 0x12: (below main) (libc-start.c:226)")).toEqual([["", "0  libc-start.c:226"]]);
 });
+
+test("the sanitizers of threads and of memory write the line and also the place in the file", () => {
+  expect(readCrashLog("    #0 hit /w/more.c:9 (more-tsan+0x1255) (BuildId: 57db)\n    #1 <null> <null> (libtsan.so.2+0x5079a)")[0]!.frames).toMatchObject([
+    { name: "hit", source: { file: "/w/more.c", line: 9 }, module: { path: "more-tsan", offset: { from: "memory", value: 0x1255n }, buildId: "57db" } },
+    { name: null, source: null, module: { path: "libtsan.so.2" } },
+  ]);
+});
