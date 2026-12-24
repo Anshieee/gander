@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { ConnectionEnded, type QemuProgram } from "../../debugger/index.ts";
+import { ConnectionEnded, numberOf, type QemuProgram } from "../../debugger/index.ts";
 import { readLoadedFile } from "../../loaders/index.ts";
 import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
@@ -19,9 +19,10 @@ import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
 import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
-import { numberOf, Process } from "./process.ts";
+import { Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
 import { takeSnapshot } from "./snapshot.ts";
+import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
 const MAX_WAIT = 2000;
@@ -49,8 +50,11 @@ export class DebugSession implements Run {
   private readonly turns = new Turns();
 
   private readonly places: ProcessPlaces;
+  /** Its number in the system. */
+  readonly number: number;
 
   private constructor(private readonly open: OpenImage, readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
+    this.number = numberOf(process.stop.thread ?? "0");
     this.places = new ProcessPlaces(open, path, files, () => process.modules.list);
     this.values = new LiveValues(process.target, (value) => this.places.meaningOf(value));
     this.live = new LiveMemory(process.target, () => process.regions(), {
@@ -74,6 +78,16 @@ export class DebugSession implements Run {
       if (!(error instanceof ConnectionEnded)) throw error;
       return { problem: "the connection ended before the program started" };
     }
+  }
+
+  /** As `Process.onFork`. */
+  onFork(listener: (made: Promise<DebugSession | null>) => void): void {
+    this.process.onFork((process) => listener(process.then((process) => {
+      if (process === null) return null;
+      const made = new DebugSession(this.open, this.path, process, this.store, this.places.files);
+      for (const [key, at] of this.waiting) made.waiting.set(key, at);
+      return made;
+    })));
   }
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
@@ -267,12 +281,6 @@ export class DebugSession implements Run {
     }
   }
 }
-
-/** Gives an answer for a question to a process that is gone. */
-const whenEnded = <T>(answer: T) => (error: unknown): T => {
-  if (error instanceof ConnectionEnded) return answer;
-  throw error;
-};
 
 /** The file of the program is the one that is open. */
 const filesOf = (path: string, findFile: FindFile, store: LibraryStore) =>

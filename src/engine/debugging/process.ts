@@ -1,17 +1,14 @@
-import { type Connected, connectToServer, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, startQemu, type Stop, Target } from "../../debugger/index.ts";
+import { type Connected, numberOf, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
 import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
 import { type Address, address, endsSoon } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
-import { integerOf } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
 import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
 import { NORMAL_SIGNALS, TRAP } from "./signals.ts";
+import { startTarget } from "./startTarget.ts";
+import { whenEnded } from "./whenEnded.ts";
 
-/** The type of the entry of auxv with the first instruction of the program. */
-const ENTRY = 9;
-/** Enough for the headers of the file and its build ID. */
-const START_SIZE = 0x400;
 const MAX_INSTRUCTION = 15;
 /** For a server that does not end, in milliseconds. */
 const MAX_WAIT = 1000;
@@ -49,35 +46,14 @@ export class Process {
 
   /** `path`: the one of the open file. `server`: `host:port`, a command that talks with gdbserver, or what QEMU has to run. `say`: gets what takes long. A program that starts now runs until its first instruction. */
   static async start({ image, memory }: OpenImage, path: string, server: string | QemuProgram, say: (text: string) => void): Promise<Process | { problem: string }> {
-    const { entry, mappings, details } = image;
-    if (entry === null) return { problem: "only a program can run, and this file has no entry point" };
-    const connected = await (typeof server === "string" ? connectToServer(server) : startQemu(server, say));
-    if ("problem" in connected) return connected;
-    const { channel, output } = connected;
-    let target: Target;
-    try {
-      target = await Target.connect(channel);
-    } catch {
-      channel.close();
-      return { problem: `there is no debugger there${output.text === "" ? "" : `: ${output.text.trim()}`}` };
-    }
-    const moved = entryOf(await target.about("auxv")) - entry;
-    const [first] = mappings;
-    const last = mappings.at(-1)!;
-    const start = memory.read(first!.address, START_SIZE);
-    const inProcess = await target.read(address(first!.address + moved), start.length);
-    const wasRunning = await target.wasRunning();
-    if (!inProcess || !Buffer.from(start).equals(inProcess)) {
-      if (wasRunning) await target.detach();
-      else target.kill();
-      channel.close();
-      return { problem: "the process is of another file" };
-    }
-    await target.ignoreSignals(NORMAL_SIGNALS);
-    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId });
+    const started = await startTarget(image, memory, server, say);
+    if ("problem" in started) return started;
+    const { target, connected, wasRunning, moved, ready } = started;
+    const { output } = connected;
+    const [first, last] = [image.mappings[0]!, image.mappings.at(-1)!];
+    const modules = new ProcessModules(target, { path, start: first.address + moved, end: last.address + last.size + moved, buildId: image.details.elf.buildId });
     const process = new Process(target, modules, await openDecoder(), connected, wasRunning, target.start);
     await process.stopped(target.start);
-    const ready = address(entry + moved);
     // Before its first instruction, the loader puts the libraries in memory. A static program is there already.
     if (!wasRunning && (await process.place()).pc !== ready) await process.runTo(ready);
     if (process.ended) {
@@ -86,6 +62,21 @@ export class Process {
     }
     if (typeof server === "string") output.text = ""; // gdbserver wrote it, and not the program
     return process;
+  }
+
+  /** Gives each process that the program makes with `fork`, as soon as it is there. It waits until it is told to go on, with the breakpoints of this one. null: it ended before. */
+  onFork(listener: (made: Promise<Process | null>) => void): void {
+    this.connected.onFork = (connected) => listener(this.fork(connected).catch(whenEnded(null)));
+  }
+
+  private async fork(connected: Connected): Promise<Process> {
+    const target = await Target.connect(connected.channel);
+    await target.ignoreSignals(NORMAL_SIGNALS);
+    const made = new Process(target, new ProcessModules(target, this.modules.list[0]!), this.decoder, connected, false, target.start);
+    made.condition = this.condition;
+    await made.stopped(target.start);
+    for (const at of this.breakpoints) await made.setBreakpoint(at, true);
+    return made;
   }
 
   /** The last thing that the process wrote. */
@@ -108,9 +99,15 @@ export class Process {
     while (!(await this.goOn()) || !(await this.isWanted()));
   }
 
+  /** Not every target passes these without a stop. */
+  private get isNormalSignal(): boolean {
+    const { reason } = this.stop;
+    return reason.kind === "signal" && NORMAL_SIGNALS.includes(reason.signal);
+  }
+
   private async isWanted(): Promise<boolean> {
     const { reason } = this.stop;
-    if (reason.kind === "signal") return !NORMAL_SIGNALS.includes(reason.signal); // not every target passes them without a stop
+    if (reason.kind === "signal") return !this.isNormalSignal;
     if (reason.kind !== "breakpoint" || this.temporary !== null || this.condition === null) return true;
     const isWanted = await this.condition(await this.registers(), (at, size) => this.target.read(at, size));
     if (!isWanted) this.skipped++;
@@ -120,7 +117,7 @@ export class Process {
   /** false: nothing happened that the user wants to know, and it has to go on again. */
   private async goOn(): Promise<boolean> {
     for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
-      await this.stepInstruction(thread, pc);
+      await this.leaveBreakpoint(thread, pc);
       if (this.stop.reason.kind !== "step") return true;
       if (this.stop.thread !== thread) return this.explain();
     }
@@ -132,7 +129,25 @@ export class Process {
     this.signals.clear();
     this.places.clear();
     await this.stopped(await this.target.run(signals));
+    if (this.isNormalSignal) this.places.delete(this.stop.thread); // a breakpoint there did not stop it yet
     return this.stop.reason.kind !== "step" || this.explain();
+  }
+
+  /**
+   * Runs the instruction of a breakpoint. A signal that comes first, such as the one of a timer, waits until after it. If not, its function would return to the breakpoint, which would stop again.
+   */
+  private async leaveBreakpoint(thread: string | null, pc: Address): Promise<void> {
+    let waiting: number | null = null;
+    for (;;) {
+      await this.stepInstruction(thread, pc);
+      const { reason } = this.stop;
+      if (thread === null || this.stop.thread !== thread || this.isInterrupted) break;
+      if (reason.kind === "step" && waiting !== null && (await this.place()).pc === pc) continue; // the signal ended the step of QEMU too early
+      if (reason.kind !== "signal" || !this.isNormalSignal || (waiting ?? reason.signal) !== reason.signal) break;
+      waiting = reason.signal;
+      this.signals.delete(thread);
+    }
+    if (waiting !== null && !this.ended && !this.signals.has(thread!)) this.signals.set(thread!, waiting);
   }
 
   /** Finds why the process stopped, when the target did not say it. false: it is about an old step. */
@@ -261,8 +276,10 @@ export class Process {
     this.stop = stop;
     this.selected = null;
     this.known = null;
-    if (this.ended) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
-    else this.places.set(stop.thread, (await this.place()).pc);
+    if (this.ended) {
+      // Others can go on and write for a long time, and who follows them reads the output at the end.
+      if (!this.connected.onFork) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
+    } else this.places.set(stop.thread, (await this.place()).pc);
     if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 
@@ -280,12 +297,4 @@ export class Process {
     const registers = await this.registers();
     return { pc: address(registerValue(registers, "rip")), stack: address(registerValue(registers, "rsp")) };
   }
-}
-
-/** The number of a thread for the system. The target says it as "p6a1.6a3" or "6a3". */
-export const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
-
-function entryOf(auxv: Uint8Array): bigint {
-  for (let at = 0; at + 16 <= auxv.length; at += 16) if (integerOf(auxv.subarray(at)) === BigInt(ENTRY)) return integerOf(auxv.subarray(at + 8));
-  return 0n;
 }

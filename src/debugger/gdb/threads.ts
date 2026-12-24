@@ -21,3 +21,6 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 
 /** The text of an attribute of XML. */
 export const unescape = (text: string) => text.replace(/&(\w+);/g, (all, entity) => ENTITIES[entity] ?? all);
+
+/** The number of a thread for the system. The target says it as "p6a1.6a3" or "6a3". */
+export const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
