@@ -23,11 +23,18 @@ export class ModuleFile {
     return page;
   }
 
+  /** The variables that other files can use. */
+  get sharedVariables(): ImageSymbol[] {
+    return sharedVariablesOf(this.image);
+  }
+
   /** The symbol of the function that has an address of the file. */
   symbolAt(at: bigint): ImageSymbol | null {
     return this.image.symbols.find(({ kind, address, size }) => kind !== "data" && at >= address && at < address + size) ?? null;
   }
 }
+
+export const sharedVariablesOf = ({ symbols }: Image): ImageSymbol[] => symbols.filter(({ kind, table, size }) => kind === "data" && table === "dynamic" && size > 0n);
 
 /** The rules of a module, and the address of its start in them. */
 interface Rules { frames: CallFrames; start: bigint }

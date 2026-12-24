@@ -10,6 +10,8 @@ import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import type { CallQuestion, VariableRow } from "../run/callVariables.ts";
 import type { MemoryView } from "../run/liveMemory.ts";
+import { LibraryRun } from "../run/libraryRun.ts";
+import type { ShareQuestion } from "../run/shareRun.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import type { Links } from "./links.ts";
 import type { ValuePage } from "./rows.ts";
@@ -19,9 +21,22 @@ import type { ValueQuestion } from "./valuePage.ts";
 export class Running {
   /** It waits for what starts. */
   private run: Promise<Run | null> = Promise.resolve(null);
+  /** The file as a library of a process that another engine has. */
+  private readonly library: LibraryRun;
+  /** The questions of `library` that wait. */
+  private readonly asked = new Map<number, (answer: never) => void>();
+  private lastAsked = 0;
 
   /** `path`: the one of the file. `cache`: the folder for what gander can get again. */
-  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly links: Links, private readonly cache: string) {}
+  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly links: Links, private readonly cache: string, askRun: (id: number, question: ShareQuestion) => void) {
+    const ask = (question: ShareQuestion) => new Promise<never>((resolve) => {
+      this.asked.set(++this.lastAsked, resolve);
+      askRun(this.lastAsked, question);
+    });
+    this.library = new LibraryRun(opened, path, {
+      stop: (...given) => ask({ about: "stop", ask: given }), regions: (...given) => ask({ about: "regions", ask: given }), bytes: (...given) => ask({ about: "bytes", ask: given }), texts: (...given) => ask({ about: "texts", ask: given }),
+    });
+  }
 
   /** Gets a function ready to run in the emulator. */
   emulate(start: Address, text: string, breakpoints: readonly Location[]): Promise<RunView | { problem: string }> {
@@ -74,6 +89,28 @@ export class Running {
   /** The arguments and the local variables of a call. null: there is no debug information about its function. */
   async variables(question: CallQuestion): Promise<VariableRow[] | null> {
     return (await this.run)?.variables(question) ?? null;
+  }
+
+  /** Like `runValue`, for a file that is a library of what another engine runs. `stop`: a number that is new each time that it stops. */
+  libraryValue(stop: number, question: ValueQuestion): Promise<ValuePage | null> {
+    return this.library.value(stop, question);
+  }
+
+  /** Like `variables`, for a call in a library. */
+  libraryVariables(stop: number, question: CallQuestion): Promise<VariableRow[] | null> {
+    return this.library.variables(stop, question);
+  }
+
+  /** Answers the engine of a library. null: nothing runs, or it has no libraries. */
+  async share({ about, ask }: ShareQuestion): Promise<unknown> {
+    const shared = (await this.run)?.shared as Record<string, (...ask: unknown[]) => unknown> | null | undefined;
+    return (await shared?.[about]!(...ask)) ?? null;
+  }
+
+  /** The answer to a question of this engine. */
+  async shared(id: number, answer: unknown): Promise<void> {
+    this.asked.get(id)!(answer as never);
+    this.asked.delete(id);
   }
 
   async selectThread(id: string): Promise<RunView | { problem: string } | null> {

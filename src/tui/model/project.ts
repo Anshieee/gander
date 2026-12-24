@@ -90,6 +90,17 @@ export class Project {
     void file.showRunning(address);
   }
 
+  /** The code ran, stopped or ended, so the variables on the screen can have other values. */
+  refreshValues(): void {
+    for (const file of this.files.values()) file.refreshValue();
+  }
+
+  /** The file, when it is open. */
+  openedFile(path: string): Workspace | null {
+    const file = this.files.get(path);
+    return file?.file.kind === "open" ? file : null;
+  }
+
   /** The program, also when another file is on the screen. */
   openProgram(): Workspace {
     return this.fileAt(this.program);

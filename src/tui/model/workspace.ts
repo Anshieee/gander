@@ -62,7 +62,9 @@ export class Workspace {
     this.value = new ScrollList(BY_LINE, async (around, margin) => {
       const { variable, opened } = this.current as PlaceOf<"value">;
       const question = { variable, opened, around, margin, columns: this.layout.main - WIDTH_BEFORE_VALUE };
-      return (this.project.runner.isStoppedIn(this) ? await this.engine.runValue(question) : null) ?? this.engine.value(question);
+      const { runner } = this.project;
+      const now = runner.isStoppedIn(this) ? this.engine.runValue(question) : runner.isStoppedNear(this) ? this.engine.libraryValue(runner.stops, question) : null;
+      return (await now) ?? this.engine.value(question);
     }, () => this.changed());
     this.uses = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.uses(this.current!, at, margin), () => this.changed());
   }
@@ -259,10 +261,12 @@ export class Workspace {
         if (this.openAt !== null) void this.arrive(this.openAt);
         else if (event.start) this.show(event.start);
         this.project.fileOpened(this, event.hash);
+        void this.project.runner.variables.refresh(); // the selected call can be in this file
         break;
       case "edited":
         this.reload();
         break;
+      case "asksRun": return void this.project.runner.askFor(this, event.id, event.question);
       case "progress":
         if (this.file.kind === "open") this.file.progress = event.progress;
         if (this.openAt !== null) void this.arrive(this.openAt);

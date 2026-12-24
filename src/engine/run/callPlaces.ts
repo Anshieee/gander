@@ -2,16 +2,15 @@ import type { CallArgument, DebugFunction, Place } from "../../loaders/index.ts"
 import { type Address, address } from "../../shared/index.ts";
 import { calledBefore } from "../crash/findCrash.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { LiveMemory } from "./liveMemory.ts";
 import { type CallState, numberIn, type PlaceSource, placeValue } from "./placeValue.ts";
-import type { FileInRun } from "./runValues.ts";
+import type { FileInRun, SettledMemory } from "./runValues.ts";
 
 /** What the functions that did not return know about each other. */
 export class CallPlaces implements PlaceSource {
   /** From the one that runs. */
   calls: readonly CallState[] = [];
 
-  constructor(private readonly open: OpenImage, private readonly memory: LiveMemory, private readonly file: FileInRun) {}
+  constructor(private readonly open: OpenImage, private readonly memory: SettledMemory, private readonly file: FileInRun) {}
 
   read(at: bigint, size: number): Uint8Array {
     return this.memory.read(address(at), size);

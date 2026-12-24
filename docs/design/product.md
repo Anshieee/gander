@@ -197,7 +197,7 @@ optimized code a value can be in registers, in several places, or only in the de
 the caller gave, as gdb does with `@entry`. `(optimized out)` is a variable that the compiler removed. `(not saved)` is one that was in a
 register that the next function could change: gdb shows what the register has now, which can be of another variable, and
 gander shows it only when the debug information says that the variable is still there after the call. lldb never shows it.
-The variables of functions that the compiler copied into another one, and those of libraries, are not there yet.
+The calls in a library have theirs too, when its file has debug information. The variables of functions that the compiler copied into another one are not there yet.
 At the first instruction of a function that was not optimized, its arguments are still in registers and the place where they will be has old bytes, as with
 `break *function` in gdb.
 
@@ -208,7 +208,9 @@ changed since the last stop have another color. `escape` goes back, and from the
 opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
 the code or the variable has in memory, and not those of the file. A variable with a type
 shows the value that it has now, and the title says `in memory now`. A pointer to something outside of the program, such as memory of `malloc`, goes to the panel
-with the memory. The variables of a library still show the value of its file, and the title says `in the file`.
+with the memory. The variables of a library have
+their values of now too. The program can have its own copy of a variable of a library, such as `stdout`: then the value is the one of the copy, as in gdb,
+because the library also uses that one. While the program runs, the title says `in the file`.
 All of this also works in the emulator.
 
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that

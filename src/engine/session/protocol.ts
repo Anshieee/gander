@@ -1,5 +1,6 @@
 import type { Diagnostic } from "../../shared/index.ts";
 import type { Folders } from "../storage/folders.ts";
+import type { ShareQuestion } from "../run/shareRun.ts";
 import type { Place } from "./place.ts";
 import type { Running } from "./running.ts";
 import type { Session } from "./session.ts";
@@ -7,7 +8,7 @@ import type { Session } from "./session.ts";
 /** What the screen can ask about the file. The names and the arguments are those of `Session`. */
 type FileTopic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
 /** What it can ask about code that runs. The names and the arguments are those of `Running`. */
-type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "runValue" | "variables" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
+type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "runValue" | "variables" | "libraryValue" | "libraryVariables" | "share" | "shared" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
 export type Topic = FileTopic | RunTopic;
 type Answers = Pick<Session, FileTopic> & Pick<Running, RunTopic>;
 
@@ -26,6 +27,8 @@ export type EngineEvent =
   /** `start` is null when the file has nothing in memory. */
   | { kind: "opened"; hash: string; start: Place | null; diagnostics: readonly Diagnostic[] }
   | { kind: "progress"; progress: Progress }
+  /** It needs something from the engine that has the process. The answer goes to `shared`. */
+  | { kind: "asksRun"; id: number; question: ShareQuestion }
   /** Another gander, or a command, changed names, comments or marks. */
   | { kind: "edited" }
   /** The file cannot be used. */

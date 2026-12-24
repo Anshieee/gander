@@ -42,3 +42,12 @@ for level in 0 2; do
   gzip -9 -c dump > locals-o$level.core.gz
   rm dump
 done
+
+# state.txt is what gdb says about the variables of a library, and of a call in it.
+gcc -O0 -g -ffile-prefix-map=$PWD=/src -fcf-protection=none -fPIC -shared state.c -o libstate.so
+gcc -O0 -g -ffile-prefix-map=$PWD=/src -fcf-protection=none -fPIE stateful.c -L. -lstate -Wl,-rpath,'$ORIGIN' -o stateful
+env -i ./stateful || true
+env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -ex 'print first' -ex 'print last' -ex 'print *last' -ex 'print counts' -ex 'print owner' -ex 'bt -full' \
+  ./stateful dump 2>&1 | sed -n '/^\$1/,$p' > state.txt
+gzip -9 -c dump > stateful.core.gz
+rm dump
