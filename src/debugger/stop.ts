@@ -26,20 +26,29 @@ export interface Stop {
   steps: number | null;
   /** The one that stopped, in the words of the target. null: it does not say it. */
   thread: string | null;
+  /** The next instruction, and the top of the stack. null: the target does not say them before someone asks. */
+  place: { pc: Address; stack: Address } | null;
 }
 
+/** The numbers of rsp and rip, in hexadecimal. A target sends them with the stop because most debuggers need them. */
+const STACK_POINTER = "07";
+const INSTRUCTION = "10";
 const INTERRUPT = 2;
 const TRAP = 5; // and 0 when it stopped only because the target took control of it
 
 /** Reads the answer that a target gives when it stops, such as `T05thread:1;`. */
 export function parseStop(text: string): Stop {
   const signal = parseInt(text.slice(1, 3), 16);
-  if (text.startsWith("W")) return { reason: { kind: "exited", code: signal }, steps: null, thread: null };
-  if (text.startsWith("X")) return { reason: { kind: "killed", signal }, steps: null, thread: null };
+  if (text.startsWith("W")) return { reason: { kind: "exited", code: signal }, steps: null, thread: null, place: null };
+  if (text.startsWith("X")) return { reason: { kind: "killed", signal }, steps: null, thread: null, place: null };
   const fields = new Map(text.slice(3).split(";").map((field) => field.split(":", 2) as [string, string]));
   const steps = fields.get("gander.steps");
-  return { reason: describeReason(signal, fields), steps: steps === undefined ? null : parseInt(steps, 16), thread: fields.get("thread") ?? null };
+  const [pc, stack] = [fields.get(INSTRUCTION), fields.get(STACK_POINTER)];
+  return { reason: describeReason(signal, fields), steps: steps === undefined ? null : parseInt(steps, 16), thread: fields.get("thread") ?? null, place: pc && stack ? { pc: addressIn(pc), stack: addressIn(stack) } : null };
 }
+
+/** The bytes of a register, from the least significant one. */
+const addressIn = (bytes: string) => address(BigInt(`0x${Uint8Array.fromHex(bytes).reverse().toHex()}`));
 
 /** Our emulator says exactly what happened. Other targets only give the signal. */
 function describeReason(signal: number, fields: ReadonlyMap<string, string>): StopReason {

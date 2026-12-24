@@ -1,0 +1,47 @@
+import type { SourceLine } from "../../loaders/index.ts";
+import type { Address } from "../../shared/index.ts";
+import type { DataRow } from "../data/dataRows.ts";
+import type { FunctionMark } from "../edits/mark.ts";
+import type { ListingRow } from "../listing/listing.ts";
+import type { UseText } from "../uses/describeUse.ts";
+import type { ValueText } from "../values/simpleValue.ts";
+import type { ValueLine } from "../values/valueLines.ts";
+import type { Place, Target } from "./place.ts";
+
+/** The rows around an address, out of a list that can be too long to send. */
+export interface Rows<Row> {
+  /** How many rows come before these ones. */
+  first: number;
+  total: number;
+  rows: readonly Row[];
+}
+
+export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
+
+/** `goesTo`: the place that the row refers to. */
+export type ListingLine = ListingRow & { goesTo: Target | null };
+
+export interface FunctionListing extends Rows<ListingLine> {
+  name: string;
+  signature: string | null;
+  declared: SourceLine | null;
+  mark: FunctionMark | null;
+}
+
+export interface DataLine extends DataRow {
+  pointers: readonly (DataRow["pointers"][number] & { goesTo: Target | null })[];
+}
+
+export interface ValueRow extends Omit<ValueLine, "text"> {
+  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Target | null }[];
+}
+
+export interface ValuePage extends Rows<ValueRow> {
+  /** null: the program gives it none. */
+  name: string | null;
+  /** The variable as C declares it. */
+  declaration: string;
+}
+
+/** `goesTo`: the place that has the use. */
+export interface UseRow extends UseText { address: Address; goesTo: Place }

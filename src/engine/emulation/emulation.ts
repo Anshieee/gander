@@ -198,7 +198,7 @@ export class Emulation {
     }
   }
 
-  private record({ reason, steps }: Omit<TargetStop, "thread">): void {
+  private record({ reason, steps }: Pick<TargetStop, "reason" | "steps">): void {
     this.steps = steps!;
     this.stop = this.describe(reason);
   }

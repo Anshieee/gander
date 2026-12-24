@@ -24,6 +24,7 @@ int main(int argc, char **argv) {
   if (argc == 1) return sum(2) + twice(1);
   switch (argv[1][0]) {
     case 'c': qsort(values, 2, sizeof *values, compare); break;
+    case 'd': return sum(500);
     case 'n': return fill(0, 5);
     case 's': signal(SIGUSR1, on_signal); raise(SIGUSR1); break;
     case 'w': for (;;) usleep(1000);

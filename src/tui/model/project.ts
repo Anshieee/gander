@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import type { Engine, EngineEvent, Location, Place, SavedProject } from "../../engine/index.ts";
+import { Runner } from "../run/runner.ts";
 import { Stacks } from "../stacks/stacks.ts";
 import { History } from "./history.ts";
 import { Libraries } from "./libraries.ts";
@@ -37,6 +38,8 @@ export class Project {
   /** The calls of a crash, or those that lead to a function. */
   readonly stacks: Stacks;
   readonly libraries: Libraries;
+  /** The code that runs, in the emulator or in a process. */
+  readonly runner = new Runner(this);
   /** The open files. The last one is the one that was on the screen last. */
   private readonly files = new Map<string, Workspace>();
   /** The hashes of the files that were opened, by their paths. */
@@ -81,6 +84,17 @@ export class Project {
     this.openFile(path).goTo(address);
   }
 
+  /** Follows the code that runs. Its steps in one file are not places to go back to. */
+  showRunning({ path, address }: Location): void {
+    const file = this.active.path === path ? this.active : this.openFile(path);
+    void file.showRunning(address);
+  }
+
+  /** The program, also when another file is on the screen. */
+  openProgram(): Workspace {
+    return this.fileAt(this.program);
+  }
+
   /** Shows a file where it was, or at its start the first time. */
   openFile(path: string): Workspace {
     this.leave();
@@ -96,7 +110,7 @@ export class Project {
     this.save();
     const { server } = this;
     this.server = null;
-    if (server !== null) void file.runner.debug(server);
+    if (server !== null) void this.runner.debug(server);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 
@@ -125,10 +139,9 @@ export class Project {
 
   /** Ends what runs before the engines, because a process that gander did not start must go on as it was. */
   async stop(): Promise<void> {
-    const running = [...this.files.values()].filter(({ runner }) => runner.isActive);
     const late = Promise.withResolvers<void>();
     const timer = setTimeout(late.resolve, END_MS);
-    await Promise.race([Promise.all(running.map(({ engine }) => engine.stopRun())), late.promise]);
+    await Promise.race([this.runner.end(), late.promise]);
     clearTimeout(timer);
     for (const { engine } of this.files.values()) engine.stop();
   }
@@ -163,7 +176,7 @@ export class Project {
   }
 
   private closeOldest(): void {
-    const oldest = [...this.files.values()].find((file) => file !== this.active && file !== this.stacks.shown?.file && !file.runner.isActive);
+    const oldest = [...this.files.values()].find((file) => file !== this.active && file !== this.stacks.shown?.file && !this.runner.isActiveIn(file));
     if (!oldest) return;
     oldest.engine.stop();
     this.files.delete(oldest.path);

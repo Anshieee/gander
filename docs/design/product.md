@@ -161,6 +161,11 @@ gander ./a.out --debug box:5000
 the emulator: `s`, `o`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
 emulator, and `*` marks it. A call to another file is one step, because its code is not here.
 
+The panel shows the calls of the thread that stopped, also through libraries. A click goes to the code of a call, in
+its own file, and asks where a library is when gander does not find it. The keys and the breakpoints work in
+all the files, so the process can stop in libc. A breakpoint of a library that the process does not have yet waits
+for a stop where it does.
+
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
 ran before gander goes on alone when gander ends, without breakpoints. One that gander started ends with it.
 There is no command for this yet, because an agent needs the permission of the user to run code in a real process.

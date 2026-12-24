@@ -1,6 +1,6 @@
 import { ElfFile } from "../../elf/elfFile.ts";
 import { readHeader } from "../../elf/header.ts";
-import { readBuildId } from "../../elf/notes.ts";
+import { readLoadedFile } from "../../elf/loadedFile.ts";
 import { readSegments, type Segment, SegmentType } from "../../elf/segments.ts";
 import { type MappedFile, type Note, readMappedFiles, readNotes, readRegisters, readSignal, type Signal } from "./coreNotes.ts";
 
@@ -48,7 +48,7 @@ export class CoreDump {
     const memory = segments.filter(({ type, fileSize }) => type === SegmentType.load && fileSize > 0n);
     const mapped = of(Kind.files).flatMap((note: Note) => readMappedFiles(note));
     const dump = new CoreDump(bytes, memory, threads, of(Kind.signal).map(readSignal)[0] ?? null, []);
-    return new CoreDump(bytes, memory, threads, dump.signal, joinModules(mapped).map((module) => ({ ...module, buildId: buildIdAt(dump, module.start) })));
+    return new CoreDump(bytes, memory, threads, dump.signal, joinModules(mapped).map((module) => ({ ...module, buildId: readLoadedFile(dump.read(module.start, PAGE))?.buildId ?? null })));
   }
 
   /** The bytes at an address, up to the end of the memory that the dump has together. */
@@ -74,13 +74,3 @@ function joinModules(mapped: readonly MappedFile[]): Omit<CoreModule, "buildId">
   }
   return modules;
 }
-
-/** The first page of each file is in the dump, and it has the ID. */
-function buildIdAt(dump: CoreDump, start: bigint): string | null {
-  const page = dump.read(start, PAGE);
-  if (Buffer.from(page.subarray(1, 4)).toString() !== "ELF") return null;
-  const file = new ElfFile(page);
-  const header = readHeader(file);
-  return header && readBuildId(file, readSegments(file, header), []);
-}
-

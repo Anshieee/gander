@@ -1,66 +1,29 @@
-import type { Import, Module, SourceLine } from "../../loaders/index.ts";
+import type { Import, Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
+import type { FindFile } from "../crash/core/moduleFiles.ts";
 import { readStacks } from "../crash/readStacks.ts";
-import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
+import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
-import { filterFunctions, type FunctionFilter, type FunctionMark, type Mark, markAt, markFunction } from "../edits/mark.ts";
+import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
 import { DebugSession } from "../debugging/debugSession.ts";
 import { EmulationSession } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
+import type { ImportLink, Location, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
 import type { Resume, Run, RunView } from "../run/run.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
-import { describeUse, type UseText } from "../uses/describeUse.ts";
+import { describeUse } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
-import type { ValueText } from "../values/simpleValue.ts";
-import { type ValueLine, ValueLines } from "../values/valueLines.ts";
+import { ValueLines } from "../values/valueLines.ts";
 import { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
+import type { DataLine, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
 import { crashViews, routeViews, type StackView } from "./stackViews.ts";
-
-/** The rows around an address, out of a list that can be too long to send. */
-export interface Rows<Row> {
-  /** How many rows come before these ones. */
-  first: number;
-  total: number;
-  rows: readonly Row[];
-}
-
-export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
-
-/** `goesTo`: the place that the row refers to. */
-export type ListingLine = ListingRow & { goesTo: Target | null };
-
-export interface FunctionListing extends Rows<ListingLine> {
-  name: string;
-  signature: string | null;
-  declared: SourceLine | null;
-  mark: FunctionMark | null;
-}
-
-export interface DataLine extends DataRow {
-  pointers: readonly (DataRow["pointers"][number] & { goesTo: Target | null })[];
-}
-
-export interface ValueRow extends Omit<ValueLine, "text"> {
-  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Target | null }[];
-}
-
-export interface ValuePage extends Rows<ValueRow> {
-  /** null: the program gives it none. */
-  name: string | null;
-  /** The variable as C declares it. */
-  declaration: string;
-}
-
-/** `goesTo`: the place that has the use. */
-export interface UseRow extends UseText { address: Address; goesTo: Place }
 
 const MAX_HITS = 50;
 
@@ -227,17 +190,22 @@ export class Session {
   }
 
   /** Gets a function ready to run in the emulator. */
-  emulate(start: Address, text: string, breakpoints: readonly Address[]): Promise<RunView | { problem: string }> {
-    return this.startRun(() => EmulationSession.start(this.opened, start, text, breakpoints));
+  emulate(start: Address, text: string, breakpoints: readonly Location[]): Promise<RunView | { problem: string }> {
+    return this.startRun(() => EmulationSession.start(this.opened, this.path, start, text, breakpoints));
   }
 
-  /** Starts the program, or takes control of a process of it. `how`: `host:port`, or a command that talks with gdbserver. */
-  debug(how: string, breakpoints: readonly Address[]): Promise<RunView | { problem: string }> {
-    return this.startRun(() => DebugSession.start(this.opened, how, breakpoints));
+  /** Starts the program, or takes control of a process of it. `how`: `host:port`, or a command that talks with gdbserver. `places`: where its libraries can be. */
+  debug(how: string, breakpoints: readonly Location[], places: readonly string[]): Promise<RunView | { problem: string }> {
+    return this.startRun(() => DebugSession.start(this.opened, this.path, how, breakpoints, this.fileFinder(places)));
   }
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
     return (await this.run)!.resume(how);
+  }
+
+  /** Describes what runs again, after the user said where more libraries are. */
+  async look(places: readonly string[]): Promise<RunView | null> {
+    return (await this.run)?.look(this.fileFinder(places)) ?? null;
   }
 
   /** Stops the code that runs. The answer to `resume` says where. */
@@ -245,8 +213,9 @@ export class Session {
     (await this.run)?.interrupt();
   }
 
-  async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
-    await (await this.run)?.setBreakpoint(at, isOn);
+  /** false: what runs does not have the file yet. */
+  async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
+    return (await this.run)?.setBreakpoint(at, isOn) ?? true;
   }
 
   async stopRun(): Promise<void> {
@@ -259,6 +228,13 @@ export class Session {
     this.last = null;
     this.lastUses = null;
     this.lastFiltered = null;
+  }
+
+  private fileFinder(places: readonly string[]): FindFile {
+    return async (module) => {
+      const link = await this.findModule(module, this.path, places);
+      return "kind" in link && link.kind === "found" ? link.path : null;
+    };
   }
 
   private async startRun(start: () => Promise<{ run: Run; view: RunView } | { problem: string }>): Promise<RunView | { problem: string }> {

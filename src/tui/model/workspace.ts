@@ -2,7 +2,6 @@ import { splitOperands } from "../../decoder/index.ts";
 import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
-import { Runner } from "../run/runner.ts";
 import type { Layout } from "./layout.ts";
 import type { Project } from "./project.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
@@ -48,8 +47,6 @@ export class Workspace {
   readonly uses: ScrollList<UseRow, Address>;
   /** Names, comments and marks. */
   readonly editor = new Editor(this);
-  /** The code that runs, in the emulator or in a process. */
-  readonly runner = new Runner(this);
   /** Ends when the analysis does. */
   readonly analyzed: Promise<void>;
   private readonly endAnalysis: () => void;
@@ -149,8 +146,8 @@ export class Workspace {
 
   /** Follows a function that runs. Its steps are not places to go back to. */
   async showRunning(at: Address): Promise<void> {
-    const place = await this.engine.locate(at);
-    if (place?.kind !== "code") return;
+    const place = this.file.kind === "open" ? await this.engine.locate(at) : null;
+    if (place?.kind !== "code") return this.goTo(at); // the analysis has not found the function yet
     if (this.current?.kind === "code" && this.current.function === place.function) await this.listing.show(at);
     else this.show(place);
   }

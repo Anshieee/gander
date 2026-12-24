@@ -37,7 +37,7 @@ export class Target {
   }
 
   /** Bytes that the target has about the process, such as "auxv" and "siginfo". They are empty when it does not have them. */
-  async about(kind: "auxv" | "siginfo"): Promise<Uint8Array> {
+  async about(kind: "auxv" | "siginfo" | "libraries-svr4"): Promise<Uint8Array> {
     return Buffer.from(await readObject(this.connection, kind), "latin1");
   }
 

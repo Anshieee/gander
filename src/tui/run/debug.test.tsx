@@ -52,3 +52,27 @@ test("a server that cannot be used is asked for again, with the problem", async 
   await screen.control("d");
   await screen.until("Debug with host:port");
 }, 30_000);
+
+test("the process goes on from the file of a library, and stops there too", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  const server = serverCommand("library-screen", join(folder, "log"), "env -i gdbserver - ./fx/program");
+  screen = await openScreen(join(PROGRAM, "../../core/program"), SIZE, null, { server });
+  isOpen = true;
+  await screen.until("it is paused");
+  await screen.type("g");
+  await screen.typeAndEnter("sub_1040");
+  await screen.until((text) => title(text).includes("sub_1040"));
+  await screen.type("p");
+  await screen.until("*┌ 1040");
+  await screen.type("c");
+  await screen.until("1040<");
+  await screen.click("walk", "main");
+  await screen.until((text) => title(text).includes("walk") && text.includes("libwalk.so"));
+  await screen.type("j"); // the instruction after the call
+  await screen.type("p");
+  await screen.until("*│ 1035");
+  await screen.type("c");
+  await screen.until("1035<");
+  await screen.type("c");
+  await screen.until((text) => title(text).includes("sub_1040") && text.includes("1040<"));
+}, 30_000);

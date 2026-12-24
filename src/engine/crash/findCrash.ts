@@ -37,7 +37,7 @@ export function findCrash(open: OpenImage, path: string, stacks: readonly Stack[
 }
 
 /** The instruction of a frame. Its address can be the one where a call returns, or, in ASan, the byte before that one. */
-function instructionOf(open: OpenImage, at: Address, isExact: boolean): Address {
+export function instructionOf(open: OpenImage, at: Address, isExact: boolean): Address {
   const before = instructionAt(open, address(at - 1n));
   if (!isExact && before?.isCall && before.end === at) return before.start;
   return instructionAt(open, at)?.start ?? before?.start ?? at;
