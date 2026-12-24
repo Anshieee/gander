@@ -43,8 +43,9 @@ test("a saved analysis gives the same as a new one", async () => {
 test("a file that is not a whole analysis of this version is not used", async () => {
   await writeAnalysis(folder, "good", analysisOf(analyzeImage(...await read("hello")))!);
   const good = await Bun.file(join(folder, "good.analysis")).bytes();
-  const version = Buffer.from(good).indexOf(`"version":${ANALYSIS_VERSION}`) + '"version":'.length;
-  const otherVersion = good.with(version, "0".charCodeAt(0));
+  const version = `"version":${ANALYSIS_VERSION}`;
+  const lastDigit = Buffer.from(good).indexOf(version) + version.length - 1;
+  const otherVersion = good.with(lastDigit, String((ANALYSIS_VERSION + 1) % 10).charCodeAt(0));
   for (const bytes of [good.subarray(0, 10), good.subarray(0, good.length - 8), good.with(0, 0), otherVersion]) {
     await Bun.write(join(folder, "bad.analysis"), bytes);
     expect(readAnalysis(folder, "bad")).toBeNull();
@@ -58,5 +59,5 @@ test("a new result of the analysis has a new version", async () => {
     for (const [part, values] of Object.entries(analysisOf(analyzeImage(...await read(name)))!)) hasher.update(`${name} ${part} ${values.join(" ")}\n`);
   }
   // When this fails, the saved analyses are old: change ANALYSIS_VERSION, and put both new values here.
-  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([8, "def4835c0e675cc7"]);
+  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([10, "def4835c0e675cc7"]);
 });

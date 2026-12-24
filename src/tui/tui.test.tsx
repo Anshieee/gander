@@ -49,6 +49,12 @@ test("a call shows the name of the function in the place of its address", async 
   expect(line!.slice(33).trim().split(/\s+/)).toEqual(["\u2502", "13cd", "call", "read_item", "types.c:25"]);
 });
 
+test("the title and the last call say that a function never returns", async () => {
+  screen = await openScreen("crash", { width: 130, height: 20 });
+  const text = await screen.until((text) => title(text).includes("never returns"));
+  expect(text.split("\n").filter((line) => line.includes("never returns")).slice(1)).toEqual([expect.stringContaining("import __libc_start_main  never returns")]);
+});
+
 test("a click on a register highlights it in all the instructions", async () => {
   screen = await openScreen("hello");
   await screen.until("rdx, rsp");

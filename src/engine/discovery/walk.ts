@@ -5,7 +5,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
 import { importNeverReturns } from "./noReturn.ts";
-import { numberReference } from "./numberReference.ts";
+import { numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
 import { PathValues } from "./values.ts";
@@ -25,6 +25,8 @@ export interface Walk {
   codeReferences: number[];
   /** Everything that the code uses outside its own jumps. */
   references: References;
+  /** Plain numbers with an address of code that does not look like a function. It can be one that is not aligned. */
+  codeNumbers: { from: number; to: number }[];
   /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
   openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
@@ -50,7 +52,7 @@ export interface Surroundings {
 
 /** Follows the code of one function from its start. */
 export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, importOf, neverReturns }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, openTables: [], invalid: [], canReturn: false };
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, codeNumbers: [], openTables: [], invalid: [], canReturn: false };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
     const to = memory.offsetOf(at);
@@ -112,6 +114,11 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
         if (instruction.operation.kind === "address" && instruction.operation.of.base === null) numbers.set(instruction.operation.of.displacement, offset);
         const used = slot ?? numberReference(instruction, code, memory);
         if (used !== null) refer(offset, used);
+        else {
+          const number = numberIn(instruction, memory);
+          const to = number === null || code.isData(number) ? null : code.positionOf(number);
+          if (to !== null) walk.codeNumbers.push({ from: offset, to });
+        }
         if (used !== null && instruction.operation.kind === "address" && !code.isData(used)) walk.codeReferences.push(code.positionOf(used)!);
         if (flow.kind === "conditionalJump" && flow.to !== null) {
           const taken = values.fork();

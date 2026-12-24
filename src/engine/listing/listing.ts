@@ -2,7 +2,7 @@ import type { InstructionText } from "../../decoder/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
-import { numberReference } from "../discovery/numberReference.ts";
+import { numberIn, numberReference } from "../discovery/numberReference.ts";
 import { describeValues, type Meaning } from "../inference/describeValues.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Block, findBlocks } from "./blocks.ts";
@@ -17,6 +17,8 @@ export type ListingRow =
     /** Where a jump or a call goes, when the instruction itself has the address. */
     target: Address | null;
     reference: Reference | null; source: SourceLine | null;
+    /** It goes to a function that never returns. */
+    neverReturns: boolean;
     /** null: the types do not say anything about it. */
     meaning: Meaning | null;
     /** What the user or an agent wrote about it. */
@@ -29,6 +31,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const { code, debug, edits } = open;
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
+  const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter(({ to }) => open.functions.neverReturns(to)).map(({ from }) => from) : []);
   let block: Block | undefined;
   const meanings = entry.kind === "code" ? describeValues(open, entry) : null;
   const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
@@ -43,7 +46,8 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     if (!block || address > block.last) block = blocks.next().value!;
     const through = jumps.get(address);
     const target = "to" in flow ? flow.to : null;
-    const pointsTo = target ?? piece.instruction.memory ?? numberReference(piece.instruction, code, open.memory);
+    const number = numberIn(piece.instruction, open.memory);
+    const pointsTo = target ?? piece.instruction.memory ?? numberReference(piece.instruction, code, open.memory) ?? (number !== null && open.functions.has(number) ? number : null);
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
@@ -51,6 +55,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
       target,
       reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
+      neverReturns: lastCalls.has(address),
       meaning: meanings?.get(address) ?? null,
       comment: commentAt(address),
     };

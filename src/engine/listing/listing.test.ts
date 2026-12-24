@@ -32,6 +32,15 @@ test("a number that is the address of a string shows it", async () => {
   expect(row).toMatchObject({ text: { mnemonic: "mov" }, reference: { kind: "string", text: "%d\n" } });
 });
 
+test("a number that is not aligned shows a function when one starts there", async () => {
+  const bytes = hello.slice();
+  bytes.set(Uint8Array.fromHex("bf011700019090"), 0x6af); // mov edi, 0x1001701
+  bytes.set(Uint8Array.fromHex("e83b000000"), 0x6c1); // call 0x1001701
+  const opened = (await open(bytes))!;
+  const row = createListing(opened, opened.functions.at(address(0x1001690n))!).find((row) => row.address === 0x10016afn);
+  expect(row).toMatchObject({ reference: { kind: "function", address: 0x1001701n } });
+});
+
 test("a slot shows the function whose address it has", async () => {
   const network = (await open(await fixture("network.so")))!;
   expect(describeAddress(network, address(0x2c00n))).toEqual({ kind: "function", address: address(0x1810n), name: "dial" });

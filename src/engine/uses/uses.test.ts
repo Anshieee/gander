@@ -29,6 +29,15 @@ test("code uses functions and data in different ways", async () => {
   expect((await open("values.so"))("count.calls")).toEqual(["15f4 read count+0x4", "15fd write count+0xd"]);
 });
 
+test("a number is a use of a function that is not aligned, when something else finds the function", async () => {
+  const change = (call: string) => (bytes: Uint8Array) => {
+    bytes.set(Uint8Array.fromHex("bf011700019090"), 0x6af); // mov edi, 0x1001701
+    bytes.set(Uint8Array.fromHex(call), 0x6c1); // call 0x1001701 or 0x1001700
+  };
+  expect((await open("hello", change("e83b000000")))("0x1001701")).toEqual(["10016af address sub_1001690+0x1f", "10016c1 call sub_1001690+0x31"]);
+  expect((await open("hello", change("e83a000000")))("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31"]);
+});
+
 test("a pointer in the data is a use, also to the middle of a variable", async () => {
   const values = await open("values.so");
   expect(values("twice")).toEqual(["3708 pointer table+0x28"]);

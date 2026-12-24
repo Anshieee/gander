@@ -32,6 +32,7 @@ export const functionCommand: CodeCommand = {
       address: hex(address),
       name: opened.names.ofFunction(address),
       signature: opened.signatures.textAt(address),
+      returns: opened.functions.neverReturns({ kind: "function", address }) ? "never" : null,
       mark: mark && `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`,
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
       usedBy: cut("usedBy", findUses(opened, locate(opened, address)!).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`), MAX_ENTRIES, "uses"),
@@ -75,6 +76,7 @@ export function instructionText(row: ListingRow): string {
     row.reference && !row.text.operands.includes(referenceText(row.reference)) && referenceText(row.reference),
     row.meaning?.operand,
     row.meaning?.argument,
+    row.neverReturns && "never returns",
   ];
   const comment = [...notes, row.comment && `comment: ${JSON.stringify(row.comment)}`].filter(Boolean).join("; ");
   return comment ? `${instruction!.padEnd(INSTRUCTION_WIDTH)}; ${comment}` : instruction!;

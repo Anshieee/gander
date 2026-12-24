@@ -7,14 +7,14 @@ import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
 import { findGaps, functionsIn } from "./gaps.ts";
-import { type Reference, referencesBetween, sortReferences } from "./references.ts";
+import { type Reference, type References, referencesBetween, sortReferences } from "./references.ts";
 import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
 import type { StubFinder } from "./stubs.ts";
 import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
 
 /** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
-type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "canReturn"> & {
+type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "canReturn" | "codeNumbers"> & {
   /** Where the jumps that leave it go. */
   jumps: readonly number[];
 };
@@ -81,7 +81,7 @@ export class Walker {
       endless: this.endless.sorted,
       ranges: Int32Array.from(walks.flatMap(([, { ranges }]) => ranges.flatMap(({ start, end }) => [start, end]))),
       data: sortAddresses(this.data),
-      references: sortReferences(walks.map(([, { references }]) => references)),
+      references: sortReferences(walks.flatMap(([, { references, codeNumbers }]) => [references, this.referencesOf(codeNumbers)])),
     });
   }
 
@@ -159,6 +159,11 @@ export class Walker {
     yield* this.followPointers([]); // what the new code points to
   }
 
+  /** The numbers that turned out to be the address of a function. */
+  private referencesOf(codeNumbers: Walk["codeNumbers"]): References {
+    return Uint32Array.from(codeNumbers.filter(({ to }) => this.known.has(to)).flatMap(({ from, to }) => [from, this.memory.offsetOf(this.code.addressOf(to))!]));
+  }
+
   /** All of it is instructions that nothing else has, and it does not go to the middle of other functions. */
   private isWholeFunction({ ranges, exits, invalid }: Walk): boolean {
     if (invalid.length > 0 || ranges.some(({ start, end }) => this.isReached(start) || this.isReached(end - 1))) return false;
@@ -187,7 +192,7 @@ export class Walker {
           if (position !== null) (kind === "call" ? calls : jumps).push(position);
           else if (kind === "jump") walk.canReturn = true;
         }
-        this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references, canReturn: walk.canReturn, jumps });
+        this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references, canReturn: walk.canReturn, codeNumbers: walk.codeNumbers, jumps });
         waiting.add(start);
         this.recent.delete(start);
         for (const at of walk.data) this.data.add(at);
