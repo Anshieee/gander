@@ -13,7 +13,7 @@ export type { DebugVariable, Place } from "./debug/variables.ts";
 export { readLoadedFile } from "./elf/loadedFile.ts";
 export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";
 export { type CodeRange, findCodeRanges } from "./image/codeRanges.ts";
-export type { CodeExtent } from "./image/codeExtent.ts";
+export type { CodeExtent, GuardedCode } from "./image/codeExtent.ts";
 export type { FunctionHint, FunctionHintOrigin } from "./image/functionHint.ts";
 export type { FormatDetails, Image } from "./image/image.ts";
 export type { Import, ImportLibrary } from "./image/import.ts";

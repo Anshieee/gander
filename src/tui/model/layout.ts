@@ -1,4 +1,9 @@
-/** The columns of each panel. 0: it is hidden. */
+/** What the panel at the right has. "frame": the places of the stack of the function. */
+export type RightPanel = "uses" | "frame";
+/** "main": the code or the data, in the centre. "memory": the one of the code that runs, below it. */
+export type Panel = "functions" | "main" | "memory" | RightPanel;
+
+/** The columns of each panel. 0: it is hidden. `uses`: the panel at the right. */
 export interface Layout { functions: number; main: number; uses: number; side: number }
 
 export const FUNCTIONS_WIDTH = 32;

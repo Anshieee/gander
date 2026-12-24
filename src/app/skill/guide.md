@@ -39,6 +39,16 @@ only means that gander does not know more.
 `listing` gives the same code as a table, with the bytes and the lines of the source, and
 `variables` says where each parameter and local variable is.
 
+`frame` gives the places of the stack that a function uses. Use it for a buffer overflow:
+
+```sh
+gander frame ./a.out parse_header
+```
+
+A place without a name in the file is `var_48`: 0x48 bytes under the return address. `room` is the number of bytes until the
+next place, so a write of more than `room` bytes changes that one. `size` is empty when the code only takes the address.
+The column `stack` of `listing` says how many bytes the function has on the stack before each instruction.
+
 ## Find where to look
 
 ```sh

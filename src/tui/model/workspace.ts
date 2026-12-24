@@ -1,8 +1,8 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FramePage, FrameRow, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
-import type { Layout } from "./layout.ts";
+import type { Layout, Panel, RightPanel } from "./layout.ts";
 import type { Project } from "./project.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
@@ -14,9 +14,6 @@ const WIDTH_FOR_16 = 84;
 const WIDTH_BEFORE_VALUE = 16;
 
 const FILTERS: readonly FunctionFilter[] = ["all", "unmarked", "suspicious", "reviewed"];
-
-/** "main": the code or the data, in the centre. "memory": the one of the code that runs, below it. */
-export type Panel = "functions" | "main" | "memory" | "uses";
 
 export type FileState =
   | { kind: "opening" }
@@ -31,7 +28,8 @@ export class Workspace {
   functionsShown = true;
   /** Which functions the list has. */
   filter: FunctionFilter = "all";
-  /** null: only when the screen is wide enough. */
+  /** What the panel at the right has, and if it is on the screen. null: only when the screen is wide enough. */
+  right: RightPanel = "uses";
   usesShown: boolean | null = null;
   omniboxOpen = false;
   /** The register to show in all the instructions, as `splitOperands` calls it. */
@@ -45,6 +43,8 @@ export class Workspace {
   current: Place | null = null;
   /** What uses the thing in the centre. */
   readonly uses: ScrollList<UseRow, Address>;
+  /** The places of the stack that the function in the centre uses. */
+  readonly frame: ScrollList<FrameRow, number, FramePage>;
   /** Names, comments and marks. */
   readonly editor = new Editor(this);
   /** Ends when the analysis does. */
@@ -67,6 +67,7 @@ export class Workspace {
       return (await now) ?? this.engine.value(question);
     }, () => this.changed());
     this.uses = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.uses(this.current!, at, margin), () => this.changed());
+    this.frame = new ScrollList(BY_LINE, async () => (this.current?.kind === "code" ? this.engine.frame(this.current.function) : { first: 0, total: 0, rows: [], isTooLarge: false }), () => this.changed());
   }
 
   /** Changes what this object shows, and draws it. */
@@ -79,7 +80,7 @@ export class Workspace {
   reload(): void {
     void this.functions.refresh();
     if (this.current) void this.mainList.refresh();
-    if (this.current && this.layout.uses > 0) void this.uses.refresh();
+    if (this.current && this.layout.uses > 0) void this[this.right].refresh();
     void this.project.stacks.refresh(this);
     void this.project.runner.refresh(this);
   }
@@ -91,7 +92,7 @@ export class Workspace {
 
   /** The list that gets the keys. */
   get activeList() {
-    return { functions: this.functions, main: this.mainList, memory: this.project.runner.memory.list, uses: this.uses }[this.panel];
+    return { functions: this.functions, main: this.mainList, memory: this.project.runner.memory.list, uses: this.uses, frame: this.frame }[this.panel];
   }
 
   private get mainList() {
@@ -119,13 +120,15 @@ export class Workspace {
     this.layout = layout;
     // The width changes what is in each row of data and of a value.
     if (here && here.kind !== "code" && layout.main !== before.main) this.load(here);
-    if (before.uses === 0) this.loadUses();
+    if (before.uses === 0) this.loadRight();
   }
 
-  /** Shows the uses and goes to them, or hides them when the user is already there. */
-  toggleUses(): void {
-    const usesShown = this.layout.uses === 0 || this.panel !== "uses";
-    this.update({ usesShown, panel: usesShown ? "uses" : "main" });
+  /** Shows the uses or the stack and goes there, or hides them when the user is already there. */
+  toggleRight(right: RightPanel): void {
+    const usesShown = this.layout.uses === 0 || this.panel !== right;
+    this.right = right;
+    this.update({ usesShown, panel: usesShown ? right : "main" });
+    this.loadRight();
   }
 
   nextFilter(): void {
@@ -136,7 +139,7 @@ export class Workspace {
 
   /** Goes to the next panel that is on the screen. */
   nextPanel(): void {
-    const panels = (["functions", "main", "memory", "uses"] as const).filter((panel) => (panel === "memory" ? this.project.runner.memory.at !== null : this.layout[panel] > 0));
+    const panels = (["functions", "main", "memory", this.right] as const).filter((panel) => (panel === "memory" ? this.project.runner.memory.at !== null : this.layout[panel === "frame" ? "uses" : panel] > 0));
     this.update({ panel: panels[(panels.indexOf(this.panel) + 1) % panels.length] });
   }
 
@@ -168,12 +171,19 @@ export class Workspace {
   /** Opens or closes the selected value when it has parts. In another row, goes to what it refers to. */
   follow(): void {
     if (this.panel === "memory") return this.project.runner.memory.followRow();
+    if (this.panel === "frame") return this.showNextUse();
     const parts = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.parts : null;
     if (parts) return this.toggle(parts);
     const target = this.selectedTarget();
     if (target) return this.open(target);
     const inRun = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.text.find(({ inRun }) => inRun)?.inRun : null;
     if (inRun) void this.project.runner.memory.follow(inRun);
+  }
+
+  /** To the next instruction with the selected place of the stack, and then to the first one again. */
+  private showNextUse(): void {
+    const uses = this.frame.selected?.uses ?? [];
+    if (uses.length > 0) void this.listing.show(uses.find((at) => at > this.listing.cursor) ?? uses[0]!);
   }
 
   /** Goes from code or a value to its bytes, which are the ones in memory while it runs, or from bytes to the code or the value that has them. */
@@ -204,7 +214,7 @@ export class Workspace {
     this.current = { kind: "data", at, size: 1 };
     this.panel = "main";
     this.data.select(at);
-    this.loadUses();
+    this.loadRight();
   }
 
   /** Highlights each register of the selected instruction in turn, and then none. */
@@ -231,7 +241,7 @@ export class Workspace {
     this.openAt = null;
     this.panel = "main";
     this.load(place);
-    this.loadUses();
+    this.loadRight();
     if (place.kind === "code") void this.functions.show(place.function);
   }
 
@@ -240,8 +250,8 @@ export class Workspace {
     if (place && !canChange && this.openAt === at) this.show(place);
   }
 
-  private loadUses(): void {
-    if (this.current && this.layout.uses > 0) void this.uses.toStart();
+  private loadRight(): void {
+    if (this.current && this.layout.uses > 0) void this[this.right].toStart();
   }
 
   private load(place: Place): void {
@@ -274,7 +284,7 @@ export class Workspace {
         void this.functions.refresh();
         if (this.current) void this.mainList.refresh();
         // Only at the end, because in a large program it takes the time of many steps of the analysis.
-        if (this.current && this.layout.uses > 0 && event.progress.done) void this.uses.refresh();
+        if (this.current && this.layout.uses > 0 && event.progress.done) void this[this.right].refresh();
         if (event.progress.done) {
           this.endAnalysis();
           this.project.stacks.analysisEnded(this);

@@ -7,7 +7,7 @@ import { type RulesAt, unwind } from "./unwind.ts";
 const at = (stack: bigint, pc: bigint) => Array.from({ length: 17 }, (_, i) => (i === 7 ? stack : i === 16 ? pc : 0n));
 const memory = (words: Record<number, bigint>) => (address: bigint) => words[Number(address)] ?? null;
 const returnsAt = (offset: bigint): CallFrame => ({
-  frameAddress: { register: 7, offset }, registers: new Map([[16, { kind: "stored", offset: -8n }]]), returnRegister: 16, isSignalReturn: false,
+  frameAddress: { register: 7, offset }, registers: new Map([[16, { kind: "stored", offset: -8n }]]), returnRegister: 16, isSignalReturn: false, argumentsSize: 0n,
 });
 
 test("a call to an address without code keeps the caller", () => {

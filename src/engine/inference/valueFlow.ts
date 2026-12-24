@@ -1,0 +1,40 @@
+import type { Instruction, Register } from "../../decoder/index.ts";
+import type { Address } from "../../shared/index.ts";
+import type { Argument } from "./convention.ts";
+import type { Node } from "./node.ts";
+
+/** What an instruction uses. */
+export interface Step {
+  instruction: Instruction;
+  /** The registers of its operand in memory. null: it has none. */
+  base: Node | null;
+  /** What `rsp` and `rbp` have before it. `offsetOf` says how far they are from `rsp` at the start of the function. */
+  stack: Node;
+  frame: Node;
+  /** For a call: each argument, and the instruction that puts it in its register. */
+  arguments: readonly (Argument & { value: Node; writtenBy: Address | null })[];
+}
+
+export interface ValueFlow {
+  steps: ReadonlyMap<Address, Step>;
+  /** In the order in which the code makes them. */
+  nodes: readonly Node[];
+  /** The addresses of places in the stack that the code uses, by offset. */
+  stackAddresses: ReadonlyMap<number, Node>;
+  /** The ones of them that a call says something about. */
+  claimedPlaces: ReadonlyMap<number, Node>;
+  /** The offset that `rbp` has as the base of the frame. null: the function uses it for other things. */
+  frame: number | null;
+  /** The registers of the caller that the function keeps on the stack, by their offset from `rsp` at the start. */
+  saved: ReadonlyMap<number, Register>;
+  /** The registers when the function starts. */
+  start: readonly Node[];
+  /** The values that an instruction reads from a register. The arguments of a call are not here. */
+  read: ReadonlySet<Node>;
+  /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
+  calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
+  /** What the function gives back, at each place where it ends. */
+  results: ReadonlyMap<Address, Node>;
+  /** false: the values of a loop still changed after `MAX_ROUNDS`, which only a mistake in `followValues` can do. */
+  isSettled: boolean;
+}

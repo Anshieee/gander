@@ -2,6 +2,7 @@ import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DataRow } from "../data/dataRows.ts";
 import type { FunctionMark } from "../edits/mark.ts";
+import type { FramePlace } from "../inference/frame.ts";
 import type { ListingRow } from "../listing/listing.ts";
 import type { IncomingText } from "../spread/describeIncoming.ts";
 import type { UseText } from "../uses/describeUse.ts";
@@ -31,6 +32,14 @@ export interface FunctionListing extends Rows<ListingLine> {
   neverReturns: boolean;
   declared: SourceLine | null;
   mark: FunctionMark | null;
+}
+
+/** `line`: its place in the list. */
+export interface FrameRow extends FramePlace { line: number }
+
+export interface FramePage extends Rows<FrameRow> {
+  /** The function has so much code that gander does not follow its stack. */
+  isTooLarge: boolean;
 }
 
 export interface DataLine extends DataRow {

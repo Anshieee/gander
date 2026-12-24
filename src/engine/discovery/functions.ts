@@ -1,4 +1,4 @@
-import type { DebugFunction, Image, Import } from "../../loaders/index.ts";
+import type { DebugFunction, GuardedCode, Image, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
@@ -18,8 +18,9 @@ import { Walker } from "./walker.ts";
 export class Functions {
   private readonly finder: StubFinder;
   private readonly walker: Walker;
+  private byPad: ReadonlyMap<Address, GuardedCode[]> | undefined;
 
-  constructor(private readonly code: Code, memory: Memory, image: Image, debugFunctions: readonly DebugFunction[]) {
+  constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[]) {
     this.finder = new StubFinder(code, image);
     this.walker = new Walker(code, memory, image, debugFunctions, this.finder);
   }
@@ -131,6 +132,11 @@ export class Functions {
     return start === null ? null : this.code.addressOf(start);
   }
 
+  /** By the landing pad. */
+  private get guardedBy(): ReadonlyMap<Address, GuardedCode[]> {
+    return (this.byPad ??= Map.groupBy(this.image.guardedCode, ({ landingPad }) => landingPad));
+  }
+
   private behindStub(address: Address): SlotTarget | null {
     const start = this.startAt(address);
     return start === null ? null : this.finder.stubAt(start)?.to ?? null;
@@ -147,11 +153,13 @@ export class Functions {
     const stub = this.finder.stubAt(start);
     if (stub) return { kind: "stub", address: at, ...stub };
     const walk = this.walker.walkOf(start);
+    const otherEntries = walk.otherEntries.map((position) => code.addressOf(position));
     return {
       kind: "code",
       address: at,
       ranges: walk.ranges.map((range) => ({ address: code.addressOf(range.start), size: range.end - range.start })),
-      otherEntries: walk.otherEntries.map((position) => code.addressOf(position)),
+      otherEntries,
+      guarded: otherEntries.flatMap((entry) => this.guardedBy.get(entry) ?? []).sort((a, b) => (a.start < b.start ? -1 : 1)),
       calls: walk.exits.map((exit) => ({ from: code.addressOf(exit.from), to: this.describeTarget(exit) })),
       switches: walk.switches.map(({ from, table, targets }) => ({
         from: code.addressOf(from), table: table.address, targets, size: table.limit.kind === "exact" ? "checked" : "inferred",

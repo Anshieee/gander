@@ -93,9 +93,9 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
     return [...all.functions].flatMap((entry) => {
       const known = entry.kind === "code" && all.debugFunctions.get(entry.address);
       if (!known || entry.ranges.reduce((total, { size }) => total + size, 0) > MAX_SIZE) return [];
-      const { steps, frame } = followValues(all, entry);
-      const variables = new LocalVariables(known, debug.types, frame);
-      return [...steps].flatMap(([at, { base, instruction: { access, operation } }]) => {
+      const flow = followValues(all, entry);
+      const variables = new LocalVariables(known, debug.types, flow);
+      return [...flow.steps].flatMap(([at, { base, instruction: { access, operation } }]) => {
         const register: Register | null = access?.base ?? (operation.kind === "address" ? operation.of.base : null);
         const variable = base && register !== null ? variables.inRegister(register, at) : null;
         const type = variable && variable.type !== null ? pointedBy({ types: debug.types, id: variable.type }) : null;
@@ -109,7 +109,7 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
     const entry = open.functions.at(start);
     if (entry?.kind !== "code") return new Map();
     const flow = followValues(open, entry);
-    solveTypes(open, flow, new LocalVariables(undefined, open.debug.types, flow.frame), open.declarations.spread?.hints(entry, flow));
+    solveTypes(open, flow, new LocalVariables(undefined, open.debug.types, flow), open.declarations.spread?.hints(entry, flow));
     return new Map([...flow.steps].flatMap(([at, { base }]) => (base?.target && base.provenance !== null && "at" in base.provenance.origin && isRecord(shapeOfTyped(base.target)) ? [[at, base.target]] : [])));
   }
 }

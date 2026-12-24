@@ -24,7 +24,7 @@
 After the first version, work for crashes and manual auditing goes before other new
 features. See [Workflows for security research](research-workflows.md).
 
-Before Windows, the [declared types](#declared-types), which are done, and then the [stack frame](#stack-frame).
+Before Windows came the [declared types](#declared-types), and then the [stack frame](#stack-frame). Both are done.
 
 Later: corrections by hand (a function never returns, a function starts here or does not, and the targets of a jump),
 recovery of structs, recognition of library functions
@@ -45,19 +45,23 @@ The user or an agent says a type in C, and gander takes it to the other function
 
 ## Stack frame
 
-`followValues.ts` already knows how far `rsp` is from its value at the start of the function, on all paths, and which
-value is in each place of the stack. Only the types use it. The work, in this order:
+Done. `followValues.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
+of the stack. `gander frame`, the listing and `ctrl+k` show it.
 
-1. Compare that distance with the rules of `.eh_frame` in the corpus, at each instruction where the frame address depends
-   on `rsp`. This says how often it is wrong or not known.
-2. Say where the distance is lost, such as after `alloca`, and where two paths meet with different ones.
-3. Give a name to the places of the stack that have no variable in the debug information, such as `var_18`. Look first at
-   how IDA, Ghidra and Binary Ninja choose the names and the sizes.
-4. Show the frame of a function as a table, and the distance in the listing, also from the command line.
-5. Follow the arguments of a call that are on the stack, from the seventh integer one.
+1. The distance is the same as in `.eh_frame` in 1047260 instructions of the corpus, another one in 893, and not known in
+   1113: `bun tools/corpus/main.ts stack`.
+2. It is lost after `alloca`, and where two paths meet with different ones. `stack` counts each cause.
+3. A place without a variable is `var_18`, 0x18 bytes under the return address, as in Binary Ninja and Ghidra. IDA counts
+   from `rbp` when the function has it, so its number can be 8 less. In six programs of the corpus without their debug
+   information, 1473 of 1480 variables start at a place that gander finds.
+4. No tool knows the size of a buffer that the code only takes the address of. gander shows the bytes until the next place.
+5. The arguments of a call that are on the stack have their names and types inside a function.
+
+Missing: declared types go to other functions only through registers, and a user cannot name a place of the stack.
 
 A write through a pointer that is not known does not change what gander remembers of the stack, so a value can be old.
-Measure how often this gives a wrong type before changing it.
+We tried to forget the places whose address the code gave away: `types` still counts
+509 wrong types, and 3 pointers lose theirs, so we keep it.
 
 ## QEMU
 

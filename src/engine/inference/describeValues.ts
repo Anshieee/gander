@@ -1,10 +1,12 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
-import { followValues, offsetOf, type Step } from "./followValues.ts";
-import type { Node } from "./node.ts";
+import { followValues } from "./followValues.ts";
+import { describeFrame, type FramePlace, nameOfPlace, operandsOf, type UsedOperand } from "./frame.ts";
+import { type Node, offsetOf } from "./node.ts";
 import { globalPart, pointedPart, solveTypes, stackPart } from "./solveTypes.ts";
 import { isRecord, nameOfType, shapeOfTyped, type Field, type Width } from "./typed.ts";
+import type { ValueFlow } from "./valueFlow.ts";
 import { LocalVariables } from "./variables.ts";
 
 /** What an instruction means in the source, as far as the types say it. */
@@ -25,16 +27,30 @@ export interface MeantMember { record: string; offset: number; name: string | nu
 /** In bytes. A function with more code has no meanings, because the screen would wait half a second or more. */
 const MAX_CODE = 100_000;
 
-/** Finds what the instructions of a function mean, by address. The ones that say nothing are left out. */
-export function describeValues(open: OpenImage, entry: CodeFunction): ReadonlyMap<Address, Meaning> {
+export interface FunctionValues {
+  /** What the instructions mean, by address. The ones that say nothing are left out. */
+  meanings: ReadonlyMap<Address, Meaning>;
+  /** How many bytes the function has on the stack before each instruction. Left out where it is not known. */
+  depths: ReadonlyMap<Address, number>;
+  /** The places of the stack that it uses, in order of address. null: it has more than `MAX_CODE`. */
+  frame: readonly FramePlace[] | null;
+}
+
+export function describeValues(open: OpenImage, entry: CodeFunction): FunctionValues {
   const meanings = new Map<Address, Meaning>();
-  if (entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return meanings;
+  if (entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return { meanings, depths: new Map(), frame: null };
   const flow = followValues(open, entry);
-  const variables = new LocalVariables(open.debugFunctions.get(entry.address), open.debug.types, flow.frame);
+  const variables = new LocalVariables(open.debugFunctions.get(entry.address), open.debug.types, flow);
   solveTypes(open, flow, variables, open.declarations.spread?.hints(entry, flow));
 
+  const depths = new Map<Address, number>();
   for (const [at, step] of flow.steps) {
-    const operand = describeOperand(open, step, at, flow.stackAddresses, variables);
+    const depth = offsetOf(step.stack);
+    if (depth !== null) depths.set(at, -depth);
+  }
+  const operands = operandsOf(flow);
+  for (const [at, place] of operands) {
+    const operand = describeOperand(open, place, at, flow, variables);
     if (operand === null) continue;
     const { origin } = operand.provenance ?? {};
     meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member });
@@ -44,34 +60,33 @@ export function describeValues(open: OpenImage, entry: CodeFunction): ReadonlyMa
       if (name !== null && writtenBy !== null) meanings.set(writtenBy, { operand: null, from: null, member: null, ...meanings.get(writtenBy), argument: name });
     }
   }
-  return meanings;
+  return { meanings, depths, frame: describeFrame(flow, operands, variables) };
 }
 
 interface OperandText extends Pick<Node, "provenance"> { text: string; member: MeantMember | null }
 
-function describeOperand(open: OpenImage, { instruction: { access, operation }, base }: Step, at: Address, stackAddresses: ReadonlyMap<number, Node>, variables: LocalVariables): OperandText | null {
-  const place = access ?? (operation.kind === "address" ? { ...operation.of, width: "address" as const } : null);
-  if (!base || !place) return null;
-  const { index, scale, width } = place;
+function describeOperand(open: OpenImage, place: UsedOperand, at: Address, { claimedPlaces, saved }: ValueFlow, variables: LocalVariables): OperandText | null {
+  const { index, scale, width, value: base } = place;
   const offset = Number(place.displacement);
   const start = offsetOf(base);
-  const mark = access ? "" : "&";
+  const mark = width === "address" ? "&" : "";
   if (start !== null) {
     if (index !== null) return null;
     const known = variables.onStack(start + offset, at, width);
     if (known) return { text: `${mark}${known.variable.name ?? ""}${known.path}`, provenance: null, member: null };
-    const part = stackPart(stackAddresses, start + offset, width);
-    return part && part.path !== "" ? { text: `${mark}${nameOfType(part.of)}${part.path}`, provenance: part.provenance, member: memberOf(open, part.field, width) } : null;
+    const part = stackPart(claimedPlaces, start + offset, width);
+    if (part && part.path !== "") return { text: `${mark}${nameOfType(part.of)}${part.path}`, provenance: part.provenance, member: memberOf(open, part.field, width) };
+    return { text: `${mark}${nameOfPlace(start + offset, saved)}`, provenance: null, member: null };
   }
   const part = pointedPart(base, offset, index === null ? null : scale, width);
   if (!part) {
     // A record that somebody is still writing has no member there yet.
-    const field = base.target && access && index === null && offset >= 0 && isRecord(shapeOfTyped(base.target)) ? { record: base.target, offset, name: null } : null;
+    const field = base.target && width !== "address" && index === null && offset >= 0 && isRecord(shapeOfTyped(base.target)) ? { record: base.target, offset, name: null } : null;
     const member = memberOf(open, field, width);
     return member && { text: `${nameOfPointer(open, base)!.text}+0x${offset.toString(16)}`, provenance: base.provenance, member };
   }
   // `lea rax, [rbx]` and `add rbx, 8` of a number say nothing about a member.
-  if (!access && part.path === "") return null;
+  if (width === "address" && part.path === "") return null;
   const pointer = nameOfPointer(open, base);
   if (!pointer) return null;
   const member = index === null ? memberOf(open, part.field, width) : null;

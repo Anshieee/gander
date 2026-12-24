@@ -1,6 +1,6 @@
 import type { DebugVariable } from "../../loaders/index.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { ValueFlow } from "./followValues.ts";
+import type { ValueFlow } from "./valueFlow.ts";
 import { decideGiven, decideNeeded, type Evidence, pointedRecord } from "./evidence.ts";
 import type { Claim, Node, Provenance } from "./node.ts";
 import { isRecord, nameOfType, type Part, partAt, pointedBy, shapeOfTyped, sizeOfTyped, textOf, type Typed, type Width } from "./typed.ts";
@@ -26,7 +26,7 @@ const NO_HINTS: Hints = { of: new Map(), same: new Map() };
  * It can run again with other hints. What a caller gives, or a function returns, only counts when nothing else describes the value.
  */
 export function solveTypes(open: OpenImage, flow: ValueFlow, variables: LocalVariables, { of: hints, same }: Hints = NO_HINTS): void {
-  const { nodes, stackAddresses } = flow;
+  const { nodes, stackAddresses, claimedPlaces } = flow;
   nameValues(open, flow, variables);
   const all = [...nodes, ...stackAddresses.values()];
   for (const node of all) Object.assign(node, startOf(open, node, variables, hints.get(node) ?? []));
@@ -34,9 +34,9 @@ export function solveTypes(open: OpenImage, flow: ValueFlow, variables: LocalVar
     // All the new types come from the ones of the round before, so the order of the values does not matter.
     const found = all.flatMap((node) => {
       const argument = node.target ? undefined : same.get(node);
-      const type = node.type ?? argument?.type ?? typeOf(open, node, stackAddresses);
+      const type = node.type ?? argument?.type ?? typeOf(open, node, claimedPlaces);
       const target = node.target ?? argument?.target ?? (type && pointedBy(type)) ?? derivedTarget(node);
-      return type === node.type && target === node.target ? [] : [{ node, type, target, provenance: node.provenance ?? argument?.provenance ?? provenanceOf(node, stackAddresses) }];
+      return type === node.type && target === node.target ? [] : [{ node, type, target, provenance: node.provenance ?? argument?.provenance ?? provenanceOf(node, claimedPlaces) }];
     });
     if (found.length === 0) return;
     for (const { node, ...known } of found) Object.assign(node, known);
@@ -100,11 +100,11 @@ function targetOf(open: OpenImage, { source }: Node, variables: LocalVariables):
   return source.kind === "globalAddress" ? globalPart(open, source.at, "address")?.type ?? null : null;
 }
 
-function typeOf(open: OpenImage, { source }: Node, stackAddresses: ReadonlyMap<number, Node>): Typed | null {
+function typeOf(open: OpenImage, { source }: Node, claimedPlaces: ReadonlyMap<number, Node>): Typed | null {
   switch (source.kind) {
     case "unknown": case "stackAddress": case "globalAddress": return null;
     case "global": return globalPart(open, source.at, source.width)?.type ?? null;
-    case "stackSlot": return stackPart(stackAddresses, source.offset, POINTER_SIZE)?.type ?? null;
+    case "stackSlot": return stackPart(claimedPlaces, source.offset, POINTER_SIZE)?.type ?? null;
     case "load": return pointedPart(source.base, source.offset, source.scaled, source.width)?.type ?? null;
     // The address of an element of an array has the type of the array.
     case "address": return source.scaled !== null && source.offset === 0 && isWholeStep(source.base.target, source.scaled) ? source.base.type : null;
@@ -116,11 +116,11 @@ function typeOf(open: OpenImage, { source }: Node, stackAddresses: ReadonlyMap<n
 }
 
 /** Where the type of a value comes from, through the values that it was made of. */
-function provenanceOf({ source }: Node, stackAddresses: ReadonlyMap<number, Node>): Provenance | null {
+function provenanceOf({ source }: Node, claimedPlaces: ReadonlyMap<number, Node>): Provenance | null {
   switch (source.kind) {
     case "unknown": case "stackAddress": case "globalAddress": case "global": return null;
     case "load": case "address": return source.base.provenance;
-    case "stackSlot": return stackPart(stackAddresses, source.offset, POINTER_SIZE)?.provenance ?? null;
+    case "stackSlot": return stackPart(claimedPlaces, source.offset, POINTER_SIZE)?.provenance ?? null;
     case "oneOf": return [...source.values].find(({ provenance }) => provenance !== null)?.provenance ?? null;
   }
 }
@@ -149,22 +149,22 @@ export function globalPart({ variables, debug: { types } }: OpenImage, at: bigin
   return part && { ...part, path: `${variable.name ?? ""}${part.path}` };
 }
 
-/** `of`: the whole record. */
-export interface StackPart extends Part { of: Typed; provenance: Provenance }
+/** `of`: the whole record, which begins at `start`. */
+export interface StackPart extends Part { of: Typed; start: number; provenance: Provenance }
 
 /**
  * The part of a record on the stack whose address the code gives to a function, which says what it is.
  * null: also when two calls say different things, because the compiler uses the same place for two variables.
  */
-export function stackPart(stackAddresses: ReadonlyMap<number, Node>, offset: number, width: Width): StackPart | null {
+export function stackPart(claimedPlaces: ReadonlyMap<number, Node>, offset: number, width: Width): StackPart | null {
   let best = -Infinity;
   let parts: StackPart[] = [];
-  for (const [start, { claims }] of stackAddresses) {
+  for (const [start, { claims }] of claimedPlaces) {
     if (start > offset || start < best) continue;
     const found = claims.flatMap((claim) => {
       const of = pointedBy(claim);
       const part = of && partAt(of, offset - start, width);
-      return part ? { ...part, of, provenance: { origin: claim.origin, isFromCaller: false } } : [];
+      return part ? { ...part, of, start, provenance: { origin: claim.origin, isFromCaller: false } } : [];
     });
     if (found.length > 0) [best, parts] = [start, found];
   }

@@ -1,4 +1,4 @@
-import { createListing, findBlocks, type ListingRow, type OpenImage, referenceText, search } from "../../engine/index.ts";
+import { createListing, describeValues, findBlocks, type ListingRow, type OpenImage, referenceText, search } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -69,6 +69,19 @@ export const codeCommands: Record<string, CodeCommand> = {
       return findBlocks(opened.code, found).map(({ first, last, instructions }) => ({ first: hex(first), last: hex(last), instructions }));
     },
   },
+  frame: {
+    needs: "code",
+    summary: "The places of the stack that a function uses, and how many bytes there are until the next one",
+    args: "<function>",
+    run: (opened, args) => {
+      const found = findFunctionByText(opened, args[0]);
+      if ("problem" in found) return found;
+      if (found.kind !== "code") return { problem: `${args[0]} only jumps to another function` };
+      const { frame } = describeValues(opened, found);
+      if (!frame) return { problem: `${args[0]} has more than 100 KB of code, and gander does not follow the stack of such a large function` };
+      return frame.map(({ offset, uses, ...place }) => ({ offset: signedHex(offset), ...place, uses: uses.length }));
+    },
+  },
   listing: {
     needs: "code",
     summary: "The code of a function, by name or by an address in it",
@@ -82,10 +95,12 @@ export const codeCommands: Record<string, CodeCommand> = {
 };
 
 function describeRow(row: ListingRow, { names }: OpenImage) {
-  if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null, from: null };
+  if (row.kind === "gap") return { address: hex(row.address), stack: null, bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null, from: null };
   const { mnemonic, operands } = row.text;
   return {
-    address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "",
+    address: hex(row.address), stack: row.depth === null ? null : signedHex(row.depth), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "",
     operand: row.meaning?.operand ?? null, argument: row.meaning?.argument ?? null, from: row.meaning?.from ? names.ofFunction(row.meaning.from) : null,
   };
 }
+
+const signedHex = (value: number) => (value < 0 ? `-${hex(BigInt(-value))}` : hex(BigInt(value)));

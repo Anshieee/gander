@@ -43,6 +43,18 @@ bun tools/corpus/main.ts spread mv_0    # one file, with each type that is diffe
 bun tools/corpus/main.ts spread-update  # write the numbers of now
 ```
 
+`stack` compares where gander says that `rsp` and `rbp` are with the rules of `.eh_frame`, at each instruction of up to 1500
+functions of each file. It also says after which instructions gander does not know `rsp`, and fails when the values of a function never settle. The start of a function, and the
+code after an exception, take their place from the same rules when these use `rsp`, so there it proves nothing:
+
+```sh
+bun tools/corpus/main.ts stack         # compare with stack.json
+bun tools/corpus/main.ts stack mv_0    # one file, with each function that is different
+bun tools/corpus/main.ts stack-update  # write the numbers of now
+```
+
+Some rules are wrong, and `stack` counts them apart: old versions of gcc, and the compiler of D, leave out a `push` or a `pop`.
+
 `switches` compares the targets of each switch with the table that the compiler wrote. `switches/build.sh` compiles SQLite,
 Lua, tcc, zlib and `odd.c`, which has rare switches, with gcc from 4.7 to 16 and clang from 3.5 to 23. It needs Linux with
 Docker, and more than ten minutes. `tests/fixtures/switches` has a few of them, for `bun test`.

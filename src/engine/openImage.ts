@@ -1,5 +1,5 @@
 import type { Decoder } from "../decoder/index.ts";
-import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
+import { CallFrames, type DebugFunction, type DebugInfo, type Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
 import { Classes } from "./classes/classes.ts";
 import { Code } from "./code/code.ts";
@@ -32,6 +32,8 @@ export interface OpenImage {
   signatures: Signatures;
   /** The types that they declared, which count after `loadDeclarations`. */
   declarations: Declarations;
+  /** How to go up the stack from each instruction, as the file says it for exceptions. */
+  readonly callFrames: CallFrames;
   /** The types of libc, for an image that uses it. */
   libc: DebugInfo | null;
 }
@@ -49,7 +51,9 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const names = new Names(debug, image, functions, edits, classes);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   const declarations = new Declarations();
+  let callFrames: CallFrames | undefined;
   return {
+    get callFrames() { return (callFrames ??= CallFrames.read(bytes)); },
     image, debug, declarations, memory, code, functions, names, classes, pointers, edits, debugFunctions, libc,
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
     variables: new Variables(debug, memory, names),

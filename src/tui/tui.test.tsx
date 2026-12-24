@@ -175,6 +175,19 @@ test("a wide screen shows the uses from the start", async () => {
   await screen.until((text) => title(text).startsWith("sub_1001690"));
 });
 
+test("ctrl+k shows the stack of the function, and enter goes to the next use of a place", async () => {
+  screen = await openScreen("frame.so");
+  await screen.until((text) => text.includes("functions") && title(text).startsWith("int locals"));
+  await screen.control("k");
+  await screen.until((text) => text.includes("Stack, 0x0 bytes") && /-0x48 +buffer: char\[40\] +40/.test(text));
+  await screen.enter(); // `pair` is the first one
+  await screen.until("Stack, 0x58 bytes at this row");
+  await screen.enter();
+  await screen.until("Stack, 0x68 bytes at this row");
+  await screen.type("x");
+  await screen.until("Used by");
+});
+
 test("a file that gander cannot read shows the reason", async () => {
   screen = await openScreen("hello.c");
   await screen.until("the file format is not known");
