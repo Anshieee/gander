@@ -89,9 +89,10 @@ because QEMU does not look at its connection then. Missing:
 - Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
 - Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
 - `exec` with `gdbserver`, which says it only when the debugger asks for it. The QEMU of gander says it always.
-- Send `linksInRoot.c` to QEMU too.
 - Variables, `--serve` and `--send` on the screen. Only the command has them.
-- Send `oneThread.c` to QEMU, or use the change of upstream when there is one (its issue 2465), and take it away here.
+- Give the changes to QEMU that others need too: links that stay in the folder of `-L`, and threads that stop at the same moment (its issue 2465).
+  A person has to write them, because QEMU does not take large changes that an LLM wrote.
+- Publish our QEMU, and its programs for Linux. Then nobody has to build it, and Linux does not need Docker.
 - Steps back for programs, with `rr replay`, which has the same protocol.
 
 **System mode**, `qemu-system-x86_64 -kernel bzImage -s -S`. The trial only ran the BIOS, so try a real kernel first:

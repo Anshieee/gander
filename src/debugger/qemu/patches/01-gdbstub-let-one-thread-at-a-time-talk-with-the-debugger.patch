@@ -1,0 +1,40 @@
+gdbstub: let one thread at a time talk with the debugger
+
+Two threads that stop at the same moment mixed their answers, and the debugger waited for ever. See also issue 2465 of upstream.
+
+
+diff --git a/gdbstub/user.c b/gdbstub/user.c
+index 27d3df6c742365203a62bd6a73579ea33e7c5fd0..014c77c41a584ac6f24262455fe1029f3b7d5d93 100644
+--- a/gdbstub/user.c
++++ b/gdbstub/user.c
+@@ -26,6 +26,21 @@
+ #include "trace.h"
+ #include "internals.h"
+ 
++/* A thread that stops talks with the debugger, and the others wait until it goes on. */
++static int talk_to_gdb(CPUState *cpu, int sig, const char *reason, void *siginfo, int siginfo_len);
++
++int gdb_handlesig(CPUState *cpu, int sig, const char *reason, void *siginfo, int siginfo_len)
++{
++    if (!gdbserver_state.init) {
++        return sig;
++    }
++    current_cpu = cpu; /* at the first instruction nothing has set it */
++    start_exclusive();
++    int answer = talk_to_gdb(cpu, sig, reason, siginfo, siginfo_len);
++    end_exclusive();
++    return answer == -1 ? sig : answer; /* gdb has no number for some signals, and then it gives back the same one */
++}
++
+ #define GDB_NR_SYSCALLS 1024
+ typedef unsigned long GDBSyscallsMask[BITS_TO_LONGS(GDB_NR_SYSCALLS)];
+ 
+@@ -196,7 +211,7 @@ void gdb_qemu_exit(int code)
+     exit(code);
+ }
+ 
+-int gdb_handlesig(CPUState *cpu, int sig, const char *reason, void *siginfo,
++static int talk_to_gdb(CPUState *cpu, int sig, const char *reason, void *siginfo,
+                   int siginfo_len)
+ {
+     char buf[256];
