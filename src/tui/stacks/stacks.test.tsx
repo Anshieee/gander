@@ -127,3 +127,21 @@ test("a core dump of a library shows the first call in the library", async () =>
   await screen.until((text) => title(text).startsWith("restore") && text.includes("SIGSEGV at 0x20"));
   await rm(folder, { recursive: true });
 });
+
+test("a variable has its value of the core dump, and the one of the file after it closes", async () => {
+  const { folder, program, core } = await unpack("values");
+  screen = await openScreen(program, SIZE, core);
+  await screen.until((text) => title(text).startsWith("void crash"));
+  await screen.type("g");
+  await screen.typeAndEnter("name");
+  await screen.until((text) => title(text).includes("char name[32]  in memory now") && text.includes('"written while it ran"'));
+  await screen.type("g");
+  await screen.typeAndEnter("first");
+  const line = (await screen.until(".next = 0x")).split("\n").find((text) => text.includes(".next = "))!;
+  const next = /0x\w+/.exec(line)![0];
+  await screen.click(next, "main");
+  await screen.until((text) => text.includes("Memory  ") && text.includes(`${next.slice(2)}  2a 00 00 00`)); // its id is 42
+  await screen.type("l");
+  await screen.until((text) => title(text).includes("item first") && !title(text).includes("in memory") && /\.next = 0\s/.test(text));
+  await rm(folder, { recursive: true });
+});

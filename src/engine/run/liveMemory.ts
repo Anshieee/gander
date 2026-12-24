@@ -54,6 +54,20 @@ export class LiveMemory {
     return (await this.regions()).find(({ start, end }) => at >= start && at < end) ?? null;
   }
 
+  /** The bytes that were read already. For the others, `settle` does the work again. */
+  read(at: Address, size: number): Uint8Array {
+    return this.now.read(at, size);
+  }
+
+  /** Makes something out of the memory, again and again until nothing that it reads is missing. */
+  async settle<T>(make: (regions: readonly Region[]) => T): Promise<T> {
+    const regions = await this.regions();
+    for (;;) {
+      const made = make(regions);
+      if (!(await this.now.loadMissing())) return made;
+    }
+  }
+
   /** The rows of the region that has the address `inside`. null: there is no memory. */
   async view(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
     const region = await this.regionOf(inside);

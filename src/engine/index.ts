@@ -6,6 +6,7 @@ export { type Block, findBlocks } from "./listing/blocks.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
 export { createDataRow, type DataRow, placeOfRow, sizeOfData } from "./data/dataRows.ts";
+export { FileValues } from "./values/fileValues.ts";
 export { ValueLines } from "./values/valueLines.ts";
 export { findCrash } from "./crash/findCrash.ts";
 export { readStacks } from "./crash/readStacks.ts";

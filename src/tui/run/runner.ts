@@ -35,6 +35,11 @@ export class Runner {
     return this.file === file && (this.isRunning || this.view !== null);
   }
 
+  /** The code of a file runs, and its memory can be read now. */
+  isStoppedIn(file: Workspace): boolean {
+    return this.file === file && this.view !== null && !this.isRunning;
+  }
+
   /** The next instruction is there. */
   isAt(path: string, address: Address): boolean {
     const at = this.view?.at;
@@ -140,6 +145,7 @@ export class Runner {
     this.view = null;
     this.file = null;
     this.memory.close();
+    file?.refreshValue(); // from the memory to the file
     this.project.changed();
     await file?.engine.stopRun();
   }
@@ -198,6 +204,7 @@ export class Runner {
     if (this.file !== file || !view || "problem" in view) return false;
     this.view = view;
     this.memory.refresh();
+    file.refreshValue();
     this.project.changed();
     return true;
   }
@@ -237,6 +244,7 @@ export class Runner {
     if (view === null) {
       const isProcess = this.view?.kind === "process";
       this.view = null;
+      this.file?.refreshValue();
       return this.project.active.editor.say(isProcess ? "The connection with gdbserver ended" : "The emulator ended because of a bug in it");
     }
     if (!("problem" in view)) return this.show(view);
@@ -252,6 +260,7 @@ export class Runner {
     if (at) this.project.showRunning(at);
     if (view.ended) this.memory.close();
     else this.memory.refresh();
+    this.file!.refreshValue();
     this.project.changed();
   }
 }

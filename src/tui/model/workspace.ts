@@ -59,9 +59,10 @@ export class Workspace {
     this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(this.filter, around, margin), () => this.changed());
     this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
     this.data = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
-    this.value = new ScrollList(BY_LINE, (line, margin) => {
+    this.value = new ScrollList(BY_LINE, async (around, margin) => {
       const { variable, opened } = this.current as PlaceOf<"value">;
-      return this.engine.value(variable, opened, line, margin, this.layout.main - WIDTH_BEFORE_VALUE);
+      const question = { variable, opened, around, margin, columns: this.layout.main - WIDTH_BEFORE_VALUE };
+      return (this.project.runner.isStoppedIn(this) ? await this.engine.runValue(question) : null) ?? this.engine.value(question);
     }, () => this.changed());
     this.uses = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.uses(this.current!, at, margin), () => this.changed());
   }
@@ -79,6 +80,11 @@ export class Workspace {
     if (this.current && this.layout.uses > 0) void this.uses.refresh();
     void this.project.stacks.refresh(this);
     void this.project.runner.refresh(this);
+  }
+
+  /** The code of the file runs, stopped or ended, so the variable on the screen can have another value. */
+  refreshValue(): void {
+    if (this.current?.kind === "value") void this.value.refresh();
   }
 
   /** The list that gets the keys. */
@@ -163,7 +169,9 @@ export class Workspace {
     const parts = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.parts : null;
     if (parts) return this.toggle(parts);
     const target = this.selectedTarget();
-    if (target) this.open(target);
+    if (target) return this.open(target);
+    const inRun = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.text.find(({ inRun }) => inRun)?.inRun : null;
+    if (inRun) void this.project.runner.memory.follow(inRun);
   }
 
   /** Goes from code or a value to its bytes, which are the ones in memory while it runs, or from bytes to the code or the value that has them. */

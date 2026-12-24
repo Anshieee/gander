@@ -5,6 +5,7 @@ import { loadImage, readDebugInfo, type TypeId } from "../../loaders/index.ts";
 import { address } from "../../shared/index.ts";
 import { analyzeImage, openImage } from "../openImage.ts";
 import { locate } from "../session/place.ts";
+import { FileValues } from "./fileValues.ts";
 import { ValueLines } from "./valueLines.ts";
 
 // Built from values.c, which has the expected values.
@@ -20,7 +21,7 @@ async function open(bytes: Uint8Array, start = analyzeImage) {
 const image = await open(bytes);
 const variable = (name: string) => image.variables.at(image.names.find(name)[0]!)!;
 function linesOf(name: string, opened: string[] = [], columns = Infinity) {
-  const lines = new ValueLines(image, variable(name), opened, columns);
+  const lines = new ValueLines(new FileValues(image), variable(name), opened, columns);
   return lines.between(0, lines.total).map(({ depth, text }) => "  ".repeat(depth) + text.map(({ text }) => text).join(""));
 }
 
@@ -44,7 +45,7 @@ test("an open part shows everything, also what is zero", () => {
 });
 
 test("any part of the lines is the same as in the whole text", () => {
-  const lines = new ValueLines(image, variable("table"), ["0", "2", "2.4", "13", "13.8", "14"], Infinity);
+  const lines = new ValueLines(new FileValues(image), variable("table"), ["0", "2", "2.4", "13", "13.8", "14"], Infinity);
   const all = lines.between(0, lines.total);
   expect(all.map(({ line }) => line)).toEqual(Array.from({ length: lines.total }, (_, i) => i));
   for (let first = 0; first < lines.total; first++) {
@@ -98,7 +99,7 @@ test("damaged types never throw or hang", async () => {
     const opened = await open(damaged, openImage);
     for (const { places: [first] } of opened.debug.globals) {
       const found = first?.place.kind === "address" ? opened.variables.at(first.place.address) : null;
-      if (found) new ValueLines(opened, found, ["0", "1", "1.0"], 100).between(0, 50);
+      if (found) new ValueLines(new FileValues(opened), found, ["0", "1", "1.0"], 100).between(0, 50);
     }
   }
 }, 20_000); // it takes 2 seconds, and more when other tests run
@@ -116,6 +117,6 @@ test("a type that is inside itself ends", () => {
     get: () => ({ kind: "struct" as const, name: null, size: 8n, members: [0, 1].map(() => ({ kind: "member" as const, name: "it", type: itself, offset: 0n, bits: null })) }),
   };
   const damaged = { ...image, debug: { ...image.debug, types } };
-  const lines = new ValueLines(damaged, { address: variable("half").address, size: 8, name: null, type: itself }, [], 100);
+  const lines = new ValueLines(new FileValues(damaged), { address: variable("half").address, size: 8, name: null, type: itself }, [], 100);
   expect(lines.between(0, 2)).toHaveLength(2);
 });

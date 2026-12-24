@@ -11,6 +11,8 @@ import type { Location } from "../project/linkScope.ts";
 import type { MemoryView } from "../run/liveMemory.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import type { Links } from "./links.ts";
+import type { ValuePage } from "./rows.ts";
+import type { ValueQuestion } from "./valuePage.ts";
 
 /** Answers what the screen asks about code of an open image that runs, or that stopped forever in a core dump. */
 export class Running {
@@ -61,6 +63,11 @@ export class Running {
   /** The memory of what runs. null: it is not there. */
   async memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
     return (await this.run)?.memory(inside, around, margin, width) ?? null;
+  }
+
+  /** The value that a variable of the file has now. null: nothing runs, or its memory does not have the file. */
+  async runValue(question: ValueQuestion): Promise<ValuePage | null> {
+    return (await this.run)?.value(question) ?? null;
   }
 
   async selectThread(id: string): Promise<RunView | { problem: string } | null> {

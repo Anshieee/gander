@@ -25,3 +25,11 @@ gcc -O1 -Wl,-z,noseparate-code small.c -L. -lsmall -Wl,-rpath,'$ORIGIN' -o small
 env -i ./small || true
 gzip -9 -c dump > small.core.gz
 rm dump small small.c libsmall.so small-library.c
+
+# values.txt is what gdb says about the variables of a program with debug information.
+gcc -O0 -g -ffile-prefix-map=$PWD=/src -fcf-protection=none values.c -o values
+env -i ./values || true
+env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -ex 'print name' -ex 'print first' -ex 'print *list' -ex 'print list' -ex 'print text' \
+  -ex 'print counts' -ex 'print grid[99][98]' -ex 'print untouched' -ex 'print wrong' ./values dump 2>&1 | grep '^\$' > values.txt
+gzip -9 -c dump > values.core.gz
+rm dump

@@ -7,6 +7,7 @@ import { address } from "../../shared/index.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { createListing } from "../listing/listing.ts";
 import { openFile, readEdits } from "../storage/openFile.ts";
+import { FileValues } from "../values/fileValues.ts";
 import { ValueLines } from "../values/valueLines.ts";
 import { type Author, comment, rename } from "./edit.ts";
 import { EditFile } from "./editFile.ts";
@@ -43,7 +44,7 @@ test("a name and a comment are there the next time, in all the places that show 
   expect(createListing(next, next.functions.at(TWICE)!).map((row) => row.comment)).toEqual(["only for tests", null, null, null, null]);
   const variable = next.variables.at(chosen)!;
   expect(variable.name).toBe("the_choice");
-  expect(new ValueLines(next, variable, [], Infinity).between(0, 1)[0]!.comments).toEqual([{ at: chosen, comment: "points to a word" }]);
+  expect(new ValueLines(new FileValues(next), variable, [], Infinity).between(0, 1)[0]!.comments).toEqual([{ at: chosen, comment: "points to a word" }]);
   const mapping = next.memory.mappingOf(chosen)!;
   expect(createDataRow(next, mapping, 16, placeOfRow(mapping, 16, chosen).index).comments).toEqual([{ at: chosen, comment: "points to a word" }]);
 });

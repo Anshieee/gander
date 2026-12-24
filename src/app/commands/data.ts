@@ -1,4 +1,4 @@
-import { createDataRow, describeUse, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
+import { createDataRow, describeUse, FileValues, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
 import { address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
@@ -28,7 +28,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       if (typeof at === "object") return at;
       const variable = opened.variables.at(at);
       if (!variable) return { problem: `the file does not say which type ${text} has` };
-      const lines = new ValueLines(opened, variable, [], Infinity);
+      const lines = new ValueLines(new FileValues(opened), variable, [], Infinity);
       return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments: comments.map(({ at, comment }) => `${hex(at)} ${comment}`) }));
     },
   },

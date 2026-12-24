@@ -10,7 +10,8 @@
    (done).
 4. **Linux debugger**, through `gdbserver` in a virtual machine. Done: steps, breakpoints, registers, the stack and the
    calls of each thread, in the program and its libraries. The memory of the process is below the code. A core dump has
-   the same panels. Missing: the live value of a variable with a type.
+   the same panels. The variables of the program show their value of now. Missing: the variables of a function
+   that did not return, and those of a library.
 5. **Windows.** PE x86-64, PDB, then processes and the kernel.
 6. **Mach-O ARM64**, with the dyld shared cache.
 

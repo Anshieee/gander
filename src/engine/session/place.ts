@@ -2,6 +2,7 @@ import type { Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { sizeOfData } from "../data/dataRows.ts";
 import type { OpenImage } from "../openImage.ts";
+import { FileValues } from "../values/fileValues.ts";
 import { ValueLines } from "../values/valueLines.ts";
 
 /** Somewhere the screen can go. */
@@ -25,6 +26,6 @@ export function locate(open: OpenImage, at: Address): Place | null {
   const start = open.functions.startOf(at);
   if (start !== null) return { kind: "code", function: start, at };
   const variable = open.variables.at(at);
-  if (variable) return { kind: "value", variable: variable.address, at, opened: [], line: new ValueLines(open, variable, [], 0).lineOf(at) };
+  if (variable) return { kind: "value", variable: variable.address, at, opened: [], line: new ValueLines(new FileValues(open), variable, [], 0).lineOf(at) };
   return open.memory.mappingOf(at) ? { kind: "data", at, size: sizeOfData(open, at) } : null;
 }

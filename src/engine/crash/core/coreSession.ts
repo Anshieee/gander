@@ -10,6 +10,9 @@ import { PageMemory } from "../../run/pageMemory.ts";
 import { ProcessPlaces, stoppedText } from "../../run/processPlaces.ts";
 import { DWARF, readCalls } from "../../run/readCalls.ts";
 import type { FoundInRun, Run, RunView } from "../../run/run.ts";
+import { runValuePage } from "../../run/runValues.ts";
+import type { ValuePage } from "../../session/rows.ts";
+import type { ValueQuestion } from "../../session/valuePage.ts";
 import { CoreMemory } from "./coreMemory.ts";
 import { missingText, signalText } from "./coreStacks.ts";
 import { type FindFile, ModuleFiles } from "./moduleFiles.ts";
@@ -25,7 +28,7 @@ export class CoreSession implements Run {
   private readonly memorySource: CoreMemory;
   private live!: LiveMemory;
 
-  private constructor(open: OpenImage, path: string, private readonly core: CoreDump, files: ModuleFiles) {
+  private constructor(private readonly open: OpenImage, path: string, private readonly core: CoreDump, files: ModuleFiles) {
     this.thread = core.threads[0]!;
     this.places = new ProcessPlaces(open, path, files, () => core.modules);
     this.memorySource = new CoreMemory(core, () => this.places.files);
@@ -64,6 +67,10 @@ export class CoreSession implements Run {
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
     return this.live.view(inside, around, margin, width);
+  }
+
+  value(question: ValueQuestion): Promise<ValuePage | null> {
+    return runValuePage(this.open, this.live, this.places, question);
   }
 
   async getLibrary(): Promise<null> {

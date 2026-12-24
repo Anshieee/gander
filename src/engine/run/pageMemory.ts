@@ -22,7 +22,7 @@ export class PageMemory {
     for (let next = at; next < end;) {
       const start = next - (next % PAGE);
       const page = this.pages.get(start);
-      if (page === undefined) this.missing.add(start);
+      if (page === undefined) for (let at = start; at < end; at += PAGE) this.missing.add(at);
       if (!page) break;
       pieces.push(page.subarray(Number(next - start), Number((end < start + PAGE ? end : start + PAGE) - start)));
       next = start + PAGE;

@@ -11,10 +11,13 @@ const COLORS = { plain: theme.muted, label: theme.text, number: theme.number };
 
 /** The value of a variable, with one row for each part. */
 export function ValueView({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
-  const { value, panel, here } = workspace;
+  const { value, panel, here, project: { runner } } = workspace;
+  const { page } = value;
+  // While code runs, a value can be of two moments.
+  const when = !runner.view || !page ? "" : page.isLive ? "  in memory now" : "  in the file";
   return (
     <Panel
-      title={<text fg={theme.bright} wrapMode="none" truncate>{`${here!.at.toString(16)}  ${value.page?.declaration ?? ""}`}</text>}
+      title={<text fg={theme.bright} wrapMode="none" truncate>{`${here!.at.toString(16)}  ${page?.declaration ?? ""}${when}`}</text>}
       list={value} width={width} height={height} background={theme.background}
     >
       {value.visible.map((row) => (
@@ -28,10 +31,10 @@ export function ValueView({ workspace, width, height }: { workspace: Workspace; 
         >
           <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1}>{row.address.toString(16)}</text>
           {renderOpener(row, workspace)}
-          {row.text.map(({ kind, text, goesTo }, i) =>
+          {row.text.map(({ kind, text, goesTo, inRun }, i) =>
             kind === "plain" || kind === "label" || kind === "number"
               ? <text key={i} fg={COLORS[kind]} wrapMode="none" flexShrink={0}>{text}</text>
-              : <ReferenceText key={i} kind={kind} text={text} onFollow={goesTo && (() => workspace.open(goesTo))} />)}
+              : <ReferenceText key={i} kind={kind} text={text} onFollow={goesTo ? () => workspace.open(goesTo) : inRun === null ? null : () => void runner.memory.follow(inRun)} />)}
           {row.comments.map(({ at, comment }) => <CommentText key={String(at)} text={comment} />)}
         </Row>
       ))}

@@ -1,8 +1,8 @@
 import type { Address } from "../../shared/index.ts";
-import type { OpenImage } from "../openImage.ts";
 import { lineText } from "./lineText.ts";
 import { type Parts, partsOf, shapeOf, type Value } from "./shape.ts";
-import { readCharacters, type ValueText } from "./simpleValue.ts";
+import { readCharacters } from "./simpleValue.ts";
+import type { ValueSource, ValueText } from "./valueSource.ts";
 import type { FixedVariable } from "./variables.ts";
 
 /** One line of the text of a variable. */
@@ -35,8 +35,8 @@ export class ValueLines {
   private readonly rootParts: Parts | null;
   private readonly opened: OpenParts = { open: true, inside: new Map() };
 
-  constructor(private readonly image: OpenImage, { address, size, type }: FixedVariable, opened: readonly string[], private readonly columns: number) {
-    this.root = { label: null, shape: shapeOf(image.debug.types, type), at: address, size, bits: null };
+  constructor(private readonly source: ValueSource, { address, size, type }: FixedVariable, opened: readonly string[], private readonly columns: number) {
+    this.root = { label: null, shape: shapeOf(source.types, type), at: address, size, bits: null };
     this.rootParts = this.partsOf(this.root);
     for (const path of opened) {
       let node = this.opened;
@@ -54,7 +54,7 @@ export class ValueLines {
   between(first: number, end: number): ValueLine[] {
     if (this.rootParts) return [...this.linesOf(this.rootParts, this.opened, "", 0, 0, first, end)];
     const { at, size } = this.root;
-    return [{ line: 0, depth: 0, address: at, size, parts: null, text: lineText(this.image, this.root, this.columns), comments: this.commentsOf(this.root) }];
+    return [{ line: 0, depth: 0, address: at, size, parts: null, text: lineText(this.source, this.root, this.columns), comments: this.commentsOf(this.root) }];
   }
 
   /** The line with an address, when nothing is open. */
@@ -71,14 +71,14 @@ export class ValueLines {
   }
 
   private commentsOf({ at, size }: Value): ValueLine["comments"] {
-    const inside = Array.from(this.image.edits.comments.values()).filter(({ address }) => address >= at && address < at + BigInt(size));
+    const inside = Array.from(this.source.comments.values()).filter(({ address }) => address >= at && address < at + BigInt(size));
     return inside.sort((a, b) => (a.address < b.address ? -1 : 1)).map(({ address, value }) => ({ at: address, comment: value! }));
   }
 
   /** null: the value is one line, so there is nothing to open. */
   private partsOf(value: Value): Parts | null {
-    if (readCharacters(this.image, value) !== null) return null;
-    const parts = partsOf(this.image.debug.types, value);
+    if (readCharacters(this.source, value) !== null) return null;
+    const parts = partsOf(this.source.types, value);
     return parts && parts.count > 0 ? parts : null;
   }
 
@@ -113,7 +113,7 @@ export class ValueLines {
       const label: ValueText[] = value.label === null ? [] : [{ kind: "label", text: `${value.label} = `, to: null }];
       if (line >= first && line < end) {
         const columns = this.columns - 2 * depth - (label[0]?.text.length ?? 0);
-        const text: ValueText[] = isOpen ? [{ kind: "plain", text: "{", to: null }] : lineText(this.image, value, columns);
+        const text: ValueText[] = isOpen ? [{ kind: "plain", text: "{", to: null }] : lineText(this.source, value, columns);
         yield { line, ...common, text: [...label, ...text], comments: isOpen ? [] : this.commentsOf(value) };
       }
       if (isOpen) {

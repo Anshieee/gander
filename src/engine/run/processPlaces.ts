@@ -34,6 +34,21 @@ export class ProcessPlaces {
     return null;
   }
 
+  toRun(at: Address): Address | null {
+    return this.toProcess({ path: this.path, address: at });
+  }
+
+  /** The address in the open file. null: it is not there. */
+  toFile(at: bigint): Address | null {
+    const module = this.moduleAt(at);
+    const place = module && this.files.locate(module, at);
+    return place?.path === this.path ? place.address : null;
+  }
+
+  textOf(value: bigint): string {
+    return this.nameOf(value) ?? hex(value);
+  }
+
   /** What a number means when it is an address of a file. */
   nameOf(value: bigint): string | null {
     const module = this.moduleAt(value);
@@ -55,9 +70,8 @@ export class ProcessPlaces {
 
   /** The name of what starts at an address in the open file. */
   startingAt(at: Address): string | null {
-    const module = this.moduleAt(at);
-    const place = module && this.files.locate(module, at);
-    return place?.path === this.path ? this.open.names.at(place.address) : null;
+    const place = this.toFile(at);
+    return place && this.open.names.at(place);
   }
 
   callOf({ pc, name, isExact }: Frame): RunCall {

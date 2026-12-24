@@ -8,12 +8,15 @@ import { findAddress } from "../run/findAddress.ts";
 import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
 import { Turns } from "../run/turns.ts";
 import { PageMemory } from "../run/pageMemory.ts";
+import { runValuePage } from "../run/runValues.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { ModuleFiles } from "../crash/core/moduleFiles.ts";
+import type { ValuePage } from "../session/rows.ts";
+import type { ValueQuestion } from "../session/valuePage.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
 import { type EmulatedCall, readEmulatedCalls } from "./calls.ts";
 import { type Argument, parseArgument, splitArguments } from "./argument.ts";
-import { findPlace, meaningOf, stopText } from "./describe.ts";
+import { addressText, findPlace, meaningOf, stopText } from "./describe.ts";
 import { Emulation } from "./emulation.ts";
 import { resultText } from "./report.ts";
 
@@ -116,6 +119,12 @@ export class EmulationSession implements Run {
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
     return this.turns.add(() => this.live.view(inside, around, margin, width));
+  }
+
+  value(question: ValueQuestion): Promise<ValuePage | null> {
+    const { open, emulation } = this;
+    const file = { toRun: (at: Address) => emulation.toProgram(at), toFile: (at: bigint) => emulation.toImage(at), textOf: (at: bigint) => addressText(open, emulation, at) };
+    return this.turns.add(() => runValuePage(open, this.live, file, question));
   }
 
   async getLibrary(): Promise<null> {

@@ -11,6 +11,9 @@ import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
 import { LiveMemory, type MemoryView } from "../run/liveMemory.ts";
 import { ProcessPlaces, stoppedText } from "../run/processPlaces.ts";
 import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
+import { runValuePage } from "../run/runValues.ts";
+import type { ValuePage } from "../session/rows.ts";
+import type { ValueQuestion } from "../session/valuePage.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { numberOf, Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
@@ -33,7 +36,7 @@ export class DebugSession implements Run {
 
   private readonly places: ProcessPlaces;
 
-  private constructor(open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
+  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
     this.places = new ProcessPlaces(open, path, files, () => process.modules.list);
     this.values = new LiveValues(process.target, (value) => this.places.meaningOf(value));
     this.live = new LiveMemory(process.target, () => process.regions(), {
@@ -92,6 +95,11 @@ export class DebugSession implements Run {
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
     return this.turns.add(() => this.live.view(inside, around, margin, width)).catch(whenEnded(null));
+  }
+
+  async value(question: ValueQuestion): Promise<ValuePage | null> {
+    if (this.process.ended) return null;
+    return this.turns.add(() => runValuePage(this.open, this.live, this.places, question)).catch(whenEnded(null));
   }
 
   async getLibrary(name: string): Promise<string | null> {

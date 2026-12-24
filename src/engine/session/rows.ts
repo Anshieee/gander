@@ -4,7 +4,7 @@ import type { DataRow } from "../data/dataRows.ts";
 import type { FunctionMark } from "../edits/mark.ts";
 import type { ListingRow } from "../listing/listing.ts";
 import type { UseText } from "../uses/describeUse.ts";
-import type { ValueText } from "../values/simpleValue.ts";
+import type { ValueText } from "../values/valueSource.ts";
 import type { ValueLine } from "../values/valueLines.ts";
 import type { Place, Target } from "./place.ts";
 
@@ -33,7 +33,7 @@ export interface DataLine extends DataRow {
 }
 
 export interface ValueRow extends Omit<ValueLine, "text"> {
-  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Target | null }[];
+  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Target | null; /** As in `ValueText`. */ inRun: string | null }[];
 }
 
 export interface ValuePage extends Rows<ValueRow> {
@@ -41,6 +41,8 @@ export interface ValuePage extends Rows<ValueRow> {
   name: string | null;
   /** The variable as C declares it. */
   declaration: string;
+  /** It is the value in the memory of code that runs, and not the one of the file. */
+  isLive: boolean;
 }
 
 /** `goesTo`: the place that has the use. */

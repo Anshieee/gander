@@ -2,6 +2,8 @@ import type { Module } from "../../loaders/index.ts";
 import type { Location } from "../project/linkScope.ts";
 import type { Address } from "../../shared/index.ts";
 import type { MemoryView } from "./liveMemory.ts";
+import type { ValuePage } from "../session/rows.ts";
+import type { ValueQuestion } from "../session/valuePage.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 
 /** How stopped code goes on. */
@@ -74,6 +76,8 @@ export interface Run {
   find(what: Location | string): Promise<FoundInRun>;
   /** The rows of the region of memory that has the address `inside`. null: there is none. */
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null>;
+  /** The value that a variable of the open file has now. null: the memory does not have it. */
+  value(question: ValueQuestion): Promise<ValuePage | null>;
   /** Describes another thread, which is the one that the next steps run. */
   selectThread(id: string): Promise<RunView | { problem: string } | null>;
   /** The code does not run now. false: its memory does not have the file yet. */

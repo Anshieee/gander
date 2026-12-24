@@ -12,13 +12,13 @@ import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
-import { typeText } from "../types/typeText.ts";
 import { describeUse } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
-import { ValueLines } from "../values/valueLines.ts";
+import { FileValues } from "../values/fileValues.ts";
 import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
 import type { DataLine, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
+import { type ValueQuestion, valuePage } from "./valuePage.ts";
 import { crashViews, routeViews, type StackView } from "./stackViews.ts";
 
 const MAX_HITS = 50;
@@ -99,19 +99,9 @@ export class Session {
     };
   }
 
-  /** The lines of the text of a variable around the line `around`, with `columns` letters in each one. */
-  value(variable: Address, opened: readonly string[], around: number, margin: number, columns: number): ValuePage {
-    const found = this.opened.variables.at(variable)!;
-    const lines = new ValueLines(this.opened, found, opened, columns);
-    const first = Math.max(0, Math.min(around, lines.total) - margin);
-    return {
-      name: found.name,
-      declaration: typeText(this.opened.debug.types, found.type, found.name ?? ""),
-      first, total: lines.total,
-      rows: lines.between(first, first + 2 * margin).map((line) => ({
-        ...line, text: line.text.map(({ kind, text, to }) => ({ kind, text, goesTo: to === null ? null : this.locate(to) })),
-      })),
-    };
+  /** The value that a variable has when the system loads the file. */
+  value(question: ValueQuestion): ValuePage {
+    return { ...valuePage(this.opened, new FileValues(this.opened), question), isLive: false };
   }
 
   /** What uses the thing in a place. */

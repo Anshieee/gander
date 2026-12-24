@@ -186,7 +186,9 @@ panel with the memory, below the code. The panel has the bytes that the program 
 `[heap]` and `[stack]`, and a click on a pointer in it goes to the next place. It stays there while the program runs, and the bytes that
 changed since the last stop have another color. `escape` goes back, and from the first place it closes the panel. `alt+m`
 opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
-the code or the variable has in memory, and not those of the file. The value of a variable with a type is still the one of the file.
+the code or the variable has in memory, and not those of the file. A variable with a type
+shows the value that it has now, and the title says `in memory now`. A pointer to something outside of the program, such as memory of `malloc`, goes to the panel
+with the memory. The variables of a library still show the value of its file, and the title says `in the file`.
 All of this also works in the emulator.
 
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
