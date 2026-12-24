@@ -6,9 +6,16 @@ import type { ElfFile } from "./elfFile.ts";
 import type { UnwindEntry } from "./unwindTable.ts";
 
 /** What the records of one compiler unit share. */
-interface Shared { codeEncoding: number; exceptionEncoding: number }
+interface Shared {
+  codeEncoding: number;
+  exceptionEncoding: number;
+  /** The code where a signal handler returns. */
+  isSignalReturn: boolean;
+}
 
 export interface UnwindRecords {
+  /** Where each piece of code starts. */
+  starts: Address[];
   extents: CodeExtent[];
   /** Where the program continues when an exception passes through a function: `catch` blocks and cleanup. */
   landingPads: Address[];
@@ -17,21 +24,27 @@ export interface UnwindRecords {
 /** Reads the records in .eh_frame that the table points to. */
 export function readUnwindRecords(file: ElfFile, mappings: readonly Mapping[], entries: readonly UnwindEntry[]): UnwindRecords {
   const shared = new Map<number, Shared>();
+  const starts: Address[] = [];
   const extents: CodeExtent[] = [];
   const pads = new Set<Address>();
   let failed = 0;
-  for (const { start, record } of entries) {
+  for (const { start: first, record } of entries) {
+    let start = first;
     try {
-      const { size, exceptionTable: table } = readRecord(file, mappings, record, shared);
-      extents.push({ start, size });
+      const { size, exceptionTable: table, isSignalReturn } = readRecord(file, mappings, record, shared);
+      // libc starts this record one byte before the code, because who reads the stack looks before each return address.
+      const before = isSignalReturn ? 1n : 0n;
+      start = address(first + before);
+      extents.push({ start, size: size - before });
       if (table !== null) for (const pad of readPads(cursorAt(file, mappings, table), start)) pads.add(address(pad));
     } catch (error) {
       if (!(error instanceof BadData)) throw error;
       failed++;
     }
+    starts.push(start);
   }
   if (failed > 0) file.report("unwind records", `${failed} of ${entries.length} records cannot be read`);
-  return { extents, landingPads: [...pads] };
+  return { starts, extents, landingPads: [...pads] };
 }
 
 function cursorAt(file: ElfFile, mappings: readonly Mapping[], at: bigint): Cursor {
@@ -41,7 +54,7 @@ function cursorAt(file: ElfFile, mappings: readonly Mapping[], at: bigint): Curs
 }
 
 /** Reads the record of one piece of code (an FDE). */
-function readRecord(file: ElfFile, mappings: readonly Mapping[], record: Address, known: Map<number, Shared>): { size: bigint; exceptionTable: bigint | null } {
+function readRecord(file: ElfFile, mappings: readonly Mapping[], record: Address, known: Map<number, Shared>): { size: bigint; exceptionTable: bigint | null; isSignalReturn: boolean } {
   const cursor = cursorAt(file, mappings, record);
   // A length of 0xffffffff means that 64 bits follow. No linker in use writes that.
   if (cursor.u32() === 0xffffffff) throw new BadData();
@@ -53,12 +66,12 @@ function readRecord(file: ElfFile, mappings: readonly Mapping[], record: Address
   cursor.value(shared.codeEncoding & 0x0f); // start of the code
   const size = cursor.value(shared.codeEncoding & 0x0f);
   cursor.uleb(); // size of the next part
-  return { size, exceptionTable: cursor.pointer(shared.exceptionEncoding) };
+  return { size, exceptionTable: cursor.pointer(shared.exceptionEncoding), isSignalReturn: shared.isSignalReturn };
 }
 
 /** Reads the part that several records share (a CIE). */
 function readShared(cursor: Cursor): Shared {
-  const shared = { codeEncoding: 0, exceptionEncoding: 0xff };
+  const shared = { codeEncoding: 0, exceptionEncoding: 0xff, isSignalReturn: false };
   cursor.skip(8); // length, and an ID that is 0
   cursor.skip(1); // version
   const features = cursor.text();
@@ -71,7 +84,8 @@ function readShared(cursor: Cursor): Shared {
     if (feature === "R") shared.codeEncoding = cursor.u8();
     else if (feature === "L") shared.exceptionEncoding = cursor.u8();
     else if (feature === "P") cursor.value(cursor.u8() & 0x0f); // the function that handles exceptions
-    else if (feature !== "S") throw new BadData();
+    else if (feature === "S") shared.isSignalReturn = true;
+    else throw new BadData();
   }
   return shared;
 }

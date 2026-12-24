@@ -15,7 +15,7 @@ import { describeSections, type ElfSection, readSections, SectionType } from "./
 import { readMappings, readSegments, type Segment, SegmentType } from "./segments.ts";
 import { describeSymbols, type ElfSymbol, readSymbols, SYMBOL_SIZE } from "./symbols.ts";
 import { readUnwindRecords } from "./unwindRecords.ts";
-import { readUnwindTable, type UnwindEntry } from "./unwindTable.ts";
+import { readUnwindTable } from "./unwindTable.ts";
 import { readSymbolVersions } from "./versions.ts";
 
 const X86_64 = 62;
@@ -43,8 +43,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const fromStatic = describeSymbols(readStaticSymbols(file, elfSections), "static");
   const fromDynamic = describeSymbols(dynamicSymbols, "dynamic", versions.versionOf);
   const symbols = [...fromStatic.named, ...fromDynamic.named];
-  const unwindTable = readUnwindTable(file, segments);
-  const { extents, landingPads } = readUnwindRecords(file, mappings, unwindTable);
+  const { starts, extents, landingPads } = readUnwindRecords(file, mappings, readUnwindTable(file, segments));
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -56,7 +55,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     sections,
     symbols,
     imports: describeImports(dynamicSymbols, relocations, versions.libraryOf),
-    functionHints: collectHints(entry, dynamic, symbols, unwindTable),
+    functionHints: collectHints(entry, dynamic, symbols, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     landingPads,
     pointers: describePointers(dynamicSymbols, relocations),
@@ -91,7 +90,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], unwindTable: readonly UnwindEntry[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly ImageSymbol[], unwindStarts: readonly Address[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -101,6 +100,6 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
   for (const symbol of symbols) {
     if (symbol.kind === "function" || symbol.kind === "resolver") hints.push({ address: symbol.address, origin: "symbol" });
   }
-  for (const { start } of unwindTable) hints.push({ address: start, origin: "unwindTable" });
+  for (const start of unwindStarts) hints.push({ address: start, origin: "unwindTable" });
   return hints;
 }

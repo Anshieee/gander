@@ -95,3 +95,10 @@ test("damaged files never throw, and coverage always adds up to the file", () =>
     expect(result.image.coverage.reduce((sum, { size }) => sum + size, 0n)).toBe(BigInt(bytes.length));
   }
 });
+
+test("the code where a signal handler returns starts one byte after its unwind record", async () => {
+  const { functionHints, codeExtents } = load(await fixture("signal.so"));
+  const start = address(0x1311n);
+  expect(functionHints.filter(({ origin }) => origin === "unwindTable").at(-1)).toEqual({ address: start, origin: "unwindTable" });
+  expect(codeExtents).toContainEqual({ start, size: 9n });
+});
