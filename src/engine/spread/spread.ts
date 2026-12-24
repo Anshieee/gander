@@ -1,7 +1,7 @@
 import type { Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
-import { ARGUMENTS } from "../inference/convention.ts";
+import { conventionAt } from "../inference/convention.ts";
 import { followValues } from "../inference/followValues.ts";
 import type { Node } from "../inference/node.ts";
 import { decideGiven, decideNeeded, decideParameter, type Decision, type Evidence, isSameRecord, type Origin } from "../inference/evidence.ts";
@@ -77,7 +77,7 @@ export class Spread {
 
   /** What came to a function from others. */
   incoming(start: Address): Incoming[] {
-    return [...ARGUMENTS, null].flatMap((register) => {
+    return [...conventionAt(this.open, start).arguments, null].flatMap((register) => {
       const decision = this.decisionAt(start, register);
       return decision.kind === "unknown" ? [] : [{ register, decision }];
     });
@@ -90,12 +90,12 @@ export class Spread {
     const add = (node: Node | null, kind: Hint["kind"], arrival: Arrival | null) => {
       if (node && arrival) hints.set(node, [...(hints.get(node) ?? []), { ...arrival, kind }]);
     };
-    for (const register of ARGUMENTS) {
+    for (const register of conventionAt(this.open, address).arguments) {
       const place = placeOf(address, register);
       if (!this.disagreements.has(place)) add(flow.start[register]!, "fromCaller", valueOf(this.decisionAt(address, register)));
     }
-    for (const { callee, registers, result } of this.callsOf(calls, flow)) {
-      for (const register of ARGUMENTS) if (!this.disagreements.has(placeOf(callee, register))) add(registers[register]!, "needed", valueOf(this.needed.get(placeOf(callee, register))));
+    for (const { callee, convention, registers, result } of this.callsOf(calls, flow)) {
+      for (const register of convention.arguments) if (!this.disagreements.has(placeOf(callee, register))) add(registers[register]!, "needed", valueOf(this.needed.get(placeOf(callee, register))));
       if (!this.disagreements.has(placeOf(callee, null))) add(result, "returned", valueOf(this.returned.get(placeOf(callee, null))));
       const parameter = this.returnedParameter.get(callee);
       if (result && parameter !== undefined) same.set(result, registers[parameter]!);
@@ -130,9 +130,9 @@ export class Spread {
 
   /** Gives the types of the arguments to the functions without a signature. Says for which ones there was something new. */
   private giveToCallees({ address, calls }: CodeFunction, flow: ValueFlow): Address[] {
-    return this.callsOf(calls, flow).filter(({ at, callee, registers }) => {
+    return this.callsOf(calls, flow).filter(({ at, callee, convention, registers }) => {
       if (this.open.signatures.at(callee)) return false;
-      const isNew = ARGUMENTS.map((register) => {
+      const isNew = convention.arguments.map((register) => {
         const place = placeOf(callee, register);
         const arrival = arrivalOf(registers[register]!, address);
         const known = this.given.get(place) ?? new Map<Address, Arrival>();
@@ -158,7 +158,8 @@ export class Spread {
       this.checkAgreement(start, register);
       hasNews = true;
     };
-    for (const register of ARGUMENTS) {
+    const { arguments: own } = conventionAt(this.open, start);
+    for (const register of own) {
       const node = flow.start[register]!;
       keep(this.needed, register, decideNeeded(neededBy(node, hints.get(node) ?? []).flatMap((each) => {
         const { target, origin } = each;
@@ -170,7 +171,7 @@ export class Spread {
     keep(this.returned, null, results.some(({ provenance }) => provenance?.isFromCaller) ? UNKNOWN : decideGiven(results.flatMap((node) => arrivalOf(node) ?? [])));
     const parameters = new Set(results.map((node) => flow.start.indexOf(originalOf(node, same))));
     const [parameter] = parameters;
-    if (parameters.size === 1 && ARGUMENTS.includes(parameter!) && !this.returnedParameter.has(start)) {
+    if (parameters.size === 1 && own.includes(parameter!) && !this.returnedParameter.has(start)) {
       this.returnedParameter.set(start, parameter!);
       hasNews = true;
     }
@@ -190,7 +191,9 @@ export class Spread {
   private callsOf(calls: CodeFunction["calls"], flow: ValueFlow) {
     return calls.flatMap(({ from, to }) => {
       const call = flow.calls.get(from);
-      return to.kind === "function" && call ? [{ ...call, at: from, callee: this.open.functions.realStart(to.address) }] : [];
+      if (to.kind !== "function" || !call) return [];
+      const callee = this.open.functions.realStart(to.address);
+      return [{ ...call, at: from, callee, convention: conventionAt(this.open, callee) }];
     });
   }
 

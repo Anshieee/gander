@@ -13,7 +13,10 @@ export const registerNamed = (number: number): string | undefined => REGISTERS[n
 /** The end of a place that is always valid. */
 const ALWAYS = 2n ** 64n - 1n;
 
-export interface VariablesOfFunction { parameters: DebugVariable[]; locals: DebugVariable[] }
+export interface VariablesOfFunction { parameters: DebugVariable[]; results: DebugVariable[]; locals: DebugVariable[] }
+
+/** The numbers of `Role` in reader/src/variables.rs. */
+const ROLES = ["locals", "parameters", "results"] as const;
 
 /** The variables by the number of their function. The ones of `null` are global. */
 export function readVariables(tables: Tables): Map<number | null, VariablesOfFunction> {
@@ -22,8 +25,8 @@ export function readVariables(tables: Tables): Map<number | null, VariablesOfFun
   for (const row of Table.rows(0, variables.count)) {
     const owner = variables.optional(row, 0);
     let all = byFunction.get(owner);
-    if (!all) byFunction.set(owner, all = { parameters: [], locals: [] });
-    (variables.number(row, 3) === 1 ? all.parameters : all.locals).push({
+    if (!all) byFunction.set(owner, all = { parameters: [], results: [], locals: [] });
+    all[ROLES[variables.number(row, 3)]!].push({
       name: tables.name(variables.optional(row, 1)),
       type: variables.optional(row, 2) as TypeId | null,
       places: Table.rows(variables.number(row, 4), variables.number(row, 5)).map((at) => ({

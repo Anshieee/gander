@@ -23,7 +23,7 @@ export class LocalVariables {
   private usual: { offset: number | null } | undefined;
 
   constructor(debug: DebugFunction | undefined, private readonly types: TypeTable, private readonly flow: Pick<ValueFlow, "frame" | "steps">) {
-    this.all = debug ? [...debug.parameters, ...debug.locals] : [];
+    this.all = debug ? [...debug.parameters, ...debug.results, ...debug.locals] : [];
   }
 
   inRegister(register: Register, at: Address): DebugVariable | null {

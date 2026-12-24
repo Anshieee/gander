@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Place } from "../../loaders/index.ts";
 import { type CallState, type PlaceSource, placeValue } from "./placeValue.ts";
 
-const source: PlaceSource = { read: (_, size) => new Uint8Array(size).fill(7), toRun: (at) => at, given: () => null };
+const source: PlaceSource = { read: (_, size) => new Uint8Array(size).fill(7), toRun: (at) => at, given: () => null, isChangedByCalls: (_, register) => register === "rdi" };
 const vectors = new Map([["xmm1", new Uint8Array(16).fill(9)]]);
 const call = (isExact: boolean): CallState => ({ pc: 0n, isExact, registers: Array.from({ length: 17 }, (_, i) => BigInt(i)), frameAddress: 0x100n, vectors });
 const inRegister = (register: string): Place => ({ kind: "register", register });

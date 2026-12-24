@@ -50,14 +50,17 @@ export async function readModule(files: readonly Sections[], code: readonly Code
   const variables = readVariables(tables);
 
   return {
-    functions: Table.rows(0, functions.count).map((row) => ({
+    functions: Table.rows(0, functions.count).map((row) => {
+      const own = variables.get(row) ?? { parameters: [], results: [], locals: [] };
+      return {
       name: tables.name(functions.optional(row, 0)),
       ranges: Table.rows(functions.number(row, 3), functions.number(row, 4)).map((at) => ({ start: ranges.address(at, 0), size: ranges.wide(at, 2) - ranges.wide(at, 0) })),
       declared: line(functions.optional(row, 1), functions.number(row, 2)),
-      returns: functions.optional(row, 5) as TypeId | null,
+      returns: functions.optional(row, 5) as TypeId | null ?? (own.results.length === 1 ? own.results[0]!.type : null),
       variadic: functions.number(row, 6) === 1,
-      ...(variables.get(row) ?? { parameters: [], locals: [] }),
-    })),
+      ...own,
+      };
+    }),
     lines: new LineTable(BigUint64Array.from({ length: rows.count }, (_, row) => rows.wide(row, 0)), (row) => line(rows.optional(row, 2), rows.number(row, 3))),
     calls: new CallSites(tables),
     types: readTypes(tables),

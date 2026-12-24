@@ -17,6 +17,8 @@ export interface PlaceSource {
   read(at: bigint, size: number): Uint8Array;
   /** null: the file is not in the source. */
   toRun(at: Address): Address | null;
+  /** What a function called can change the register without giving it back. */
+  isChangedByCalls(call: CallState, register: string): boolean;
   /** What a call got in a register or in a parameter, and the call that gave it. null: the debug information does not say it. */
   given(call: CallState, wanted: Pick<CallArgument, "register" | "parameter">): { place: Place; caller: CallState } | null;
 }
@@ -34,9 +36,6 @@ export type PlaceValue =
 export const REMOVED = "(optimized out)";
 const NOT_SAVED = "(not saved)";
 const NOT_READ = "(gander cannot read its place)";
-
-/** A function can change them without giving them back. */
-const CHANGED_BY_CALLS = new Set(["rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"]);
 
 /**
  * Finds a variable with `size` bytes in a call. `place` is null when the compiler removed it. `isKept`: the variable
@@ -56,17 +55,17 @@ export function placeValue(place: Place | null, size: number, call: CallState, i
     case "constant": return known(bytesOf(place.value));
     case "bytes": return known(place.bytes);
     case "register": {
-      const bytes = registerOf(call, place.register, isKept);
+      const bytes = registerOf(call, place.register, isKept, source);
       return bytes ? known(bytes) : missing(NOT_SAVED);
     }
     case "memory": {
-      const bytes = registerOf(call, place.register, isKept);
+      const bytes = registerOf(call, place.register, isKept, source);
       return bytes ? { kind: "memory", at: BigInt.asUintN(64, numberOf(bytes) + place.offset) } : missing(NOT_SAVED);
     }
     case "callFrame": return call.frameAddress === null ? missing(NOT_READ) : { kind: "memory", at: BigInt.asUintN(64, call.frameAddress + place.offset) };
     case "computed": {
       const machine: Machine = {
-        registers: DWARF.map((name) => { const bytes = registerOf(call, name, isKept); return bytes && numberOf(bytes); }),
+        registers: DWARF.map((name) => { const bytes = registerOf(call, name, isKept, source); return bytes && numberOf(bytes); }),
         load: (at) => { const bytes = source.read(at, 8); return bytes.length < 8 ? null : numberOf(bytes); },
         frame: call.frameAddress,
         toRun: (at) => source.toRun(address(at)),
@@ -95,9 +94,10 @@ function piecesOf(size: number, value: PlaceValue, source: PlaceSource): readonl
 }
 
 /** null: nothing says which value it had in that call. */
-function registerOf({ vectors, isExact, registers }: CallState, name: string, isKept: boolean): Uint8Array | null {
+function registerOf(call: CallState, name: string, isKept: boolean, source: PlaceSource): Uint8Array | null {
+  const { vectors, isExact, registers } = call;
   const number = DWARF.indexOf(name);
-  if (!isExact && !isKept && (number < 0 || CHANGED_BY_CALLS.has(name))) return null;
+  if (!isExact && !isKept && (number < 0 || source.isChangedByCalls(call, name))) return null;
   if (number < 0) return vectors?.get(name) ?? null;
   const value = registers[number];
   return value == null ? null : bytesOf(value);

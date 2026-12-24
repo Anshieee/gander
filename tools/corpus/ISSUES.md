@@ -9,14 +9,22 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
 440 of the 42898 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 9929 of 37192 pointers their type (27%).
+declarations give 10494 of 37203 pointers their type (28%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
-- `spread` counts 138 wrong types and 365 where one record starts with the other. Declaring a function that takes `void *` as
+- `spread` counts 105 wrong types and 386 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
 - Global variables do not take part. They would give less than 1% more.
 - A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
+
+### 26. Some arguments of Go have no type
+
+- A program of Go 1.16 or older has them all on the stack, and declared types only go through registers.
+- A function can give back several values, and only the first one takes its type to the callers.
+- Go 1.17 does not say which functions are assembly, so gander thinks that these take registers too. In `fzf` of Alpine 3.15 they are
+  75 of 2408 functions, such as `internal/bytealg.IndexByteString`.
+- `emulate` cannot run a function of Go. It puts the arguments where C does, and the function looks for its goroutine in `r14`.
 
 ### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 

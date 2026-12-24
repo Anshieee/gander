@@ -18,7 +18,7 @@
    kernel of Windows. See [QEMU](#qemu).
 8. **Mach-O ARM64**, with the dyld shared cache. Finding functions and spreading types work on the operations that the
    decoder gives, so most of that code can stay. These parts only know x86-64: `src/decoder/capstone/decode.c`, the
-   registers and the arguments of a call (`values.ts`, `state.ts`, `convention.ts`, `variables.ts`), and the types of
+   registers and the arguments of a call (`values.ts`, `state.ts`, `convention.ts`, `goConvention.ts`, `variables.ts`), and the types of
    libc. The tables of a switch often have entries of 1 or 2 bytes on ARM64, and `jumpTable.ts` only takes 4 and 8.
 
 After the first version, work for crashes and manual auditing goes before other new

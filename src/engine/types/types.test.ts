@@ -48,6 +48,13 @@ test("a type that is only announced has no size", () => {
   expect(only("hidden")).toEqual({ kind: "struct", name: "hidden", size: null, members: [], declared: null });
 });
 
+// Built from results.s.
+test("the results of a function of Go are not parameters, also when the function is inlined", async () => {
+  const { functions, types } = await read(await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/results.so")).bytes());
+  expect(functions.map((entry) => signatureText(types, entry)).sort()).toEqual(["(int, bool) split(int n)", "int next(int n)", "void update(integer n)"]);
+  expect(functions.find(({ name }) => name === "split")!.results.map(({ name }) => name)).toEqual(["half", "odd"]);
+});
+
 test("the variables of a function have their type, and where they are", () => {
   const count = debug.functions[0]!;
   expect(signatureText(types, count)).toBe("int count(item_t *first, hidden *unused, const int limit, ...)");

@@ -1,4 +1,4 @@
-use crate::attributes::{Entry, Source, signed};
+use crate::attributes::{Entry, Source, flag, signed};
 use crate::dwarf::is_code;
 use crate::entities::Entities;
 use crate::functions::Functions;
@@ -16,10 +16,15 @@ const CONSTANT: u32 = 5;
 #[derive(Clone, Copy)]
 pub struct Owner { pub function: usize, pub base: FrameBase, pub block: Option<usize> }
 
-struct Found { at: usize, owner: Option<Owner>, abstracted: Option<usize>, parameter: bool, locations: Vec<Location> }
+/// What a variable is for its function.
+#[derive(Clone, Copy, PartialEq)]
+enum Role { Local = 0, Parameter, Result }
+
+struct Found { at: usize, owner: Option<Owner>, abstracted: Option<usize>, role: Role, locations: Vec<Location> }
 
 #[derive(Default)]
-pub struct Variables { all: Vec<Found>, blocks: Vec<Vec<(u64, u64)>> }
+/// `results`: the entries that say that they are one. The copies of a function that is also inlined do not say it.
+pub struct Variables { all: Vec<Found>, results: HashSet<usize>, blocks: Vec<Vec<(u64, u64)>> }
 
 impl Variables {
     /// The number of a block. None: the file does not say where its code is.
@@ -33,6 +38,8 @@ impl Variables {
     /// Without an `owner`, only a fixed address matters. `abstracted`: the function without code that has it.
     #[allow(clippy::too_many_arguments)]
     pub fn add<'a>(&mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, owner: Option<Owner>, abstracted: Option<usize>, code: &[u64], output: &mut Output) -> gimli::Result<()> {
+        let role = role_of(source, entry)?;
+        if role == Role::Result { self.results.insert(at); }
         let base = owner.map_or(FrameBase::Unknown, |owner| owner.base);
         let mut locations = Vec::new();
         let mut add = |place: Option<Place>, start, end| locations.extend(place.map(|place| Location { start, end, place }));
@@ -50,8 +57,7 @@ impl Variables {
         // A static variable of a function has an address, like a global one.
         let fixed = matches!(locations[..], [Location { place: Place { kind: ADDRESS, .. }, .. }]);
         if owner.is_some() || fixed {
-            let parameter = entry.tag() == gimli::DW_TAG_formal_parameter;
-            self.all.push(Found { at, owner, abstracted, parameter, locations });
+            self.all.push(Found { at, owner, abstracted, role, locations });
         }
         Ok(())
     }
@@ -64,9 +70,9 @@ impl Variables {
         let repeated: HashSet<_> = self.all.iter().filter_map(|found| Some((found.owner?.function, entities.origin_of(found.at)?))).collect();
         for (origin, function) in functions.origins(entities) {
             for &i in statics.get(&origin).into_iter().flatten() {
-                let Found { at, parameter, ref locations, .. } = self.all[i];
+                let Found { at, role, ref locations, .. } = self.all[i];
                 if repeated.contains(&(function, at)) { continue }
-                self.all.push(Found { at, owner: Some(Owner { function, base: FrameBase::Unknown, block: None }), abstracted: None, parameter, locations: locations.clone() });
+                self.all.push(Found { at, owner: Some(Owner { function, base: FrameBase::Unknown, block: None }), abstracted: None, role, locations: locations.clone() });
             }
         }
     }
@@ -80,14 +86,25 @@ impl Variables {
             starts.push(output.ranges.len() as u32);
         }
         self.all.sort_by_key(|variable| variable.owner.map(|owner| owner.function));
-        for Found { at, owner, parameter, locations, .. } in self.all {
+        for Found { at, owner, role, locations, .. } in self.all {
             let name = if owner.is_some() { entities.own_name(at, output) } else { entities.full_name(at, output) };
+            let is_result = role == Role::Parameter && entities.origin_of(at).is_some_and(|origin| self.results.contains(&origin));
+            let role = if is_result { Role::Result } else { role };
             let (first_range, end) = owner.and_then(|owner| owner.block).map_or((0, 0), |block| (starts[block], starts[block + 1]));
             output.variables.push(Variable {
-                function: owner.map_or(NONE, |owner| owner.function as u32), name, of: types.index_of(entities.type_of(at)), parameter: parameter.into(),
+                function: owner.map_or(NONE, |owner| owner.function as u32), name, of: types.index_of(entities.type_of(at)), role: role as u32,
                 first_location: output.locations.len() as u32, locations: locations.len() as u32, first_range, ranges: end - first_range,
             });
             output.locations.extend(locations);
         }
     }
+}
+
+/// Go describes its results as parameters that change. Ada says the same of a parameter that the function can write.
+fn role_of<'a>(source: &Source<'a, '_>, entry: &Entry<'a>) -> gimli::Result<Role> {
+    if entry.tag() != gimli::DW_TAG_formal_parameter { return Ok(Role::Local) }
+    if !flag(entry, gimli::DW_AT_variable_parameter) { return Ok(Role::Parameter) }
+    let mut entries = source.unit.entries();
+    let language = entries.next_dfs()?.and_then(|unit| unit.attr_value(gimli::DW_AT_language));
+    Ok(if language == Some(AttributeValue::Language(gimli::DW_LANG_Go)) { Role::Result } else { Role::Parameter })
 }

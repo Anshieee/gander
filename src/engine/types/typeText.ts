@@ -36,8 +36,10 @@ export function typeText(types: TypeTable, id: TypeId | null, inner = "", budget
 }
 
 /** A function as C declares it, such as `int main(int argc, char **argv)`. */
-export function signatureText(types: TypeTable, { name, returns, parameters, variadic }: DebugFunction): string {
+export function signatureText(types: TypeTable, { name, returns, results, parameters, variadic }: DebugFunction): string {
   const all = parameters.map((parameter) => typeText(types, parameter.type, parameter.name ?? ""));
   if (variadic) all.push("...");
-  return typeText(types, returns, `${name ?? "(unnamed function)"}(${all.join(", ")})`);
+  const text = `${name ?? "(unnamed function)"}(${all.join(", ")})`;
+  // C has no way to write several results, so it is as Go does it.
+  return results.length > 1 ? `(${results.map(({ type }) => typeText(types, type)).join(", ")}) ${text}` : typeText(types, returns, text);
 }

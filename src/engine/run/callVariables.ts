@@ -61,7 +61,7 @@ export class CallVariables {
     if (!debug) return Promise.resolve(null);
     // The paths count also the variables of the blocks where the code is not now, so they stay the same after a step.
     const isThere = ({ scope }: DebugVariable) => !scope || scope.some(({ start, end }) => at! >= start && at! < end);
-    return this.memory.settle((regions) => [...debug.parameters, ...debug.locals].flatMap((variable, i) => !isThere(variable) ? [] : this.rowsOf(variable, at!, at === debug.ranges[0]!.start, state, regions, String(i), opened, columns, `${debug.ranges[0]!.start} ${state.frameAddress}`)));
+    return this.memory.settle((regions) => [...debug.parameters, ...debug.results, ...debug.locals].flatMap((variable, i) => !isThere(variable) ? [] : this.rowsOf(variable, at!, at === debug.ranges[0]!.start, state, regions, String(i), opened, columns, `${debug.ranges[0]!.start} ${state.frameAddress}`)));
   }
 
   /** `owner`: the function and the place of its part of the stack, because another call to it has other variables. */

@@ -26,6 +26,8 @@ relocations, function hints, coverage and diagnostics.
 - **An import is not a symbol at address 0.** It has its own type, with a name or an
   ordinal, a library, and the slot that the loader fills.
 - **A function hint keeps its origin**, such as `.pdata` or a symbol.
+- **A function is like the ones of C, or `conventions` says what it is.** The table that every program of Go has names its
+  functions, and says which ones are assembly.
 - **One file can hold several images.** A fat Mach-O offers one candidate for each
   architecture, and the user can choose.
 - **A broken file gives partial results.**

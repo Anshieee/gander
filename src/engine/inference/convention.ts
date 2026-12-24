@@ -1,29 +1,54 @@
 import type { Register } from "../../decoder/index.ts";
 import type { Place } from "../../loaders/index.ts";
+import type { Address } from "../../shared/index.ts";
+import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
+import { GO_REGISTERS, GO_STACK } from "./goConvention.ts";
 import { registerOf } from "./variables.ts";
 import { isRecord, MAX_DEPTH, shapeOfTyped, sizeOfTyped, type Typed } from "./typed.ts";
-
-/** rdi, rsi, rdx, rcx, r8 and r9: the registers of the first arguments on Linux. */
-export const ARGUMENTS: readonly Register[] = [7, 6, 2, 1, 8, 9];
-export const RESULT: Register = 0;
-/** The registers that a called function may change: rax, rcx, rdx, rsi, rdi and r8 to r11. */
-export const CHANGED_BY_CALLS: readonly Register[] = [0, 1, 2, 6, 7, 8, 9, 10, 11];
 
 /** On the stack, the bytes from where `rsp` is before the call. */
 export type ArgumentPlace = { register: Register } | { stack: number };
 
-export interface Argument { place: ArgumentPlace; name: string | null; type: Typed | null }
+/** An argument, a result, or a part of one that has a register of its own. */
+export interface Placed { place: ArgumentPlace; name: string | null; type: Typed | null }
+
+/** Where a function takes its arguments and leaves its result. */
+export interface Convention {
+  /** The registers of the first arguments, in order. */
+  arguments: readonly Register[];
+  /** null: no register has it. */
+  result: Register | null;
+  /** The registers that a function may change without giving them back. */
+  changedByCalls: readonly Register[];
+  /** The arguments that are in general registers or on the stack. The ones in vector registers are left out. */
+  argumentsOf(signature: Signature): Placed[];
+  /** The results that are in general registers. */
+  resultsOf(signature: Signature): Placed[];
+}
+
+/** What C and C++ do on Linux: rdi, rsi, rdx, rcx, r8 and r9. A call can change these, rax, r10 and r11. */
+const C: Convention = {
+  arguments: [7, 6, 2, 1, 8, 9], result: 0, changedByCalls: [0, 1, 2, 6, 7, 8, 9, 10, 11], argumentsOf,
+  resultsOf: ({ function: { returns }, types }) => (returns === null ? [] : [{ place: { register: 0 }, name: null, type: { types, id: returns } }]),
+};
+
+const CONVENTIONS = { goRegisters: GO_REGISTERS, goStack: GO_STACK };
+
+/** `start`: null for a function of another file. */
+export function conventionAt({ image }: Pick<OpenImage, "image">, start: Address | null): Convention {
+  const other = start === null ? undefined : image.conventions.get(start);
+  return other ? CONVENTIONS[other] : C;
+}
 
 const WORD = 8;
 /** xmm0 to xmm7. */
 const FLOAT_REGISTERS = 8;
 
-/** The arguments of a function that are in general registers or on the stack. The ones in vector registers are left out. */
-export function argumentsOf(signature: Signature): Argument[] {
+export function argumentsOf(signature: Signature): Placed[] {
   const { origin, function: { parameters, ranges: [code] }, types } = signature;
   if (origin !== "debugInfo") return inOrder(signature);
-  // The debug information says where each one is when the function starts. Go, for example, has an order of its own.
+  // The debug information says where each one is when the function starts. The compiler can change the order for a static function.
   const places = parameters.map(({ places }) => places.find(({ range }) => !range || range.start === code!.start)?.place);
   // Code that is not optimized starts by copying the registers to its own part of the stack, so their places do not say where they were.
   if (places.every((place) => place?.kind === "memory" || place?.kind === "callFrame") && !places.every(isFromCaller)) return inOrder(signature);
@@ -39,12 +64,12 @@ export function argumentsOf(signature: Signature): Argument[] {
 const isFromCaller = (place: Place | undefined): place is Place & { kind: "callFrame" } => place?.kind === "callFrame" && place.offset >= 0n;
 
 /** What C and C++ do on Linux. */
-export function inOrder({ function: { parameters, returns }, types }: Signature): Argument[] {
-  const free = [...ARGUMENTS];
+export function inOrder({ function: { parameters, returns }, types }: Signature): Placed[] {
+  const free = [...C.arguments];
   let freeFloats = FLOAT_REGISTERS;
   let used = 0;
   if (returns !== null && isInMemory({ types, id: returns })) free.shift(); // where to write the result
-  const found: Argument[] = [];
+  const found: Placed[] = [];
   for (const { name, type: id } of parameters) {
     const type = id === null ? null : { types, id };
     const shape = type && shapeOfTyped(type);

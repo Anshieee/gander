@@ -10,8 +10,10 @@ export interface DebugFunction {
   /** The function starts at the first one. The compiler can move cold parts away. */
   ranges: readonly { start: Address; size: bigint }[];
   declared: SourceLine | null;
-  /** null: nothing. */
+  /** null: nothing, or several values, which are in `results`. */
   returns: TypeId | null;
+  /** What a function of Go gives back. It can be several values, with names. The other languages have none here. */
+  results: readonly DebugVariable[];
   parameters: readonly DebugVariable[];
   /** It takes more parameters after these, like printf. */
   variadic: boolean;

@@ -43,7 +43,7 @@ export const typeCommands: Record<string, CodeCommand> = {
       if ("problem" in found) return found;
       const debug = debugFunctions.get(found.address);
       if (!debug) return { problem: `there is no debug information for ${text}` };
-      return [...debug.parameters.map(describe("parameter")), ...debug.locals.map(describe("local"))];
+      return [...debug.parameters.map(describe("parameter")), ...debug.results.map(describe("result")), ...debug.locals.map(describe("local"))];
     },
   },
 };

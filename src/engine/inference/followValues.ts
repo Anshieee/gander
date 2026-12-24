@@ -3,7 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
-import { argumentsOf, CHANGED_BY_CALLS, RESULT } from "./convention.ts";
+import { type Convention, conventionAt, type Placed } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
 import { inOrderOfRun, readGraph } from "./graph.ts";
 import { createNode, type Node, offsetOf, type Source } from "./node.ts";
@@ -28,6 +28,9 @@ class Follower {
   private readonly stackAddresses = new Map<number, Node>();
   /** By the place of the call. */
   private readonly signatures = new Map<Address, { signature: Signature; origin: Origin }>();
+  /** By the place of the call. When nothing says which function it calls, that one is like this one. */
+  private readonly conventions = new Map<Address, Convention>();
+  private readonly convention: Convention;
   private frame: number | null = null;
   private start: readonly Node[] = [];
   private readonly calls = new Map<Address, { registers: readonly Node[]; result: Node | null }>();
@@ -36,9 +39,11 @@ class Follower {
   private readonly saved = new Map<number, Register>();
 
   constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
+    this.convention = conventionAt(open, entry.address);
     for (const { from, to } of entry.calls) {
       const signature = to.kind === "function" ? open.signatures.at(to.address) : to.kind === "import" ? open.signatures.ofImport(to.import) : null;
       const start = to.kind === "function" ? open.functions.realStart(to.address) : from;
+      if (to.kind === "function" || to.kind === "import") this.conventions.set(from, conventionAt(open, to.kind === "function" ? start : null));
       const imported = to.kind === "import" ? to.import : open.functions.importAt(start);
       if (signature) this.signatures.set(from, { signature, origin: originOf(signature, imported?.slots[0] ?? start) });
     }
@@ -80,7 +85,7 @@ class Follower {
     if (!stackRuleAt(this.open.callFrames, address)) state.registers[RSP] = this.stackAddress(0);
     this.start = [...state.registers];
     const signature = this.open.signatures.at(this.entry.address);
-    for (const { place, name, type } of signature ? argumentsOf(signature) : []) {
+    for (const { place, name, type } of signature ? this.convention.argumentsOf(signature) : []) {
       const node = "register" in place ? state.registers[place.register]! : this.readSlot(state, RETURN_ADDRESS + place.stack, `${address} argument ${place.stack}`);
       node.name = name;
       node.declared = type && { ...type, origin: originOf(signature!, this.entry.address) };
@@ -109,7 +114,7 @@ class Follower {
     const top = offsetOf(after.registers[RSP]!);
     const taken = Number(this.open.callFrames.at(call)?.argumentsSize ?? 0n);
     for (let register = 0; register < REGISTERS; register++) {
-      if (CHANGED_BY_CALLS.includes(register) || offsetOf(registers[register]!) !== null) continue;
+      if (this.convention.changedByCalls.includes(register) || offsetOf(registers[register]!) !== null) continue;
       registers[register] = register === RSP && top !== null ? this.stackAddress(top + taken) : after.registers[register]!;
       writtenBy[register] = after.writtenBy[register]!;
     }
@@ -120,14 +125,16 @@ class Follower {
     const { operation, access, writes, flow } = instruction;
     const operand = access ?? (operation.kind === "address" ? operation.of : null);
     const { signature, origin } = this.signatures.get(address) ?? {};
+    const convention = this.conventions.get(address) ?? this.convention;
     const step: Step = {
       instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null,
       stack: state.registers[RSP]!, frame: state.registers[RBP]!,
-      arguments: signature ? this.argumentsAt(state, signature) : [],
+      arguments: signature ? this.argumentsAt(state, convention.argumentsOf(signature)) : [],
     };
     this.steps.set(address, step);
     for (const register of registersRead(operation, operand)) this.read.add(state.registers[register]!);
-    if (flow.kind === "return") this.results.set(address, state.registers[RESULT]!);
+    const { result: own } = this.convention;
+    if (flow.kind === "return") own !== null && this.results.set(address, state.registers[own]!);
     else if (flow.kind !== "next") this.calls.set(address, { registers: [...state.registers], result: null });
 
     const result = this.resultOf(state, address, instruction);
@@ -138,10 +145,11 @@ class Follower {
     };
     if (flow.kind === "call") {
       this.forgetWhatCallsWrite(state, step);
-      for (const register of CHANGED_BY_CALLS) write(register, this.node(`${address} ${register}`));
-      this.calls.get(address)!.result = state.registers[RESULT]!;
-      const returned = signature?.function.returns;
-      if (returned != null) state.registers[RESULT]!.claims = [{ types: signature!.types, id: returned, origin: origin! }];
+      for (const register of convention.changedByCalls) write(register, this.node(`${address} ${register}`));
+      if (convention.result !== null) this.calls.get(address)!.result = state.registers[convention.result]!;
+      for (const { place, type } of signature ? convention.resultsOf(signature) : []) {
+        if ("register" in place && type) state.registers[place.register]!.claims = [{ ...type, origin: origin! }];
+      }
       return;
     }
     for (let register = 0; writes >> register; register++) {
@@ -154,14 +162,14 @@ class Follower {
       const value = operation.from === null ? null : state.registers[operation.from]!;
       if (slot === null) return;
       state.stack.set(slot, { value: value ?? this.node(`${address} stored`), writtenBy: address });
-      if (value && value === this.start[operation.from!] && offsetOf(value) === null && !CHANGED_BY_CALLS.includes(operation.from!)) this.saved.set(slot, operation.from!);
+      if (value && value === this.start[operation.from!] && offsetOf(value) === null && !this.convention.changedByCalls.includes(operation.from!)) this.saved.set(slot, operation.from!);
     }
   }
 
   /** The ones on the stack start where `rsp` is before the call. What the code did not write there itself is not one. */
-  private argumentsAt({ registers, writtenBy, stack }: State, signature: Signature): Step["arguments"] {
+  private argumentsAt({ registers, writtenBy, stack }: State, all: readonly Placed[]): Step["arguments"] {
     const top = offsetOf(registers[RSP]!);
-    return argumentsOf(signature).flatMap((argument) => {
+    return all.flatMap((argument) => {
       const { place } = argument;
       if ("register" in place) return { ...argument, value: registers[place.register]!, writtenBy: writtenBy[place.register]! };
       const stored = top === null ? undefined : stack.get(top + place.stack);

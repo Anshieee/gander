@@ -53,6 +53,11 @@ so.
 **Code extent**:
 The start and the size of a piece of code that the file describes as one function.
 
+**Convention**:
+Where a function takes its arguments and leaves its results, and which registers it can change. Functions of C and C++
+have the one of Linux, and the ones of Go have their own.
+_Avoid_: ABI
+
 **Part**:
 Code of a function that the compiler moved away from the rest because it runs rarely, such as `parse.cold`. It belongs to
 its function.

@@ -1,6 +1,6 @@
 import type { Instruction, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
-import type { Argument } from "./convention.ts";
+import type { Placed } from "./convention.ts";
 import type { Node } from "./node.ts";
 
 /** What an instruction uses. */
@@ -12,7 +12,7 @@ export interface Step {
   stack: Node;
   frame: Node;
   /** For a call: each argument, and the instruction that puts it in its register. */
-  arguments: readonly (Argument & { value: Node; writtenBy: Address | null })[];
+  arguments: readonly (Placed & { value: Node; writtenBy: Address | null })[];
 }
 
 export interface ValueFlow {

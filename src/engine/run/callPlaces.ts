@@ -2,6 +2,8 @@ import type { CallArgument, DebugFunction, Place } from "../../loaders/index.ts"
 import { type Address, address } from "../../shared/index.ts";
 import { calledBefore } from "../crash/findCrash.ts";
 import type { OpenImage } from "../openImage.ts";
+import { conventionAt } from "../inference/convention.ts";
+import { registerOf } from "../inference/variables.ts";
 import { type CallState, numberIn, type PlaceSource, placeValue } from "./placeValue.ts";
 import type { FileInRun, SettledMemory } from "./runValues.ts";
 
@@ -18,6 +20,12 @@ export class CallPlaces implements PlaceSource {
 
   toRun(at: Address): Address | null {
     return this.file.toRun(at);
+  }
+
+  isChangedByCalls(call: CallState, name: string): boolean {
+    const at = this.addressOf(call);
+    const register = registerOf(name);
+    return register !== null && conventionAt(this.open, at === null ? null : this.open.functions.startOf(at)).changedByCalls.includes(register);
   }
 
   /** The address in the open file. A call at the end of a function returns to the address after it, so this is the byte before. */

@@ -1,10 +1,10 @@
 import type { Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
-import { ARGUMENTS } from "../inference/convention.ts";
+import type { Convention } from "../inference/convention.ts";
 import type { ValueFlow } from "../inference/valueFlow.ts";
 
 /** What this needs to know of a function that has no signature. `calls`: to other functions of the program. */
-export interface FunctionFlow { flow: ValueFlow; calls: readonly { callee: Address; registers: ValueFlow["start"] }[] }
+export interface FunctionFlow { flow: ValueFlow; calls: readonly { callee: Address; convention: Convention; registers: ValueFlow["start"] }[] }
 
 /**
  * Says which registers are parameters of a function without a signature. At a call, the other registers have what was
@@ -39,7 +39,7 @@ export class Parameters {
     if (!found) return false;
     const node = found.flow.start[register]!;
     if (found.flow.read.has(node) || node.claims.length > 0) return true;
-    for (const { callee, registers } of found.calls) for (const to of ARGUMENTS) if (registers[to] === node) waiting.push([callee, to]);
+    for (const { callee, convention, registers } of found.calls) for (const to of convention.arguments) if (registers[to] === node) waiting.push([callee, to]);
     return false;
   }
 }

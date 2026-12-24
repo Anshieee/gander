@@ -1,6 +1,7 @@
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import type { Coverage } from "../coverage/coverage.ts";
 import type { ElfDetails } from "../elf/details.ts";
+import type { CallingConvention } from "./callingConvention.ts";
 import type { CodeExtent, GuardedCode } from "./codeExtent.ts";
 import type { DebugSection } from "./debugSection.ts";
 import type { FunctionHint } from "./functionHint.ts";
@@ -25,6 +26,8 @@ export interface Image {
   imports: readonly Import[];
   functionHints: readonly FunctionHint[];
   codeExtents: readonly CodeExtent[];
+  /** The functions that do not take their arguments as C does. */
+  conventions: ReadonlyMap<Address, CallingConvention>;
   /** In the same function as its landing pad. */
   guardedCode: readonly GuardedCode[];
   pointers: readonly Pointer[];
