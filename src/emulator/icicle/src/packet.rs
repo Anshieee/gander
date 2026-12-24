@@ -21,11 +21,13 @@ impl Input {
         let (sender, packets) = channel();
         std::thread::spawn(move || {
             let mut input = BufReader::new(std::io::stdin()).bytes().map_while(Result::ok);
-            while let Some(byte) = input.next() {
+            loop {
+                // The client is gone. The program can be in a loop that never ends, so nothing waits for it.
+                let Some(byte) = input.next() else { std::process::exit(0) };
                 if byte == INTERRUPT {
                     interrupt.store(true, Ordering::Relaxed);
                 } else if byte == b'$' {
-                    let Some(packet) = read_packet(&mut input) else { return };
+                    let Some(packet) = read_packet(&mut input) else { std::process::exit(0) };
                     // An interrupt is for what runs when it arrives, and never for what comes after.
                     interrupt.store(false, Ordering::Relaxed);
                     if sender.send(packet).is_err() {

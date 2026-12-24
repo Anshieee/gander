@@ -13,7 +13,7 @@ const OPERANDS_WIDTH = 34;
 
 /** The code of one function. */
 export function Listing({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
-  const { listing, panel } = workspace;
+  const { listing, panel, runner } = workspace;
   const { page, selected } = listing;
   const selectedBlock = selected?.kind === "instruction" ? selected.block.first : null;
   return (
@@ -31,7 +31,8 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
           }}
         >
           <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{` ${blockMark(row)} `}</text>
-          <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingRight={2}>{row.address.toString(16)}</text>
+          <text fg={theme.dim} wrapMode="none" flexShrink={0} bg={row.address === runner.view?.at ? theme.highlight : undefined}>{row.address.toString(16)}</text>
+          <text fg={theme.accent} wrapMode="none" flexShrink={0}>{row.address === runner.view?.at ? "< " : "  "}</text>
           {row.kind === "gap"
             ? <text fg={theme.dim} wrapMode="none" flexShrink={0}>{`(${row.size} bytes not reached)`}</text>
             : renderInstruction(row, workspace)}

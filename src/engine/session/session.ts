@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
+import { EmulationSession, type EmulationView, type Resume } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -61,7 +62,11 @@ export class Session {
   /** The same for the last uses. */
   private lastUses: { key: string; uses: readonly Use[] } | null = null;
 
-  constructor(private readonly opened: OpenImage) {}
+  private readonly emulation: EmulationSession;
+
+  constructor(private readonly opened: OpenImage) {
+    this.emulation = new EmulationSession(opened);
+  }
 
   /** The entry point of the program. A library can have none, and then it is the first function, or the first bytes. */
   start(): Place | null {
@@ -162,6 +167,24 @@ export class Session {
 
   redo(by: Editor): Edit | null {
     return this.edited(this.opened.edits.redo(by));
+  }
+
+  /** Gets a function ready to run in the emulator. */
+  emulate(start: Address, text: string): Promise<EmulationView | { problem: string }> {
+    return this.emulation.start(start, text);
+  }
+
+  resume(how: Resume): Promise<EmulationView | { problem: string } | null> {
+    return this.emulation.resume(how);
+  }
+
+  /** Stops the function that runs. The answer to `resume` says where. */
+  interrupt(): void {
+    this.emulation.interrupt();
+  }
+
+  stopEmulation(): void {
+    this.emulation.stop();
   }
 
   /** The analysis went on, or there was an edit, so what this remembers can be old. */

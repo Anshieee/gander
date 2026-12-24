@@ -4,10 +4,11 @@ import type { Place } from "./place.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "undo" | "redo";
+export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "undo" | "redo"
+  | "emulate" | "resume" | "interrupt" | "stopEmulation";
 
 /** The engine, seen from the thread of the screen. */
-export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<ReturnType<Session[T]>> } & { stop(): void };
+export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<Awaited<ReturnType<Session[T]>>> } & { stop(): void };
 
 /** The first message to the engine. */
 export interface Start { path: string; folders: Folders }

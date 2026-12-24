@@ -2,6 +2,7 @@ import { splitOperands } from "../../decoder/index.ts";
 import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
+import { Runner } from "../run/runner.ts";
 import { History } from "./history.ts";
 import type { Layout } from "./layout.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
@@ -43,7 +44,9 @@ export class Workspace {
   readonly uses: ScrollList<UseRow, Address>;
   /** Names and comments. */
   readonly editor = new Editor(this);
-  private layout: Layout = { functions: 0, main: 0, uses: 0 };
+  /** The function that runs in the emulator. */
+  readonly runner = new Runner(this);
+  private layout: Layout = { functions: 0, main: 0, uses: 0, run: 0 };
   private readonly history = new History<Place>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
@@ -130,6 +133,14 @@ export class Workspace {
   open(place: Place): void {
     if (this.here) this.history.leave(this.here);
     this.show(place);
+  }
+
+  /** Follows a function that runs. Its steps are not places to go back to. */
+  async showRunning(at: Address): Promise<void> {
+    const place = await this.engine.locate(at);
+    if (place?.kind !== "code") return;
+    if (this.current?.kind === "code" && this.current.function === place.function) await this.listing.show(at);
+    else this.show(place);
   }
 
   openStart(): void {

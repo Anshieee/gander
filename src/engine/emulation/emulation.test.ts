@@ -4,8 +4,9 @@ import { openDecoder } from "../../decoder/index.ts";
 import { startEmulator } from "../../emulator/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { analyzeImage } from "../openImage.ts";
-import { parseArgument } from "./argument.ts";
+import { parseArgument, splitArguments } from "./argument.ts";
 import { Emulation } from "./emulation.ts";
+import { integerOf } from "./integers.ts";
 import { describeEmulation } from "./report.ts";
 
 // Built from emulate.c.
@@ -66,12 +67,12 @@ emulatorTest("a function that uses memory in a wrong way stops there", async () 
 });
 
 emulatorTest("an import that gander does not know stops the function, unless the user gives its result", async () => {
-  expect(await emulate("process", [])).toEqual(["stopped: it calls the import getpid", expect.stringMatching(/^returns to: process\+/)]);
+  expect(await emulate("process", [])).toEqual(["stopped: it calls the import getpid", expect.stringMatching(/^at: process\+/)]);
   expect(await emulate("process", [], { results: { getpid: 41n } })).toEqual(["stopped: it returned", "result: 42", "last: 42"]);
 });
 
 emulatorTest("a function that never ends stops when the time ends", async () => {
-  expect((await emulate("spin", [], { seconds: 0.1 }))[0]).toBe("stopped: it ran for too long");
+  expect((await emulate("spin", [], { seconds: 0.1 }))[0]).toBe("stopped: it was stopped while it ran");
 });
 
 emulatorTest("going back gives the same states, also the ones before malloc and free", async () => {
@@ -97,6 +98,23 @@ emulatorTest("going back gives the same states, also the ones before malloc and 
     if (round === 1) while (stop() === "step") await emulation.step();
   }
   emulation.target.close();
+});
+
+emulatorTest("a step over a call waits for that call, and not for one inside it", async () => {
+  const emulation = await start("depth", ["3"]);
+  if ("problem" in emulation) throw new Error(emulation.problem);
+  let steps: number;
+  do {
+    steps = emulation.steps;
+    await emulation.stepOver();
+  } while (emulation.steps === steps + 1);
+  // The first call was more than one instruction.
+  expect(integerOf((await emulation.target.registers()).get("rax")!)).toBe(2n);
+  emulation.target.close();
+});
+
+test("arguments are separated by spaces that are not in quotes", () => {
+  expect(splitArguments(' 5 "a b"  text:"c d"e "')).toEqual(["5", "text:a b", "text:c de", "text:"]);
 });
 
 emulatorTest("an instruction that cannot run changes nothing, and going back gives the one before it", async () => {

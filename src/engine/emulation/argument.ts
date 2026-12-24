@@ -12,6 +12,11 @@ export type Argument =
 
 const MAX_ZEROS = 2 ** 30;
 
+/** Separates arguments as the user types them: `5 "hello world" zeros:64`. Text in quotes is `text:`. */
+export function splitArguments(text: string): string[] {
+  return (text.match(/(?:[^\s"]|"[^"]*"?)+/g) ?? []).map((part) => `${part.startsWith('"') ? "text:" : ""}${part.replaceAll('"', "")}`);
+}
+
 /** Reads `42`, `-1`, `0x10`, `1.5`, `text:hello`, `bytes:00ff`, `zeros:64` or the name of something in the image. */
 export function parseArgument(text: string, names: Names): Argument | { problem: string } {
   if (/^-?(\d+|0x[0-9a-f]+)$/i.test(text)) return { kind: "integer", value: text.startsWith("-") ? -BigInt(text.slice(1)) : BigInt(text) };

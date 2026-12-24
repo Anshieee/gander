@@ -85,12 +85,16 @@ impl Machine {
 
     pub fn run(&mut self) -> &Stop {
         self.prepare();
+        let mut exit = VmExit::InstructionLimit;
         // The breakpoint of the instruction where the program stopped does not count again.
-        let first = self.vm.has_breakpoint(self.vm.cpu.read_pc()).then(|| self.vm.step(1));
-        let exit = match first {
-            None | Some(VmExit::InstructionLimit) => self.vm.run(),
-            Some(exit) => exit,
-        };
+        let at = self.vm.cpu.read_pc();
+        if self.vm.remove_breakpoint(at) {
+            exit = self.vm.step(1);
+            self.vm.add_breakpoint(at);
+        }
+        if exit == VmExit::InstructionLimit {
+            exit = self.vm.run();
+        }
         self.stopped(exit)
     }
 
@@ -127,6 +131,11 @@ impl Machine {
     fn go_back_to(&mut self, steps: u64) -> VmExit {
         let Some((snapshot, changes)) = self.history.way_to(steps) else { return VmExit::InstructionLimit };
         self.vm.restore(&snapshot);
+        // What already ran once does not stop at them now.
+        let breakpoints = self.vm.breakpoints();
+        for at in &breakpoints {
+            self.vm.remove_breakpoint(*at);
+        }
         for (at, change) in changes {
             self.run_to(at);
             self.apply(&change);
@@ -135,15 +144,18 @@ impl Machine {
             self.run_to(steps - NEAR);
             self.history.add_snapshot(steps - NEAR, self.vm.snapshot());
         }
-        self.run_to(steps)
+        let exit = self.run_to(steps);
+        for at in breakpoints {
+            self.vm.add_breakpoint(at);
+        }
+        exit
     }
 
-    /// Runs what already ran once, so nothing else can stop it.
+    /// Runs what already ran once.
     fn run_to(&mut self, steps: u64) -> VmExit {
         if self.vm.cpu.icount() == steps {
             return VmExit::InstructionLimit;
         }
-        let breakpoints = std::mem::take(&mut self.vm.code.breakpoints);
         self.vm.icount_limit = steps;
         let exit = loop {
             match self.vm.run() {
@@ -153,7 +165,6 @@ impl Machine {
             }
         };
         self.vm.icount_limit = u64::MAX;
-        self.vm.code.breakpoints = breakpoints;
         exit
     }
 

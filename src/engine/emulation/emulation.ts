@@ -23,9 +23,14 @@ export type EmulationStop =
 /** Memory that the user gave as an argument. */
 export interface GivenMemory { index: number; at: Address; bytes: Uint8Array }
 
+/** The longest time that a timer takes, 24 days. */
+const MAX_TIMER = 2 ** 31 - 1;
+
 /** One function that runs in the emulator. Addresses are those that the function sees, and `toImage` gives the ones of the file. */
 export class Emulation {
   steps = 0;
+  /** The user asked to stop, which must also work between two imports. */
+  private isInterrupted = false;
   stop: EmulationStop = { kind: "step" };
   private readonly tools: Tools;
 
@@ -85,15 +90,19 @@ export class Emulation {
 
   /** Runs until something stops it, and does what the functions of libc would do. */
   async run(seconds: number): Promise<void> {
-    const end = performance.now() + seconds * 1000;
-    do {
-      const timer = setTimeout(() => this.target.interrupt(), end - performance.now());
-      try {
-        this.record(await this.target.run());
-      } finally {
-        clearTimeout(timer);
-      }
-    } while (await this.finishImport());
+    this.isInterrupted = false;
+    const timer = setTimeout(() => this.interrupt(), Math.min(seconds * 1000, MAX_TIMER));
+    try {
+      do this.record(await this.target.run());
+      while (!this.isInterrupted && (await this.finishImport()));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  interrupt(): void {
+    this.isInterrupted = true;
+    this.target.interrupt();
   }
 
   /** Runs one instruction. A call to a function of libc that gander knows is one too. */
@@ -102,9 +111,43 @@ export class Emulation {
     if (await this.finishImport()) this.stop = { kind: "step" };
   }
 
+  /** Runs one instruction, and all that it calls. */
+  async stepOver(): Promise<void> {
+    const { at, stack } = await this.place();
+    const position = at === null ? null : this.open.code.positionOf(at);
+    const instruction = position === null ? undefined : this.open.code.block(position)[0];
+    if (instruction?.flow.kind !== "call") return this.step();
+    await this.runTo(address(at! + BigInt(instruction.size)), stack);
+  }
+
+  /** Runs until an address of the file. `stack`: a call to the same function from inside has a lower one, and does not count. */
+  async runTo(to: Address, stack = 0n): Promise<void> {
+    await this.target.setBreakpoint(this.toProgram(to), true);
+    do await this.run(Infinity);
+    while (this.stop.kind === "breakpoint" && (await this.place()).stack < stack);
+    await this.target.setBreakpoint(this.toProgram(to), false);
+  }
+
   /** Goes back one instruction. */
   async stepBack(): Promise<void> {
     await this.recordStep(await this.target.stepBack());
+  }
+
+  /** Gives the result of the import that stopped the function, in the place of the import. */
+  async giveResult(result: bigint): Promise<void> {
+    await this.returnFromImport(result, integerOf((await this.target.registers()).get("rsp")!));
+    this.stop = { kind: "step" };
+  }
+
+  /** The next instruction, in the file. null: it is not in the image. */
+  private async place(): Promise<{ at: Address | null; stack: bigint }> {
+    const registers = await this.target.registers();
+    return { at: this.toImage(integerOf(registers.get("rip")!)), stack: integerOf(registers.get("rsp")!) };
+  }
+
+  private async returnFromImport(result: bigint, stack: bigint): Promise<void> {
+    const to = await readInteger(this.target, address(stack));
+    await Promise.all(([["rax", result], ["rsp", stack + 8n], ["rip", to]] as const).map(([register, value]) => this.target.setRegister(register, integerBytes(value))));
   }
 
   /** Does what the import where the function is would do, and goes back to its caller. false: gander cannot, or the function is not at one. */
@@ -116,8 +159,7 @@ export class Emulation {
     try {
       const result = this.results.get(name) ?? (await simulate(name, this.tools, [a, b, c, d]));
       if (result === null) return false;
-      const to = await readInteger(this.target, address(stack));
-      await Promise.all(([["rax", result], ["rsp", stack + 8n], ["rip", to]] as const).map(([register, value]) => this.target.setRegister(register, integerBytes(value))));
+      await this.returnFromImport(result, stack);
       return true;
     } catch (error) {
       if (!(error instanceof BadAccess)) throw error;

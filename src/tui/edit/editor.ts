@@ -1,16 +1,12 @@
 import type { Edit, Editor as Author } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
+import type { Asked } from "../view/TextInput.tsx";
 
-/** What the input for a name or a comment asks. */
-export interface Question {
+/** What the input for a name or a comment asks. Its text is the one that it has now, and no text takes it away. */
+export interface Question extends Asked {
   kind: Edit["kind"];
   at: Address;
-  title: string;
-  /** The one that it has now. */
-  text: string;
-  /** Why the last answer cannot be used. */
-  problem: string | null;
 }
 
 /** A name that gander made up from the address is not worth editing. */
@@ -58,11 +54,11 @@ export class Editor {
   }
 
   async undo(by: Author): Promise<void> {
-    this.say(await this.workspace.engine.undo(by), "Undid", "There is nothing to undo");
+    this.sayEdit(await this.workspace.engine.undo(by), "Undid", "There is nothing to undo");
   }
 
   async redo(by: Author): Promise<void> {
-    this.say(await this.workspace.engine.redo(by), "Did again", "There is nothing to do again");
+    this.sayEdit(await this.workspace.engine.redo(by), "Did again", "There is nothing to do again");
   }
 
   private ask(question: Omit<Question, "problem"> & { problem?: string }): void {
@@ -70,10 +66,14 @@ export class Editor {
     this.workspace.update({});
   }
 
-  private say(edit: Edit | null, done: string, nothing: string): void {
-    this.message = edit ? `${done}: ${edit.kind} of ${hex(edit.address)}, ${edit.value ?? "taken away"}` : nothing;
-    this.workspace.reload();
+  say(message: string): void {
+    this.message = message;
     this.workspace.update({});
+  }
+
+  private sayEdit(edit: Edit | null, done: string, nothing: string): void {
+    this.workspace.reload();
+    this.say(edit ? `${done}: ${edit.kind} of ${hex(edit.address)}, ${edit.value ?? "taken away"}` : nothing);
   }
 
   /** The thing that the selected row names. In a row that names nothing, the function or the variable on screen. */

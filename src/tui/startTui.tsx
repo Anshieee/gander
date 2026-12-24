@@ -11,6 +11,8 @@ export async function startTui(path: string): Promise<void> {
   const renderer = await createCliRenderer({ exitOnCtrlC: false, autoFocus: false });
   const ended = Promise.withResolvers<void>();
   const workspace = new Workspace((onEvent) => startEngine(path, userFolders(), onEvent, (message) => ended.reject(new Error(message))), ended.resolve);
+  // The terminal was closed, or something asks the program to end.
+  for (const signal of ["SIGHUP", "SIGTERM"] as const) process.once(signal, () => ended.resolve());
   createRoot(renderer).render(<App workspace={workspace} name={basename(path)} />);
   try {
     await ended.promise;

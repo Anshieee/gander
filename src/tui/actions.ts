@@ -22,6 +22,13 @@ export const ACTIONS: readonly Action[] = [
   { title: "Undo your last name or comment", keys: ["ctrl+z"], run: (workspace) => void workspace.editor.undo("user") },
   { title: "Do the undone name or comment again", keys: ["ctrl+y"], run: (workspace) => void workspace.editor.redo("user") },
   { title: "Undo the last name or comment of an agent", keys: [], run: (workspace) => void workspace.editor.undo("agent") },
+  { title: "Emulate this function", keys: ["m"], run: (workspace) => workspace.runner.askArguments() },
+  { title: "Run one instruction", keys: ["s"], run: (workspace) => void workspace.runner.resume({ kind: "step" }) },
+  { title: "Run one instruction, with all that it calls", keys: ["o"], run: (workspace) => void workspace.runner.resume({ kind: "stepOver" }) },
+  { title: "Go back one instruction", keys: ["b"], run: (workspace) => void workspace.runner.resume({ kind: "stepBack" }) },
+  { title: "Run until something stops it", keys: ["c"], run: (workspace) => void workspace.runner.resume({ kind: "run" }) },
+  { title: "Run until the selected row", keys: ["t"], run: (workspace) => void workspace.runner.runToRow() },
+  { title: "Stop the function that runs, or close the emulator", keys: ["d"], run: (workspace) => workspace.runner.stop() },
   { title: "Go to the next panel", keys: ["tab"], run: (workspace) => workspace.nextPanel() },
   {
     title: "Show or hide the functions", keys: ["ctrl+b"],

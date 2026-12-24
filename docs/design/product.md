@@ -28,7 +28,7 @@
 ## The screen
 
 Functions are on the left and the listing is in the centre. What uses the function is at the
-right. Registers, stack and memory appear there while a target runs. The first version has no graph view,
+right. Registers and the stack appear there while a target runs. The first version has no graph view,
 but the listing marks the basic blocks. Arrows for the jumps can come later.
 
 The first version of the screen has the functions, the listing of one function, the value and the bytes of
@@ -104,6 +104,12 @@ An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the f
 gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the
 function, unless `--returns getpid=5` says what it gives back. An import that is optional does not exist. Still missing: structs that
 are not behind a pointer, variables of a thread, C++ exceptions, and most AVX-512 instructions.
+
+On the screen, `m` emulates the function in the centre and asks for its arguments: `5 "hello" zeros:64`. The registers
+and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,
+`o` runs a call to its end, `b` goes back, `c` runs until something stops it, `t` runs until the selected row, and `d`
+stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
+The screen cannot change registers or memory yet, and it does not show live memory.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.

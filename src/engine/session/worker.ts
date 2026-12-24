@@ -16,8 +16,8 @@ self.onmessage = async ({ data }: MessageEvent<Start>) => {
   const opened = await open(data);
   if ("problem" in opened) return send({ kind: "failed", problem: opened.problem });
   const session = new Session(opened.image);
-  self.onmessage = ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
-    const answer = (session[topic] as (...ask: unknown[]) => unknown)(...ask);
+  self.onmessage = async ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
+    const answer = await (session[topic] as (...ask: unknown[]) => unknown)(...ask);
     send({ kind: "answer", id, answer });
   };
   send({ kind: "opened", start: session.start(), diagnostics: opened.diagnostics });
