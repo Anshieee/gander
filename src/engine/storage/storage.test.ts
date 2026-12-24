@@ -13,7 +13,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 const decoder = await openDecoder();
-const FIXTURES = ["hello", "shapes.so", "switches.so", "types.so", "values.so"];
+const FIXTURES = ["hello", "network.so", "shapes.so", "switches.so", "types.so", "values.so"];
 
 async function read(name: string) {
   const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -58,5 +58,5 @@ test("a new result of the analysis has a new version", async () => {
     for (const [part, values] of Object.entries(analysisOf(analyzeImage(...await read(name)))!)) hasher.update(`${name} ${part} ${values.join(" ")}\n`);
   }
   // When this fails, the saved analyses are old: change ANALYSIS_VERSION, and put both new values here.
-  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([1, "060c80c06c96ee41"]);
+  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([2, "c536bd6f7bb13da5"]);
 });

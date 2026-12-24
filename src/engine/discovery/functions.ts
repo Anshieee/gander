@@ -2,10 +2,10 @@ import type { DebugFunction, Image, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
-import type { CallTarget, DiscoveredFunction } from "./function.ts";
-import { ImportFinder } from "./importStubs.ts";
+import type { CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
 import type { AnalysisResult } from "./result.ts";
 import type { Reference } from "./references.ts";
+import { StubFinder } from "./stubs.ts";
 import type { Walk } from "./walk.ts";
 import { Walker } from "./walker.ts";
 
@@ -15,12 +15,12 @@ import { Walker } from "./walker.ts";
  * where a function ends.
  */
 export class Functions {
-  private readonly imports: ImportFinder;
+  private readonly finder: StubFinder;
   private readonly walker: Walker;
 
   constructor(private readonly code: Code, memory: Memory, image: Image, debugFunctions: readonly DebugFunction[]) {
-    this.imports = new ImportFinder(code, image);
-    this.walker = new Walker(code, memory, image, debugFunctions, this.imports);
+    this.finder = new StubFinder(code, image);
+    this.walker = new Walker(code, memory, image, debugFunctions, this.finder);
   }
 
   /** What `discover` found, for `restore`. null: it did not end. */
@@ -76,13 +76,26 @@ export class Functions {
 
   /** The import that the function at an address jumps to, when it is a stub. */
   importAt(address: Address): Import | null {
-    const start = this.startAt(address);
-    return start === null ? null : this.imports.stubAt(start)?.import ?? null;
+    const to = this.behindStub(address);
+    return to?.kind === "import" ? to.import : null;
+  }
+
+  /** The function of this image that a stub jumps to. An address that has no such stub is its own. */
+  realStart(address: Address): Address {
+    const to = this.behindStub(address);
+    return to?.kind === "function" ? to.address : address;
   }
 
   /** The import whose address the system writes at an address. */
   importInSlot(slot: Address): Import | null {
-    return this.imports.reachedBy(null, slot) ?? null;
+    const to = this.finder.reachedBy(null, slot);
+    return to?.kind === "import" ? to.import : null;
+  }
+
+  /** The function of this image whose address the system writes at an address, only for the code to reach it. */
+  functionInSlot(slot: Address): Address | null {
+    const to = this.finder.reachedBy(null, slot);
+    return to?.kind === "function" ? to.address : null;
   }
 
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `discover` got to. */
@@ -92,7 +105,17 @@ export class Functions {
 
   /** The names of the imports that have stubs, with the addresses of the stubs. */
   *stubs(): Generator<[name: string, addresses: Address[]], void> {
-    for (const [name, positions] of this.imports.stubsByName) yield [name, positions.map((position) => this.code.addressOf(position))];
+    for (const [name, positions] of this.finder.byImport) yield [name, positions.map((position) => this.code.addressOf(position))];
+  }
+
+  /** The stubs that jump to a function of this image. */
+  stubsOf(start: Address): Address[] {
+    return this.finder.of(start).map((position) => this.code.addressOf(position));
+  }
+
+  /** The places where the system writes the address of a function of this image, only for the code to reach it. */
+  slotsOf(start: Address): Address[] {
+    return this.finder.slotsOf(start);
   }
 
   /** The start of the function that has the code at an address. */
@@ -100,6 +123,11 @@ export class Functions {
     const position = this.code.positionOf(at);
     const start = position === null ? null : this.walker.startOf(position);
     return start === null ? null : this.code.addressOf(start);
+  }
+
+  private behindStub(address: Address): SlotTarget | null {
+    const start = this.startAt(address);
+    return start === null ? null : this.finder.stubAt(start)?.to ?? null;
   }
 
   private startAt(address: Address): number | null {
@@ -110,8 +138,8 @@ export class Functions {
   private describe(start: number): DiscoveredFunction {
     const { code } = this;
     const at = code.addressOf(start);
-    const stub = this.imports.stubAt(start);
-    if (stub) return { kind: "importStub", address: at, ...stub };
+    const stub = this.finder.stubAt(start);
+    if (stub) return { kind: "stub", address: at, ...stub };
     const walk = this.walker.walkOf(start);
     return {
       kind: "code",
@@ -127,10 +155,11 @@ export class Functions {
     };
   }
 
-  private describeTarget({ to, slot }: Walk["exits"][number]): CallTarget {
+  private describeTarget({ to: direct, slot }: Walk["exits"][number]): CallTarget {
     const { code } = this;
-    const target = this.imports.reachedBy(to, slot);
-    if (target) return { kind: "import", import: target };
+    const target = this.finder.reachedBy(direct, slot);
+    if (target?.kind === "import") return target;
+    const to = target?.address ?? direct;
     if (to === null) return { kind: "computed" };
     const position = code.positionOf(to);
     const start = position === null ? undefined : this.walker.starts.atOrBefore(position);

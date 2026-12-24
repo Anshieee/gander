@@ -7,13 +7,16 @@ import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
 /** The relocations of x86-64 that write the address of a symbol: 64, GLOB_DAT and JUMP_SLOT. */
 const WRITES_ADDRESS = new Set([1, 6, 7]);
 
+/** The ones for the places that only the code uses: GLOB_DAT and JUMP_SLOT. */
+const WRITES_SLOT = new Set([6, 7]);
+
 const RELATIVE = 8;
 
 export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Pointer[] {
   return relocations.flatMap(({ address: at, type, symbol: index, addend }) => {
     const symbol = symbols[index];
-    if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)) }];
-    if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)) }];
+    if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)), slot: false }];
+    if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)), slot: WRITES_SLOT.has(type) }];
     return [];
   });
 }

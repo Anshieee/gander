@@ -37,7 +37,7 @@ test("without debug information, the calls to libc say what the values are", () 
 
 test("the debug information gives the names of the variables", () => {
   expect(meaningsOf(withDebug, "add")).toEqual(["size = ?", "client->fd", "dest = &client->name", "n = ?", "src = ?", "clients", "client->next", "clients"]);
-  expect(meaningsOf(withDebug, "main")).toEqual(["argv[1]", "argv[2]"]);
+  expect(meaningsOf(withDebug, "main")).toEqual(["host = argv[1]", "port = argv[2]"]);
 });
 
 test("a place of the stack with two variables does not get the name of one of them", () => {

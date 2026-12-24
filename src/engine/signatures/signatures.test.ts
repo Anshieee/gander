@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { type Import, type ImportLibrary, loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { address } from "../../shared/index.ts";
 import { analyzeImage } from "../openImage.ts";
 import { findLibcImports, readLibc } from "./libc.ts";
 
@@ -24,6 +25,11 @@ test("an import of libc has the signature of its header, and other functions hav
   expect(nameOf("__isoc99_sscanf")).toEqual(["s", "format"]);
   expect(nameOf("__memcpy_chk")).toEqual(["dest", "src", "n", "dest_size"]);
   expect(nameOf("__newlocale")).toEqual(["category_mask", "locale", "base"]);
+});
+
+test("a stub has the signature of the function behind it", async () => {
+  const { signatures } = await open("network.so");
+  expect(signatures.textAt(address(0x19f0n))).toBe("int dial(const char *host, const char *port)");
 });
 
 test("a function of another library with the name of one of libc is not the one of libc", () => {

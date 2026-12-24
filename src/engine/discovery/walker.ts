@@ -4,11 +4,11 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
-import type { ImportFinder } from "./importStubs.ts";
 import { neverReturns } from "./noReturn.ts";
 import { type Reference, referencesBetween, sortReferences } from "./references.ts";
 import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
+import type { StubFinder } from "./stubs.ts";
 import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
 
 /** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
@@ -40,7 +40,7 @@ export class Walker {
   private readonly codeReferences = new Set<number>();
   private dataAfter: Surroundings["dataAfter"] = null;
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly imports: ImportFinder) {
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder) {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.landingPads));
@@ -51,7 +51,7 @@ export class Walker {
   restore(result: WalkResult): void {
     this.starts = SortedPositions.of(result.starts);
     this.finish(result);
-    for (const stub of result.stubs) this.imports.stubAt(stub); // so that they have their names
+    for (const stub of result.stubs) this.stubs.stubAt(stub); // so that what they jump to knows them
   }
 
   /** Stops after each function, so that whoever runs it can do something else in between. */
@@ -66,7 +66,7 @@ export class Walker {
     this.finish({
       starts: this.starts.sorted,
       entries: SortedPositions.from(this.entries).sorted,
-      stubs: this.starts.sorted.filter((start) => this.imports.stubAt(start) !== null),
+      stubs: this.starts.sorted.filter((start) => this.stubs.stubAt(start) !== null),
       ranges: Int32Array.from(walks.flatMap(([, { ranges }]) => ranges.flatMap(({ start, end }) => [start, end]))),
       data: sortAddresses(this.data),
       references: sortReferences(walks.map(([, { references }]) => references)),
@@ -106,7 +106,7 @@ export class Walker {
   startOf(position: number): number | null {
     const start = this.starts.atOrBefore(position);
     if (start === undefined) return null;
-    const stub = this.imports.stubAt(start);
+    const stub = this.stubs.stubAt(start);
     if (!stub && this.result) return isInRanges(this.result.ranges, start, position) ? start : null;
     const ranges = stub ? [{ start, end: start + stub.size }] : (this.walks.get(start) ?? this.walkOf(start)).ranges;
     return ranges.some((range) => position >= range.start && position < range.end) ? start : null;
@@ -128,7 +128,7 @@ export class Walker {
       const calls: number[] = [];
       const jumps: number[] = [];
       for (const start of pending) {
-        if (this.imports.stubAt(start)) continue;
+        if (this.stubs.stubAt(start)) continue;
         const walk = this.walk(start, entries);
         this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references });
         this.recent.delete(start);
@@ -147,14 +147,14 @@ export class Walker {
   }
 
   private walk(start: number, entries: SortedPositions): Walk {
-    const { code, memory, imports, dataAfter } = this;
+    const { code, memory, stubs, dataAfter } = this;
     const limit = Math.min(this.starts.between(start + 1, code.size)[0] ?? Infinity, code.regionEnd(start));
     return walkFunction(start, {
       code, memory, limit, dataAfter,
       otherEntries: [...entries.between(start + 1, limit)],
       endsAt: ({ flow, memory: slot }) => {
-        const target = flow.kind === "call" ? imports.reachedBy(flow.to, slot) : undefined;
-        return target !== undefined && neverReturns(target);
+        const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
+        return target?.kind === "import" && neverReturns(target.import);
       },
     });
   }
@@ -163,8 +163,10 @@ export class Walker {
   private add(places: readonly number[], from: "call" | "jump" | "pointer"): number[] {
     const added = places.filter((position) => {
       if (this.known.has(position) || this.entries.has(position)) return false;
-      // A call always reaches a function. Something else can reach the middle of one.
-      (from !== "call" && this.extents.hasInside(position) ? this.entries : this.known).add(position);
+      // A call always reaches a function. Something else can reach the middle of one. All the stubs together
+      // can have one extent, as if they were one function.
+      const isFunction = from === "call" || !this.extents.hasInside(position) || (from === "jump" && this.stubs.stubAt(position) !== null);
+      (isFunction ? this.known : this.entries).add(position);
       return true;
     });
     const before = this.starts;

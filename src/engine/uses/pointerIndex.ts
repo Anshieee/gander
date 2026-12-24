@@ -22,7 +22,7 @@ export class PointerIndex {
   }
 
   /** The pointers to a range of `Memory.offsetOf`. */
-  *to(start: number, end: number): Generator<Pointer, void> {
+  *to(start: number, end: number): Generator<Pick<Pointer, "at" | "to">, void> {
     for (const { from, to } of referencesBetween(this.sorted, start, end)) yield { at: this.memory.addressOf(from), to: this.memory.addressOf(to) };
   }
 

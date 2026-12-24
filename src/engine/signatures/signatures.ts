@@ -30,8 +30,9 @@ export class Signatures {
     this.isFromLibc = findLibcImports(imports);
   }
 
-  /** The signature of the function that starts at an address. A stub has the one of its import. */
-  at(start: Address): Signature | null {
+  /** The signature of the function that starts at an address. A stub has the one of what it jumps to. */
+  at(address: Address): Signature | null {
+    const start = this.functions.realStart(address);
     const known = this.debugFunctions.get(start);
     if (known) return { origin: "debugInfo", function: { ...known, name: this.names.given(start) ?? known.name }, types: this.debug.types };
     const imported = this.functions.importAt(start);

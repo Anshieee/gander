@@ -1,7 +1,6 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
-import type { DiscoveredFunction } from "../discovery/function.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
@@ -23,7 +22,7 @@ export interface Rows<Row> {
   rows: readonly Row[];
 }
 
-export interface FunctionRow { address: Address; name: string; kind: DiscoveredFunction["kind"] }
+export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub" }
 
 /** `goesTo`: the place that the row refers to. */
 export type ListingLine = ListingRow & { goesTo: Place | null };
@@ -79,7 +78,7 @@ export class Session {
     const { functions, names } = this.opened;
     const first = Math.max(0, functions.countBefore(around) - margin);
     const rows = functions.addresses(first, 2 * margin).map((address): FunctionRow => ({
-      address, name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : "code",
+      address, name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : functions.realStart(address) === address ? "code" : "stub",
     }));
     return { first, total: functions.count, rows };
   }

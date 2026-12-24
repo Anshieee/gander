@@ -12,7 +12,8 @@ export type Reference =
   | { kind: "address"; address: Address }
   | { kind: "switch"; switch: Switch };
 
-export function describeAddress(open: OpenImage, at: Address): Reference {
+export function describeAddress(open: OpenImage, address: Address): Reference {
+  const at = open.functions.functionInSlot(address) ?? open.functions.realStart(address);
   const imported = open.functions.importInSlot(at) ?? open.functions.importAt(at);
   if (imported) return { kind: "import", import: imported };
   if (open.functions.has(at)) return { kind: "function", address: at, name: open.names.ofFunction(at) };

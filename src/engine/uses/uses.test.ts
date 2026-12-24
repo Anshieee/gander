@@ -35,6 +35,16 @@ test("a pointer in the data is a use, also to the middle of a variable", async (
   expect(values("table")).toEqual(["3960 pointer chosen"]);
 });
 
+test("a call through a stub is a use of the function behind it", async () => {
+  const network = await open("network.so");
+  const uses = ["19d0 call main+0x10", "2c00 pointer .got.plt+0x18"];
+  expect(network("dial")).toEqual(uses);
+  expect(network("0x19f0")).toEqual(uses);
+  // call [0x2c00] and a nop in the place of the call and of what follows it.
+  const direct = await open("network.so", (bytes) => bytes.set(Uint8Array.fromHex("ff152a12000090"), 0x9d0));
+  expect(direct("dial")).toEqual(uses);
+});
+
 test("the value of an aligned pointer counts in an image that never moves, but not in a table of the file", async () => {
   const write = (at: number) => (bytes: Uint8Array) => new DataView(bytes.buffer).setBigUint64(at, 0x1001700n, true);
   expect((await open("hello", write(0x780)))("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31", "1002780 pointer .tdata"]);

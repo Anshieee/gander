@@ -39,7 +39,10 @@ export interface CodeFunction {
   invalid: readonly Address[];
 }
 
-/** A small piece of code from the linker that only jumps to an import. */
-export interface ImportStub { kind: "importStub"; address: Address; size: number; import: Import }
+/** What the code reaches through a place where the system writes an address. */
+export type SlotTarget = Extract<CallTarget, { kind: "function" | "import" }>;
 
-export type DiscoveredFunction = CodeFunction | ImportStub;
+/** A small piece of code from the linker that only jumps to an import, or to a function that another library can replace. */
+export interface Stub { kind: "stub"; address: Address; size: number; to: SlotTarget }
+
+export type DiscoveredFunction = CodeFunction | Stub;

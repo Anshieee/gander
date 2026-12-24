@@ -5,7 +5,7 @@ import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { address } from "../../shared/index.ts";
 import { analyzeImage, type OpenImage } from "../openImage.ts";
 import { createListing } from "./listing.ts";
-import { referenceText } from "./reference.ts";
+import { describeAddress, referenceText } from "./reference.ts";
 
 const decoder = await openDecoder();
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -30,6 +30,11 @@ test("a number that is the address of a string shows it", async () => {
   const opened = (await open(bytes))!;
   const row = createListing(opened, opened.functions.at(address(0x1001690n))!).find((row) => row.address === 0x10016afn);
   expect(row).toMatchObject({ text: { mnemonic: "mov" }, reference: { kind: "string", text: "%d\n" } });
+});
+
+test("a slot shows the function whose address it has", async () => {
+  const network = (await open(await fixture("network.so")))!;
+  expect(describeAddress(network, address(0x2c00n))).toEqual({ kind: "function", address: address(0x1810n), name: "dial" });
 });
 
 test("damaged files never throw or hang", async () => {

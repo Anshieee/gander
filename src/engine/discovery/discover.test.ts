@@ -55,9 +55,17 @@ test("the code after a call to an import continues only if the import returns", 
     { name, kind: "function", optional: false, from: { kind: "any" }, slots: [at(0x100)] },
   ] });
   const [caller, stub] = callStub("puts");
-  expect(stub).toMatchObject({ kind: "importStub", address: at(7), size: 10, import: { name: "puts" } });
+  expect(stub).toMatchObject({ kind: "stub", address: at(7), size: 10, to: { kind: "import", import: { name: "puts" } } });
   expect(caller).toMatchObject({ ranges: [{ address: at(0), size: 6 }], calls: [{ from: at(0), to: { kind: "import", import: { name: "puts" } } }] });
   expect(callStub("exit")[0]).toMatchObject({ ranges: [{ address: at(0), size: 5 }] });
+});
+
+test("code reaches a function of the image through a slot, but another pointer can change", () => {
+  // 0: call 12; 5: call [0x2000]; 11: ret; 12: jmp [0x2000]; 18: ret
+  const callsWith = (slot: boolean) => discover("e807000000 ff15f50f0000 c3 ff25ee0f0000 c3", { pointers: [{ at: address(0x2000n), to: at(18), slot }] });
+  const target = { kind: "function", address: at(18) } as const;
+  expect(callsWith(true)).toMatchObject([{ calls: [{ from: at(0), to: target }, { from: at(5), to: target }] }, { kind: "stub", address: at(12), size: 6, to: target }, { address: at(18) }]);
+  expect(callsWith(false)).toMatchObject([{ calls: [{ to: { kind: "function", address: at(12) } }, { to: { kind: "computed" } }] }, { kind: "code", address: at(12) }, { address: at(18) }]);
 });
 
 test("a switch with a table of addresses has one case for each value that passes the check", () => {
@@ -83,9 +91,17 @@ test("a jump into the middle of a function that the file describes does not star
   expect(discover("eb02 cc 90 c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(3), at(4)]);
 });
 
+test("a jump to a stub finds it, also when the file describes all the stubs as one function", () => {
+  // 0: jmp 8; 2: jmp [0x2000]; 8: jmp [0x2008]
+  const imports: Image["imports"] = [{ name: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
+  const functionHints = [0, 2].map((offset) => ({ address: at(offset), origin: "unwindTable" as const }));
+  const found = discover("eb06 ff25f80f0000 ff25fa0f0000", { imports, functionHints, codeExtents: [{ start: at(2), size: 12n }] });
+  expect(found).toMatchObject([{ address: at(0), calls: [{ to: { kind: "import" } }] }, { address: at(2) }, { kind: "stub", address: at(8) }]);
+});
+
 test("a pointer leads to a function, unless other code already reaches the place or it is data", () => {
   // 0: jmp 3; 2: int3; 3: ret; 4: ret
-  const pointers = [3, 4].map((to) => ({ at: address(0x2000n), to: at(to) }));
+  const pointers = [3, 4].map((to) => ({ at: address(0x2000n), to: at(to), slot: false }));
   expect(discover("eb01 cc c3 c3", { pointers }).map(({ address }) => address)).toEqual([at(0), at(4)]);
   const sections = [{ name: ".text", address: at(0), size: 4n, offset: null, hasCode: true }];
   expect(discover("eb01 cc c3 c3", { pointers, sections }).map(({ address }) => address)).toEqual([at(0)]);

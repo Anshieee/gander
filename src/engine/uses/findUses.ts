@@ -31,15 +31,20 @@ export function findUses(open: OpenImage, place: Place): Use[] {
   return [...found.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
-/** The addresses that count as the thing in a place. An import has the places of its address and its stubs. */
+/** The addresses that count as the thing in a place. The slots and the stubs of a function count too. */
 function rangesOf({ functions, variables }: OpenImage, place: Place): AddressRange[] {
+  const own = functions.functionInSlot(place.at) ?? (place.kind === "code" ? functions.realStart(place.function) : null);
   const imported = functions.importInSlot(place.at) ?? (place.kind === "code" ? functions.importAt(place.function) : null);
   if (imported) {
     const stubs = functions.stubs().find(([name]) => name === imported.name)?.[1] ?? [];
     return [...stubs, ...imported.slots].map((start) => ({ start, size: 1 }));
   }
+  const entry = own === null ? null : functions.at(own);
+  if (entry?.kind === "code") {
+    const reached = [...functions.stubsOf(entry.address), ...functions.slotsOf(entry.address)].map((start) => ({ start, size: 1 }));
+    return [...entry.ranges.map(({ address, size }) => ({ start: address, size })), ...reached];
+  }
   if (place.kind === "data") return [{ start: place.at, size: place.size }];
   if (place.kind === "value") return [{ start: place.variable, size: variables.at(place.variable)!.size }];
-  const entry = functions.at(place.function)!;
-  return entry.kind === "code" ? entry.ranges.map(({ address, size }) => ({ start: address, size })) : [];
+  return [];
 }

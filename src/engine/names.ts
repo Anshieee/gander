@@ -24,10 +24,11 @@ export class Names {
 
   /**
    * The name of an address. The one that the user or an agent gave comes first, then the name in the source,
-   * as in `Shape::area`, and then the one of a global symbol. A stub has the name of its import.
+   * as in `Shape::area`, and then the one of a global symbol. A stub has the name of what it jumps to.
    */
   at(at: Address): string | null {
-    return this.given(at) ?? this.byAddress.get(at) ?? this.functions.importAt(at)?.name ?? null;
+    const real = this.functions.realStart(at);
+    return this.given(real) ?? this.byAddress.get(real) ?? this.functions.importAt(at)?.name ?? null;
   }
 
   /** The name that the user or an agent gave to an address. */

@@ -79,6 +79,12 @@ test("an empty name gives back the one of the file", async () => {
   expect(image.names.at(TWICE)).toBe("twice");
 });
 
+test("a new name for a stub is for the function behind it", async () => {
+  const image = await open("stub", join(import.meta.dir, "../../../tests/fixtures/elf/network.so"));
+  rename(image, address(0x19f0n), "connect_to", USER);
+  expect([0x1810n, 0x19f0n].map((at) => image.names.at(address(at)))).toEqual(["connect_to", "connect_to"]);
+});
+
 test("an edit that would confuse the user is refused, and nothing is written", async () => {
   const image = await open("refused", join(import.meta.dir, "../../../tests/fixtures/elf/hello"));
   const main = address(0x1001690n);
