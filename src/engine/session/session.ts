@@ -8,7 +8,7 @@ import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
-import { signatureText, typeText } from "../types/typeText.ts";
+import { typeText } from "../types/typeText.ts";
 import { describeUse, type UseText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import type { ValueText } from "../values/simpleValue.ts";
@@ -86,14 +86,14 @@ export class Session {
 
   /** The rows of the function that starts at `start`. */
   listing(start: Address, around: Address, margin: number): FunctionListing {
-    const { names, debug, debugFunctions } = this.opened;
+    const { names, debugFunctions, signatures } = this.opened;
     const rows = this.rowsOf(start);
     const middle = rows.findLastIndex(({ address }) => address <= around);
     const first = Math.max(0, middle - margin);
     const described = debugFunctions.get(start);
     return {
       name: names.ofFunction(start),
-      signature: described ? signatureText(debug.types, { ...described, name: names.given(start) ?? described.name }) : null,
+      signature: signatures.textAt(start),
       declared: described?.declared ?? null,
       first, total: rows.length,
       rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),

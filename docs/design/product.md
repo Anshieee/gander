@@ -62,6 +62,10 @@ import are those of its stubs and of the places where the system writes its addr
 In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010`.
 gander takes it as an address when the program has data there, so a few big constants can look like one.
 
+A function that comes from libc shows its signature, also in a program without debug information, and
+`gander type <file> sockaddr_in` shows the types of libc. The program must take the function from libc: one with
+the same name in another library has other types. [How they are made](../../tools/libc-types/README.md).
+
 `gander rename <file> <address> <name>` and `gander comment <file> <address> <text>` keep what the user
 finds, and `undo` and `redo` go back and forth. The name of the file still finds a function with
 a new name.

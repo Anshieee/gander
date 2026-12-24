@@ -6,6 +6,7 @@ import { analysisOf, type OpenImage, openImage, restoreAnalysis } from "../openI
 import { readAnalysis, writeAnalysis } from "./analysisFile.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
+import { readLibc } from "../signatures/libc.ts";
 import type { Folders } from "./folders.ts";
 import { hashOf } from "./hash.ts";
 
@@ -29,7 +30,10 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const debug = await readDebugInfo(loaded.image, bytes);
   const decoder = await openDecoder();
   const hash = await hashing;
-  const image = openImage(decoder, loaded.image, debug, bytes, openEdits(folders, hash));
+  const image = openImage(decoder, loaded.image, debug, bytes, {
+    edits: openEdits(folders, hash),
+    libc: loaded.image.imports.length > 0 ? await readLibc() : null,
+  });
   const saved = image.code.size < MIN_CODE ? null : readAnalysis(folders.cache, hash);
   if (saved) restoreAnalysis(image, saved);
   return {

@@ -13,12 +13,14 @@ export const typeCommands: Record<string, CodeCommand> = {
   },
   type: {
     needs: "code",
-    summary: "What a type has inside, and where",
+    summary: "What a type of the program or of libc has inside, and where",
     args: "<name>",
-    run: ({ debug: { types } }, [name]) => {
+    run: ({ debug, libc }, [name]) => {
       if (name === undefined) return { problem: "say which type, by name" };
+      // The ones of the program first, because it can be for another version of libc.
+      const types = [debug.types, ...(libc ? [libc.types] : [])].find((types) => findTypes(types, name).length > 0);
+      if (!types) return { problem: `there is no type ${name}` };
       const found = findTypes(types, name);
-      if (found.length === 0) return { problem: `there is no type ${name}` };
       // `findTypes` gives one of these only when the image has nothing better.
       if (found.every((type) => type.kind !== "alias" && type.size === null)) return { problem: `${name} is only announced, and the file does not say what it has inside` };
       // Two files of the source can have different types with the same name.

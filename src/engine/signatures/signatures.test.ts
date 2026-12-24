@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { openDecoder } from "../../decoder/index.ts";
+import { type Import, type ImportLibrary, loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { analyzeImage } from "../openImage.ts";
+import { findLibcImports, readLibc } from "./libc.ts";
+
+async function open(name: string) {
+  const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
+  const loaded = loadImage(bytes);
+  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
+  return analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes, { libc: await readLibc() });
+}
+const imported = (name: string, library: string | null): Import => ({
+  name, kind: "function", optional: false, slots: [], from: (library === null ? { kind: "any" } : { kind: "named", library, version: "V" }) satisfies ImportLibrary,
+});
+
+test("an import of libc has the signature of its header, and other functions have theirs", async () => {
+  const { signatures, names, image } = await open("hello");
+  expect(signatures.textAt(names.find("fprintf")[0]!)).toBe("int fprintf(FILE *restrict stream, const char *restrict format, ...)");
+  expect(signatures.textAt(names.find("missing")[0]!)).toBeNull();
+  const glibc = image.imports.find(({ name }) => name === "strlen")!;
+  const nameOf = (name: string) => signatures.ofImport({ ...glibc, name })?.function.parameters.map(({ name }) => name);
+  expect(nameOf("__isoc99_sscanf")).toEqual(["s", "format"]);
+  expect(nameOf("__memcpy_chk")).toEqual(["dest", "src", "n", "dest_size"]);
+  expect(nameOf("__newlocale")).toEqual(["category_mask", "locale", "base"]);
+});
+
+test("a function of another library with the name of one of libc is not the one of libc", () => {
+  const strlen = imported("strlen", "libc.so.6");
+  const error = imported("error", "libmine.so.1");
+  const unknown = imported("error", null);
+  const glibc = findLibcImports([strlen, error, unknown]);
+  expect([strlen, error, unknown].map(glibc)).toEqual([true, false, false]);
+  // The files for musl do not say it for any import.
+  expect(findLibcImports([unknown])(unknown)).toBe(true);
+});

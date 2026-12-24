@@ -7,6 +7,7 @@ import { Edits } from "./edits/edits.ts";
 import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
+import { Signatures } from "./signatures/signatures.ts";
 import { PointerIndex } from "./uses/pointerIndex.ts";
 import { Variables } from "./values/variables.ts";
 
@@ -24,17 +25,24 @@ export interface OpenImage {
   functions: Functions;
   /** What the user and agents wrote. */
   edits: Edits;
+  signatures: Signatures;
+  /** The types of libc, for an image that uses it. */
+  libc: DebugInfo | null;
 }
 
+/** What is known from outside the file. */
+interface Outside { edits?: Edits; libc?: DebugInfo | null }
+
 /** Opens an image with the functions that the file names. `functions.discover` finds the others. */
-export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, edits = new Edits()): OpenImage {
+export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, { edits = new Edits(), libc = null }: Outside = {}): OpenImage {
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = new Functions(code, memory, image, debug.functions);
   const names = new Names(debug, image, functions, edits);
+  const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   return {
-    image, debug, memory, code, functions, names, edits,
-    debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),
+    image, debug, memory, code, functions, names, edits, debugFunctions, libc,
+    signatures: new Signatures(image, debug, debugFunctions, libc, functions, names),
     pointers: new PointerIndex(image, memory),
     variables: new Variables(debug, memory, names),
   };

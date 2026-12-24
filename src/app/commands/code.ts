@@ -1,4 +1,4 @@
-import { createListing, findBlocks, type ListingRow, referenceText, search, signatureText } from "../../engine/index.ts";
+import { createListing, findBlocks, type ListingRow, referenceText, search } from "../../engine/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
@@ -8,7 +8,7 @@ export const codeCommands: Record<string, CodeCommand> = {
   functions: {
     needs: "code",
     summary: "The functions that gander found",
-    run: ({ functions, names, debugFunctions, debug: { types } }) =>
+    run: ({ functions, names, debugFunctions, signatures }) =>
       Array.from(functions, (entry) => {
         const debug = debugFunctions.get(entry.address);
         return {
@@ -20,7 +20,7 @@ export const codeCommands: Record<string, CodeCommand> = {
           switches: entry.kind === "code" ? entry.switches.length : 0,
           computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,
           source: debug ? describeLine(debug.declared) : null,
-          signature: debug ? signatureText(types, { ...debug, name: names.given(entry.address) ?? debug.name }) : null,
+          signature: signatures.textAt(entry.address),
         };
       }),
   },
