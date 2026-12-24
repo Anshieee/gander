@@ -4,7 +4,8 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { CallTarget, DiscoveredFunction } from "./function.ts";
 import { ImportFinder } from "./importStubs.ts";
-import type { References, Walk } from "./walk.ts";
+import type { Reference } from "./references.ts";
+import type { Walk } from "./walk.ts";
 import { Walker } from "./walker.ts";
 
 /**
@@ -73,9 +74,9 @@ export class Functions {
     return this.imports.reachedBy(null, slot) ?? null;
   }
 
-  /** What the code uses, in the functions that `discover` got to. */
-  references(): Generator<References, void> {
-    return this.walker.references();
+  /** The code that uses a range of `Memory.offsetOf`, in the functions that `discover` got to. */
+  referencesTo(start: number, end: number): Generator<Reference, void> {
+    return this.walker.referencesTo(start, end);
   }
 
   /** The names of the imports that have stubs, with the addresses of the stubs. */

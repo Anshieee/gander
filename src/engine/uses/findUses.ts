@@ -1,7 +1,6 @@
 import type { Address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Place } from "../session/place.ts";
-import { findPointersTo } from "./pointersTo.ts";
 
 /** Something that refers to a thing: an instruction, or a pointer in the data. */
 export interface Use {
@@ -19,19 +18,16 @@ interface AddressRange { start: Address; size: number }
  */
 export function findUses(open: OpenImage, place: Place): Use[] {
   const { code, memory, functions } = open;
-  const ranges = rangesOf(open, place).map(({ start, size }) => ({ start: memory.offsetOf(start)!, size }));
   const found = new Map<Address, Use>();
-  for (const { from, to } of functions.references()) {
-    for (let i = 0; i < to.length; i++) {
-      const at = to[i]!;
-      for (const { start, size } of ranges) {
-        if (at < start || at >= start + size) continue;
-        const address = code.addressOf(from[i]!);
-        found.set(address, { from: address, to: memory.addressOf(at), kind: "code" });
-      }
+  for (const { start, size } of rangesOf(open, place)) {
+    const offset = memory.offsetOf(start);
+    if (offset === null) continue;
+    for (const { from, to } of functions.referencesTo(offset, offset + size)) {
+      const address = code.addressOf(from);
+      found.set(address, { from: address, to: memory.addressOf(to), kind: "code" });
     }
+    for (const { at, to } of open.pointers.to(offset, offset + size)) found.set(at, { from: at, to, kind: "pointer" });
   }
-  for (const { at, to } of findPointersTo(open, ranges)) found.set(at, { from: at, to, kind: "pointer" });
   return [...found.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 

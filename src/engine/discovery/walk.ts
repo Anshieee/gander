@@ -4,6 +4,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
 import { numberReference } from "./numberReference.ts";
+import { NO_REFERENCES, type References } from "./references.ts";
 import { PathValues } from "./values.ts";
 
 export interface Walk {
@@ -19,18 +20,11 @@ export interface Walk {
   data: Address[];
   /** Code whose address the code computes, as when it gives a function to another one. */
   codeReferences: number[];
+  /** Everything that the code uses outside its own jumps. */
   references: References;
   /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
   openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
-}
-
-/** Every place that the code of a function uses outside its own jumps. A large program has millions, so they are not objects. */
-export interface References {
-  /** Positions of instructions. */
-  from: Int32Array;
-  /** What each one uses, as `Memory.offsetOf` counts. */
-  to: Float64Array;
 }
 
 /** What the walk of one function needs to know about the rest of the image. */
@@ -47,18 +41,13 @@ export interface Surroundings {
   endsAt(call: Instruction): boolean;
 }
 
-const NOTHING: References = { from: new Int32Array(), to: new Float64Array() };
-
 /** Follows the code of one function from its start. */
 export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NOTHING, openTables: [], invalid: [] };
-  const from: number[] = [];
-  const to: number[] = [];
-  const refer = (position: number, at: Address) => {
-    const offset = memory.offsetOf(at);
-    if (offset === null) return;
-    from.push(position);
-    to.push(offset);
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, openTables: [], invalid: [] };
+  const references: number[] = [];
+  const refer = (from: number, at: Address) => {
+    const to = memory.offsetOf(at);
+    if (to !== null) references.push(from, to);
   };
   const reached = new Map<number, number>(); // position -> size
   // Paths can share their values here: each one copies them when it starts.
@@ -139,7 +128,7 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     }
   }
 
-  walk.references = { from: Int32Array.from(from), to: Float64Array.from(to) };
+  walk.references = Uint32Array.from(references);
   for (const [position, size] of [...reached].sort(([a], [b]) => a - b)) {
     const last = walk.ranges.at(-1);
     if (last && position <= last.end) last.end = Math.max(last.end, position + size);

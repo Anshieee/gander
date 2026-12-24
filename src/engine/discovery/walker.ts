@@ -6,8 +6,15 @@ import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
 import type { ImportFinder } from "./importStubs.ts";
 import { neverReturns } from "./noReturn.ts";
+import { type Reference, type References, NO_REFERENCES, referencesBetween, sortReferences } from "./references.ts";
 import { SortedPositions } from "./sorted.ts";
-import { type References, type Surroundings, type Walk, walkFunction } from "./walk.ts";
+import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
+
+/** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
+type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references">;
+
+/** More than what a screen shows. */
+const MAX_RECENT = 200;
 
 /**
  * Walks all functions. A function ends where the next one starts, so when a new start appears, the
@@ -15,7 +22,12 @@ import { type References, type Surroundings, type Walk, walkFunction } from "./w
  * of a function.
  */
 export class Walker {
-  private readonly walks = new Map<number, Walk>();
+  /** The functions that `run` got to. */
+  private readonly walks = new Map<number, WalkSummary>();
+  /** The last walks that something asked for. */
+  private readonly recent = new Map<number, Walk>();
+  /** All of them, when `run` ended. */
+  private references: References | null = null;
   starts: SortedPositions;
   private readonly known: Set<number>;
   private readonly entries: Set<number>;
@@ -39,16 +51,30 @@ export class Walker {
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
     yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
     if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.image));
+    this.references = sortReferences(Array.from(this.walks.values(), ({ references }) => references));
+    for (const walk of this.walks.values()) walk.references = NO_REFERENCES;
   }
 
   /** The walk of a function. When `run` did not get to it yet, this walks it now. */
   walkOf(start: number): Walk {
-    return this.walks.get(start) ?? this.walk(start, new SortedPositions(this.entries));
+    const known = this.recent.get(start);
+    if (known) return known;
+    const walk = this.walk(start, new SortedPositions(this.entries));
+    if (!this.walks.has(start)) return walk; // it can still change
+    this.recent.set(start, walk);
+    if (this.recent.size > MAX_RECENT) this.recent.delete(this.recent.keys().next().value!);
+    return walk;
   }
 
-  /** What each function uses, for the ones that `run` got to. */
-  *references(): Generator<References, void> {
-    for (const { references } of this.walks.values()) yield references;
+  /** The code that uses a range of `Memory.offsetOf`, in the functions that `run` got to. */
+  *referencesTo(start: number, end: number): Generator<Reference, void> {
+    if (this.references) return yield* referencesBetween(this.references, start, end);
+    for (const { references } of this.walks.values()) {
+      for (let i = 0; i < references.length; i += 2) {
+        const to = references[i + 1]!;
+        if (to >= start && to < end) yield { from: references[i]!, to };
+      }
+    }
   }
 
   /** The start of the function that has the code at a position. */
@@ -56,7 +82,7 @@ export class Walker {
     const start = this.starts.atOrBefore(position);
     if (start === undefined) return null;
     const stub = this.imports.stubAt(start);
-    const ranges = stub ? [{ start, end: start + stub.size }] : this.walkOf(start).ranges;
+    const ranges = stub ? [{ start, end: start + stub.size }] : (this.walks.get(start) ?? this.walkOf(start)).ranges;
     return ranges.some((range) => position >= range.start && position < range.end) ? start : null;
   }
 
@@ -78,7 +104,8 @@ export class Walker {
       for (const start of pending) {
         if (this.imports.stubAt(start)) continue;
         const walk = this.walk(start, entries);
-        this.walks.set(start, walk);
+        this.walks.set(start, { ranges: walk.ranges, openTables: walk.openTables, references: walk.references });
+        this.recent.delete(start);
         for (const at of walk.data) this.data.add(at);
         for (const position of walk.codeReferences) this.codeReferences.add(position);
         for (const { kind, to } of walk.exits) {

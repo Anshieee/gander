@@ -2,6 +2,7 @@ import { type Coverage, findInFile, type Image, type Mapping } from "../loaders/
 import { type Address, address } from "../shared/index.ts";
 
 const POINTER_SIZE = 8;
+const MAX_OFFSET = 2 ** 32 - 1;
 
 /** The memory of an image right after the system loads it. */
 export class Memory {
@@ -9,12 +10,17 @@ export class Memory {
   /** The places of `pointers` and of the addresses of imports, in order. */
   private readonly written: BigUint64Array;
 
-  private readonly start: Address;
+  private readonly places: readonly { mapping: Mapping; first: number }[];
   private readonly tables: Coverage;
 
   constructor(private readonly image: Image, private readonly bytes: Uint8Array) {
     this.tables = image.coverage.filter(({ kind }) => kind === "decoded");
-    this.start = image.mappings.reduce((first, { address }) => (address < first ? address : first), image.mappings[0]?.address ?? address(0n));
+    let first = 0;
+    this.places = image.mappings.map((mapping) => {
+      const place = { mapping, first };
+      first += Number(mapping.size);
+      return place;
+    });
     this.pointers = new Map(image.pointers.map(({ at, to }) => [at, to]));
     this.written = BigUint64Array.from([...this.pointers.keys(), ...image.imports.flatMap(({ slots }) => slots)]).sort();
   }
@@ -24,13 +30,19 @@ export class Memory {
     return this.image.fixedAddress;
   }
 
-  /** How far an address is from the start of the image, which is a small number even when the address is not. null: outside the image. */
+  /**
+   * Counts the bytes of all the mappings, so it is a small number even when the addresses are not, as in a
+   * kernel. null: outside the image, or after the first 4 GB of it.
+   */
   offsetOf(at: Address): number | null {
-    return this.mappingOf(at) ? Number(at - this.start) : null;
+    const found = this.places.find(({ mapping }) => at >= mapping.address && at < mapping.address + mapping.size);
+    const offset = found && found.first + Number(at - found.mapping.address);
+    return offset === undefined || offset > MAX_OFFSET ? null : offset;
   }
 
   addressOf(offset: number): Address {
-    return address(this.start + BigInt(offset));
+    const { mapping, first } = this.places.findLast(({ first }) => first <= offset)!;
+    return address(mapping.address + BigInt(offset - first));
   }
 
   /** The range of memory that has an address. */
