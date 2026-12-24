@@ -5,7 +5,7 @@ import { integerOf } from "./integers.ts";
 import type { MemorySource } from "./pageMemory.ts";
 import type { LiveValue } from "./run.ts";
 
-const REGISTERS = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"];
+export const REGISTERS = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"];
 /** The name of each bit of eflags that code tests. */
 const FLAGS: readonly [name: string, bit: number][] = [["CF", 0], ["PF", 2], ["ZF", 6], ["SF", 7], ["OF", 11]];
 const VECTORS = 16;

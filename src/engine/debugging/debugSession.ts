@@ -17,6 +17,7 @@ import { runValuePage } from "../run/runValues.ts";
 import { SharedRun, type ShareQuestions } from "../run/shareRun.ts";
 import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
+import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { numberOf, Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
@@ -139,6 +140,34 @@ export class DebugSession implements Run {
     const file = await this.store.keep(module, bytes).catch(() => null); // the disk can be full
     if (file !== null) await this.places.files.loadAgain(module);
     return file;
+  }
+
+  /** The function of a library that the process has now. `library`: such as `libc` or `libc.so.6`. null: the first one that has the name. */
+  async findFunction(name: string, library: string | null): Promise<Location | { problem: string }> {
+    const modules = this.process.modules.list.slice(1).filter(({ path }) => library === null || basename(path) === library || basename(path).startsWith(`${library}.`));
+    for (const module of modules) {
+      if (!this.places.files.of(module)) await this.getLibrary(basename(module.path));
+      const file = this.places.files.of(module);
+      const symbol = file?.functionNamed(name);
+      if (symbol?.kind === "resolver") return { problem: `${basename(module.path)} has many versions of ${name}, and chooses one for the processor. Stop where the program calls it` };
+      if (symbol) return { path: file!.path, address: symbol.address };
+    }
+    return { problem: modules.length === 0 ? `the program has no library ${library ?? ""}`.trim() : `there is no function ${name} in ${modules.map(({ path }) => basename(path)).join(", ")}` };
+  }
+
+  /** Only stops at a breakpoint when this is true. */
+  setCondition(condition: Condition): void {
+    this.process.condition = condition;
+  }
+
+  /** The user stopped it, or its time ended. */
+  get wasInterrupted(): boolean {
+    return this.process.stop.reason.kind === "interrupted";
+  }
+
+  /** How many stops at breakpoints the condition did not want. */
+  get skipped(): number {
+    return this.process.skipped;
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {

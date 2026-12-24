@@ -68,10 +68,10 @@ function start(command: string): Connected {
 /** Builds the image the first time, and again when its files change. */
 async function prepareImage(container: string, say: (text: string) => void): Promise<string | { problem: string }> {
   const hash = new Bun.CryptoHasher("sha256");
-  for (const file of ["Dockerfile", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
+  for (const file of ["Dockerfile", "oneThread.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
   const image = `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
   if ((await Bun.$`${container} image inspect ${image}`.quiet().nothrow()).exitCode === 0) return image;
-  say("Building the image with QEMU. This happens only once, and downloads it from Debian");
+  say("Building the image with QEMU. This happens only once, and takes a minute or two");
   const built = await Bun.$`${container} build -t ${image} ${import.meta.dir}`.quiet().nothrow();
   return built.exitCode === 0 ? image : { problem: `${container} cannot build the image with QEMU: ${built.stderr.toString().trim().split("\n").slice(-3).join(" ")}` };
 }

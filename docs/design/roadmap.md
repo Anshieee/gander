@@ -41,8 +41,11 @@ because QEMU does not look at its connection then. Missing:
 - QEMU 8.2 has a bug: it ends when gander asks for the regions of memory. The image of gander has 10.0, which answers.
 - Say on the screen that the image is being built. Only the command says it.
 - System calls (`-strace`).
-- Stop at a function of a library, such as `--at libc.so.6:malloc`, to see who calls it and with what.
-- Stop only sometimes, such as `--if rdi=5`, for a function that runs many times.
+- Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
+- Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
+- The end of the prologue of a function that is on one line of the source. The table of lines does not say it, so its arguments are `(not set yet)`.
+- Programs that start another one with `exec`. The kernel of the container runs it, and not QEMU.
+- Send `oneThread.c` to QEMU, or use the change of upstream when there is one (its issue 2465), and take it away here.
 - The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
 - Steps back for programs, with `rr replay`, which has the same protocol.
 

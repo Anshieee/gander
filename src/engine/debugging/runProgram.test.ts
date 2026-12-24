@@ -2,9 +2,10 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { qemu, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
-import { hex } from "../../shared/index.ts";
+import { CRASH, qemu, RACING, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
+import { type Address, hex } from "../../shared/index.ts";
 import { afterPrologue } from "./afterPrologue.ts";
+import { DebugSession } from "./debugSession.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram, readServer } from "./qemuServer.ts";
 import { runProgram } from "./runProgram.ts";
@@ -19,7 +20,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
   const ready = afterPrologue(small, start);
   const places = [{ text: "start", address: start }, { text: "ready", address: ready }];
-  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, reads: [{ text: "rsp", size: 4 }, { text: "nothing", size: 4 }], stops: 9, seconds: 60 }, () => {});
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [{ text: "rsp", size: 4 }, { text: "nothing", size: 4 }], stops: 9, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   while (!(await Bun.file(log).exists())) await Bun.sleep(20);
   // The first instruction of the function still has old bytes in the place of the argument.
@@ -37,7 +38,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
 
 test("a program goes on after a signal, and one that is gone without a word keeps its stops", async () => {
   const signals = await openProgram(SIGNALS);
-  const stops = await runProgram(signals, SIGNALS, serverCommand("qemu-signals", join(folder, "signals"), qemu("signals")), async () => null, new LibraryStore(folder), { places: [], reads: [], stops: 9, seconds: 60 }, () => {});
+  const stops = await runProgram(signals, SIGNALS, serverCommand("qemu-signals", join(folder, "signals"), qemu("signals")), async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   expect(stops.map(({ stopped }) => stopped)).toEqual(["SIGUSR1", "SIGTRAP"]);
   const [, trap] = stops;
@@ -49,9 +50,31 @@ test("the last stop says why there are no more, and which places the program did
   const small = await openProgram(SMALL);
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
   const places = [{ text: "twice", address: start }, { text: "later", address: afterPrologue(small, start) }];
-  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", join(folder, "limit"), qemu("small")), async () => null, new LibraryStore(folder), { places, reads: [], stops: 1, seconds: 60 }, () => {});
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", join(folder, "limit"), qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [], stops: 1, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   expect(stops.map(({ notes }) => notes)).toEqual([["gander ended it at stop 1. --stops gives it more", "it did not get to later"]]);
+});
+
+test("each time that one of two threads gets to a place is one stop, also when they get there together", async () => {
+  const racing = await openProgram(RACING);
+  const work = afterPrologue(racing, racing.names.find("work")[0]!);
+  const stops = await runProgram(racing, RACING, serverCommand("qemu-racing", join(folder, "racing"), qemu("racing")), async () => null, new LibraryStore(folder), { places: [{ text: "work", address: work }], condition: null, reads: [], stops: 99, seconds: 60 }, () => {});
+  if ("problem" in stops) throw new Error(stops.problem);
+  const last = stops.pop();
+  expect(last!.stopped).toBe("it ended with 8");
+  expect(stops.map(({ variables }) => variables[0]).sort()).toEqual([1, 1, 2, 2, 3, 3, 4, 4].map((number) => `number = ${number}`));
+});
+
+test("a place can be a function of a library, and an unknown one says where gander looked", async () => {
+  const crash = await openProgram(CRASH);
+  const values = join(CRASH, "../../elf/values.so"); // in the place of libc
+  const started = await DebugSession.start(crash, CRASH, serverCommand("qemu", join(folder, "library"), qemu("crash")), [], async () => values, new LibraryStore(folder));
+  if ("problem" in started) throw new Error(started.problem);
+  const { run } = started;
+  expect(await run.findFunction("count", "libc")).toEqual({ path: values, address: 0x15f0n as Address });
+  expect(await run.findFunction("count", "lib")).toEqual({ problem: "the program has no library lib" });
+  expect(await run.findFunction("nothing", null)).toEqual({ problem: "there is no function nothing in libc.so.6, ld-linux-x86-64.so.2" });
+  await run.stop();
 });
 
 test("qemu has the arguments of the program, and any other text is a server", () => {

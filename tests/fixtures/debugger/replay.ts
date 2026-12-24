@@ -43,7 +43,7 @@ for await (const bytes of process.stdin) {
     } else if (question === "k") {
       await end();
     } else {
-      const known = stage.answers[key];
+      const known = stage.answers[key] ?? (question.startsWith("qqemu.") ? "" : undefined); // gdbserver gives nothing for what it does not know
       if (known === undefined) await fail(`the recording has no answer for ${question}`);
       answer(known!);
     }

@@ -33,6 +33,8 @@ export class Target {
     readonly start: Stop,
     /** How many bytes of memory to ask for together. */
     private readonly maxRead: number,
+    /** QEMU can step the instruction of a breakpoint while the breakpoint is there. Others need it to go away, and then another thread can miss it. */
+    readonly stepsBreakpoints: boolean,
   ) {}
 
   static async connect(channel: Channel): Promise<Target> {
@@ -43,7 +45,8 @@ export class Target {
     const start = parseStop(await connection.ask("?"));
     // An answer has two letters for each byte. QEMU gives an error when it does not fit.
     const packetSize = parseInt(/PacketSize=([0-9a-f]+)/i.exec(features)?.[1] ?? "", 16) || Infinity;
-    return new Target(connection, await readRegisterPlaces(connection), start, Math.min(MAX_READ, Math.floor(packetSize / 2)));
+    const isQemu = (await connection.ask("qqemu.sstepbits")) !== "";
+    return new Target(connection, await readRegisterPlaces(connection), start, Math.min(MAX_READ, Math.floor(packetSize / 2)), isQemu);
   }
 
   /** Lets the program have these signals without a stop. The numbers are those of GDB. */

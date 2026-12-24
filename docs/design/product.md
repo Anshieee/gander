@@ -178,6 +178,12 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
+A name that the program does not have is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
+leaves out the stops where it is not true. When a signal or the time stops the program, `threads` has the calls of the other
+threads, which shows who waits for whom.
+
+The image has the QEMU of Debian with one change, `oneThread.c`. Without it, two threads that stop at the same moment mix
+their answers, and gander waits for ever.
 Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
 if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended
 the program, and for each place of `--at` where it never was.

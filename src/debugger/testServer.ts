@@ -6,6 +6,8 @@ export const PROGRAM = join(FIXTURES, "program");
 export const SMALL = join(FIXTURES, "small");
 /** The same, with signals, and it kills itself. */
 export const SIGNALS = join(FIXTURES, "signals");
+/** Two threads get to its function `work` at the same moment, four times each. */
+export const RACING = join(FIXTURES, "racing");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

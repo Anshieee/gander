@@ -132,7 +132,9 @@ so ask the user first when you do not know where the file comes from.
 gander run ./a.out -- argument                              # does it crash, and where? What does it write?
 gander run ./a.out --at parse_header --stdin input.bin      # its variables and registers each time
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
-gander run ./a.out --seconds 2                              # it hangs: in which loop?
+gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
+gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
+gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
 gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```

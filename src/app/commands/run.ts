@@ -1,5 +1,5 @@
 import { basename, join } from "node:path";
-import { afterPrologue, LibraryStore, LinkScope, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
+import { afterPrologue, LibraryStore, LinkScope, parseCondition, qemuProgram, quoteWord, runProgram, userFolders } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
@@ -13,13 +13,20 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
-    run: async (opened, args, path, places, { at, reads, stops, seconds, input, server }) => {
-      const stopAt: { text: string; address: Address }[] = [];
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, server }) => {
+      const stopAt: { text: string; address: Address | null }[] = [];
       for (const text of at) {
+        if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
+          stopAt.push({ text, address: null }); // a library can have it, and the process knows which ones there are
+          continue;
+        }
         const found = findAddress(opened, text);
         if (typeof found === "object") return found;
         stopAt.push({ text, address: /^0x/i.test(text) ? found : afterPrologue(opened, found) }); // an address means exactly that instruction
       }
+      const wants = condition === null ? null : parseCondition(condition);
+      if (wants !== null && "problem" in wants) return wants;
+      if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: { text: string; size: number }[] = [];
       for (const read of reads) {
         const [, text, size] = /^([^:]+)(?::(\d+))?$/.exec(read) ?? [];
@@ -34,7 +41,7 @@ export const runCommands: Record<string, ProcessCommand> = {
         return link?.kind === "found" ? link.path : null;
       };
       const program = server ?? qemuProgram(opened.image, path, places, args.map(quoteWord).join(" "), input);
-      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       return "problem" in answer ? answer : answer.map((stop) => ({ ...stop }));
     },
   },

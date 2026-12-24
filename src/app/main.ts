@@ -40,7 +40,8 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate and run can take. Without it, 5
-  --at <place>                      where run stops: a name or an address. It can be there many times
+  --at <place>                      where run stops: a name, an address, or a function of a library such as malloc or libc:malloc. It can be there many times
+  --if <condition>                  only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello
   --stops <number>                  how many times run stops at most. Without it, 10
   --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8. It can be there many times
   --stdin <file>                    what the program of run reads from stdin
@@ -48,7 +49,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, if: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true }, at: { type: "string", multiple: true }, stops: { type: "string", default: "10" }, read: { type: "string", multiple: true }, stdin: { type: "string" } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -94,7 +95,7 @@ async function main(): Promise<number> {
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
-    rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, server: values.debug ?? null })
+    rows = command.needs === "process" ? await command.run(file.image, args, path, values.libraries ?? [], { at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops), seconds: Number(values.seconds), input: values.stdin ?? null, server: values.debug ?? null })
       : command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path, values.libraries ?? []);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);

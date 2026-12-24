@@ -4,6 +4,7 @@ import { type Address, address, endsSoon } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
+import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
 import { NORMAL_SIGNALS, TRAP } from "./signals.ts";
 
@@ -27,6 +28,12 @@ export class Process {
   private readonly signals = new Map<string, number>();
   /** Where threads stopped. A breakpoint there does not stop them again when the process goes on. */
   private readonly places = new Map<string | null, Address>();
+  /** Where the threads were that another one interrupted in the middle of a step. They stop once more, there or after the instruction. */
+  private readonly unfinished = new Map<string | null, Address>();
+  /** Which stops at breakpoints the user wants. null: all of them. */
+  condition: Condition | null = null;
+  /** How many stops `condition` did not want. */
+  skipped = 0;
   /** The user asked to stop, which must also work while the process is stopped for a moment. */
   private isInterrupted = false;
   /** Those of the active thread, because each question can take long. null: nobody asked for them. */
@@ -92,27 +99,48 @@ export class Process {
 
   /** Runs until something stops the process that the user wants to know about. */
   async run(): Promise<void> {
-    do await this.goOn(); while (this.stop.reason.kind === "signal" && NORMAL_SIGNALS.includes(this.stop.reason.signal)); // not every target passes them without a stop
+    while (!(await this.goOn()) || !(await this.isWanted()));
   }
 
-  private async goOn(): Promise<void> {
+  private async isWanted(): Promise<boolean> {
+    const { reason } = this.stop;
+    if (reason.kind === "signal") return !NORMAL_SIGNALS.includes(reason.signal); // not every target passes them without a stop
+    if (reason.kind !== "breakpoint" || this.temporary !== null || this.condition === null) return true;
+    const isWanted = await this.condition(await this.registers(), (at, size) => this.target.read(at, size));
+    if (!isWanted) this.skipped++;
+    return isWanted;
+  }
+
+  /** false: nothing happened that the user wants to know, and it has to go on again. */
+  private async goOn(): Promise<boolean> {
     for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
       await this.stepInstruction(thread, pc);
-      if (this.stop.reason.kind !== "step") return;
+      if (this.stop.reason.kind !== "step") return true;
+      if (this.stop.thread !== thread) return this.explain();
     }
     if (this.isInterrupted) {
       this.stop = { ...this.stop, reason: { kind: "interrupted" } };
-      return;
+      return true;
     }
     const signals = new Map(this.signals);
     this.signals.clear();
     this.places.clear();
     await this.stopped(await this.target.run(signals));
-    if (this.stop.reason.kind !== "step") return;
-    // The target did not say why, and more than one instruction ran.
-    if (this.stopsAt((await this.place()).pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
+    return this.stop.reason.kind !== "step" || this.explain();
+  }
+
+  /** Finds why the process stopped, when the target did not say it. false: it is about an old step. */
+  private async explain(): Promise<boolean> {
+    const { thread } = this.stop;
+    const { pc } = await this.place();
+    const before = this.unfinished.get(thread);
+    this.unfinished.delete(thread);
+    if (before === pc) return false; // it did not run its instruction, and the user knows this stop already
+    if (this.stopsAt(pc)) this.stop = { ...this.stop, reason: { kind: "breakpoint" } };
     else if (this.isInterrupted) this.stop = { ...this.stop, reason: { kind: "interrupted" } };
+    else if (before !== undefined) return false;
     else this.stop = { ...this.stop, reason: { kind: "signal", signal: TRAP } }; // the program has its own `int3`. It does not get the signal, as in gdb
+    return true;
   }
 
   /** Runs one instruction of the active thread, also when it leaves its file. */
@@ -210,13 +238,16 @@ export class Process {
     return bytes && (this.decoder.load(pc, bytes).block(0)[0] ?? null);
   }
 
-  /** A target does not run the instruction of a breakpoint, so the breakpoint has to go away for a moment. */
+  /** Most targets do not run the instruction of a breakpoint, so the breakpoint has to go away for a moment. */
   private async stepInstruction(thread: string | null, pc: Address): Promise<void> {
-    const isStop = this.stopsAt(pc);
+    const isStop = this.stopsAt(pc) && !this.target.stepsBreakpoints;
     if (isStop) this.sendBreakpoint(pc, false);
     const signal = this.signals.get(thread ?? "") ?? null;
     this.signals.delete(thread ?? "");
+    this.places.delete(thread);
     await this.stopped(await this.target.step(thread, signal));
+    if (this.stop.thread === thread) this.unfinished.delete(thread);
+    else this.unfinished.set(thread, pc);
     if (isStop && !this.ended) this.sendBreakpoint(pc, true);
   }
 

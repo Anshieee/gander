@@ -33,6 +33,7 @@ export { quoteWord } from "../debugger/index.ts";
 export { afterPrologue } from "./debugging/afterPrologue.ts";
 export { LibraryStore } from "./debugging/libraryStore.ts";
 export { qemuProgram } from "./debugging/qemuServer.ts";
+export { type Condition, parseCondition } from "./debugging/condition.ts";
 export { type ProgramStop, runProgram } from "./debugging/runProgram.ts";
 export { describeEmulation } from "./emulation/report.ts";
 export { findTypes, type NamedType } from "./types/findTypes.ts";
