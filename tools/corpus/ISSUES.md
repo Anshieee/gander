@@ -8,12 +8,12 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 ### 23. Only declared types go from one function to another
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
-438 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 9054 of 36383 pointers their type (25%).
+440 of the 42898 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
+declarations give 9929 of 37192 pointers their type (27%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
-- `spread` counts 135 wrong types and 409 where one record starts with the other. Declaring a function that takes `void *` as
+- `spread` counts 138 wrong types and 365 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
 - Global variables do not take part. They would give less than 1% more.
 - A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
