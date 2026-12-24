@@ -7,6 +7,8 @@ import type { Reading } from "./summary.ts";
 
 const LLD = process.env.LLD ?? "/opt/homebrew/opt/lld/bin/ld.lld";
 const STUB_SIZE = 8n;
+/** More than what gander adds after the sections of the largest module. */
+const ROOM = 0x1000000n;
 /** The relocations to a slot. lld puts the slots in another place. */
 const TO_SLOT = new Set([9, 19, 20, 22, 41, 42, 43]);
 
@@ -23,10 +25,13 @@ export async function compareLinked(path: string, { image, bytes }: Reading): Pr
   const seen = new Set<string>();
   const sections = image.sections.filter(({ name, address: at }) => at !== null && !name.startsWith("("))
     .sort((a, b) => (a.address! < b.address! ? -1 : 1)).filter(({ name }) => !seen.has(name) && seen.add(name)); // a script cannot tell two with one name
+  const end = sections.reduce((last, { address: at, size }) => (at! + size > last ? at! + size : last), 0n);
   const quote = (name: string) => (/^[\w.$]+$/.test(name) ? name : `"${name}"`);
   const script = [
     ...[...placesOfOthers(image, bytes)].map(([name, at]) => `"${name}" = ${hex(at)};`),
-    "SECTIONS {", ...sections.map(({ name, address: at }) => `${quote(name)} ${hex(at!)} : { KEEP(*(${quote(name)})) }`), "}",
+    "SECTIONS {", ...sections.map(({ name, address: at }) => `${quote(name)} ${hex(at!)} : { KEEP(*(${quote(name)})) }`),
+    // Without a place, lld can put its own slots on top of a section of the file, and only sometimes the slots win.
+    `.got ${hex(address(end + ROOM))} : { *(.got) }`, "}",
   ].join("\n");
   const folder = await mkdtemp(join(tmpdir(), "gander-lld-"));
   try {

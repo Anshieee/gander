@@ -20,7 +20,7 @@ export async function measureEngine(filter: string | undefined, update: boolean)
   let changed = 0;
   for (const [name, now] of results) {
     const before = expected[name];
-    if (!Bun.deepEquals(before, now)) changed++;
+    if (now.kind !== "skipped" && !Bun.deepEquals(before, now)) changed++;
     if (now.kind === "failed") worse.push(`${name}: ${now.error}`);
     else if (before) worse.push(...worseIn(before, now).map((what) => `${name}: ${what}`));
     if (now.kind !== "skipped") expected[name] = now;
