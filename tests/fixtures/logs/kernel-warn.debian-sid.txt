@@ -1,0 +1,48 @@
+[    3.152272] ------------[ cut here ]------------
+[    3.152277] doubt 4
+[    3.152279] WARNING: crash-mod.c:14 at doubt.constprop.0+0xc/0x20 [crash_mod], CPU#0: busybox/93
+[    3.164084] Modules linked in: crash_mod(OE+)
+[    3.167114] CPU: 0 UID: 0 PID: 93 Comm: busybox Tainted: G           OE       7.3.11+deb14-amd64 #1 PREEMPT(lazy)  Debian 7.3.11-1 
+[    3.175006] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[    3.178857] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.16.2-debian-1.16.2-1 04/01/2014
+[    3.185057] RIP: 0010:doubt.constprop.0+0x11/0x20 [crash_mod]
+[    3.188947] Code: Unable to access opcode bytes at 0xffffffffc07ffff7.
+[    3.193536] RSP: 0018:ffffcf49805f7a90 EFLAGS: 00010246
+[    3.197016] RAX: ffff8a35c1cabc77 RBX: 0000000000000000 RCX: 0000000000000000
+[    3.202034] RDX: 0000000000000000 RSI: 0000000000000004 RDI: ffffffffc03b9000
+[    3.207936] RBP: ffff8a35c12a5ac0 R08: 0000000000000002 R09: 0000000000000006
+[    3.213690] R10: ffffcf49805f77fe R11: ffff8a35c1042200 R12: ffffffffc0801010
+[    3.218564] R13: ffff8a35c2236b00 R14: 0000000006da1710 R15: 0000000000000000
+[    3.224656] FS:  0000000006da0400(0000) GS:ffff8a364a3d1000(0000) knlGS:0000000000000000
+[    3.230691] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[    3.235671] CR2: ffffffffc07ffff7 CR3: 0000000002326000 CR4: 00000000000006f0
+[    3.241431] Call Trace:
+[    3.243123]  <TASK>
+[    3.244757]  choose+0x47/0x50 [crash_mod]
+[    3.247835]  start+0xe/0xff0 [crash_mod]
+[    3.251024]  do_one_initcall+0x89/0x3d0
+[    3.253893]  do_init_module+0x6a/0x290
+[    3.257020]  init_module_from_file+0xc8/0x180
+[    3.259962]  idempotent_init_module+0x23e/0x360
+[    3.263224]  __x64_sys_finit_module+0x7f/0x110
+[    3.266434]  do_syscall_64+0xc1/0x570
+[    3.269067]  ? do_fault+0x40b/0x690
+[    3.271568]  ? __pte_offset_map+0x1b/0x100
+[    3.274478]  ? __handle_mm_fault+0x965/0xf90
+[    3.277494]  ? count_memcg_events+0xdb/0x210
+[    3.280458]  ? handle_mm_fault+0x1b2/0x2d0
+[    3.283351]  ? do_user_addr_fault+0x2c7/0x850
+[    3.286422]  ? irqentry_exit+0x4a/0x680
+[    3.289044]  ? do_syscall_64+0x37/0x570
+[    3.291591]  ? __irq_exit_rcu+0x3d/0x100
+[    3.294456]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    3.298042] RIP: 0033:0x4d655d
+[    3.300110] Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
+[    3.311818] RSP: 002b:00007fff916fa5c8 EFLAGS: 00000246 ORIG_RAX: 0000000000000139
+[    3.316670] RAX: ffffffffffffffda RBX: 0000000000000000 RCX: 00000000004d655d
+[    3.321396] RDX: 0000000000000000 RSI: 0000000006da1710 RDI: 0000000000000003
+[    3.326086] RBP: 0000000006da1710 R08: 0000000000000007 R09: 0000000000000010
+[    3.330691] R10: 0000000000000000 R11: 0000000000000246 R12: 00007fff916fbf88
+[    3.335334] R13: 0000000000000003 R14: 0000000000000000 R15: 0000000000000002
+[    3.339960]  </TASK>
+[    3.341633] ---[ end trace 0000000000000000 ]---

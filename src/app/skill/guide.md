@@ -83,6 +83,7 @@ have the name: give the right one with one more `--libraries`.
 
 ```sh
 gander crash ./a.out asan.txt      # a log of ASan, Valgrind, gdb, systemd, glibc or the kernel of Linux
+gander crash ./driver.ko dmesg.txt    # a crash of the kernel in a module
 gander crash ./a.out core --libraries ./rootfs    # a core dump of Linux
 ```
 

@@ -5,31 +5,6 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 
 ## Wrong or missing results
 
-### 2. A crash of the kernel gives no stack
-
-gander reads the line `segfault at 8 ip ...` about a program. It does not read an oops, which is what a `.ko` needs:
-
-```
-RIP: 0010:put+0x3/0x10 [mod]
-Call Trace:
- do_one_initcall+0x5b/0x320
-```
-
-A frame has a name, the distance from its start, its size and the module, and no address.
-
-### 3. Functions of assembly in an object file are not found
-
-Assembly without `.type name, @function` gives symbols of type `NOTYPE`. An object has no entry point, so nothing
-leads to that code, and `gander functions` is empty:
-
-```asm
-        .globl start
-start:  call helper
-        ret
-```
-
-A global `NOTYPE` symbol in a section with code can be a hint. A label inside a function is also `NOTYPE`, but local.
-
 ### 4. A function that is not aligned is not found when its address is only a number
 
 gander takes a number for a function only when it is a multiple of 16, and `gcc -O1` does not align functions:
@@ -56,11 +31,11 @@ GCC moves the rare code of a function to `name.cold`, far from the rest. The jum
 function, and gander can take each one for a start. In `angr/tests/x86_64/decompiler/lighttpd` that gives 814 wrong
 starts, and 58 in Ghidra. With `.eh_frame` there is none.
 
-### 7. Old Go programs without symbols have one function
+### 7. Programs of Go 1.0 and 1.1 lose most functions without symbols
 
-In `debian-wheezy/usr/bin/gofmt` gander finds 1 of 2430 functions, and Ghidra 1367. The entry point is
-`mov eax, 0x41c675; ...; jmp rax`, and gander does not follow a register with a constant. New Go programs reach 98%.
-The section `.gopclntab` has the address and the name of each function, also without symbols.
+Since Go 1.2, `.gopclntab` has the address and the name of each function, and gander reads it. Before, that section only
+has lines. In `debian-wheezy/usr/bin/gofmt` (Go 1.0) gander finds 237 of 2430 functions, and Ghidra 1367.
+The section `.gosymtab` of these programs has the names, and `strip` keeps it.
 
 ### 8. Valgrind in XML gives no stack
 
@@ -99,7 +74,7 @@ We broke the loader in 70 random places, and `check` saw 59 of them (84%). Most 
     if a test notices.
 15. **Core dumps.** The repo has one core dump, and the corpus has few. We compared 83 of nine Linux systems with gdb
     by hand (gcc 4.4 to 16). The calls inside libc were only compared on Debian 12, because the others need its files.
-16. **Logs that we could not make**: UBSan with a stack, and the list of calls that glibc before 2.26 writes.
+16. **Logs that we did not make**: KASAN and lockdep of the kernel, UBSan with a stack, and the list of calls that glibc before 2.26 writes.
 17. **Code that no file runs**: eight DWARF tags (`DW_TAG_set_type` and others, see `census/explanations.json`), the count
     in the old hash table, the extended number of the section with names, and a library of a core dump whose first
     segment is not at 0.

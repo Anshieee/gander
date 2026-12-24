@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Glob } from "bun";
 import { type Frame, readCrashLog } from "../../src/loaders/index.ts";
 
-// What 12 versions of ASan, TSan, Valgrind and gdb wrote about crash.c and more.c, from 2010 to 2026.
+// What versions from 2010 to 2026 of ASan, TSan, Valgrind and gdb wrote about crash.c and more.c, and the kernel about crash-mod.c.
 const LOGS = join(import.meta.dir, "../fixtures/logs");
 const expected: Record<string, string[]> = await Bun.file(join(LOGS, "expected.json")).json();
 

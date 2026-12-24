@@ -30,7 +30,8 @@ bun tools/corpus/main.ts engine-update  # write the numbers of now
   addresses and values with LLVM. For an object file, it compares the bytes with those that lld links.
   A new difference is a bug or something that you can explain.
 - `ISSUES.md` has what gander does wrong or does not do yet, and what the corpus does not check.
-- `tests/fixtures/logs` has logs of old and new versions of ASan, TSan, Valgrind and gdb. `bun test` reads them.
+- `tests/fixtures/logs` has logs of old and new versions of ASan, TSan, Valgrind and gdb, and of the kernel from 3.2
+  to 7.3, where `crash-mod.c` crashed in a virtual machine. `bun test` reads them.
 - `census/constants.json` has all the constants of ELF and DWARF, from the headers of glibc and LLVM.
   `census/explanations.json` says why some of them have no file. `gaps` fails when one has neither.
 

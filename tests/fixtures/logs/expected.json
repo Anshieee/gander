@@ -229,6 +229,19 @@
   "- SyS_init_module vmlinux",
   "- system_call_fast_compare_end vmlinux"
  ],
+ "kernel-warn.debian-sid.txt": [
+  "WARNING: crash-mod.c:14 at doubt.constprop.0+0xc/0x20 [crash_mod], CPU#0: busybox/93",
+  "- doubt.constprop.0 crash_mod.ko",
+  "- choose crash_mod.ko",
+  "- start crash_mod.ko",
+  "- do_one_initcall vmlinux",
+  "- do_init_module vmlinux",
+  "- init_module_from_file vmlinux",
+  "- idempotent_init_module vmlinux",
+  "- __x64_sys_finit_module vmlinux",
+  "- do_syscall_64 vmlinux",
+  "- entry_SYSCALL_64_after_hwframe vmlinux"
+ ],
  "tsan-threads.alpine.txt": [
   "ThreadSanitizer:DEADLYSIGNAL; ThreadSanitizer: SEGV on unknown address 0x000000000000 (pc 0x5555555552de bp 0x7fffffffebe0 sp 0x7ffff553f220 T292); The signal is caused by a WRITE memory access.; Hint: address points to the zero page.",
   "0 hit /w/more.c:9",
