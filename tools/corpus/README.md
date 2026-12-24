@@ -10,7 +10,17 @@ bun tools/corpus/main.ts show a.out     # the parts that the fingerprints of exp
 bun tools/corpus/main.ts gaps           # the parts of ELF and DWARF that no file has
 ```
 
-It needs LLVM and lld. Set `LLVM_BIN` when LLVM is not in `/opt/homebrew/opt/llvm/bin`, and `LLD` when lld is not
+`engine` hides the symbols of each program and counts how many functions gander finds again. It also does it without
+`.eh_frame`, which says where most functions start and hides what the analysis cannot do. It fails when a file gets worse:
+
+```sh
+bun tools/corpus/main.ts engine         # compare with engine.json
+bun tools/corpus/main.ts engine-update  # write the numbers of now
+```
+
+`wrong` counts the starts in the middle of a real function. `real` also has functions that nothing in the program uses.
+
+`check` needs LLVM and lld. Set `LLVM_BIN` when LLVM is not in `/opt/homebrew/opt/llvm/bin`, and `LLD` when lld is not
 `/opt/homebrew/opt/lld/bin/ld.lld`. gander never runs a file of the corpus.
 
 - `manifest.json` has the address and the hash of each file, and why we chose it. The files go to `~/.cache/gander/corpus`.
