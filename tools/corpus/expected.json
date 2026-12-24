@@ -3616,6 +3616,42 @@
   },
   "differences": []
  },
+ "made/object-relocations.o": {
+  "kind": "program",
+  "summary": {
+   "relocations": 12,
+   "needed": 0,
+   "sections": 13,
+   "imports": 2,
+   "functionSymbols": {
+    "static": 1,
+    "dynamic": 0
+   },
+   "hints": 1,
+   "unwindRecords": 0,
+   "debug": null,
+   "coverage": {
+    "decoded": 1391,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "e13c0d3758",
+    "mappings": "e0d93dc377",
+    "sections": "dd74bce299",
+    "symbols": "1794ffb9fe",
+    "imports": "4409cc3fd7",
+    "functionHints": "ca6666dcfb",
+    "codeExtents": "44d14acaa6",
+    "pointers": "ea93531771",
+    "coverage": "965f69d6f9",
+    "relocations": "182b7cd780",
+    "otherSymbols": "d97dbe3549",
+    "callFrames": "bc5433c013"
+   }
+  },
+  "differences": []
+ },
  "made/object.o": {
   "kind": "program",
   "summary": {

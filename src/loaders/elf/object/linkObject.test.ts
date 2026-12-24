@@ -63,6 +63,26 @@ test("the debug information is of the addresses that gander gives, also when it 
   expect(globals.map(({ name }) => name)).toEqual(expect.arrayContaining(["common_variable", "table", "numbers"]));
 });
 
+test("a thread variable is at its distance from the first one, or from the end of all", async () => {
+  const { image, bytes } = await load("object-relocations.o");
+  const at = (type: number) => {
+    const { address } = image.details.elf.relocations.find((relocation) => relocation.type === type)!;
+    return new DataView(bytes.buffer).getInt32(Number(findInFile(image.mappings, address)!.offset), true);
+  };
+  // `thread` is the second of two variables of 8 bytes.
+  expect([at(21), at(23)]).toEqual([8, -8]);
+});
+
+test("gander says when it cannot read the relocations", async () => {
+  const bytes = (await load("object.o")).file.slice();
+  const view = new DataView(bytes.buffer);
+  const headers = Number(view.getBigUint64(40, true));
+  const types = Array.from({ length: view.getUint16(60, true) }, (_, i) => headers + i * 64 + 4);
+  for (const at of types) if (view.getUint32(at, true) === 4) view.setUint32(at, 0x40000014, true); // what clang writes with --crel
+  const result = loadImage(bytes);
+  expect(result.kind === "loaded" && result.image.diagnostics.map(({ problem }) => problem).join()).toContain("gander does not read .rela");
+});
+
 test("a damaged object gives a result, and never throws", async () => {
   const good = (await load("object.o")).file;
   const headers = Number(new DataView(good.buffer).getBigUint64(40, true));

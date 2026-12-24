@@ -1,0 +1,12 @@
+ThreadSanitizer:DEADLYSIGNAL
+==285==ERROR: ThreadSanitizer: SEGV on unknown address 0x000000000000 (pc 0x5555555552de bp 0x7fffffffebe0 sp 0x7ffff553f220 T292)
+==285==The signal is caused by a WRITE memory access.
+==285==Hint: address points to the zero page.
+    #0 hit /w/more.c:9 (more-tsan+0x12de) (BuildId: 55b4cf479668d62f60d407dcfa672c54b044e3eb)
+    #1 crash_here /w/more.c:11 (more-tsan+0x132c) (BuildId: 55b4cf479668d62f60d407dcfa672c54b044e3eb)
+    #2 <null> <null> (libtsan.so.2+0x3de5e) (BuildId: 48e2d2ccd79ae93ce659545762d78d542d72ba21)
+    #3 start src/thread/pthread_create.c:207 (ld-musl-x86_64.so.1+0x67f47) (BuildId: b91f4b9490da47322a6ce0148ae91fa7e6ca431f)
+
+ThreadSanitizer can not provide additional info.
+SUMMARY: ThreadSanitizer: SEGV /w/more.c:9 in hit
+==285==ABORTING

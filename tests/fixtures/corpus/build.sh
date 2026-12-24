@@ -37,7 +37,8 @@ link old-hash.so --hash-style=sysv dwarf5.o
 # An object for a linker, with each kind of relocation that a compiler writes.
 compile object -g -gz -fcommon -ffunction-sections object.c
 compile object-fixed -fno-pic -mno-red-zone -mcmodel=kernel object.c
-mv "$objects/object.o" "$objects/object-fixed.o" .
+compile object-relocations object-relocations.s
+mv "$objects/object.o" "$objects/object-fixed.o" "$objects/object-relocations.o" .
 # Version 4 has a .dwo file for each unit, and version 5 has both units in a .dwp file.
 cp split.cpp "$objects"
 for version in 4 5; do

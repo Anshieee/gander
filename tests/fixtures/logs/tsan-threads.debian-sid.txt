@@ -1,0 +1,18 @@
+ThreadSanitizer:DEADLYSIGNAL
+==3194==ERROR: ThreadSanitizer: SEGV on unknown address 0x000000000000 (pc 0x555555555255 bp 0x000000000000 sp 0x7ffff15fb6a0 T3199)
+==3194==The signal is caused by a WRITE memory access.
+==3194==HINT: address points to the zero page.
+    #0 hit /w/more.c:9 (more-tsan+0x1255) (BuildId: 57dbe6099c5538c491e30702cea467d63cae9be8)
+    #1 crash_here /w/more.c:11 (more-tsan+0x12a3) (BuildId: 57dbe6099c5538c491e30702cea467d63cae9be8)
+    #2 __tsan_thread_start_func ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1082 (libtsan.so.2+0x5079a) (BuildId: c5a72dea8c77aedefabc775206c594f24199e399)
+    #3 start_thread nptl/pthread_create.c:454 (libc.so.6+0x968df) (BuildId: eafc88f075572afb1ffe8ce2ace301f19a2ada2b)
+    #4 __clone3 ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78 (libc.so.6+0x119d2b) (BuildId: eafc88f075572afb1ffe8ce2ace301f19a2ada2b)
+
+==3194==Register values:
+rax = 0x0000100000000000  rbx = 0x0000000000000000  rcx = 0x0000000000000000  rdx = 0x000000000001040f  
+rdi = 0x00007ffff15fbf40  rsi = 0x0000000000000000  rbp = 0x0000000000000000  rsp = 0x00007ffff15fb6a0  
+ r8 = 0x0000100000000010   r9 = 0x0000555555555255  r10 = 0x00007ffff55b20b8  r11 = 0x00007ffff55b20c0  
+r12 = 0x00007fffffffe910  r13 = 0x00007fffffffea06  r14 = 0x00007ffff15fcce4  r15 = 0x00007ffff0dfc000  
+ThreadSanitizer can not provide additional info.
+SUMMARY: ThreadSanitizer: SEGV /w/more.c:9 in hit
+==3194==ABORTING

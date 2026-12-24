@@ -1,0 +1,52 @@
+=================================================================
+==3175==ERROR: AddressSanitizer: heap-use-after-free on address 0x7c1ff67e0011 at pc 0x555555555267 bp 0x7fffffffebf0 sp 0x7fffffffebe8
+WRITE of size 1 at 0x7c1ff67e0011 thread T0
+    #0 0x555555555266 in put /w/nobt.c:10
+    #1 0x5555555552cd in reuse /w/nobt.c:12
+    #2 0x555555555414 in main /w/nobt.c:25
+    #3 0x7ffff76d93fd in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:59
+    #4 0x7ffff76d951a in __libc_start_main_impl ../csu/libc-start.c:372
+    #5 0x555555555164 in _start (/w/crash-asan+0x1164) (BuildId: 6cb844dac4998f01d6641fe28f362d0a1c36d569)
+
+0x7c1ff67e0011 is located 1 bytes inside of 8-byte region [0x7c1ff67e0010,0x7c1ff67e0018)
+freed by thread T0 here:
+    #0 0x7ffff79d689f in free ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:51
+    #1 0x5555555552c0 in reuse /w/nobt.c:12
+
+previously allocated by thread T0 here:
+    #0 0x7ffff79d7bcf in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:127
+    #1 0x5555555552a8 in reuse /w/nobt.c:12
+
+SUMMARY: AddressSanitizer: heap-use-after-free /w/nobt.c:10 in put
+Shadow bytes around the buggy address:
+  0x7c1ff67dfd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c1ff67dfe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c1ff67dfe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c1ff67dff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x7c1ff67dff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x7c1ff67e0000: fa fa[fd]fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c1ff67e0080: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c1ff67e0100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c1ff67e0180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c1ff67e0200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x7c1ff67e0280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==3175==ABORTING

@@ -12,6 +12,8 @@ const TO_SLOT = new Set([9, 19, 20, 22, 41, 42, 43]);
 
 /** lld changes the instructions that find a thread variable into faster ones. */
 const THREAD_SLOT = new Set([19, 20, 22]);
+/** lld counts it from the end of the thread variables, because it also changed the call that gives their start. */
+const FROM_THREAD_START = 21;
 /** lld writes these again. */
 const CHANGED = new Set([".note.gnu.property", ".note.gnu.build-id"]);
 
@@ -55,7 +57,7 @@ function compareBytes(ours: Image, ourBytes: Uint8Array, theirs: Image, theirByt
       if (!place || ourBytes[Number(place.offset)] === theirBytes[Number(other.offset + i)]) continue;
       const covers = Array.from({ length: 8 }, (_, back) => address(at - BigInt(back)));
       if (threadCode.some((place) => at >= place - 4n && at < place + 12n)) continue;
-      if (covers.some((start) => TO_SLOT.has(changed.get(start)?.type ?? 0) || others.has(start))) continue;
+      if (covers.some((start) => TO_SLOT.has(changed.get(start)?.type ?? 0) || changed.get(start)?.type === FROM_THREAD_START || others.has(start))) continue;
       differences.push(`${name}+${hex(i)}`);
     }
   }

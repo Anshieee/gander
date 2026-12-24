@@ -6,15 +6,21 @@ Files of many systems and compilers, from 2003 to now, to see that gander reads 
 bun tools/corpus/main.ts check          # compare with expected.json. The first time it downloads about 160 MB
 bun tools/corpus/main.ts check made/    # only the files with this in their name
 bun tools/corpus/main.ts update         # write what gander reads now. Look at the diff before you commit it
+bun tools/corpus/main.ts show a.out     # the parts that the fingerprints of expected.json are made of
 bun tools/corpus/main.ts gaps           # the parts of ELF and DWARF that no file has
 ```
 
-It needs LLVM. Set `LLVM_BIN` when it is not in `/opt/homebrew/opt/llvm/bin`. gander never runs a file of the corpus.
+It needs LLVM and lld. Set `LLVM_BIN` when LLVM is not in `/opt/homebrew/opt/llvm/bin`, and `LLD` when lld is not
+`/opt/homebrew/opt/lld/bin/ld.lld`. gander never runs a file of the corpus.
 
 - `manifest.json` has the address and the hash of each file, and why we chose it. The files go to `~/.cache/gander/corpus`.
 - `tests/fixtures/corpus` has the files that we built, for what no package has. `bun test` reads them too.
 - `expected.json` has what gander reads in each file. `differences` is what LLVM says and gander does not.
+  The numbers do not show a wrong name or address, so each part also has a fingerprint, and `check` compares names,
+  addresses and values with LLVM. For an object file, it compares the bytes with those that lld links.
   A new difference is a bug or something that you can explain.
+- `ISSUES.md` has what gander does wrong or does not do yet, and what the corpus does not check.
+- `tests/fixtures/logs` has logs of old and new versions of ASan, TSan, Valgrind and gdb. `bun test` reads them.
 - `census/constants.json` has all the constants of ELF and DWARF, from the headers of glibc and LLVM.
   `census/explanations.json` says why some of them have no file. `gaps` fails when one has neither.
 
@@ -24,7 +30,7 @@ gander reports in a damaged file.
 
 ## Add a file
 
-Add it to `manifest.json` and run `update` with its name. When a file shows a bug, also make a small one that has the
+Add it to `manifest.json` and run `update` with its name. `needs` has the names of its `.dwo` and `.dwp` files. When a file shows a bug, also make a small one that has the
 same bug, with its source, and put it in a test. A test must not need the network.
 
 A few systems only keep the last version of a package. When one is gone, `check` says that it did not check the file,

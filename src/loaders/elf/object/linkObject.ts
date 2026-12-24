@@ -44,6 +44,8 @@ export function linkObject(original: ElfFile, headers: readonly ElfSection[], sy
     if (section.type !== SectionType.relocations || !target || target.type === SectionType.noBytes) return [];
     return [{ target, relocations: readTable(original, "relocations", section.offset, section.size) }];
   });
+  const compact = laid.sections.filter(({ type }) => type === SectionType.compactRelocations);
+  if (compact.length > 0) original.report("relocations", `gander does not read ${compact.map(({ name }) => name).join(", ")}, so the calls and the addresses there are wrong`);
   const common = placeCommon(symbols, laid.end);
   const uses = findUses(tables, unpacked.bytes, symbols);
   const externals = new Externals(symbols, uses, common.end, BigInt(unpacked.bytes.length));
