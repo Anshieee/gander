@@ -23,3 +23,10 @@ that its callers do not mix their types.
 - When sources disagree, the order is: user, debug information, type library,
   agent, inference. An observed run is evidence, but it does not prove the general case.
 - Recursive types need a depth limit so that solving always ends.
+
+## What is done
+
+Types spread inside one function, in `src/engine/inference/`. A copy of a value is the same value, so what a call
+says about it also counts for the code before the call. Each round of the solver only uses the types of the round
+before, so the order does not matter. Still missing: types between functions, structs that no source describes, and
+showing the sources that disagree.

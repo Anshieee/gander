@@ -22,7 +22,7 @@ export type Register = number;
 export interface Operand { base: Register | null; index: Register | null; scale: number; displacement: bigint }
 
 /**
- * What an instruction does with the general registers, for the few that lead to a jump table.
+ * What an instruction does with the general registers, for the ones that lead to a jump table or to a type.
  * It is not the full meaning of the instruction.
  */
 export type Operation =
@@ -36,6 +36,15 @@ export type Operation =
   | { kind: "compareRegister"; register: Register; with: bigint }
   | { kind: "compareMemory"; operand: Operand; with: bigint }
   | { kind: "mask"; to: Register; with: bigint }
+  /** `from`: null is a fixed number. */
+  | { kind: "store"; at: Operand; from: Register | null; width: number }
+  /** Also a subtraction, with a negative number. */
+  | { kind: "addNumber"; register: Register; number: bigint }
+  /** `from`: null is a number, or a value in memory. */
+  | { kind: "push"; from: Register | null }
+  | { kind: "pop"; register: Register }
+  /** It takes the frame of the function away: rsp gets the value of rbp, and then rbp is popped. */
+  | { kind: "leave" }
   /** A jump to an address in a register or in memory. */
   | { kind: "jumpToRegister"; register: Register }
   | { kind: "jumpToMemory"; from: Operand };
@@ -48,6 +57,8 @@ export interface Instruction {
   /** The fixed address that it reads, writes or computes, as in `lea rax, [rip + 8]`. */
   memory: Address | null;
   operation: Operation;
+  /** The place in memory that it reads or writes, when it depends on registers. */
+  access: (Operand & { width: number }) | null;
   /** The general registers that it changes, with one bit for each. */
   writes: number;
   writesMemory: boolean;

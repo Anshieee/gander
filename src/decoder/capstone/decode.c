@@ -5,9 +5,9 @@
 #include <string.h>
 
 enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
-enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8 };
-// What the discovery of code needs to follow a value into a jump table.
-enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK };
+enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16 };
+// What gander needs to follow a value into a jump table, or to know its type.
+enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE };
 enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE };
 enum { NO_REGISTER = 0xff };
 
@@ -23,7 +23,7 @@ typedef struct {
   uint8_t has;
   uint8_t operation;
   uint8_t condition;
-  uint8_t width; // bytes that a load or a comparison reads
+  uint8_t width; // bytes that the instruction uses in memory
   uint8_t to, from, base, index; // general registers, from 0 to 15
   uint8_t scale;
   uint8_t unused[7];
@@ -70,13 +70,16 @@ static bool holds_value(const cs_x86_op *op) {
 }
 
 static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const cs_x86_op *b) {
+  if (in->id == X86_INS_MOV && a->type == X86_OP_MEM) return b->type == X86_OP_IMM || holds_value(b) ? STORE : OTHER;
   switch (in->id) {
     case X86_INS_MOV: case X86_INS_MOVZX: case X86_INS_MOVSX: case X86_INS_MOVSXD:
       if (!holds_value(a) || a->size < 4) return OTHER;
       if (b->type == X86_OP_IMM) return ADDRESS;
       return b->type == X86_OP_MEM ? LOAD : holds_value(b) ? COPY : OTHER;
     case X86_INS_LEA: return a->size == 8 ? ADDRESS : OTHER;
-    case X86_INS_ADD: return holds_value(a) && a->size == 8 && holds_value(b) ? ADD : OTHER;
+    case X86_INS_ADD: case X86_INS_SUB:
+      if (a->type == X86_OP_REG && a->size == 8 && b->type == X86_OP_IMM) return ADD_NUMBER;
+      return in->id == X86_INS_ADD && holds_value(a) && a->size == 8 && holds_value(b) ? ADD : OTHER;
     case X86_INS_CMP:
       if (b->type != X86_OP_IMM) return OTHER;
       return a->type == X86_OP_MEM ? COMPARE_MEMORY : holds_value(a) ? COMPARE_REGISTER : OTHER;
@@ -94,6 +97,7 @@ static void describe_operands(const cs_insn *in, Record *r) {
     if (op->type == X86_OP_MEM) {
       if (op->access & CS_AC_WRITE) r->has |= WRITES_MEMORY;
       r->width = op->size;
+      bool used = in->id != X86_INS_LEA && in->id != X86_INS_NOP;
       // A register that is not general, or a segment, makes the address unknown.
       known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER);
       if (!known) continue;
@@ -101,6 +105,7 @@ static void describe_operands(const cs_insn *in, Record *r) {
       r->index = general(op->mem.index);
       r->scale = op->mem.scale;
       r->displacement = op->mem.disp;
+      if (used && (r->base != NO_REGISTER || r->index != NO_REGISTER)) r->has |= HAS_ACCESS;
     }
     if (op->type == X86_OP_IMM) r->immediate = op->imm;
   }
@@ -108,6 +113,7 @@ static void describe_operands(const cs_insn *in, Record *r) {
     const cs_x86_op *a = &x86->operands[0], *b = &x86->operands[1];
     r->operation = known ? operation_of(in, a, b) : OTHER;
     if (a->type == X86_OP_REG) r->to = general(a->reg);
+    if (r->operation == ADD_NUMBER && in->id == X86_INS_SUB) r->immediate = -r->immediate;
     // mov ecx, 0x2000 gives the same value as lea rcx, [0x2000].
     if (r->operation == ADDRESS && b->type == X86_OP_IMM) r->displacement = b->imm;
     if (b->type == X86_OP_REG) r->from = general(b->reg);
@@ -115,7 +121,10 @@ static void describe_operands(const cs_insn *in, Record *r) {
     if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;
   } else if (x86->op_count == 1 && x86->operands[0].type == X86_OP_REG) {
     r->from = general(x86->operands[0].reg);
+    if (in->id == X86_INS_POP) r->operation = POP;
   }
+  if (in->id == X86_INS_PUSH) r->operation = PUSH;
+  if (in->id == X86_INS_LEAVE) r->operation = LEAVE;
   cs_regs read, write;
   uint8_t reads, writes;
   if (cs_regs_access(handle, in, read, &reads, write, &writes)) return;

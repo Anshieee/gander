@@ -53,7 +53,7 @@ function blockMark(row: ListingLine): string {
 
 /** Not a component, because React in development cannot take props with lists of bigints. */
 function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace: Workspace) {
-  const { text, target, reference, goesTo } = row;
+  const { text, target, reference, goesTo, meaning } = row;
   const follow = goesTo && (() => workspace.open(goesTo));
   // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
   const address = target === null ? "" : hex(target);
@@ -69,16 +69,24 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
           {inOperands ? <ReferenceText kind={reference.kind} text={nameOf(reference)} onFollow={follow} /> : null}
         </Operands>
       </box>
+      {meaning ? <text fg={theme.muted} wrapMode="none" flexShrink={0}>{describeMeaning(row, reference !== null && !inOperands)}</text> : null}
       {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
     </>
   );
 }
 
+/** Such as `domain = it->ai_family`: the parameter of the next call, and what goes in it. */
+function describeMeaning({ meaning }: ListingLine & { kind: "instruction" }, hasReference: boolean): string {
+  const { operand, argument } = meaning!;
+  if (argument === null) return operand ?? "";
+  return operand === null && !hasReference ? argument : `${argument} = ${operand ?? ""}`;
+}
+
 /** The line of the source, when it is not the one of the row before. */
-function renderSource({ source, comment, reference, target }: ListingLine & { kind: "instruction" }, before: ListingLine | undefined) {
+function renderSource({ source, comment, reference, target, meaning }: ListingLine & { kind: "instruction" }, before: ListingLine | undefined) {
   const lineBefore = before?.kind === "instruction" ? before.source : null;
   if (!source || (source.line === lineBefore?.line && source.file === lineBefore.file)) return null;
-  const isFirst = comment === null && (reference === null || target !== null);
+  const isFirst = comment === null && meaning === null && (reference === null || target !== null);
   return <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={isFirst ? 0 : 2}>{`${baseName(source.file)}:${source.line}`}</text>;
 }
 

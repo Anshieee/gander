@@ -1,0 +1,69 @@
+import type { Member, RecordType, TypeId, TypeTable } from "../../loaders/index.ts";
+import { typeText } from "../types/typeText.ts";
+import { shapeOf, sizeOf, type Shape } from "../values/shape.ts";
+
+/** A type, and the table that it is in: the one of the program or the one of libc. */
+export interface Typed { types: TypeTable; id: TypeId }
+
+/** Real types are made of a few others. A damaged file can have one that is made of itself. */
+export const MAX_DEPTH = 20;
+
+export const shapeOfTyped = ({ types, id }: Typed): Shape => shapeOf(types, id);
+export const isRecord = (shape: Shape): shape is RecordType => shape?.kind === "struct" || shape?.kind === "class" || shape?.kind === "union";
+export const textOf = ({ types, id }: Typed): string => typeText(types, id);
+
+/** Without `const` and the other names of the type. */
+export function nameOfType(typed: Typed): string {
+  const shape = shapeOfTyped(typed);
+  return (shape && "name" in shape ? shape.name : null) ?? textOf(typed);
+}
+
+/** What a pointer points to. null: it is not a pointer, or it does not say to what, as in `void *`. */
+export function pointedBy(pointer: Typed): Typed | null {
+  const shape = shapeOfTyped(pointer);
+  if (shape?.kind !== "pointer" || shape.of === null) return null;
+  const target: Typed = { types: pointer.types, id: shape.of };
+  return shapeOfTyped(target) === null ? null : target;
+}
+
+export const sizeOfTyped = (typed: Typed): number | null => sizeOf(typed.types, shapeOfTyped(typed));
+
+export interface Part {
+  /** From the start of the type, as in `.next` or `[2].name`. "" is all of it. */
+  path: string;
+  type: Typed;
+}
+
+/** What code uses at an offset: a number of bytes, or the address of something, which is the largest thing that starts there. */
+export type Width = number | "address";
+
+/** The part of a type that code uses at an offset. null: the type has nothing there. */
+export function partAt(type: Typed, offset: number, width: Width, depth = 0): Part | null {
+  const shape = shapeOfTyped(type);
+  const size = sizeOfTyped(type);
+  if (offset === 0 && width === "address") return { path: "", type };
+  if (size === null || offset < 0 || offset + (width === "address" ? 1 : width) > size || depth > MAX_DEPTH) return null;
+  const { types } = type;
+  const inside = (path: string, id: TypeId | null, start: number): Part | null => {
+    const part = id === null ? null : partAt({ types, id }, offset - start, width, depth + 1);
+    return part && { ...part, path: path + part.path };
+  };
+  if (isRecord(shape)) {
+    const parts = shape.members.flatMap((member) => {
+      if (member.kind === "virtualBase" || member.bits || Number(member.offset) > offset) return [];
+      return inside(nameOf(member), member.type, Number(member.offset)) ?? [];
+    });
+    // In a union, the member with the size that the code uses is the best one.
+    return parts.find((part) => sizeOfTyped(part.type) === width) ?? parts[0] ?? { path: "", type };
+  }
+  if (shape?.kind === "array" && shape.counts.length === 1) {
+    const elementSize = shape.of === null ? null : sizeOf(types, shapeOf(types, shape.of));
+    if (!elementSize) return null;
+    const index = Math.floor(offset / elementSize);
+    return inside(`[${index}]`, shape.of, index * elementSize) ?? { path: "", type };
+  }
+  return offset === 0 ? { path: "", type } : null;
+}
+
+/** C++ uses the members of a base without its name, and C those of a member without one. */
+const nameOf = ({ kind, name }: Member) => (kind === "base" || name === null ? "" : `.${name}`);

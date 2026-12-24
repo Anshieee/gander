@@ -66,6 +66,21 @@ A function that comes from libc shows its signature, also in a program without d
 `gander type <file> sockaddr_in` shows the types of libc. The program must take the function from libc: one with
 the same name in another library has other types. [How they are made](../../tools/libc-types/README.md).
 
+The listing says what an instruction means when the types say it. gander follows each value of a function through
+the registers and the stack, from what is known: the variables of the debug information, and the parameters and
+results of the functions that it calls. So a program without debug information shows the structs of libc:
+
+```
+mov      edi, dword ptr [r14 + 4]          domain = addrinfo->ai_family
+mov      esi, dword ptr [r14 + 8]          type = addrinfo->ai_socktype
+call     socket
+```
+
+`domain` is the parameter of the next call that the instruction prepares. When the compiler uses the same place of
+the stack for two variables and gander cannot tell which one it is, it says nothing. A function with more than
+100 KB of code does not have this. In programs with debug information, more than 99% of what gander deduces without
+the variables is the same as what they say.
+
 `gander rename <file> <address> <name>` and `gander comment <file> <address> <text>` keep what the user
 finds, and `undo` and `redo` go back and forth. The name of the file still finds a function with
 a new name.

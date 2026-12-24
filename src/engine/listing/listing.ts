@@ -3,6 +3,7 @@ import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
 import { numberReference } from "../discovery/numberReference.ts";
+import { describeValues, type Meaning } from "../inference/describeValues.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { readFunction } from "./instructions.ts";
@@ -16,6 +17,8 @@ export type ListingRow =
     /** Where a jump or a call goes, when the instruction itself has the address. */
     target: Address | null;
     reference: Reference | null; source: SourceLine | null;
+    /** null: the types do not say anything about it. */
+    meaning: Meaning | null;
     /** What the user or an agent wrote about it. */
     comment: string | null;
   }
@@ -27,6 +30,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
   let block: Block | undefined;
+  const meanings = entry.kind === "code" ? describeValues(open, entry) : null;
   const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
 
   return Array.from(readFunction(code, entry), (piece): ListingRow => {
@@ -47,6 +51,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
       target,
       reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
+      meaning: meanings?.get(address) ?? null,
       comment: commentAt(address),
     };
   });

@@ -16,6 +16,7 @@ export { type Folders, userFolders } from "./storage/folders.ts";
 export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";
 export { typeText } from "./types/typeText.ts";
+export type { Meaning } from "./inference/describeValues.ts";
 export { type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";
 export { type FunctionListing, type FunctionRow, type DataLine, type UseRow, type ValuePage, type ValueRow, type ListingLine, type Rows, Session } from "./session/session.ts";

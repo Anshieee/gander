@@ -7,6 +7,7 @@ const HAS_TARGET = 1;
 const HAS_MEMORY = 2;
 const WRITES_MEMORY = 4;
 const WRITES_FLAGS = 8;
+const HAS_ACCESS = 16;
 const CONDITIONS: readonly Condition[] = ["other", "below", "belowOrEqual", "aboveOrEqual", "above"];
 const OTHER: Operation = { kind: "other" };
 
@@ -20,6 +21,7 @@ export function readRecord(view: DataView, at: number, base: number): Instructio
     flow,
     memory,
     operation: flow.kind === "jump" && flow.to === null ? readJump(view, at) : readOperation(view, at),
+    access: has & HAS_ACCESS ? { ...readOperand(view, at), width: view.getUint8(at + 43) } : null,
     writes: view.getUint16(at + 36, true),
     writesMemory: (has & WRITES_MEMORY) !== 0,
     writesFlags: (has & WRITES_FLAGS) !== 0,
@@ -77,6 +79,11 @@ function readOperation(view: DataView, at: number): Operation {
     case 5: return { kind: "compareRegister", register: to, with: immediate };
     case 6: return { kind: "compareMemory", operand: readOperand(view, at), with: immediate };
     case 7: return { kind: "mask", to, with: immediate };
+    case 8: return { kind: "store", at: readOperand(view, at), from: readRegister(view, at + 45), width: view.getUint8(at + 43) };
+    case 9: return { kind: "addNumber", register: to, number: immediate };
+    case 10: return { kind: "push", from: readRegister(view, at + 45) };
+    case 11: return { kind: "pop", register: from };
+    case 12: return { kind: "leave" };
     default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
   }
 }

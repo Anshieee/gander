@@ -69,9 +69,12 @@ export const codeCommands: Record<string, CodeCommand> = {
 };
 
 function describeRow(row: ListingRow) {
-  if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "" };
+  if (row.kind === "gap") return { address: hex(row.address), bytes: "", instruction: `(${row.size} bytes not reached)`, reference: "", operand: null, argument: null };
   const { mnemonic, operands } = row.text;
-  return { address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "" };
+  return {
+    address: hex(row.address), bytes: row.bytes.toHex(), instruction: `${mnemonic} ${operands}`.trim(), reference: row.reference ? referenceText(row.reference) : "",
+    operand: row.meaning?.operand ?? null, argument: row.meaning?.argument ?? null,
+  };
 }
 
 const describeLine = (line: SourceLine | null) => (line ? `${line.file}:${line.line}` : null);
