@@ -1,10 +1,9 @@
-import type { Target } from "../../debugger/index.ts";
+import { type Target, unescape } from "../../debugger/index.ts";
 import { type CoreModule, readLoadedFile } from "../../loaders/index.ts";
 import { address } from "../../shared/index.ts";
 
 const PAGE = 0x1000;
 const LIBRARY = /<library name="([^"]*)"[^>]*\sl_addr="0x([0-9a-f]+)"/g;
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 /** The files that are in the memory of a process. */
 export class ProcessModules {
@@ -21,7 +20,7 @@ export class ProcessModules {
   async refresh(): Promise<void> {
     const text = Buffer.from(await this.target.about("libraries-svr4")).toString();
     const libraries = await Promise.all([...text.matchAll(LIBRARY)].map(([key, name, start]) => {
-      if (!this.known.has(key)) this.known.set(key, this.read(name!.replace(/&(\w+);/g, (all, entity) => ENTITIES[entity] ?? all), BigInt(`0x${start}`)));
+      if (!this.known.has(key)) this.known.set(key, this.read(unescape(name!), BigInt(`0x${start}`)));
       return this.known.get(key)!;
     }));
     this.list = [this.list[0]!, ...libraries.filter((module) => module !== null)];

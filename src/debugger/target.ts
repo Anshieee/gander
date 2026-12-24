@@ -2,8 +2,11 @@ import type { Address, Channel } from "../shared/index.ts";
 import { Connection } from "./gdb/connection.ts";
 import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
+import { readThreads, type Thread } from "./gdb/threads.ts";
 import { parseStop, type Stop } from "./stop.ts";
 
+/** gdbserver ends when an answer would be longer than a packet of it, which has two letters for each byte. */
+const MAX_READ = 0x2000;
 const MAX_WRITE = 2 ** 20;
 
 const hexByte = (value: number) => value.toString(16).padStart(2, "0");
@@ -56,6 +59,16 @@ export class Target {
     await this.connection.ask("D");
   }
 
+  threads(): Promise<Thread[]> {
+    return readThreads(this.connection);
+  }
+
+  /** The registers are those of this thread until the program runs. false: it is gone. */
+  async select(thread: string): Promise<boolean> {
+    return (await this.connection.ask(`Hg${thread}`)) === "OK";
+  }
+
+  /** The registers of the thread that stopped, or of the selected one. */
   async registers(): Promise<RegisterValues> {
     const bytes = Uint8Array.fromHex(await this.connection.ask("g"));
     return new Map(this.places.map(({ name, offset, size }) => [name, bytes.subarray(offset, offset + size)]));
@@ -69,7 +82,9 @@ export class Target {
 
   /** null: some of the memory does not exist. */
   async read(at: Address, size: number): Promise<Uint8Array | null> {
-    const answer = await this.connection.ask(`m${at.toString(16)},${size.toString(16)}`);
+    const answers: Promise<string>[] = [];
+    for (let start = 0; start < size; start += MAX_READ) answers.push(this.connection.ask(`m${(at + BigInt(start)).toString(16)},${Math.min(size - start, MAX_READ).toString(16)}`));
+    const answer = (await Promise.all(answers)).join("");
     return answer.length === 2 * size ? Uint8Array.fromHex(answer) : null;
   }
 
@@ -98,9 +113,9 @@ export class Target {
     await this.connection.ask(`${isOn ? "Z" : "z"}0,${at.toString(16)},1`);
   }
 
-  /** Runs until something stops it. `signal`: one that the program gets first. */
-  run(signal: number | null = null): Promise<Stop> {
-    return this.resume(signal === null ? "c" : `C${hexByte(signal)}`);
+  /** Runs until something stops it. `signals`: those that threads get first. */
+  run(signals: ReadonlyMap<string, number> = new Map()): Promise<Stop> {
+    return this.resume(signals.size === 0 ? "c" : `vCont;${[...signals].map(([thread, signal]) => `C${hexByte(signal)}:${thread};`).join("")}c`);
   }
 
   /** `thread`: the only one that runs. */

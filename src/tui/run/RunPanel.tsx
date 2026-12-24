@@ -1,4 +1,5 @@
-import type { LiveValue, RunCall } from "../../engine/index.ts";
+import { useState } from "react";
+import type { LiveValue, RunCall, RunThread } from "../../engine/index.ts";
 import { theme } from "../theme.ts";
 import { Row } from "../view/Row.tsx";
 import type { Runner } from "./runner.ts";
@@ -6,11 +7,14 @@ import type { Runner } from "./runner.ts";
 const LABEL_WIDTH = 7;
 const OUTPUT_LINES = 5;
 const MAX_CALLS = 10;
+/** Of the other threads, before the user asks for all. */
+const MAX_THREADS = 5;
 
 /** The code that runs: why it stopped, its calls, its registers and its stack. */
 export function RunPanel({ runner, width, height }: { runner: Runner; width: number; height: number }) {
   const { view, isRunning } = runner;
-  const { kind, stopped, isBad, result, steps, registers, stack, calls, output } = view!;
+  const { kind, stopped, isBad, result, steps, registers, stack, threads, calls, output } = view!;
+  const active = threads.length > 1 ? threads.find(({ isActive }) => isActive) : undefined;
   return (
     <box width={width} height={height} overflow="hidden" flexDirection="column" backgroundColor={theme.sidebar}>
       <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between" backgroundColor={theme.bar} paddingX={1}>
@@ -19,27 +23,49 @@ export function RunPanel({ runner, width, height }: { runner: Runner; width: num
       </box>
       <text fg={isRunning ? theme.accent : isBad ? theme.problem : theme.text} flexShrink={0} wrapMode="word" paddingX={1}>{isRunning ? "it runs" : stopped}</text>
       {result === null ? null : <text fg={theme.bright} flexShrink={0} wrapMode="none" paddingX={1}>{`result ${result}`}</text>}
-      {output === "" ? null : <Output text={output} />}
-      {calls.length === 0 ? null : <Calls calls={calls} onOpen={(index) => runner.openCall(index)} />}
-      <Values title="Registers" values={registers} />
-      <Values title="Stack" values={stack} />
+      <scrollbox flexGrow={1}>
+        {output === "" ? null : <Output text={output} />}
+        {calls.length === 0 ? null : <Calls title={active ? `Calls of ${active.name}` : "Calls"} calls={calls} onOpen={(index) => runner.openCall(index)} />}
+        {active ? <Threads threads={threads.filter((thread) => thread !== active)} onOpen={(id) => void runner.openThread(id)} /> : null}
+        <Values title="Registers" values={registers} />
+        <Values title="Stack" values={stack} />
+      </scrollbox>
     </box>
   );
 }
 
 /** The functions that did not return yet. A click goes to one, or asks for the file of its library. */
-function Calls({ calls, onOpen }: { calls: readonly RunCall[]; onOpen: (index: number) => void }) {
-  const last = calls.at(-1)!;
+function Calls({ title, calls, onOpen }: { title: string; calls: readonly RunCall[]; onOpen: (index: number) => void }) {
   return (
     <box flexDirection="column" flexShrink={0} paddingTop={1}>
-      <text fg={theme.dim} wrapMode="none" paddingX={1}>Calls</text>
+      <text fg={theme.dim} wrapMode="none" truncate paddingX={1}>{title}</text>
       {calls.slice(0, MAX_CALLS).map(({ at, where }, index) => (
         <Row key={index} selection="none" onClick={() => onOpen(index)}>
           <text fg={at === null ? theme.dim : theme.text} wrapMode="none" truncate paddingX={1}>{where}</text>
         </Row>
       ))}
       {calls.length > MAX_CALLS ? <text fg={theme.dim} wrapMode="none" paddingX={1}>{`and ${calls.length - MAX_CALLS} more`}</text> : null}
-      {last.at === null && last.module ? <text fg={theme.dim} wrapMode="none" paddingX={1}>the others need its file</text> : null}
+    </box>
+  );
+}
+
+/** The threads whose calls are not on the screen. A click shows those of one, and the next steps are of it. */
+function Threads({ threads, onOpen }: { threads: readonly RunThread[]; onOpen: (id: string) => void }) {
+  const [isAll, setAll] = useState(false);
+  const shown = isAll ? threads : threads.slice(0, MAX_THREADS);
+  return (
+    <box flexDirection="column" flexShrink={0} paddingTop={1}>
+      <text fg={theme.dim} wrapMode="none" paddingX={1}>Other threads</text>
+      {shown.map(({ id, name }) => (
+        <Row key={id} selection="none" onClick={() => onOpen(id)}>
+          <text fg={theme.text} wrapMode="none" truncate paddingX={1}>{name}</text>
+        </Row>
+      ))}
+      {shown.length === threads.length ? null : (
+        <Row selection="none" onClick={() => setAll(true)}>
+          <text fg={theme.dim} wrapMode="none" paddingX={1}>{`show ${threads.length - shown.length} more`}</text>
+        </Row>
+      )}
     </box>
   );
 }

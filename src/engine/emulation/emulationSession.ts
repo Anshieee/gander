@@ -4,6 +4,9 @@ import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { LiveValues, registerValue, STACK_SIZE } from "../run/liveValues.ts";
 import type { Resume, Run, RunView } from "../run/run.ts";
+import { ModuleFiles } from "../crash/core/moduleFiles.ts";
+import { codePlaceText } from "../uses/describeUse.ts";
+import { type EmulatedCall, readEmulatedCalls } from "./calls.ts";
 import { type Argument, parseArgument, splitArguments } from "./argument.ts";
 import { findPlace, meaningOf, stopText } from "./describe.ts";
 import { Emulation } from "./emulation.ts";
@@ -12,8 +15,11 @@ import { resultText } from "./report.ts";
 /** A function that the screen emulates. */
 export class EmulationSession implements Run {
   private readonly values: LiveValues;
+  private readonly files: ModuleFiles;
+  private calls: readonly EmulatedCall[] = [];
 
   private constructor(private readonly open: OpenImage, private readonly path: string, private readonly emulation: Emulation, private readonly start: Address) {
+    this.files = new ModuleFiles(async () => path);
     this.values = new LiveValues(emulation.target, (value) => {
       const name = meaningOf(open, emulation, value);
       // A name says more than the text of a string in the file, which it already is.
@@ -51,6 +57,11 @@ export class EmulationSession implements Run {
     switch (how.kind) {
       case "step": await emulation.step(); break;
       case "stepOver": await emulation.stepOver(); break;
+      case "stepOut": {
+        const caller = this.calls[1]?.returnsTo;
+        await (caller ? emulation.stepOut(caller) : emulation.run(Infinity)); // the first function returns to nobody
+        break;
+      }
       case "stepBack": await emulation.stepBack(); break;
       case "run": await emulation.run(Infinity); break;
       case "runTo": {
@@ -65,6 +76,10 @@ export class EmulationSession implements Run {
       }
     }
     return this.describe();
+  }
+
+  async selectThread(): Promise<{ problem: string }> {
+    return { problem: "The emulator has only one thread" };
   }
 
   interrupt(): void {
@@ -90,6 +105,7 @@ export class EmulationSession implements Run {
     const { target, stop, steps } = emulation;
     const registers = await target.registers();
     const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
+    this.calls = stop.kind === "returned" ? [] : await readEmulatedCalls(open, emulation, registers, this.files);
     const isPaused = stop.kind === "step" || stop.kind === "breakpoint";
     return {
       kind: "emulator",
@@ -99,7 +115,8 @@ export class EmulationSession implements Run {
       waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.name : null,
       ended: stop.kind === "returned",
       result: stop.kind === "returned" ? resultText(open, start, emulation, registers) : null,
-      steps, output: "", calls: [],
+      steps, output: "", threads: [],
+      calls: this.calls.map(({ at: address }) => ({ at: { path: this.path, address }, module: null, where: codePlaceText(open, address) })),
       ...(await this.values.describe(registers, (top) => target.read(top, STACK_SIZE))),
     };
   }

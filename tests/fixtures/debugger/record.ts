@@ -1,5 +1,5 @@
 // bun record.ts <recording> <log> <command>: runs a gdbserver, and keeps what it answers.
-import { Bodies, runs, type Stage } from "./recording.ts";
+import { Bodies, Keys, runs, type Stage } from "./recording.ts";
 
 const [recording, log, command] = process.argv.slice(2) as [string, string, string];
 const server = Bun.spawn(["/bin/sh", "-c", command], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
@@ -10,13 +10,15 @@ let interrupted = false;
 
 const questions = new Bodies();
 const answers = new Bodies();
+const keys = new Keys();
 const reading = (async () => {
   for await (const bytes of server.stdout) {
     for (const answer of answers.read(bytes)) {
       const question = waiting.shift()!;
+      const key = keys.of(question);
       const stage = stages.at(-1)!;
       if (!runs(question)) {
-        stage.answers[question] = answer;
+        stage.answers[key] = answer;
         continue;
       }
       stage.next = { asked: question, answer, interrupted };

@@ -4,7 +4,7 @@ import type { FindFile } from "../crash/core/moduleFiles.ts";
 
 /** How stopped code goes on. */
 export type Resume =
-  | { kind: "step" | "stepOver" | "stepBack" | "run" }
+  | { kind: "step" | "stepOver" | "stepOut" | "stepBack" | "run" }
   | { kind: "runTo"; at: Location }
   /** What the import that stopped it gives back, as the user types it. Only the emulator asks for it. */
   | { kind: "giveResult"; text: string };
@@ -20,6 +20,9 @@ export interface RunCall {
   module: Module | null;
   where: string;
 }
+
+/** `id`: in the words of the target. `name`: with the number that the system gives it. */
+export interface RunThread { id: string; name: string; isActive: boolean }
 
 /** What the screen shows of code that runs. */
 export interface RunView {
@@ -39,7 +42,9 @@ export interface RunView {
   registers: readonly LiveValue[];
   /** From the top. */
   stack: readonly LiveValue[];
-  /** The first one is where the code is. Empty: nobody can say it. */
+  /** Those of a process. The registers, the stack and the calls are those of the active one. */
+  threads: readonly RunThread[];
+  /** The first one is where the code is. */
   calls: readonly RunCall[];
   /** The last thing that a process wrote. */
   output: string;
@@ -53,6 +58,8 @@ export interface Run {
   interrupt(): void;
   /** Describes it again, with files that gander did not find before. null: the program that runs it is gone. */
   look(findFile: FindFile): Promise<RunView | null>;
+  /** Describes another thread, which is the one that the next steps run. */
+  selectThread(id: string): Promise<RunView | { problem: string } | null>;
   /** The code does not run now. false: its memory does not have the file yet. */
   setBreakpoint(at: Location, isOn: boolean): Promise<boolean>;
   /** Ends it, also while it runs. */

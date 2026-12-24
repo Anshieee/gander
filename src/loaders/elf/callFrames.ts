@@ -42,6 +42,14 @@ export class CallFrames {
     return new CallFrames(file, readMappings(file, segments), readUnwindTable(file, segments));
   }
 
+  /** From the first page of a file in memory, and its part with the rules. */
+  static readLoaded(page: Uint8Array, offset: bigint, part: Uint8Array): CallFrames {
+    const bytes = new Uint8Array(Number(offset) + part.length);
+    bytes.set(page.subarray(0, bytes.length));
+    bytes.set(part, Number(offset));
+    return CallFrames.read(bytes);
+  }
+
   /** null: the file has no rules for the address, or they cannot be read. */
   at(address: bigint): CallFrame | null {
     const entry = this.entries.findLast(({ start }) => start <= address);

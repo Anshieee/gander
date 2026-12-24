@@ -208,6 +208,10 @@ export class Session {
     return (await this.run)?.look(this.fileFinder(places)) ?? null;
   }
 
+  async selectThread(id: string): Promise<RunView | { problem: string } | null> {
+    return (await this.run)!.selectThread(id);
+  }
+
   /** Stops the code that runs. The answer to `resume` says where. */
   async interrupt(): Promise<void> {
     (await this.run)?.interrupt();

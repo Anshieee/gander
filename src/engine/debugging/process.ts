@@ -18,16 +18,24 @@ export class Process {
   private readonly breakpoints = new Set<Address>();
   /** The end of `runTo`. */
   private temporary: Address | null = null;
+  /** The thread that the user looks at and steps. null: the one that stopped. */
+  private selected: string | null = null;
+  /** The signals that stopped threads, which get them when they go on. */
+  private readonly signals = new Map<string, number>();
+  /** Where threads stopped. A breakpoint there does not stop them again when the process goes on. */
+  private readonly places = new Map<string | null, Address>();
   /** The user asked to stop, which must also work while the process is stopped for a moment. */
   private isInterrupted = false;
-  /** Those of the last stop, because each question can take long. null: nobody asked for them. */
+  /** Those of the active thread, because each question can take long. null: nobody asked for them. */
   private known: Promise<RegisterValues> | null = null;
 
   private constructor(
     readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, readonly output: Output,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop,
-  ) {}
+  ) {
+    this.stopped(stop);
+  }
 
   /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. A program that starts now runs until its first instruction. */
   static async start({ image, memory }: OpenImage, path: string, how: string): Promise<Process | { problem: string }> {
@@ -74,29 +82,47 @@ export class Process {
   }
 
   async run(): Promise<void> {
-    if (this.stopsAt((await this.place()).pc)) {
-      await this.stepInstruction();
+    for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
+      await this.stepInstruction(thread, pc);
       if (this.stop.reason.kind !== "step") return;
     }
     if (this.isInterrupted) {
       this.stop = { ...this.stop, reason: { kind: "interrupted" } };
       return;
     }
-    this.known = null;
-    this.stop = await this.target.run(this.signal);
+    const signals = new Map(this.signals);
+    this.signals.clear();
+    this.places.clear();
+    this.stopped(await this.target.run(signals));
   }
 
-  /** Runs one instruction of the thread. A call to a function of another file is one too. */
+  /** Runs one instruction of the active thread, also when it leaves its file. */
   async step(): Promise<void> {
-    const from = (await this.place()).pc;
-    await this.stepInstruction();
-    if (this.stop.reason.kind !== "step") return;
-    const { pc, stack } = await this.place();
-    const file = this.modules.at(from);
-    if (file === null || this.modules.at(pc) === file) return;
-    const [top, instruction] = await Promise.all([this.target.read(stack, 8), this.instructionAt(from)]);
-    const caller = top && address(integerOf(top));
-    if (caller && this.modules.at(caller) === file && instruction?.flow.kind !== "return") await this.runTo(caller, address(stack + 8n));
+    await this.stepInstruction(this.thread, (await this.place()).pc);
+  }
+
+  /** Runs until the function of the active thread returns to `caller`. */
+  async stepOut(caller: Address): Promise<void> {
+    const { stack } = await this.place();
+    await this.runTo(caller, stack + 1n); // the same function can also return there from a call inside this one
+  }
+
+  /** Makes another thread the active one, until the process runs. false: it is gone. */
+  async select(thread: string): Promise<boolean> {
+    if (!(await this.target.select(thread))) return false;
+    this.selected = thread === this.stop.thread ? null : thread;
+    this.known = null;
+    return true;
+  }
+
+  /** The active thread. null: the target does not say which one stopped. */
+  get thread(): string | null {
+    return this.selected ?? this.stop.thread;
+  }
+
+  /** Where the active thread is, when nobody has to ask for it. */
+  get knownPlace(): Stop["place"] {
+    return this.selected === null ? this.stop.place : null;
   }
 
   /** Runs one instruction, and all that it calls. */
@@ -109,7 +135,7 @@ export class Process {
 
   /** Runs until an address. `stack`: a call to the same function from inside has a lower one, and does not count. */
   async runTo(to: Address, stack: bigint | null = null): Promise<void> {
-    const { thread } = this.stop;
+    const { thread } = this;
     this.temporary = to;
     this.sendBreakpoint(to, true);
     for (;;) {
@@ -153,13 +179,21 @@ export class Process {
   }
 
   /** A target does not run the instruction of a breakpoint, so the breakpoint has to go away for a moment. */
-  private async stepInstruction(): Promise<void> {
-    const { pc } = await this.place();
+  private async stepInstruction(thread: string | null, pc: Address): Promise<void> {
     const isStop = this.stopsAt(pc);
     if (isStop) this.sendBreakpoint(pc, false);
-    this.known = null;
-    this.stop = await this.target.step(this.stop.thread, this.signal);
+    const signal = this.signals.get(thread ?? "") ?? null;
+    this.signals.delete(thread ?? "");
+    this.stopped(await this.target.step(thread, signal));
     if (isStop && !this.ended) this.sendBreakpoint(pc, true);
+  }
+
+  private stopped(stop: Stop): void {
+    this.stop = stop;
+    this.selected = null;
+    this.known = null;
+    if (stop.place) this.places.set(stop.thread, stop.place.pc);
+    if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 
   /** Does not wait for the answer, which could take long. The target does things in order, and the next question says when it is gone. */
@@ -172,15 +206,9 @@ export class Process {
   }
 
   private async place(): Promise<{ pc: Address; stack: Address }> {
-    if (this.stop.place) return this.stop.place;
+    if (this.knownPlace) return this.knownPlace;
     const registers = await this.registers();
     return { pc: address(registerValue(registers, "rip")), stack: address(registerValue(registers, "rsp")) };
-  }
-
-  /** The signal that stopped the process, which it gets when it goes on. */
-  private get signal(): number | null {
-    const { reason } = this.stop;
-    return reason.kind === "signal" ? reason.signal : null;
   }
 }
 

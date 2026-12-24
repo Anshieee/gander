@@ -136,6 +136,11 @@ export class Emulation {
     await this.runTo(address(at! + BigInt(instruction.size)), stack);
   }
 
+  /** Runs until the function returns to `caller`. */
+  async stepOut(caller: Address): Promise<void> {
+    await this.runTo(caller, (await this.place()).stack + 1n); // the same function can also return there from a call inside this one
+  }
+
   /** Runs until an address of the file. `stack`: a call to the same function from inside has a lower one, and does not count. */
   async runTo(to: Address, stack = 0n): Promise<void> {
     await this.target.setBreakpoint(this.toProgram(to), true);

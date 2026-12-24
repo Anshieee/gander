@@ -121,6 +121,11 @@ export class Runner {
     await file?.engine.stopRun();
   }
 
+  /** Shows the calls and the registers of another thread, which the next steps run. */
+  async openThread(id: string): Promise<void> {
+    if (this.view && !this.isRunning) await this.wait(this.file!.engine.selectThread(id), null);
+  }
+
   /** Goes to the code of a call. Without the file of a library, asks where it is. */
   openCall(index: number): void {
     const { at, module } = this.view!.calls[index]!;

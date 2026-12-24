@@ -24,6 +24,8 @@ export class DebugSession implements Run {
   private readonly values: LiveValues;
   /** Ends when the process stops. null: it does not run. */
   private running: Promise<unknown> | null = null;
+  /** Where the function of the active thread returns. null: nothing says it. */
+  private caller: Address | null = null;
   /** The breakpoints of libraries that are not in memory yet. */
   private readonly waiting = new Map<string, Location>();
 
@@ -53,6 +55,10 @@ export class DebugSession implements Run {
     switch (how.kind) {
       case "step": return this.goOn(() => process.step());
       case "stepOver": return this.goOn(() => process.stepOver());
+      case "stepOut": {
+        const { caller } = this;
+        return caller === null ? { problem: "gander does not know where this function returns" } : this.goOn(() => process.stepOut(caller));
+      }
       case "run": return this.goOn(() => process.run());
       case "runTo": {
         const to = this.toProcess(how.at);
@@ -65,6 +71,12 @@ export class DebugSession implements Run {
   async look(findFile: FindFile): Promise<RunView | null> {
     this.files = filesOf(this.path, findFile);
     return this.goOn(async () => {});
+  }
+
+  async selectThread(id: string): Promise<RunView | { problem: string } | null> {
+    let isThere = true;
+    const view = await this.goOn(async () => { isThere = await this.process.select(id); });
+    return isThere ? view : { problem: `The thread ${id} ended` };
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
@@ -116,16 +128,18 @@ export class DebugSession implements Run {
     const { process } = this;
     const { reason } = process.stop;
     const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
-    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], calls: [], output: process.output.text };
-    const [{ registers, memory, calls }, stopped] = await Promise.all([takeSnapshot(process, this.files), this.stopText()]);
+    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
+    const [{ registers, memory, threads, calls }, stopped] = await Promise.all([takeSnapshot(process, this.files), this.stopText()]);
     for (const [key, at] of this.waiting) if (this.toProcess(at) !== null) {
       this.waiting.delete(key);
       await this.setBreakpoint(at, true);
     }
-    const [first] = calls;
+    const [first, second] = calls;
+    this.caller = second ? address(second.pc) : null;
     const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
       ...common, ended: false, at: first!.at, isBad: reason.kind === "signal", output: process.output.text, ...values,
+      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
       stopped: first!.at ? stopped : `${stopped}, ${first!.module ? `in ${basename(first!.module.path)}` : "outside of any file"}`,
       calls: calls.map(({ at, module, name, pc, isExact }) => {
         if (at?.path !== this.path) return { at, module, where: name ?? (module ? basename(module.path) : hex(pc)) };
@@ -136,7 +150,8 @@ export class DebugSession implements Run {
   }
 
   private async stopText(): Promise<string> {
-    const { reason } = this.process.stop;
+    const { reason, thread } = this.process.stop;
+    if (this.process.thread !== thread) return "another thread stopped";
     switch (reason.kind) {
       case "exited": return `it ended with ${reason.code}`;
       case "killed": return `${signalName(reason.signal)} ended it`;
@@ -174,5 +189,8 @@ export class DebugSession implements Run {
 
 /** The file of the program is the one that is open. */
 const filesOf = (path: string, findFile: FindFile) => new ModuleFiles(async (module) => (module.path === path ? path : findFile(module)));
+
+/** Such as "p6a1.6a3" or "6a3". */
+const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
 
 const keyOf = ({ path, address: at }: Location) => `${path} ${at}`;

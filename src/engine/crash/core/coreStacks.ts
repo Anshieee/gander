@@ -16,8 +16,8 @@ export function coreStacks(core: StoppedProcess, files: ModuleFiles): Stack[] {
   const rulesAt: RulesAt = (pc) => {
     const module = core.moduleAt(pc);
     if (!module) return "notCode";
-    const file = files.of(module);
-    return file?.frames.at(pc - module.start + file.start) ?? "unknown";
+    const rules = files.rulesOf(module);
+    return rules?.frames.at(pc - module.start + rules.start) ?? "unknown";
   };
   const nameAt = (pc: bigint) => {
     const module = core.moduleAt(pc);
