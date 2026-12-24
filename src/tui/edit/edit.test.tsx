@@ -57,7 +57,7 @@ test("; writes a comment at the selected row of code, a value and bytes, and : f
   await screen.type(";");
   await screen.typeAndEnter("a word");
   await screen.until("; a word");
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("3960  .data") && text.includes("; a word"));
 
   await screen.type("g");

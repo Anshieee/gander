@@ -80,7 +80,7 @@ test("a click selects the right byte in a row that starts in the middle", async 
   await screen.type("g");
   await screen.typeAndEnter("0x3538");
   await screen.until((text) => title(text).startsWith("3538  int total"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("3538  .data"));
   expect((await screen.withBackground(theme.highlight)).join("")).toBe("03 00 00 00....");
   await screen.click("05 00", "main");
@@ -94,16 +94,16 @@ test("a pointer in the data goes to its function, and x shows the bytes of the c
   await screen.typeAndEnter("handler");
   await screen.click("sub_1730", "main");
   await screen.until((text) => title(text).startsWith("sub_1730"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("1730  .text"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("sub_1730"));
   // The bytes of the row that the keys moved to are in another function.
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("1730  .text"));
   await screen.type("kkkkk");
   await screen.until((text) => title(text).startsWith("1708  .text"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("catches"));
 });
 
@@ -127,7 +127,7 @@ test("a variable shows its value, and its parts open and close", async () => {
   await screen.until("[1] = {");
   await screen.enter();
   await screen.until(".ready = 0");
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("3708  .data"));
   await screen.escape();
   await screen.until(".ready = 0");
@@ -140,22 +140,22 @@ test("a pointer to a part of a variable goes to its row, and x returns to the va
   await screen.typeAndEnter("chosen");
   await screen.click("0x38e8", "main");
   await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("38e8  .data"));
-  await screen.type("x");
+  await screen.type("h");
   await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
 });
 
-test("u shows what uses the thing in the centre, and enter goes there", async () => {
+test("x shows what uses the thing in the centre, and enter goes there", async () => {
   screen = await openScreen("values.so");
   await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
-  await screen.type("u");
+  await screen.type("x");
   await screen.until((text) => text.includes("Used by 1") && text.includes("pointer  table+0x28"));
   await screen.enter();
   await screen.until((text) => title(text).startsWith("3708  entry table[16]"));
   // The uses are of the new thing now.
   await screen.until("pointer  chosen");
-  await screen.type("uu"); // to the panel, and then hidden
+  await screen.type("xx"); // to the panel, and then hidden
   await screen.until((text) => !text.includes("Used by"));
 });
 
