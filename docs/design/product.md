@@ -31,8 +31,8 @@ Functions are on the left and the listing is in the centre. Registers, stack and
 memory appear on the right while a target runs. The first version has no graph view,
 but the listing marks the basic blocks. Arrows for the jumps can come later.
 
-The first version of the screen has the functions, the listing of one function, the bytes of
-data and the omnibox with functions, data, addresses and actions. Still missing: strings and comments in the
+The first version of the screen has the functions, the listing of one function, the value and the bytes of
+data, and the omnibox with functions, data, addresses and actions. Still missing: strings and comments in the
 omnibox, the right click menu, the summary on hover, and the arrows for jumps.
 
 Registers have the plain color, because they are the most common part of a listing and color
@@ -46,6 +46,12 @@ hexadecimal and as text, and `escape` goes back to the code. The view shows all 
 around them, so padding and unknown bytes are visible. Names and pointers are at the right of
 their row: the pointers are the ones that the system writes, and in a file that never moves
 also the values that are the address of a function or a name. `x` changes between code and its bytes.
+
+A variable with a type in the debug information shows its value and not its bytes. Each part
+has a row, as an initializer in C: `[13] = { .function = s_get_limits, .size = 0x28 }`. Parts
+with only zeros are left out of the row, which C fills with zeros too, and `enter` opens the
+row to show all of them. When a row is too long, `/* +2 */` says how many parts are missing. A
+string of Go, Rust or Zig, which is a pointer and a length, shows its text. `x` goes to the bytes.
 
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.

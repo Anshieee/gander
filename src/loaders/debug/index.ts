@@ -7,6 +7,7 @@ import type { Image } from "../image/image.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable } from "./lineTable.ts";
 import type { TypeTable } from "./types.ts";
+import type { DebugVariable } from "./variables.ts";
 import { readModule, SECTIONS } from "./readModule.ts";
 
 const NO_TYPES: TypeTable = { ids: [], get: () => { throw new Error("there are no types"); } };
@@ -36,12 +37,19 @@ export async function readDebugInfo(image: Image, bytes: Uint8Array): Promise<De
   if (!sections.has(".debug_info")) return nothing();
   try {
     const info = await readModule(sections, findCodeRanges(image));
-    return { ...info, diagnostics: [...diagnostics, ...info.diagnostics] };
+    return { ...info, globals: info.globals.filter((variable) => !isRemoved(image, variable)), diagnostics: [...diagnostics, ...info.diagnostics] };
   } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError)) throw error;
     diagnostics.push({ part: "debug information", problem: `the reader failed: ${error.message}` });
     return nothing();
   }
+}
+
+/** Linkers keep the entries of the variables that they removed, with an address where there is no section, such as 0. */
+function isRemoved({ sections }: Image, { places: [first] }: DebugVariable): boolean {
+  if (first?.place.kind !== "address" || sections.length === 0) return false;
+  const at = first.place.address;
+  return !sections.some(({ address, size }) => address !== null && at >= address && at < address + size);
 }
 
 function unpack({ offset, size, compression }: DebugSection, bytes: Uint8Array): Uint8Array {

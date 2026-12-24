@@ -5,6 +5,7 @@ import { Code } from "./code/code.ts";
 import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
+import { Variables } from "./values/variables.ts";
 
 /** An image with its code decoded. */
 export interface OpenImage {
@@ -15,6 +16,7 @@ export interface OpenImage {
   memory: Memory;
   code: Code;
   names: Names;
+  variables: Variables;
   functions: Functions;
 }
 
@@ -23,10 +25,11 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = new Functions(code, memory, image, debug.functions);
+  const names = new Names(debug, image.symbols, functions);
   return {
-    image, debug, memory, code, functions,
+    image, debug, memory, code, functions, names,
     debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),
-    names: new Names(debug, image.symbols, functions),
+    variables: new Variables(debug, memory, names),
   };
 }
 

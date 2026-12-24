@@ -4,10 +4,11 @@ import { pressKey } from "./keys.ts";
 import type { Workspace } from "./model/workspace.ts";
 import { Omnibox } from "./omnibox/Omnibox.tsx";
 import { theme } from "./theme.ts";
-import { bytesPerRowFor, DataView } from "./view/DataView.tsx";
+import { DataView } from "./view/DataView.tsx";
 import { FUNCTIONS_WIDTH, FunctionList } from "./view/FunctionList.tsx";
 import { Listing } from "./view/Listing.tsx";
 import { StatusBar } from "./view/StatusBar.tsx";
+import { ValueView } from "./view/ValueView.tsx";
 
 export function App({ workspace, name }: { workspace: Workspace; name: string }) {
   useSyncExternalStore(workspace.subscribe, workspace.getVersion);
@@ -17,10 +18,10 @@ export function App({ workspace, name }: { workspace: Workspace; name: string })
     if (!workspace.omniboxOpen) pressKey(key, workspace);
   });
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
-  const Main = workspace.current?.kind === "data" ? DataView : Listing;
+  const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
   const functionsWidth = message === null && functionsShown ? FUNCTIONS_WIDTH : 0;
   const mainWidth = width - functionsWidth;
-  useEffect(() => workspace.setBytesPerRow(bytesPerRowFor(mainWidth)), [workspace, mainWidth]);
+  useEffect(() => workspace.setWidth(mainWidth), [workspace, mainWidth]);
   return (
     <box width={width} height={height} flexDirection="column" backgroundColor={theme.background}>
       <box height={height - 1} flexDirection="row">

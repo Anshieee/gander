@@ -3,7 +3,7 @@ import type { Place } from "./place.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "locate" | "search";
+export type Topic = "functions" | "listing" | "data" | "value" | "locate" | "search";
 
 /** The engine, seen from the thread of the screen. */
 export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<ReturnType<Session[T]>> } & { stop(): void };

@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
 import { type Address, address } from "../../shared/index.ts";
-import { ScrollList } from "./scrollList.ts";
+import { BY_ADDRESS, ScrollList } from "./scrollList.ts";
 
+type Row = { address: Address };
 const HEIGHT = 10;
 
 /** A list with a row at each of the addresses, which a test can change. */
 async function open(addresses: number[]) {
   const source = { rows: addresses.map((value) => ({ address: address(BigInt(value)) })), loads: 0 };
-  const list = new ScrollList(async (around: Address, margin: number) => {
+  const list = new ScrollList<Row, Address>(BY_ADDRESS, async (around: Address, margin) => {
     source.loads++;
     const first = Math.max(0, source.rows.findLastIndex((row) => row.address <= around) - margin);
     return { first, total: source.rows.length, rows: source.rows.slice(first, first + 2 * margin) };

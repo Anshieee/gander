@@ -38,7 +38,7 @@ export function search(open: OpenImage, text: string, limit: number): SearchResu
   const number = /^(?:0x|sub_)?([0-9a-f]+)$/i.exec(text);
   const place = number && locate(open, address(BigInt(`0x${number[1]}`)));
   if (place) {
-    const start = place.kind === "code" ? place.function : place.at;
+    const start = place.kind === "code" ? place.function : place.kind === "value" ? place.variable : place.at;
     found.delete(start);
     hits.push({ place, name: place.kind === "code" ? names.ofFunction(start) : names.at(start), positions: [] });
   }

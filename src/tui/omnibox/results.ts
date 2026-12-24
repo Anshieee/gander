@@ -21,7 +21,7 @@ export async function findResults(text: string, engine: Engine): Promise<Results
   return {
     more,
     items: hits.map(({ place, name, positions }) => ({
-      key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "data" ? "data  " : ""}${place.at.toString(16)}`,
+      key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "code" ? "" : "data  "}${place.at.toString(16)}`,
       choose: (workspace) => workspace.open(place),
     })),
   };

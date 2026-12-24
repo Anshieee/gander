@@ -34,13 +34,11 @@ export function createDataRow(open: OpenImage, mapping: Mapping, width: number, 
   const skip = Math.max(0, Number(mapping.address - firstColumn));
   const start = address(firstColumn + BigInt(skip));
   const size = Math.min(width - skip, Number(mapping.address + mapping.size - start));
-  const inFile = memory.read(start, size);
-  const bytes = new Uint8Array(size);
-  bytes.set(inFile);
+  const bytes = memory.readLoaded(start, size);
 
   const addresses = Array.from(bytes, (_, i) => address(start + BigInt(i)));
   return {
-    address: start, skip, bytes, inFile: inFile.length,
+    address: start, skip, bytes, inFile: memory.read(start, size).length,
     section: image.sections.find((section) => section.address !== null && start >= section.address && start < section.address + section.size)?.name ?? null,
     names: addresses.flatMap((at) => {
       const name = names.at(at);
@@ -55,7 +53,8 @@ export function createDataRow(open: OpenImage, mapping: Mapping, width: number, 
 
 /** The bytes of the thing at an address: what its symbol says, or a pointer, or a string with its zero. */
 export function sizeOfData(open: OpenImage, at: Address): number {
-  const size = open.names.sizeAt(at);
+  const variable = open.variables.at(at);
+  const size = variable?.address === at ? variable.size : open.names.sizeAt(at);
   if (size !== null) return size;
   if (pointerAt(open, at)) return POINTER_SIZE;
   const text = open.code.isData(at) ? readString(open, at) : null;

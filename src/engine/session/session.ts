@@ -6,7 +6,9 @@ import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { search, type SearchResult } from "../search/search.ts";
-import { signatureText } from "../types/typeText.ts";
+import { signatureText, typeText } from "../types/typeText.ts";
+import type { ValueText } from "../values/simpleValue.ts";
+import { type ValueLine, ValueLines } from "../values/valueLines.ts";
 import { locate, type Place } from "./place.ts";
 
 /** The rows around an address, out of a list that can be too long to send. */
@@ -30,6 +32,15 @@ export interface FunctionListing extends Rows<ListingLine> {
 
 export interface DataLine extends DataRow {
   pointers: readonly (DataRow["pointers"][number] & { goesTo: Place | null })[];
+}
+
+export interface ValueRow extends Omit<ValueLine, "text"> {
+  text: readonly { kind: ValueText["kind"]; text: string; goesTo: Place | null }[];
+}
+
+export interface ValuePage extends Rows<ValueRow> {
+  /** The variable as C declares it. */
+  declaration: string;
 }
 
 const MAX_HITS = 50;
@@ -89,6 +100,20 @@ export class Session {
         const row = createDataRow(this.opened, mapping, width, first + i);
         return { ...row, pointers: row.pointers.map((pointer) => ({ ...pointer, goesTo: this.targetOf(pointer.reference) })) };
       }),
+    };
+  }
+
+  /** The lines of the text of a variable around the line `around`, with `columns` letters in each one. */
+  value(variable: Address, opened: readonly string[], around: number, margin: number, columns: number): ValuePage {
+    const found = this.opened.variables.at(variable)!;
+    const lines = new ValueLines(this.opened, found, opened, columns);
+    const first = Math.max(0, Math.min(around, lines.total) - margin);
+    return {
+      declaration: typeText(this.opened.debug.types, found.type, found.name ?? ""),
+      first, total: lines.total,
+      rows: lines.between(first, first + 2 * margin).map((line) => ({
+        ...line, text: line.text.map(({ kind, text, to }) => ({ kind, text, goesTo: to === null ? null : this.locate(to) })),
+      })),
     };
   }
 

@@ -20,7 +20,7 @@ export function startEngine(path: string, onEvent: (event: EngineEvent) => void,
       worker.postMessage({ id: lastId, topic, ask });
     });
   return {
-    functions: ask("functions"), listing: ask("listing"), data: ask("data"), locate: ask("locate"), search: ask("search"),
+    functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), locate: ask("locate"), search: ask("search"),
     stop: () => worker.terminate(),
   };
 }

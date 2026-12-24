@@ -30,7 +30,7 @@ export const codeCommands: Record<string, CodeCommand> = {
     args: "<text>",
     run: (opened, [text]) => {
       if (text === undefined) return { problem: "say what to search for" };
-      return search(opened, text, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind, name }));
+      return search(opened, text, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind === "code" ? "code" : "data", name }));
     },
   },
   switches: {

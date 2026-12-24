@@ -11,11 +11,11 @@ export interface Action {
 export const ACTIONS: readonly Action[] = [
   { title: "Go to a function, a name or an address", keys: ["ctrl+o", "g"], run: (workspace) => workspace.update({ omniboxOpen: true }) },
   { title: "Go to the entry point", keys: ["e"], run: (workspace) => workspace.openStart() },
-  { title: "Follow the selected row", keys: ["return"], run: (workspace) => workspace.follow() },
+  { title: "Follow the selected row, or open the value in it", keys: ["return"], run: (workspace) => workspace.follow() },
   { title: "Go back", keys: ["escape", "alt+left"], run: (workspace) => workspace.back() },
   { title: "Go forward", keys: ["alt+right", "f"], run: (workspace) => workspace.forward() },
   { title: "Highlight a register of the selected instruction", keys: ["r"], run: (workspace) => workspace.highlightNextRegister() },
-  { title: "Show the bytes of the code, or the code of the bytes", keys: ["x"], run: (workspace) => void workspace.switchView() },
+  { title: "Change between code or a value and its bytes", keys: ["x"], run: (workspace) => void workspace.switchView() },
   {
     title: "Switch between the functions and the centre", keys: ["tab"],
     run: (workspace) => workspace.update({ panel: workspace.panel === "main" ? "functions" : "main", functionsShown: true }),

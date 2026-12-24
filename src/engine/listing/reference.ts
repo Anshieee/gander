@@ -38,10 +38,15 @@ const MIN_STRING = 2;
 const MAX_STRING = 4096;
 
 /** Text that a program can read: printable, long enough, and with a zero byte at the end. */
-export function readString({ memory }: OpenImage, at: Address): string | null {
+export function readString({ memory }: OpenImage, at: Address, minimum = MIN_STRING): string | null {
   const data = memory.read(at, MAX_STRING);
   const end = data.indexOf(0);
-  if (end < MIN_STRING) return null;
-  const text = new TextDecoder().decode(data.subarray(0, end));
+  if (end < minimum) return null;
+  return decodeText(data.subarray(0, end));
+}
+
+/** null: the bytes are not text that people read. */
+export function decodeText(bytes: Uint8Array): string | null {
+  const text = new TextDecoder().decode(bytes);
   return /(?![\t\r\n])[\p{Cc}\p{Co}\p{Cn}\ufffd]/u.test(text) ? null : text;
 }

@@ -1,20 +1,30 @@
-import { createDataRow, placeOfRow, referenceText, sizeOfData } from "../../engine/index.ts";
-import { address, hex } from "../../shared/index.ts";
-import type { CodeCommand } from "./command.ts";
+import { createDataRow, type OpenImage, placeOfRow, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
+import type { CodeCommand, Problem } from "./command.ts";
 
 const WIDTH = 16;
 
 export const dataCommands: Record<string, CodeCommand> = {
+  value: {
+    needs: "code",
+    summary: "The value of a variable, with its type. What is left out inside { } is zero",
+    args: "<address>",
+    run: (opened, [text]) => {
+      const at = findAddress(opened, text);
+      if (typeof at === "object") return at;
+      const variable = opened.variables.at(at);
+      if (!variable) return { problem: `the file does not say which type ${text} has` };
+      const lines = new ValueLines(opened, variable, [], Infinity);
+      return lines.between(0, lines.total).map(({ address, text }) => ({ address: hex(address), value: text.map(({ text }) => text).join("") }));
+    },
+  },
   bytes: {
     needs: "code",
     summary: "The bytes at a name or address, in whole rows. Without a size, those of the thing that is there",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
-      if (text === undefined) return { problem: "say a name or an address" };
-      const found = opened.names.find(text).filter((at) => opened.memory.mappingOf(at));
-      if (found.length > 1) return { problem: `${text} can be ${found.map(hex).join(", ")}` };
-      const [at] = found;
-      if (at === undefined) return { problem: `there is nothing at ${text}` };
+      const at = findAddress(opened, text);
+      if (typeof at === "object") return at;
       const size = sizeText === undefined ? sizeOfData(opened, at) : Number(sizeText);
       if (!Number.isInteger(size) || size < 1) return { problem: `${sizeText} is not a size` };
 
@@ -35,3 +45,11 @@ export const dataCommands: Record<string, CodeCommand> = {
     },
   },
 };
+
+/** The address that text from the user means: a name or a number. */
+function findAddress({ names, memory }: OpenImage, text: string | undefined): Address | Problem {
+  if (text === undefined) return { problem: "say a name or an address" };
+  const found = names.find(text).filter((at) => memory.mappingOf(at));
+  if (found.length > 1) return { problem: `${text} can be ${found.map(hex).join(", ")}` };
+  return found[0] ?? { problem: `there is nothing at ${text}` };
+}

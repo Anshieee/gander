@@ -1,12 +1,17 @@
 import { findInFile, type Image, type Mapping } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
 
+const POINTER_SIZE = 8;
+
 /** The memory of an image right after the system loads it. */
 export class Memory {
   private readonly pointers: ReadonlyMap<Address, Address>;
+  /** The places of `pointers` and of the addresses of imports, in order. */
+  private readonly written: BigUint64Array;
 
   constructor(private readonly image: Image, private readonly bytes: Uint8Array) {
     this.pointers = new Map(image.pointers.map(({ at, to }) => [at, to]));
+    this.written = BigUint64Array.from([...this.pointers.keys(), ...image.imports.flatMap(({ slots }) => slots)]).sort();
   }
 
   /** The range of memory that has an address. */
@@ -19,7 +24,32 @@ export class Memory {
     return this.pointers.has(at);
   }
 
-  /** The bytes at an address. There are fewer than asked for when the file ends before. */
+  /** All the bytes that the program sees: with the zeros and the pointers that the system adds, but not the addresses of imports. */
+  readLoaded(at: Address, size: number): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(size);
+    bytes.set(this.read(at, size));
+    const view = new DataView(new ArrayBuffer(POINTER_SIZE));
+    for (const slot of this.writtenIn(at, size)) {
+      const to = this.pointers.get(address(slot));
+      if (to === undefined) continue;
+      view.setBigUint64(0, to, true);
+      const start = Number(slot - at);
+      for (let i = Math.max(0, -start); i < POINTER_SIZE && start + i < size; i++) bytes[start + i] = view.getUint8(i);
+    }
+    return bytes;
+  }
+
+  /** There are only zeros, and the system writes nothing there. */
+  isZero(at: Address, size: number): boolean {
+    return this.writtenIn(at, size).length === 0 && this.read(at, size).every((byte) => byte === 0);
+  }
+
+  /** The places that the system writes which have some byte in a range. */
+  private writtenIn(at: Address, size: number): BigUint64Array {
+    return this.written.subarray(countBefore(this.written, at - BigInt(POINTER_SIZE) + 1n), countBefore(this.written, at + BigInt(size)));
+  }
+
+  /** The bytes of the file for an address. There are fewer than asked for when the file ends before. */
   read(at: Address, size: number): Uint8Array {
     const place = findInFile(this.image.mappings, at);
     if (!place) return new Uint8Array();
@@ -39,4 +69,15 @@ export class Memory {
     const bytes = this.read(at, 4);
     return bytes.length < 4 ? null : new DataView(bytes.buffer, bytes.byteOffset).getInt32(0, true);
   }
+}
+
+function countBefore(sorted: BigUint64Array, limit: bigint): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle]! < limit) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }

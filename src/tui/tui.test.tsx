@@ -79,6 +79,8 @@ test("a click selects the right byte in a row that starts in the middle", async 
   await screen.until("functions");
   await screen.type("g");
   await screen.typeAndEnter("0x3538");
+  await screen.until((text) => title(text).startsWith("3538  int total"));
+  await screen.type("x");
   await screen.until((text) => title(text).startsWith("3538  .data"));
   expect((await screen.withBackground(theme.highlight)).join("")).toBe("03 00 00 00....");
   await screen.click("05 00", "main");
@@ -103,6 +105,45 @@ test("a pointer in the data goes to its function, and x shows the bytes of the c
   await screen.until((text) => title(text).startsWith("1708  .text"));
   await screen.type("x");
   await screen.until((text) => title(text).startsWith("catches"));
+});
+
+test("a variable shows its value, and its parts open and close", async () => {
+  screen = await openScreen("values.so");
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("table");
+  const closed = await screen.until("[1] = {");
+  expect(title(closed)).toStartWith("36e0  entry table[16]");
+  expect(closed).toContain('[1] = { .run = twice, .name = "twice", .size = 0x28 /* +2 */ }');
+  // The triangle, and then the key on the same row.
+  await screen.click("\u25b8 [1]", "main");
+  await screen.until(".ready = 0");
+  await screen.enter();
+  await screen.until((text) => !text.includes(".ready"));
+  await screen.click("twice", "main");
+  await screen.until((text) => title(text).startsWith("int twice"));
+  // Going back finds the same parts open.
+  await screen.escape();
+  await screen.until("[1] = {");
+  await screen.enter();
+  await screen.until(".ready = 0");
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("3708  .data"));
+  await screen.escape();
+  await screen.until(".ready = 0");
+});
+
+test("a pointer to a part of a variable goes to its row, and x returns to the value", async () => {
+  screen = await openScreen("values.so");
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("chosen");
+  await screen.click("0x38e8", "main");
+  await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("38e8  .data"));
+  await screen.type("x");
+  await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
 });
 
 test("a file that gander cannot read shows the reason", async () => {

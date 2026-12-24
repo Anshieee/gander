@@ -1,11 +1,10 @@
 import { type ReactNode, useEffect } from "react";
-import type { Address } from "../../shared/index.ts";
-import type { ScrollList } from "../model/scrollList.ts";
 import { theme } from "../theme.ts";
 
 interface PanelProps {
   title: ReactNode;
-  list: Pick<ScrollList<{ address: Address }>, "page" | "visible" | "firstVisible" | "resize" | "scroll">;
+  /** A `ScrollList` of any rows. */
+  list: { page: { total: number } | null; visible: readonly unknown[]; firstVisible: number; resize(height: number): void; scroll(delta: number): void };
   /** In rows, with the title. */
   height: number;
   width: number;

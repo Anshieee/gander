@@ -7,12 +7,6 @@ import { Panel } from "./Panel.tsx";
 import { ReferenceText } from "./ReferenceText.tsx";
 import { Row } from "./Row.tsx";
 
-/** The address, 16 bytes in hexadecimal and as text, and some room for names. */
-const WIDTH_FOR_16 = 84;
-
-/** How many bytes a row has in a panel with a width. */
-export const bytesPerRowFor = (width: number) => (width >= WIDTH_FOR_16 ? 16 : 8);
-
 /** The bytes of the memory around a place, with the names and the pointers in it. */
 export function DataView({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
   const { data, panel, current, bytesPerRow } = workspace;

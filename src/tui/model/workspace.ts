@@ -1,10 +1,15 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { History } from "./history.ts";
-import { ScrollList } from "./scrollList.ts";
+import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
-type CodePlace = Extract<Place, { kind: "code" }>;
+type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
+
+/** The address, 16 bytes in hexadecimal and as text, and some room for names. */
+const WIDTH_FOR_16 = 84;
+/** The columns before the text of a value, and one after it. */
+const WIDTH_BEFORE_VALUE = 16;
 
 /** "main": the code or the data, in the centre. */
 export type Panel = "functions" | "main";
@@ -24,13 +29,14 @@ export class Workspace {
   /** The register to show in all the instructions, as `splitOperands` calls it. */
   register: string | null = null;
   readonly engine: Engine;
-  readonly functions: ScrollList<FunctionRow>;
-  readonly listing: ScrollList<ListingLine, FunctionListing>;
-  readonly data: ScrollList<DataLine>;
+  readonly functions: ScrollList<FunctionRow, Address>;
+  readonly listing: ScrollList<ListingLine, Address, FunctionListing>;
+  readonly data: ScrollList<DataLine, Address>;
+  readonly value: ScrollList<ValueRow, number, ValuePage>;
   /** What is in the centre: where the user went last. `here` also knows where the cursor moved to. */
   current: Place | null = null;
-  /** For the data. It depends on the width of the screen. */
-  bytesPerRow = 16;
+  /** The columns of the centre. */
+  private width = 0;
   private readonly history = new History<Place>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
@@ -38,9 +44,13 @@ export class Workspace {
   /** `quit` ends the program. */
   constructor(start: (onEvent: (event: EngineEvent) => void) => Engine, readonly quit: () => void) {
     this.engine = start((event) => this.handle(event));
-    this.functions = new ScrollList((around, margin) => this.engine.functions(around, margin), () => this.changed());
-    this.listing = new ScrollList((at, margin) => this.engine.listing((this.current as CodePlace).function, at, margin), () => this.changed());
-    this.data = new ScrollList((at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
+    this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(around, margin), () => this.changed());
+    this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
+    this.data = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
+    this.value = new ScrollList(BY_LINE, (line, margin) => {
+      const { variable, opened } = this.current as PlaceOf<"value">;
+      return this.engine.value(variable, opened, line, margin, this.width - WIDTH_BEFORE_VALUE);
+    }, () => this.changed());
   }
 
   /** For React: calls the listener after each change, and gives a number that is new after each one. */
@@ -62,7 +72,7 @@ export class Workspace {
   }
 
   private get mainList() {
-    return this.current?.kind === "data" ? this.data : this.listing;
+    return { code: this.listing, value: this.value, data: this.data }[this.current?.kind ?? "code"];
   }
 
   /** The place that is selected now. */
@@ -70,16 +80,22 @@ export class Workspace {
     const { current } = this;
     if (!current || this.mainList.moving) return current;
     if (current.kind === "code") return { ...current, at: this.listing.cursor };
+    if (current.kind === "value") return { ...current, line: this.value.cursor, at: this.value.selected?.address ?? current.at };
     const rowOf = (at: Address) => at / BigInt(this.bytesPerRow);
     // The place is in the selected row, unless the user moved to another one.
     return rowOf(current.at) === rowOf(this.data.cursor) ? current : { kind: "data", at: this.data.cursor, size: 1 };
   }
 
-  setBytesPerRow(count: number): void {
-    if (count === this.bytesPerRow) return;
-    this.current = this.here;
-    this.bytesPerRow = count;
-    if (this.current?.kind === "data") void this.data.show(this.current.at);
+  /** For the data. */
+  get bytesPerRow(): number {
+    return this.width >= WIDTH_FOR_16 ? 16 : 8;
+  }
+
+  /** The width of the centre changes what is in each row of data and of a value. */
+  setWidth(width: number): void {
+    const { here } = this;
+    this.width = width;
+    if (here && here.kind !== "code") this.load(here);
   }
 
   /** Goes to a place, and remembers this one for `back`. */
@@ -92,13 +108,15 @@ export class Workspace {
     if (this.file.kind === "open" && this.file.start) this.open(this.file.start);
   }
 
-  /** Goes to what the selected row of the panel refers to. */
+  /** Opens or closes the selected value when it has parts. In another row, goes to what it refers to. */
   follow(): void {
+    const parts = this.panel === "main" && this.current?.kind === "value" ? this.value.selected?.parts : null;
+    if (parts) return this.toggle(parts);
     const place = this.selectedTarget();
     if (place) this.open(place);
   }
 
-  /** Goes from the code to its bytes, or from bytes to the code that has them. */
+  /** Goes from code or a value to its bytes, or from bytes to the code or the value that has them. */
   async switchView(): Promise<void> {
     if (!this.here) return;
     const { kind, at } = this.here;
@@ -106,8 +124,18 @@ export class Workspace {
       const row = this.listing.selected;
       return this.open({ kind: "data", at, size: row?.kind === "instruction" ? row.bytes.length : row?.size ?? 1 });
     }
+    if (kind === "value") return this.open({ kind: "data", at, size: this.value.selected?.size ?? 1 });
     const place = await this.engine.locate(at);
-    if (place?.kind === "code") this.open(place);
+    if (place && place.kind !== "data") this.open(place);
+  }
+
+  /** Opens or closes the parts of a value. */
+  toggle({ path, firstLine }: NonNullable<ValueRow["parts"]>): void {
+    if (this.current?.kind !== "value") return;
+    const { opened } = this.current;
+    this.current = { ...this.current, opened: opened.includes(path) ? opened.filter((other) => other !== path) : [...opened, path] };
+    this.panel = "main";
+    void this.value.show(firstLine);
   }
 
   /** Selects one byte of the data. */
@@ -141,15 +169,22 @@ export class Workspace {
       const start = this.functions.selected?.address;
       return start === undefined ? null : { kind: "code", function: start, at: start };
     }
+    if (this.current?.kind === "value") return this.value.selected?.text.find(({ goesTo }) => goesTo)?.goesTo ?? null;
     if (this.current?.kind === "data") return this.data.selected?.pointers.find(({ goesTo }) => goesTo)?.goesTo ?? null;
     return this.listing.selected?.goesTo ?? null;
   }
 
   private show(place: Place): void {
-    this.current = place;
     this.panel = "main";
-    void this.mainList.show(place.at);
+    this.load(place);
     if (place.kind === "code") void this.functions.show(place.function);
+  }
+
+  private load(place: Place): void {
+    this.current = place;
+    if (place.kind === "code") void this.listing.show(place.at);
+    if (place.kind === "value") void this.value.show(place.line);
+    if (place.kind === "data") void this.data.show(place.at);
   }
 
   private handle(event: EngineEvent): void {
