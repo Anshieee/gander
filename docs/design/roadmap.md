@@ -12,8 +12,11 @@
    calls of each thread, in the program and its libraries. The memory of the process is below the code. A core dump has
    the same panels. The variables of the program show their value of now, also the local ones of each call. Missing: the
    variables of a library, and those of functions that the compiler copied into another one.
-5. **Windows.** PE x86-64, PDB, then processes and the kernel.
-6. **Mach-O ARM64**, with the dyld shared cache.
+5. **QEMU user mode**, to debug a Linux program without an x86-64 machine. See [QEMU](#qemu).
+6. **Windows.** PE x86-64, PDB, then processes and the kernel.
+7. **Kernel of Linux**, live, through QEMU system mode. It shares the list of modules and the processors with the
+   kernel of Windows. See [QEMU](#qemu).
+8. **Mach-O ARM64**, with the dyld shared cache.
 
 After the first version, work for crashes and manual auditing goes before other new
 features. See [Workflows for security research](research-workflows.md).
@@ -21,6 +24,32 @@ features. See [Workflows for security research](research-workflows.md).
 Later: types between functions, recovery of structs, recognition of library functions
 in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, C++
 RTTI, Objective-C and Swift.
+
+## QEMU
+
+QEMU has a server for the protocol of gdb, so it is one more target of `--debug` and not another engine. Icicle stays
+the emulator for one function. A trial on 2026-12-24 with QEMU 8.2 (user) and 11.1 (system) found this work.
+
+First, a bug that is not only of QEMU: gander reads the registers inside XML comments of the target description. With QEMU,
+`ss_base`, `ds_base` and `es_base` are in a comment, so `fs_base` and all the registers after it, also `xmm`, have wrong values.
+
+**User mode**, `qemu-x86_64 -g 5000 ./a.out`:
+
+- Send `+` for each answer when the target does not accept `QStartNoAckMode`, and then ask one thing at a time. With
+  only this, a trial could run to a function, step, step over and run to the end.
+- Find out why `stepOut` does not know where the function returns.
+- Find out why the connection ends when gander asks for the regions of memory.
+- Find the libraries without `libraries-svr4`, and do without `siginfo`. QEMU 8.2 gave neither.
+- Test against a real QEMU in a container, which also works on a Mac with ARM.
+
+**System mode**, `qemu-system-x86_64 -kernel bzImage -s -S`. The trial only ran the BIOS, so try a real kernel first:
+
+- Open `vmlinux` without `auxv`, and find how far KASLR moved the kernel.
+- Show the processors in the place of the threads.
+- Find the modules that are loaded, and their addresses.
+- Step back when the target offers `ReverseStep`. It worked with a recording (`-icount rr=replay`).
+
+Later: other processors, such as ARM64 and MIPS, when gander can read their code.
 
 ## Debug information
 
