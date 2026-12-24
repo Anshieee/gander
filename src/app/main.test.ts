@@ -59,3 +59,14 @@ test("the skill leads to the guide and does not touch the skills of others", asy
   for (const action of ["setup", "remove"]) expect((await gander("skill", action, skills)).code).toBe(1);
   expect(await readFile(file, "utf8")).toBe("mine");
 });
+
+test("marks say what is left to read", async () => {
+  await gander("mark", RECORDS, "0x1001a7b", "suspicious", "the", "count", "can", "be", "8");
+  await gander("mark", RECORDS, "0x1001a20", "reviewed", "--agent", "--reason", "less than 32");
+  expect(JSON.parse((await gander("marks", RECORDS, "--json")).out).marks).toEqual([
+    { address: "0x1001a20", name: "sub_1001a20", mark: "reviewed", by: "agent", why: "less than 32" },
+    { address: "0x1001a60", name: "sub_1001a60", mark: "suspicious", by: "user", why: "the count can be 8" },
+  ]);
+  expect(JSON.parse((await gander("marks", RECORDS, "unmarked", "--json")).out).marks).toHaveLength(5);
+  expect((await gander("mark", RECORDS, "0x1001a20", "good")).error).toContain("good is not a mark");
+});

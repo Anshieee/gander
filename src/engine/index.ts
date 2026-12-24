@@ -9,6 +9,7 @@ export { describeUse, placeText, type UseText } from "./uses/describeUse.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { locate } from "./session/place.ts";
 export { type Author, comment, rename } from "./edits/edit.ts";
+export { filterFunctions, type FunctionFilter, type FunctionMark, isMark, type Mark, markAt, markFunction, MARKS } from "./edits/mark.ts";
 export type { Edit, Editor } from "./edits/editFile.ts";
 export type { Edits } from "./edits/edits.ts";
 export { type OpenFile, openFile, readEdits } from "./storage/openFile.ts";

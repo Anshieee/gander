@@ -6,7 +6,7 @@ import type { Edit, Editor } from "./editFile.ts";
 /** Who makes an edit, and why. */
 export interface Author { by: Editor; reason: string | null }
 
-type Result = Edit | { problem: string };
+export type Result = Edit | { problem: string };
 
 const CONTROL = /\p{Cc}/u;
 

@@ -3,6 +3,7 @@ import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 import { CommentText } from "./CommentText.tsx";
+import { MarkText } from "./MarkText.tsx";
 import { Operands } from "./Operands.tsx";
 import { Panel } from "./Panel.tsx";
 import { ReferenceText } from "./ReferenceText.tsx";
@@ -18,7 +19,12 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
   const selectedBlock = selected?.kind === "instruction" ? selected.block.first : null;
   return (
     <Panel
-      title={<text fg={theme.bright} wrapMode="none" truncate>{page?.signature ?? page?.name ?? ""}</text>}
+      title={(
+        <box flexDirection="row" flexShrink={1} overflow="hidden">
+          <text fg={theme.bright} wrapMode="none" truncate>{page?.signature ?? page?.name ?? ""}</text>
+          {page?.mark ? <MarkText mark={page.mark} /> : null}
+        </box>
+      )}
       list={listing} width={width} height={height} background={theme.background}
     >
       {listing.visible.map((row, i) => (

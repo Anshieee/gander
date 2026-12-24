@@ -1,10 +1,10 @@
 import type { Address } from "../../shared/index.ts";
 import type { Edit, EditFile, Editor, NewEdit } from "./editFile.ts";
 
-/** The names and comments that the user and agents gave, and how to go back. */
+/** The names, comments and marks that the user and agents gave, and how to go back. */
 export class Edits {
   /** The edit that counts for each address. */
-  private readonly current: Record<Edit["kind"], Map<Address, Edit>> = { name: new Map(), comment: new Map() };
+  private readonly current: Record<Edit["kind"], Map<Address, Edit>> = { name: new Map(), comment: new Map(), mark: new Map() };
   private all: Edit[] = [];
 
   /** null: it keeps them only in memory. */
@@ -20,6 +20,10 @@ export class Edits {
     return this.current.comment;
   }
 
+  get marks(): ReadonlyMap<Address, Edit> {
+    return this.current.mark;
+  }
+
   /** All that was done, also what is undone. The oldest first. */
   get history(): readonly Edit[] {
     return this.all;
@@ -29,8 +33,7 @@ export class Edits {
   refresh(): boolean {
     if (!this.file?.hasNews()) return false;
     this.all = this.file.all();
-    this.current.name.clear();
-    this.current.comment.clear();
+    for (const edits of Object.values(this.current)) edits.clear();
     for (const edit of this.all) this.apply(edit);
     return true;
   }
@@ -40,7 +43,8 @@ export class Edits {
     return this.write(() => {
       const before = this.current[edit.kind].get(edit.address);
       if (edit.by === "agent" && before?.by === "user") return { problem: `the user already gave it the ${edit.kind} ${JSON.stringify(before.value)}` };
-      if ((before?.value ?? null) === edit.value) return { problem: edit.value === null ? `it has no ${edit.kind} to take away` : `it already has that ${edit.kind}` };
+      const isSame = (before?.value ?? null) === edit.value && (edit.kind !== "mark" || !before || before.reason === edit.reason);
+      if (isSame) return { problem: edit.value === null ? `it has no ${edit.kind} to take away` : `it already has that ${edit.kind}` };
       const added = this.file?.add(edit) ?? { ...edit, id: this.all.length + 1, time: Date.now(), undone: false };
       this.all.push(added);
       this.apply(added);

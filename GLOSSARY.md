@@ -68,9 +68,13 @@ an agent, inference, or an observed run.
 _Avoid_: provenance, source
 
 **Edit**:
-A name or a comment that the user or an agent gave to an address. An **Edit** can be undone, and it is
+A name, a comment or a **Mark** that the user or an agent gave to an address. An **Edit** can be undone, and it is
 never deleted.
 _Avoid_: annotation, note
+
+**Mark**:
+What the user or an agent says about a function that they read: reviewed or suspicious, and why.
+_Avoid_: tag, bookmark, status
 
 **Discovery queue**:
 The work that finds code and publishes **Facts** in **Batches**.

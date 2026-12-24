@@ -6,12 +6,12 @@ import { type Address, address } from "../../shared/index.ts";
 /** Who made an edit. */
 export type Editor = "user" | "agent";
 
-/** What a person or an agent says about an address. */
+/** What a person or an agent says about an address. A mark is of the function that starts there, as in `mark.ts`. */
 export interface NewEdit {
   by: Editor;
-  /** Why an agent thinks so. */
+  /** Why an agent thinks so, or why a function has its mark. */
   reason: string | null;
-  kind: "name" | "comment";
+  kind: "name" | "comment" | "mark";
   address: Address;
   /** null: it takes away the one that the address had. */
   value: string | null;
@@ -24,7 +24,8 @@ export interface Edit extends NewEdit {
   undone: boolean;
 }
 
-const VERSION = 1;
+/** The version 1 had no marks, and it cannot read them. */
+const VERSION = 2;
 
 /** Nothing here is ever deleted. The last row of an address that is not undone is the one that counts. */
 const SCHEMA = `
@@ -98,6 +99,7 @@ export class EditFile {
       database.close();
       throw Object.assign(new Error(`a newer gander wrote ${this.path}`), { code: "NEWER_VERSION" });
     }
+    if (version < VERSION) database.run(`PRAGMA user_version = ${VERSION}`);
     return (this.opened = database);
   }
 }

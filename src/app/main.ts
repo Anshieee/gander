@@ -9,11 +9,12 @@ import { dataCommands } from "./commands/data.ts";
 import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
+import { markCommands } from "./commands/marks.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...emulateCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands };
 
 const WIDTH = 34;
 
@@ -50,6 +51,7 @@ async function main(): Promise<number> {
   }
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (name !== undefined && !command && path === undefined) return showFile(name);
+  if (name !== undefined && !command) return fail(`there is no command ${name}\n\n${USAGE}`);
   if (!command || path === undefined) return fail(USAGE);
   if (!(Number(values.seconds) > 0)) return fail(`${values.seconds} is not a number of seconds`);
 

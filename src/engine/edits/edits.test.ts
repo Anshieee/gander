@@ -11,6 +11,7 @@ import { ValueLines } from "../values/valueLines.ts";
 import { type Author, comment, rename } from "./edit.ts";
 import { EditFile } from "./editFile.ts";
 import { Edits } from "./edits.ts";
+import { filterFunctions, markAt, markFunction } from "./mark.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -113,4 +114,31 @@ test("a file of a newer gander is not touched", () => {
   const path = join(folder, "newer.db");
   new Database(path).run("PRAGMA user_version = 99");
   expect(() => new Edits(new EditFile(path))).toThrow("a newer gander wrote");
+});
+
+test("a mark is of the whole function, says why, and an agent does not replace the one of the user", async () => {
+  const image = await open("marks", join(import.meta.dir, "../../../tests/fixtures/elf/network.so"));
+  const [dial, add, stub] = [address(0x1810n), address(0x18c0n), address(0x19f0n)];
+  markFunction(image, address(dial + 1n), "reviewed", AGENT);
+  markFunction(image, stub, "suspicious", { by: "user", reason: "no timeout" }); // the stub of dial
+  expect(markAt(image.edits, dial)).toEqual({ mark: "suspicious", by: "user", why: "no timeout" });
+  expect(markFunction(image, dial, "suspicious", USER)).toMatchObject({ reason: null }); // another reason is a change
+  expect(markFunction(image, dial, "suspicious", USER)).toHaveProperty("problem");
+  expect(markFunction(image, dial, "reviewed", AGENT)).toHaveProperty("problem");
+  expect(markFunction(image, address(0x1a00n), "reviewed", USER)).toHaveProperty("problem"); // an import
+
+  markFunction(image, add, "reviewed", USER);
+  expect([filterFunctions(image, "suspicious"), filterFunctions(image, "reviewed")]).toEqual([[dial], [add]]);
+  expect(filterFunctions(image, "unmarked").map((at) => image.names.ofFunction(at))).toEqual(["age", "in_order", "not_known", "main"]);
+  image.edits.undo("user");
+  expect(markAt(image.edits, add)).toBeNull();
+});
+
+test("a file of the first version gets marks too", () => {
+  const path = join(folder, "old.db");
+  new Edits(new EditFile(path)).add({ ...USER, kind: "name", address: TWICE, value: "old" });
+  new Database(path).run("PRAGMA user_version = 1");
+  const edits = new Edits(new EditFile(path));
+  expect(edits.names.get(TWICE)!.value).toBe("old");
+  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 2 });
 });

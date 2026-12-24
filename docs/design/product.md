@@ -89,6 +89,11 @@ On the screen, `n` names what the selected row refers to, such as the function t
 row it names the function or the variable on screen. `;` writes a comment at the row, and `ctrl+z` undoes
 the last edit of the user. An open screen shows in half a second what a command or an agent writes.
 
+`gander mark <file> <function> suspicious "the length is not checked"` says what is known about a function that somebody
+read, and `reviewed` says that it is fine. `gander marks <file> unmarked` gives what is left to read. On the screen, `v`
+marks as reviewed, `!` marks as suspicious and asks why, and `/` leaves only some of the functions in the list. The marks of an
+agent have another color.
+
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
 has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.

@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
+import { filterFunctions, type FunctionFilter, type FunctionMark, type Mark, markAt, markFunction } from "../edits/mark.ts";
 import { EmulationSession, type EmulationView, type Resume } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
@@ -23,7 +24,7 @@ export interface Rows<Row> {
   rows: readonly Row[];
 }
 
-export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub" }
+export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
 
 /** `goesTo`: the place that the row refers to. */
 export type ListingLine = ListingRow & { goesTo: Place | null };
@@ -32,6 +33,7 @@ export interface FunctionListing extends Rows<ListingLine> {
   name: string;
   signature: string | null;
   declared: SourceLine | null;
+  mark: FunctionMark | null;
 }
 
 export interface DataLine extends DataRow {
@@ -62,6 +64,9 @@ export class Session {
   /** The same for the last uses. */
   private lastUses: { key: string; uses: readonly Use[] } | null = null;
 
+  /** The same for the functions that a filter leaves. */
+  private lastFiltered: { filter: FunctionFilter; functions: readonly Address[] } | null = null;
+
   private readonly emulation: EmulationSession;
 
   constructor(private readonly opened: OpenImage) {
@@ -79,18 +84,21 @@ export class Session {
     return locate(this.opened, at);
   }
 
-  functions(around: Address, margin: number): Rows<FunctionRow> {
-    const { functions, names } = this.opened;
-    const first = Math.max(0, functions.countBefore(around) - margin);
-    const rows = functions.addresses(first, 2 * margin).map((address): FunctionRow => ({
-      address, name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : functions.realStart(address) === address ? "code" : "stub",
+  functions(filter: FunctionFilter, around: Address, margin: number): Rows<FunctionRow> {
+    const { functions, names, edits } = this.opened;
+    const filtered = filter === "all" ? null : this.filtered(filter);
+    const before = filtered ? filtered.findLastIndex((address) => address < around) + 1 : functions.countBefore(around);
+    const first = Math.max(0, before - margin);
+    const found = filtered ? filtered.slice(first, first + 2 * margin) : functions.addresses(first, 2 * margin);
+    const rows = found.map((address): FunctionRow => ({
+      address, mark: markAt(edits, address), name: names.ofFunction(address), kind: functions.importAt(address) ? "importStub" : functions.realStart(address) === address ? "code" : "stub",
     }));
-    return { first, total: functions.count, rows };
+    return { first, total: filtered?.length ?? functions.count, rows };
   }
 
   /** The rows of the function that starts at `start`. */
   listing(start: Address, around: Address, margin: number): FunctionListing {
-    const { names, debugFunctions, signatures } = this.opened;
+    const { names, debugFunctions, signatures, edits } = this.opened;
     const rows = this.rowsOf(start);
     const middle = rows.findLastIndex(({ address }) => address <= around);
     const first = Math.max(0, middle - margin);
@@ -99,6 +107,7 @@ export class Session {
       name: names.ofFunction(start),
       signature: signatures.textAt(start),
       declared: described?.declared ?? null,
+      mark: markAt(edits, start),
       first, total: rows.length,
       rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
     };
@@ -160,6 +169,11 @@ export class Session {
     return this.edited(comment(this.opened, at, text, { by: "user", reason: null }));
   }
 
+  /** Marks a function, or takes its mark away with null. */
+  mark(start: Address, mark: Mark | null, why: string | null): Edit | { problem: string } {
+    return this.edited(markFunction(this.opened, start, mark, { by: "user", reason: why }));
+  }
+
   /** Undoes the last edit of the user or of the agents. null: there is none. */
   undo(by: Editor): Edit | null {
     return this.edited(this.opened.edits.undo(by));
@@ -191,6 +205,7 @@ export class Session {
   refresh(): void {
     this.last = null;
     this.lastUses = null;
+    this.lastFiltered = null;
   }
 
   private edited<T>(result: T): T {
@@ -203,6 +218,11 @@ export class Session {
     const key = place.kind === "code" ? `code ${place.function}` : place.kind === "value" ? `value ${place.variable}` : `data ${place.at} ${place.size}`;
     if (this.lastUses?.key !== key) this.lastUses = { key, uses: findUses(this.opened, place) };
     return this.lastUses.uses;
+  }
+
+  private filtered(filter: Exclude<FunctionFilter, "all">): readonly Address[] {
+    if (this.lastFiltered?.filter !== filter) this.lastFiltered = { filter, functions: filterFunctions(this.opened, filter) };
+    return this.lastFiltered.functions;
   }
 
   private rowsOf(start: Address): readonly ListingRow[] {

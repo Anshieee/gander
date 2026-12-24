@@ -22,7 +22,7 @@ test("questions during the analysis do not change what it finds", async () => {
     const session = new Session(opened);
     for (const _ of opened.functions.discover()) {
       session.refresh();
-      for (const row of session.functions(address(0n), 100).rows) session.listing(row.address, row.address, 100);
+      for (const row of session.functions("all", address(0n), 100).rows) session.listing(row.address, row.address, 100);
     }
     expect([...opened.functions]).toEqual([...analyzeImage(...input).functions]);
   }
@@ -30,10 +30,10 @@ test("questions during the analysis do not change what it finds", async () => {
 
 test("a part of a list has the rows around an address, even one after the end", async () => {
   const session = new Session(analyzeImage(...await read("hello")));
-  const all = session.functions(address(0n), 100).rows;
+  const all = session.functions("all", address(0n), 100).rows;
   expect(all).toHaveLength(7);
-  expect(session.functions(all[3]!.address, 2)).toEqual({ first: 1, total: 7, rows: all.slice(1, 5) });
-  expect(session.functions(address(2n ** 64n - 1n), 2)).toEqual({ first: 5, total: 7, rows: all.slice(5) });
+  expect(session.functions("all", all[3]!.address, 2)).toEqual({ first: 1, total: 7, rows: all.slice(1, 5) });
+  expect(session.functions("all", address(2n ** 64n - 1n), 2)).toEqual({ first: 5, total: 7, rows: all.slice(5) });
 });
 
 test("a search finds each function once, by any of its names or by an address inside it", async () => {

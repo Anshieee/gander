@@ -1,4 +1,4 @@
-import { type CallTarget, createListing, describeUse, findUses, type ListingRow, locate, type OpenImage, placeText, type Reference, referenceText, typeText } from "../../engine/index.ts";
+import { type CallTarget, createListing, describeUse, findUses, type ListingRow, locate, markAt, type OpenImage, placeText, type Reference, referenceText, typeText } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -17,6 +17,7 @@ export const functionCommand: CodeCommand = {
     const found = findFunctionByText(opened, text);
     if ("problem" in found) return found;
     const { address } = found;
+    const mark = markAt(opened.edits, address);
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
@@ -31,6 +32,7 @@ export const functionCommand: CodeCommand = {
       address: hex(address),
       name: opened.names.ofFunction(address),
       signature: opened.signatures.textAt(address),
+      mark: mark && `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`,
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
       usedBy: cut("usedBy", findUses(opened, locate(opened, address)!).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`), MAX_ENTRIES, "uses"),
       calls: cut("calls", targets.map((to) => targetText(opened, to)), MAX_ENTRIES, "listing"),

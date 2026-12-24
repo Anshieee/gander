@@ -77,3 +77,32 @@ test("the screen shows what a command or an agent writes meanwhile", async () =>
   (await screen.edits()).add({ by: "agent", reason: null, kind: "name", address: 0x15e0n as never, value: "by_agent" });
   await screen.until((text) => title(text).startsWith("int by_agent"));
 });
+
+test("v and ! mark the function, and / leaves only some in the list", async () => {
+  const listed = (text: string) => text.split("\n").map((line) => line.slice(0, 32).trim());
+  screen = await openScreen("records");
+  await screen.until("16 functions");
+  await screen.click("sub_1001a60");
+  await screen.until((text) => title(text).startsWith("sub_1001a60"));
+  await screen.type("!");
+  await screen.until("Why sub_1001a60 is suspicious");
+  await screen.typeAndEnter("count can be 8");
+  await screen.until((text) => title(text).startsWith("sub_1001a60  suspicious: count can be 8") && listed(text).includes("!sub_1001a60"));
+  await screen.click("sub_1001a20");
+  await screen.until((text) => title(text).startsWith("sub_1001a20"));
+  await screen.type("v");
+  await screen.until((text) => listed(text).includes("+sub_1001a20"));
+
+  await screen.type("/");
+  const unmarked = listed(await screen.until((text) => text.includes("Functions: unmarked") && !listed(text).includes("+sub_1001a20")));
+  expect(unmarked).not.toContain("!sub_1001a60");
+  expect(unmarked).not.toContain("puts");
+  await screen.click("sub_1001ad0");
+  await screen.until((text) => title(text).startsWith("sub_1001ad0"));
+  await screen.type("v");
+  await screen.until((text) => !listed(text).some((name) => name.includes("sub_1001ad0"))); // it is read now
+  await screen.type("/");
+  await screen.until((text) => listed(text).filter((name) => name.includes("sub_")).join() === "!sub_1001a60");
+  await screen.type("//v");
+  await screen.until((text) => listed(text).includes("sub_1001ad0") && listed(text)[0]!.startsWith("Functions "));
+});

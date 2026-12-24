@@ -15,8 +15,8 @@ export const editCommands: Record<string, CodeCommand | EditCommand> = {
   },
   edits: {
     needs: "edits",
-    summary: "All the names and comments that the user and agents gave, also the undone ones",
-    run: ({ history }) => history.map(describe),
+    summary: "All the names, comments and marks that the user and agents gave, also the undone ones",
+    run: ({ history }) => history.map(describeEdit),
   },
   undo: { needs: "edits", summary: "Undoes the last edit", run: (edits, { by }) => rowOf(edits.undo(by), "undo") },
   redo: { needs: "edits", summary: "Does the last undone edit again", run: (edits, { by }) => rowOf(edits.redo(by), "do again") },
@@ -29,13 +29,13 @@ function editCommand(change: typeof rename, value: string, summary: string): Cod
       const at = findAddress(opened, text);
       if (typeof at === "object") return at;
       const edit = change(opened, at, words.join(" "), author);
-      return "problem" in edit ? edit : [describe(edit)];
+      return "problem" in edit ? edit : [describeEdit(edit)];
     },
   };
 }
 
-const rowOf = (edit: Edit | null, action: string): Row[] | Problem => (edit ? [describe(edit)] : { problem: `there is nothing to ${action}` });
+const rowOf = (edit: Edit | null, action: string): Row[] | Problem => (edit ? [describeEdit(edit)] : { problem: `there is nothing to ${action}` });
 
-const describe = ({ address, kind, value, by, reason, time, undone }: Edit): Row => ({
+export const describeEdit = ({ address, kind, value, by, reason, time, undone }: Edit): Row => ({
   address: hex(address), kind, value, by, reason, time: new Date(time).toISOString(), undone,
 });

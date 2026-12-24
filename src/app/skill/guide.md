@@ -93,10 +93,14 @@ Names and comments stay for the user, who sees them in an open gander at once. A
 ```sh
 gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads a length and calls memcpy"
 gander comment ./a.out 0x401a58 "the length is not checked" --agent --reason "no compare before the call"
+gander mark ./a.out parse_chunk suspicious --agent --reason "the length is not checked before memcpy"
+gander mark ./a.out get16 reviewed --agent --reason "both callers check that there are 2 bytes"
 gander undo ./a.out --agent        # takes back your last edit
 gander comments ./a.out            # what is there already
+gander marks ./a.out unmarked      # the functions that nobody read. Without unmarked, the ones with a mark
 ```
 
+To audit a file, read the functions without a mark one by one, and mark each one that you read to the end.
 You cannot replace what the user wrote. Name only what you are sure about. If you only suspect it, write a comment that
 says so.
 

@@ -1,5 +1,5 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
 import { Runner } from "../run/runner.ts";
@@ -13,6 +13,8 @@ type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
 const WIDTH_FOR_16 = 84;
 /** The columns before the text of a value, and one after it. */
 const WIDTH_BEFORE_VALUE = 16;
+
+const FILTERS: readonly FunctionFilter[] = ["all", "unmarked", "suspicious", "reviewed"];
 
 /** "main": the code or the data, in the centre. */
 export type Panel = "functions" | "main" | "uses";
@@ -28,6 +30,8 @@ export class Workspace {
   file: FileState = { kind: "opening" };
   panel: Panel = "main";
   functionsShown = true;
+  /** Which functions the list has. */
+  filter: FunctionFilter = "all";
   /** null: only when the screen is wide enough. */
   usesShown: boolean | null = null;
   omniboxOpen = false;
@@ -42,7 +46,7 @@ export class Workspace {
   current: Place | null = null;
   /** What uses the thing in the centre. */
   readonly uses: ScrollList<UseRow, Address>;
-  /** Names and comments. */
+  /** Names, comments and marks. */
   readonly editor = new Editor(this);
   /** The function that runs in the emulator. */
   readonly runner = new Runner(this);
@@ -54,7 +58,7 @@ export class Workspace {
   /** `quit` ends the program. */
   constructor(start: (onEvent: (event: EngineEvent) => void) => Engine, readonly quit: () => void) {
     this.engine = start((event) => this.handle(event));
-    this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(around, margin), () => this.changed());
+    this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(this.filter, around, margin), () => this.changed());
     this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
     this.data = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
     this.value = new ScrollList(BY_LINE, (line, margin) => {
@@ -121,6 +125,12 @@ export class Workspace {
   toggleUses(): void {
     const usesShown = this.layout.uses === 0 || this.panel !== "uses";
     this.update({ usesShown, panel: usesShown ? "uses" : "main" });
+  }
+
+  nextFilter(): void {
+    this.filter = FILTERS[(FILTERS.indexOf(this.filter) + 1) % FILTERS.length]!;
+    this.update({ functionsShown: true });
+    void this.functions.show(this.functions.cursor);
   }
 
   /** Goes to the next panel that is on the screen. */

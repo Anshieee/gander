@@ -1,9 +1,12 @@
-import type { Edit, Editor as Author } from "../../engine/index.ts";
+import type { Edit, Editor as Author, Mark } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 
-/** What the input for a name or a comment asks. Its text is the one that it has now, and no text takes it away. */
+/**
+ * What the input for a name or a comment asks. Its text is the one that it has now, and no text takes it away.
+ * For a mark, it asks why the function is suspicious, and the answer can be empty.
+ */
 export interface Question extends Asked {
   kind: Edit["kind"];
   at: Address;
@@ -12,7 +15,7 @@ export interface Question extends Asked {
 /** A name that gander made up from the address is not worth editing. */
 const realName = (name: string) => (/^sub_[0-9a-f]+$/.test(name) ? "" : name);
 
-/** Changes names and comments, and says what happened. */
+/** Changes names, comments and marks, and says what happened. */
 export class Editor {
   question: Question | null = null;
   /** For the bar at the bottom, until the next key. */
@@ -33,12 +36,22 @@ export class Editor {
 
   async answer(text: string): Promise<void> {
     const question = this.question!;
-    if (text.trim() === question.text) return this.close();
-    const { engine } = this.workspace;
-    const result = await (question.kind === "name" ? engine.rename(question.at, text.trim()) : engine.comment(question.at, text.trim()));
+    if (question.kind !== "mark" && text.trim() === question.text) return this.close();
+    const result = await this.write(question, text.trim());
     if (this.question !== question) return; // it was closed meanwhile, and the edit is made
     if ("problem" in result) return this.ask({ ...question, ...result });
     this.close();
+    this.workspace.reload();
+  }
+
+  /** Takes away the mark when the function already has it. */
+  async toggleMark(mark: Mark): Promise<void> {
+    const target = this.markTarget();
+    if (!target) return this.say("Only a function can have a mark");
+    const isOn = target.mark === mark;
+    if (mark === "suspicious" && !isOn) return this.ask({ at: target.at, kind: "mark", title: `Why ${target.name} is suspicious`, text: "" });
+    const result = await this.workspace.engine.mark(target.at, isOn ? null : mark, null);
+    if ("problem" in result) return this.say(result.problem);
     this.workspace.reload();
   }
 
@@ -74,6 +87,23 @@ export class Editor {
   private sayEdit(edit: Edit | null, done: string, nothing: string): void {
     this.workspace.reload();
     this.say(edit ? `${done}: ${edit.kind} of ${hex(edit.address)}, ${edit.value ?? "taken away"}` : nothing);
+  }
+
+  private write({ kind, at }: Question, text: string): Promise<Edit | { problem: string }> {
+    const { engine } = this.workspace;
+    switch (kind) {
+      case "name": return engine.rename(at, text);
+      case "comment": return engine.comment(at, text);
+      case "mark": return engine.mark(at, "suspicious", text || null);
+    }
+  }
+
+  /** The function that is selected in the list, or the one in the centre. */
+  private markTarget(): { at: Address; name: string; mark: Mark | null } | null {
+    const { panel, functions, listing, current } = this.workspace;
+    if (panel === "functions") return functions.selected && { at: functions.selected.address, name: functions.selected.name, mark: functions.selected.mark?.mark ?? null };
+    if (current?.kind !== "code" || !listing.page || listing.moving) return null;
+    return { at: current.function, name: listing.page.name, mark: listing.page.mark?.mark ?? null };
   }
 
   /** The thing that the selected row names. In a row that names nothing, the function or the variable on screen. */

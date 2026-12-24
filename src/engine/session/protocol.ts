@@ -4,7 +4,7 @@ import type { Place } from "./place.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "undo" | "redo"
+export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "mark" | "undo" | "redo"
   | "emulate" | "resume" | "interrupt" | "stopEmulation";
 
 /** The engine, seen from the thread of the screen. */
@@ -22,7 +22,7 @@ export type EngineEvent =
   /** `start` is null when the file has nothing in memory. */
   | { kind: "opened"; start: Place | null; diagnostics: readonly Diagnostic[] }
   | { kind: "progress"; progress: Progress }
-  /** Another gander, or a command, changed names or comments. */
+  /** Another gander, or a command, changed names, comments or marks. */
   | { kind: "edited" }
   /** The file cannot be used. */
   | { kind: "failed"; problem: string };
