@@ -5,9 +5,12 @@
  *        process, the data is the signal that ended it, or nothing
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
+ * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
+ * loses them. The relay is the first process of the container, so a program that sends a signal to all does not end it.
  */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdint.h>
@@ -17,6 +20,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 
 enum { MAX_PROCESSES = 4096, MAX_DATA = 65536 };
@@ -24,6 +28,10 @@ enum { MAX_PROCESSES = 4096, MAX_DATA = 65536 };
 struct process { int fd; pid_t pid; };
 static struct process processes[MAX_PROCESSES];
 static int count;
+
+/* QEMU, and how it ended. The one that started it says it, or the system does when the program ended that one too. */
+static pid_t qemu;
+static int qemu_status, qemu_ended, news;
 
 static void write_all(int fd, const void *data, size_t size)
 {
@@ -75,6 +83,72 @@ static struct sockaddr_un address_of(const char *folder, const char *name)
     return at;
 }
 
+/* Opens the terminal of the program. The answer is the side of the relay. */
+static int open_screen(int *program)
+{
+    struct termios how;
+    int screen = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (screen < 0 || grantpt(screen) < 0 || unlockpt(screen) < 0) return -1;
+    *program = open(ptsname(screen), O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (*program < 0 || tcgetattr(*program, &how) < 0) return -1;
+    cfmakeraw(&how);
+    return tcsetattr(*program, TCSANOW, &how) < 0 ? -1 : screen;
+}
+
+/* Starts QEMU in a session of its own, below a process that waits for it. Without that one its parent would have the
+   number 1, and a daemon would think that it is one already. */
+static int start_qemu(char **command, int screen)
+{
+    int pipes[2];
+    if (pipe2(pipes, O_CLOEXEC) < 0) return 0;
+    pid_t parent = fork();
+    if (parent == 0) {
+        setsid();
+        pid_t child = fork();
+        if (child == 0) {
+            dup2(5, 0); /* the input of the program. 0 is the connection */
+            close(5);
+            dup2(screen, 1);
+            dup2(screen, 2);
+            execvp(command[0], command);
+            _exit(127);
+        }
+        int status = 0;
+        signal(SIGPIPE, SIG_IGN);
+        write_all(pipes[1], &child, sizeof(child));
+        close(5);
+        close(screen);
+        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
+        }
+        write_all(pipes[1], &status, sizeof(status));
+        _exit(0);
+    }
+    close(5);
+    close(screen);
+    close(pipes[1]);
+    news = pipes[0];
+    if (parent < 0 || !read_all(news, &qemu, sizeof(qemu))) return 0;
+    fcntl(news, F_SETFL, O_NONBLOCK);
+    return 1;
+}
+
+static int has_ended(void)
+{
+    int status;
+    if (!qemu_ended && read(news, &status, sizeof(status)) == sizeof(status)) qemu_ended = 1, qemu_status = status;
+    for (pid_t ended; (ended = waitpid(-1, &status, WNOHANG)) > 0;) if (ended == qemu) qemu_ended = 1, qemu_status = status;
+    return qemu_ended;
+}
+
+/* 0: nobody can write to it any more. */
+static int copy_screen(int screen)
+{
+    char data[4096];
+    ssize_t got = read(screen, data, sizeof(data));
+    if (got > 0) write_all(2, data, got);
+    return got > 0 || (got < 0 && errno == EINTR);
+}
+
 int main(int argc, char **argv)
 {
     static char data[MAX_DATA];
@@ -82,21 +156,9 @@ int main(int argc, char **argv)
     int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (argc < 3 || bind(listener, (struct sockaddr *)&children, sizeof(children)) < 0 || listen(listener, 128) < 0) return 1;
     setenv("GANDER_PROCESSES", children.sun_path, 1);
+    int program = -1, screen = open_screen(&program);
+    if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
-    pid_t qemu = fork();
-    if (qemu == 0) {
-        signal(SIGPIPE, SIG_DFL);
-        /* stdin and stdout of the relay are the connection. 5 and 6 are those of the program. */
-        dup2(5, 0);
-        dup2(6, 1);
-        dup2(6, 2);
-        close(5);
-        close(6);
-        execvp(argv[2], argv + 2);
-        _exit(127);
-    }
-    close(5);
-    close(6);
     for (;;) {
         int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
         if (connect(fd, (struct sockaddr *)&first, sizeof(first)) == 0) {
@@ -104,16 +166,25 @@ int main(int argc, char **argv)
             break;
         }
         close(fd);
-        if (waitpid(qemu, NULL, WNOHANG) == qemu) return 1; /* it said why */
+        if (has_ended()) { /* it said why */
+            while (copy_screen(screen)) {
+            }
+            return 1;
+        }
         usleep(5000);
     }
-    for (int open = 1; open > 0;) {
-        static struct pollfd waiting[MAX_PROCESSES + 2];
+    for (int open = 1; open > 0 || screen >= 0;) {
+        static struct pollfd waiting[MAX_PROCESSES + 3];
         waiting[0] = (struct pollfd){ 0, POLLIN, 0 };
         waiting[1] = (struct pollfd){ listener, POLLIN, 0 };
-        for (int id = 0; id < count; id++) waiting[id + 2] = (struct pollfd){ processes[id].fd, POLLIN, 0 };
+        for (int id = 0; id < count; id++) waiting[id + 3] = (struct pollfd){ processes[id].fd, POLLIN, 0 };
+        waiting[2] = (struct pollfd){ screen, POLLIN, 0 };
         int watched = count;
-        if (poll(waiting, watched + 2, -1) < 0) continue;
+        if (poll(waiting, watched + 3, -1) < 0) continue;
+        if (waiting[2].revents && !copy_screen(screen)) {
+            close(screen);
+            screen = -1;
+        }
         /* First the new ones, so none is missing when the last one that is known ends. */
         if (waiting[1].revents) {
             struct ucred who;
@@ -136,7 +207,7 @@ int main(int argc, char **argv)
             struct process *process = &processes[id];
             if (process->fd < 0) continue;
             open++;
-            if (!waiting[id + 2].revents) continue;
+            if (!waiting[id + 3].revents) continue;
             ssize_t got = read(process->fd, data, sizeof(data));
             if (got > 0) {
                 say('d', id, data, got);
@@ -145,15 +216,12 @@ int main(int argc, char **argv)
             close(process->fd);
             process->fd = -1;
             open--;
-            int status = 0, size = 0;
-            pid_t ended = 0;
+            int size = 0;
             /* A process that starts another program leaves the debugger too, and it does not end. */
-            for (int i = 0; id == 0 && ended == 0 && i < 40; i++) if ((ended = waitpid(qemu, &status, WNOHANG)) == 0) usleep(5000);
-            if (ended == qemu && WIFSIGNALED(status)) size = snprintf(data, sizeof(data), "%d", WTERMSIG(status));
+            for (int i = 0; id == 0 && !has_ended() && i < 40; i++) usleep(5000);
+            if (id == 0 && qemu_ended && WIFSIGNALED(qemu_status)) size = snprintf(data, sizeof(data), "%d", WTERMSIG(qemu_status));
             say('e', id, data, size);
         }
     }
-    kill(qemu, SIGKILL);
-    for (int id = 1; id < count; id++) if (processes[id].fd >= 0) kill(processes[id].pid, SIGKILL);
-    return 0;
+    return 0; /* the system ends all the others of the container */
 }

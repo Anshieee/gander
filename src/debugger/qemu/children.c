@@ -65,3 +65,22 @@ void gdbserver_fork_end(CPUState *cpu, pid_t pid)
     gdbserver_user_state.socket_path = NULL; /* it is of the first process */
     talk_to_gdb(cpu, 0, NULL, NULL, 0); /* no other thread is here, and fork already stopped them all */
 }
+
+/* The one of the connection, which is not of the program. -1: there is no debugger. */
+int gdb_descriptor(void)
+{
+    return gdbserver_state.init ? gdbserver_user_state.fd : -1;
+}
+
+/* The program wants the number for a file of its own. */
+bool gdb_move_descriptor(void)
+{
+    int old = gdbserver_user_state.fd, moved = fcntl(old, F_DUPFD_CLOEXEC, old + 1);
+
+    if (moved < 0) {
+        return false;
+    }
+    gdbserver_user_state.fd = moved;
+    close(old);
+    return true;
+}

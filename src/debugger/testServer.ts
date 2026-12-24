@@ -10,6 +10,8 @@ export const SIGNALS = join(FIXTURES, "signals");
 export const RACING = join(FIXTURES, "racing");
 /** It makes other processes. It has debug information. */
 export const FORKS = join(FIXTURES, "forks");
+/** It does what services do, such as to close all its descriptors. It has debug information. */
+export const SERVICE = join(FIXTURES, "service");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 
