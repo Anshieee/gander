@@ -1,6 +1,6 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
-import { type CrashFrame, findCrash } from "../crash/findCrash.ts";
+import { findCrash } from "../crash/findCrash.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
@@ -9,13 +9,15 @@ import { EmulationSession, type EmulationView, type Resume } from "../emulation/
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
+import { findRoutes } from "../routes/findRoutes.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
-import { codePlaceText, describeUse, type UseText } from "../uses/describeUse.ts";
+import { describeUse, type UseText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import type { ValueText } from "../values/simpleValue.ts";
 import { type ValueLine, ValueLines } from "../values/valueLines.ts";
 import { locate, type Place } from "./place.ts";
+import { crashViews, routeViews, type StackView } from "./stackViews.ts";
 
 /** The rows around an address, out of a list that can be too long to send. */
 export interface Rows<Row> {
@@ -54,9 +56,6 @@ export interface ValuePage extends Rows<ValueRow> {
 
 /** `goesTo`: the place that has the use. */
 export interface UseRow extends UseText { address: Address; goesTo: Place }
-
-/** `where`: the function with its name in gander, or the one that the log says. */
-export interface CrashStackView { title: string; frames: readonly (CrashFrame & { where: string | null })[] }
 
 const MAX_HITS = 50;
 
@@ -180,14 +179,16 @@ export class Session {
   }
 
   /** The stacks of a crash log. */
-  async crash(logPath: string): Promise<readonly CrashStackView[] | { problem: string }> {
+  async crash(logPath: string): Promise<readonly StackView[] | { problem: string }> {
     const log = await Bun.file(logPath).text().catch((error: Error) => ({ problem: error.message })); // the user can write any path
     if (typeof log === "object") return log;
     const stacks = findCrash(this.opened, this.path, log);
-    if ("problem" in stacks) return stacks;
-    return stacks.map(({ title, frames }) => ({
-      title, frames: frames.map((frame) => ({ ...frame, where: frame.at === null ? frame.name : codePlaceText(this.opened, frame.at) })),
-    }));
+    return "problem" in stacks ? stacks : crashViews(this.opened, stacks);
+  }
+
+  /** The calls that can bring data from outside to a function. */
+  routes(target: Address): readonly StackView[] {
+    return routeViews(this.opened, target, findRoutes(this.opened, target, null));
   }
 
   /** Undoes the last edit of the user or of the agents. null: there is none. */

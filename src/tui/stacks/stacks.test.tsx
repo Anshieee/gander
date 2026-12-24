@@ -54,3 +54,20 @@ test("the list follows the call when the stack is long", async () => {
   await screen.until((text) => text.includes("39  main+0x3c"));
   await rm(folder, { recursive: true });
 });
+
+test("i shows how data from outside gets to the function, and a click goes to a call", async () => {
+  screen = await openScreen("records", SIZE);
+  await screen.until("16 functions");
+  await screen.click("sub_1001a60");
+  await screen.until((text) => title(text).startsWith("sub_1001a60"));
+  await screen.type("i");
+  const text = await screen.until("From outside to sub_1001a60");
+  expect(text).toContain("fread, called from sub_1001850");
+  expect(text).toContain("sub_1001820+0x14 (takes the address)");
+  await screen.type("]");
+  await screen.until((text) => title(text).startsWith("sub_1001850"));
+  await screen.type("]]"); // fread is in another file
+  await screen.until((text) => title(text).startsWith("sub_1001940"));
+  await screen.type("l");
+  await screen.until((text) => !text.includes("From outside"));
+});

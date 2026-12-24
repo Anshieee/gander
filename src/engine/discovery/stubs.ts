@@ -11,6 +11,7 @@ type FoundStub = Pick<Stub, "to" | "size">;
 /** Knows what a piece of code reaches through a stub or a slot. */
 export class StubFinder {
   private readonly bySlot: ReadonlyMap<Address, SlotTarget>;
+  private readonly slots = new Map<Address, Address[]>();
   private readonly stubs = new Map<number, FoundStub | null>();
   private readonly ofImports = new Map<string, number[]>();
   private readonly ofFunctions = new Map<Address, number[]>();
@@ -20,6 +21,7 @@ export class StubFinder {
       ...pointers.filter(({ to, slot }) => slot && code.positionOf(to) !== null).map(({ at, to }) => [at, { kind: "function", address: to }] as const),
       ...imports.flatMap((entry) => entry.slots.map((slot) => [slot, { kind: "import", import: entry }] as const)),
     ]);
+    for (const [slot, to] of this.bySlot) if (to.kind === "function") add(this.slots, to.address, slot);
   }
 
   /** What a call reaches, through a stub or through the place where the system writes its address. */
@@ -51,8 +53,8 @@ export class StubFinder {
   }
 
   /** The slots with the address of a function of the image. */
-  slotsOf(start: Address): Address[] {
-    return Array.from(this.bySlot).filter(([, to]) => to.kind === "function" && to.address === start).map(([slot]) => slot);
+  slotsOf(start: Address): readonly Address[] {
+    return this.slots.get(start) ?? [];
   }
 
   private readStub(position: number): FoundStub | null {
@@ -65,8 +67,8 @@ export class StubFinder {
   }
 }
 
-function add<Key>(positions: Map<Key, number[]>, key: Key, position: number): void {
-  const known = positions.get(key);
-  if (known) known.push(position);
-  else positions.set(key, [position]);
+function add<Key, Value>(values: Map<Key, Value[]>, key: Key, value: Value): void {
+  const known = values.get(key);
+  if (known) known.push(value);
+  else values.set(key, [value]);
 }

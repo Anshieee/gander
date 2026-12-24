@@ -32,9 +32,10 @@ export const ACTIONS: readonly Action[] = [
   { title: "Run until something stops it", keys: ["c"], run: (workspace) => void workspace.runner.resume({ kind: "run" }) },
   { title: "Run until the selected row", keys: ["t"], run: (workspace) => void workspace.runner.runToRow() },
   { title: "Stop the function that runs, or close the emulator", keys: ["d"], run: (workspace) => workspace.runner.stop() },
-  { title: "Open a crash log, or close it", keys: ["l"], run: (workspace) => workspace.crashes.toggle() },
-  { title: "Go to the caller in the crash", keys: ["]"], run: (workspace) => workspace.crashes.move(1) },
-  { title: "Go to what it called in the crash", keys: ["["], run: (workspace) => workspace.crashes.move(-1) },
+  { title: "Open a crash log, or close the calls at the right", keys: ["l"], run: (workspace) => workspace.stacks.toggleCrash() },
+  { title: "Show how data from outside gets to this function", keys: ["i"], run: (workspace) => void workspace.stacks.showRoutes() },
+  { title: "Go to the next call at the right", keys: ["]"], run: (workspace) => workspace.stacks.move(1) },
+  { title: "Go to the call before at the right", keys: ["["], run: (workspace) => workspace.stacks.move(-1) },
   { title: "Go to the next panel", keys: ["tab"], run: (workspace) => workspace.nextPanel() },
   {
     title: "Show or hide the functions", keys: ["ctrl+b"],

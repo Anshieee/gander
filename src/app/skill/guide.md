@@ -51,6 +51,16 @@ gander bytes ./a.out 0x4020 64
 
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, and an import has the name of the import.
+`routes` tells if data from outside can get to a function, and through which calls:
+
+```sh
+gander routes ./a.out parse_chunk              # from recv, read, fread, getenv and others, and from exported functions
+gander routes ./a.out parse_chunk load_config  # from another function
+```
+
+It follows calls and not data, so read the code on the way before you say that an attacker controls something. No route does
+not mean that nothing gets there: calls through a register are missing, and `(pointer)` rows say where the callers end.
+
 To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`,
 and read each function that has one.
 

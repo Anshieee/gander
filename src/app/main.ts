@@ -11,11 +11,12 @@ import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
 import { imageCommands } from "./commands/image.ts";
 import { markCommands } from "./commands/marks.ts";
+import { routeCommands } from "./commands/routes.ts";
 import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands, ...routeCommands };
 
 const WIDTH = 34;
 

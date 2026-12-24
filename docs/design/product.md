@@ -101,6 +101,18 @@ the names and the last three digits of the addresses. Core dumps are not read ye
 On the screen, `gander a.out --crash asan.txt` or the key `l` shows the stacks of the log at the right and goes to the instruction that
 failed. `]` goes to the caller and `[` goes back to what it called.
 
+`gander routes <file> <function>` shows how data from outside can get to a function. For each input of the program, such as
+`recv` or `fread`, it finds the closest function that reaches both:
+
+```
+source  meeting  toSource              toFunction
+fread   main     main+0x52 > fread     main+0x8c > parse+0xac > put_item
+```
+
+It follows calls and addresses of functions that code takes, and not the data, so a route does not prove that the data arrives.
+Calls through a register or a table are in no route, and `(pointer)` says where the callers end because only a pointer in the data has
+the function. On the screen, `i` shows the routes at the right.
+
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
 has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.

@@ -72,6 +72,11 @@ A name, a comment or a **Mark** that the user or an agent gave to an address. An
 never deleted.
 _Avoid_: annotation, note
 
+**Route**:
+The calls that connect a function with something that brings data from outside, such as `recv`. One function
+reaches both.
+_Avoid_: call path, trace
+
 **Mark**:
 What the user or an agent says about a function that they read: reviewed or suspicious, and why.
 _Avoid_: tag, bookmark, status

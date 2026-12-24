@@ -4,7 +4,7 @@ import type { Place } from "./place.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "mark" | "crash" | "undo" | "redo"
+export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "search" | "searchComments" | "rename" | "comment" | "mark" | "crash" | "routes" | "undo" | "redo"
   | "emulate" | "resume" | "interrupt" | "stopEmulation";
 
 /** The engine, seen from the thread of the screen. */

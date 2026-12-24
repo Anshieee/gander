@@ -114,7 +114,7 @@ export class Functions {
   }
 
   /** The places where the system writes the address of a function of this image, only for the code to reach it. */
-  slotsOf(start: Address): Address[] {
+  slotsOf(start: Address): readonly Address[] {
     return this.finder.slotsOf(start);
   }
 

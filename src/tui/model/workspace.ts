@@ -1,11 +1,11 @@
 import { splitOperands } from "../../decoder/index.ts";
 import type { DataLine, Engine, EngineEvent, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address, Diagnostic } from "../../shared/index.ts";
-import { Crashes } from "../crash/crashes.ts";
 import { Editor } from "../edit/editor.ts";
 import { Runner } from "../run/runner.ts";
 import { History } from "./history.ts";
 import type { Layout } from "./layout.ts";
+import { Stacks } from "../stacks/stacks.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
 type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
@@ -51,7 +51,8 @@ export class Workspace {
   readonly editor = new Editor(this);
   /** The function that runs in the emulator. */
   readonly runner = new Runner(this);
-  readonly crashes: Crashes;
+  /** The calls of a crash, or those that lead to a function. */
+  readonly stacks: Stacks;
   private layout: Layout = { functions: 0, main: 0, uses: 0, side: 0 };
   private readonly history = new History<Place>();
   private readonly listeners = new Set<() => void>();
@@ -59,7 +60,7 @@ export class Workspace {
 
   /** `quit` ends the program. `crashLog`: a log to open too. */
   constructor(start: (onEvent: (event: EngineEvent) => void) => Engine, readonly quit: () => void, crashLog: string | null = null) {
-    this.crashes = new Crashes(this, crashLog);
+    this.stacks = new Stacks(this, crashLog);
     this.engine = start((event) => this.handle(event));
     this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(this.filter, around, margin), () => this.changed());
     this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
@@ -89,7 +90,7 @@ export class Workspace {
     void this.functions.refresh();
     if (this.current) void this.mainList.refresh();
     if (this.current && this.layout.uses > 0) void this.uses.refresh();
-    void this.crashes.refresh();
+    void this.stacks.refresh();
   }
 
   /** The list that gets the keys. */
@@ -265,7 +266,7 @@ export class Workspace {
         if (this.current) void this.mainList.refresh();
         // Only at the end, because in a large program it takes the time of many steps of the analysis.
         if (this.current && this.layout.uses > 0 && event.progress.done) void this.uses.refresh();
-        if (event.progress.done) this.crashes.analysisEnded();
+        if (event.progress.done) this.stacks.analysisEnded();
         break;
     }
     this.changed();
