@@ -1,3 +1,4 @@
+import { splitOperands } from "../../decoder/index.ts";
 import type { Engine, EngineEvent, FunctionListing, FunctionRow, ListingLine, Place, Progress } from "../../engine/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
 import { History } from "./history.ts";
@@ -17,6 +18,8 @@ export class Workspace {
   panel: Panel = "listing";
   functionsShown = true;
   omniboxOpen = false;
+  /** The register to show in all the instructions, as `splitOperands` calls it. */
+  register: string | null = null;
   readonly engine: Engine;
   readonly functions: ScrollList<FunctionRow>;
   readonly listing: ScrollList<ListingLine, FunctionListing>;
@@ -41,7 +44,7 @@ export class Workspace {
   readonly getVersion = () => this.version;
 
   /** Changes what this object shows, and draws it. */
-  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "omniboxOpen">>): void {
+  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "omniboxOpen" | "register">>): void {
     Object.assign(this, change);
     this.changed();
   }
@@ -72,6 +75,15 @@ export class Workspace {
   forward(): void {
     const place = this.current && this.history.forward(this.here(this.current));
     if (place) this.show(place);
+  }
+
+  /** Highlights each register of the selected instruction in turn, and then none. */
+  highlightNextRegister(): void {
+    const { selected } = this.listing;
+    if (selected?.kind !== "instruction") return;
+    const registers = splitOperands(selected.text.operands).flatMap((part) => (part.kind === "register" ? part.register : []));
+    const next = registers.lastIndexOf(this.register ?? "") + 1;
+    this.update({ register: registers[next] ?? null });
   }
 
   private here({ function: start }: Place): Place {

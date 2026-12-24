@@ -35,6 +35,11 @@ The first version of the screen has the functions, the listing of one function a
 omnibox with functions, addresses and actions. Still missing: strings and comments in the
 omnibox, the right click menu, the summary on hover, the arrows for jumps, and a view of data.
 
+Registers have the plain color, because they are the most common part of a listing and color
+on them hides the rest. A click on one highlights it in all the instructions, under any of its
+names. A jump or a call shows the name of its target in the place of the address. These ideas
+come from loupe.
+
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.
 

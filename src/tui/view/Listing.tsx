@@ -1,7 +1,9 @@
 import { type ListingLine, type Reference, referenceText } from "../../engine/index.ts";
+import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 import { Link } from "./Link.tsx";
+import { Operands } from "./Operands.tsx";
 import { Panel } from "./Panel.tsx";
 import { Row } from "./Row.tsx";
 
@@ -42,18 +44,36 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
 
 /** Not a component, because React in development cannot take props with lists of bigints. */
 function renderInstruction(row: ListingLine & { kind: "instruction" }, before: ListingLine | undefined, workspace: Workspace) {
-  const { text, reference, goesTo, source } = row;
+  const { text, target, reference, goesTo, source } = row;
   const lineBefore = before?.kind === "instruction" ? before.source : null;
   const newLine = source && (source.line !== lineBefore?.line || source.file !== lineBefore.file);
+  const follow = goesTo && (() => workspace.open(goesTo));
+  // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
+  const address = target === null ? "" : hex(target);
+  const inOperands = reference !== null && address !== "" && text.operands.endsWith(address);
   return (
     <>
       <text fg={theme.accent} wrapMode="none" flexShrink={0}>{`${text.mnemonic} `.padEnd(MNEMONIC_WIDTH)}</text>
-      <text fg={theme.text} wrapMode="none" flexShrink={0}>{`${text.operands} `.padEnd(OPERANDS_WIDTH)}</text>
-      {reference && goesTo ? <Link text={referenceText(reference)} color={REFERENCE_COLORS[reference.kind]} onFollow={() => workspace.open(goesTo)} /> : null}
-      {reference && !goesTo ? <text fg={REFERENCE_COLORS[reference.kind]} wrapMode="none">{referenceText(reference)}</text> : null}
-      {newLine ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference ? 2 : 0}>{`${baseName(source.file)}:${source.line}`}</text> : null}
+      <box flexDirection="row" flexShrink={0} minWidth={OPERANDS_WIDTH} paddingRight={2}>
+        <Operands
+          text={inOperands ? text.operands.slice(0, -address.length) : text.operands} register={workspace.register}
+          onRegister={(register) => workspace.update({ register: register === workspace.register ? null : register })}
+        >
+          {inOperands ? <ReferenceText kind={reference.kind} text={nameOf(reference)} onFollow={follow} /> : null}
+        </Operands>
+      </box>
+      {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
+      {newLine ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0}>{`${baseName(source.file)}:${source.line}`}</text> : null}
     </>
   );
 }
+
+function ReferenceText({ kind, text, onFollow }: { kind: Reference["kind"]; text: string; onFollow: (() => void) | null }) {
+  const color = REFERENCE_COLORS[kind];
+  return onFollow ? <Link text={text} color={color} onFollow={onFollow} /> : <text fg={color} wrapMode="none" flexShrink={0}>{text}</text>;
+}
+
+/** The color says that it is an import. */
+const nameOf = (reference: Reference) => (reference.kind === "import" ? reference.import.name : referenceText(reference));
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

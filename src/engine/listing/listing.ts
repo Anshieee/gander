@@ -6,7 +6,12 @@ import type { OpenImage } from "../openImage.ts";
 import { findReference, type Reference } from "./reference.ts";
 
 export type ListingRow =
-  | { kind: "instruction"; address: Address; bytes: Uint8Array<ArrayBuffer>; text: InstructionText; reference: Reference | null; source: SourceLine | null }
+  | {
+    kind: "instruction"; address: Address; bytes: Uint8Array<ArrayBuffer>; text: InstructionText;
+    /** Where a jump or a call goes, when the instruction itself has the address. */
+    target: Address | null;
+    reference: Reference | null; source: SourceLine | null;
+  }
   /** Bytes inside the function that no known path reaches: data, padding, or code after a computed jump. */
   | { kind: "gap"; address: Address; size: number };
 
@@ -37,6 +42,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
           address: code.addressOf(offset),
           bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
           text: code.text(offset),
+          target: "to" in flow ? flow.to : null,
           reference: through ? { kind: "switch", switch: through } : findReference(instruction, open, slots),
           source: debug.lines.at(code.addressOf(offset)),
         });

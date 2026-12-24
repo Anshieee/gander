@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { openScreen } from "./testScreen.tsx";
+import { theme } from "./theme.ts";
 
 let screen: Awaited<ReturnType<typeof openScreen>>;
 afterEach(async () => { await screen.close(); });
@@ -41,6 +42,24 @@ test("a click follows a reference in the listing, and a function in the list", a
   await screen.until((text) => title(text).startsWith("sub_1001690"));
   await screen.type("f");
   await screen.until((text) => title(text).startsWith("sub_1001700"));
+});
+
+test("a call shows the name of the function in the place of its address", async () => {
+  screen = await openScreen("types.so");
+  const line = (await screen.until("call ")).split("\n").find((text) => text.includes("call "));
+  expect(line!.slice(33).trim().split(/\s+/)).toEqual(["13cd", "call", "read_item", "types.c:25"]);
+});
+
+test("a click on a register highlights it in all the instructions", async () => {
+  screen = await openScreen("hello");
+  await screen.until("rdx, rsp");
+  await screen.click("rdx, rsp", "listing");
+  expect(await screen.withBackground(theme.highlight)).toEqual(["rdx", "rdx"]);
+  // The key goes to the next register of the selected row, and then to none.
+  await screen.type("r");
+  expect(await screen.withBackground(theme.highlight)).toContain("rsp");
+  await screen.type("r");
+  expect(await screen.withBackground(theme.highlight)).toEqual([]);
 });
 
 test("a file that gander cannot read shows the reason", async () => {

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
 import { startEngine } from "../engine/index.ts";
@@ -34,8 +35,14 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     const y = lines.findIndex((line) => find(line) >= 0);
     await act(async () => { await test.mockMouse.click(find(lines[y]!), y); });
   };
+  /** The texts on screen with a background color. */
+  const withBackground = async (color: string) => {
+    await text();
+    const wanted = RGBA.fromHex(color);
+    return test.captureSpans().lines.flatMap(({ spans }) => spans.filter(({ bg }) => bg.equals(wanted)).map((span) => span.text));
+  };
   return {
-    text, until, click,
+    text, until, click, withBackground,
     quits: () => quits,
     /** A key such as "g", or text to type. */
     type: (keys: string) => act(async () => { await test.mockInput.typeText(keys); }),

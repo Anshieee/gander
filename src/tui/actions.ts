@@ -14,6 +14,7 @@ export const ACTIONS: readonly Action[] = [
   { title: "Follow the selected row", keys: ["return"], run: (workspace) => workspace.follow() },
   { title: "Go back", keys: ["escape", "alt+left"], run: (workspace) => workspace.back() },
   { title: "Go forward", keys: ["alt+right", "f"], run: (workspace) => workspace.forward() },
+  { title: "Highlight a register of the selected instruction", keys: ["r"], run: (workspace) => workspace.highlightNextRegister() },
   {
     title: "Switch between the functions and the listing", keys: ["tab"],
     run: (workspace) => workspace.update({ panel: workspace.panel === "listing" ? "functions" : "listing", functionsShown: true }),
