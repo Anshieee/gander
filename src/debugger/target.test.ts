@@ -38,6 +38,15 @@ test("the registers are those that the target describes", async () => {
   expect(asked.at(-1)).toBe("P12=01000000");
 });
 
+test("a register in a comment of the description does not exist", async () => {
+  const { target } = connectTo({
+    "qXfer:features:read:target.xml:0,10000": `l<reg name="gs" bitsize="32"/><!--reg name="cs_base" bitsize="64"/>\n<reg name="ss_base" bitsize="64"/--><reg name="fs_base" bitsize="32"/>`,
+    g: "0102030405060708",
+  });
+  const registers = await (await target).registers();
+  expect([...registers].map(([name, value]) => `${name} ${value.toHex()}`)).toEqual(["gs 01020304", "fs_base 05060708"]);
+});
+
 test("a target that only gives the signal says why it stopped too", async () => {
   const reasonOf = async (answer: string) => (await (await connectTo({ ...DESCRIPTION, c: answer }).target).run()).reason;
   expect(await reasonOf("T05swbreak:;thread:1;")).toEqual({ kind: "breakpoint" });

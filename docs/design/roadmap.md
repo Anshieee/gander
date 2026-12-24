@@ -33,9 +33,6 @@ RTTI, Objective-C and Swift.
 QEMU has a server for the protocol of gdb, so it is one more target of `--debug` and not another engine. Icicle stays
 the emulator for one function. A trial on 2026-12-24 with QEMU 8.2 (user) and 11.1 (system) found this work.
 
-First, a bug that is not only of QEMU: gander reads the registers inside XML comments of the target description. With QEMU,
-`ss_base`, `ds_base` and `es_base` are in a comment, so `fs_base` and all the registers after it, also `xmm`, have wrong values.
-
 **User mode**, `qemu-x86_64 -g 5000 ./a.out`:
 
 - Send `+` for each answer when the target does not accept `QStartNoAckMode`, and then ask one thing at a time. With
