@@ -1,12 +1,19 @@
 /* Does what services do, and what can break the connection of the debugger. */
+#define _GNU_SOURCE
 #include <fcntl.h>
+#include <pthread.h>
+#include <setjmp.h>
 #include <signal.h>
+#include <sys/mman.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 static volatile int ticks;
 static void tick(int signal) { ticks++; }
+static void *fail(void *memory) { *(volatile int *)memory = 1; return 0; }
+static sigjmp_buf before;
+static void leave(int signal) { siglongjmp(before, 1); }
 
 __attribute__((noinline)) int work(int number) {
   write(1, "work\n", 5);
@@ -46,6 +53,33 @@ int main(int count, char **words) {
       for (int before = ticks; ticks < before + 2;);
       work(i);
     }
+  }
+  if (kind == 's') { // it has functions for signals that a debugger also uses, or that gdb has no number for
+    int kinds[] = { SIGINT, SIGTRAP, SIGSTKFLT };
+    for (int i = 0; i < 3; i++) {
+      signal(kinds[i], tick);
+      raise(kinds[i]);
+      work(ticks);
+    }
+    __asm__("int3");
+    work(ticks);
+    int file = open("/tmp/empty", O_CREAT | O_RDWR, 0600); // the memory has nothing behind it
+    volatile char *memory = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
+    signal(SIGBUS, leave);
+    if (sigsetjmp(before, 1) == 0) *memory = 1;
+    work(5);
+  }
+  if (kind == 'r') { // each child ends while another thread of it fails
+    for (int i = 0; i < 40; i++) {
+      if (fork() == 0) {
+        pthread_t thread;
+        pthread_create(&thread, 0, fail, 0);
+        usleep(i * 20);
+        _exit(0);
+      }
+    }
+    while (wait(0) > 0);
+    work(6);
   }
   return 0;
 }

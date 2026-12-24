@@ -49,6 +49,7 @@ const FIRST_CALLS = 20;
 const LAST_CALLS = 10;
 const MAX_THREADS = 16;
 const THREAD_CALLS = 8;
+const MAX_STARTED = 16;
 /** How long a server can take to stop the program and to describe it after the time of the user, in milliseconds. */
 const MAX_SILENCE = 3000;
 
@@ -64,7 +65,6 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   let isLate = false;
   let end: "ended" | "silent" | "late" | null = null;
   let output = ""; // a server can say more when gander ends the program
-  let skipped = 0;
   let isGone = false;
   const silent = Promise.withResolvers<"silent">();
   const timers: Timer[] = [];
@@ -93,7 +93,6 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       const { view } = found;
       if (view?.at) missing.delete(keyOf(view.at));
       if (view === null || view.ended) {
-        skipped += process.skipped;
         processes.ended(process);
         if (view === null && process === run && stops.length === 0) return { problem: `the connection ended${run.output === "" ? "" : `: ${run.output.trim()}`}` };
         if (view === null && process === run) isGone = true;
@@ -114,7 +113,6 @@ export async function runProgram(open: OpenImage, path: string, server: string |
     }
   } finally {
     for (const timer of timers) clearTimeout(timer);
-    skipped += processes.skipped;
     await processes.stop();
   }
   const last = stops.at(-1);
@@ -124,9 +122,19 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
   else if (end === "late") last.notes.push(`gander ended it after ${limits.seconds} s. --seconds gives it more`);
   else if (end === null) last.notes.push(`gander ended it at stop ${limits.stops}. --stops gives it more`);
+  const { skipped, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not get to ${text}`);
-  return processes.hasMany ? stops : stops.map((stop) => ({ ...stop, process: null }));
+  last.notes.push(...startedNotes(all));
+  return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
+}
+
+/** Which programs the processes started with `exec`, each one with how many times. */
+function startedNotes(all: readonly DebugSession[]): string[] {
+  const times = new Map<string, number>();
+  for (const { started } of all) for (const path of started) times.set(path, (times.get(path) ?? 0) + 1);
+  const notes = [...times].map(([path, count]) => `it started ${path}${count > 1 ? ` ${count} times` : ""}`);
+  return notes.length > MAX_STARTED ? [...notes.slice(0, MAX_STARTED), `it started ${notes.length - MAX_STARTED} more programs`] : notes;
 }
 
 const numbered = (stop: ProgramStop, process: DebugSession): ProgramStop => ({ ...stop, process: process.number });

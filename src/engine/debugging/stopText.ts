@@ -1,0 +1,23 @@
+import { hex } from "../../shared/index.ts";
+import { integerOf } from "../run/integers.ts";
+import type { Process } from "./process.ts";
+import { MEMORY_SIGNALS, signalName } from "./signals.ts";
+
+/** Where siginfo has the address of the memory. */
+const SIGNAL_ADDRESS = 16;
+
+/** Why a process does not run now, for the user. */
+export async function stopText({ stop: { reason, thread }, thread: active, target }: Process): Promise<string> {
+  if (active !== thread) return "another thread stopped";
+  switch (reason.kind) {
+    case "exited": return `it ended with ${reason.code}`;
+    case "killed": return `${signalName(reason.signal)} ended it`;
+    case "signal": {
+      const about = MEMORY_SIGNALS.has(reason.signal) ? await target.about("siginfo") : null;
+      return `${signalName(reason.signal)}${about && about.length >= SIGNAL_ADDRESS + 8 ? ` at ${hex(integerOf(about.subarray(SIGNAL_ADDRESS)))}` : ""}`;
+    }
+    case "exec": return `it started ${reason.path}`;
+    case "interrupted": return "it was stopped while it ran";
+    default: return "it is paused";
+  }
+}

@@ -78,7 +78,7 @@ function start(command: string): Connected {
 /** Another one when a file of it changes. */
 export async function imageName(): Promise<string> {
   const hash = new Bun.CryptoHasher("sha256");
-  for (const file of ["Dockerfile", "oneThread.c", "linksInRoot.c", "children.c", "descriptors.c", "relay.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
+  for (const file of ["Dockerfile", "oneThread.c", "lastTurn.c", "linksInRoot.c", "children.c", "descriptors.c", "startProgram.c", "readMemory.c", "relay.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
   return `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
 }
 

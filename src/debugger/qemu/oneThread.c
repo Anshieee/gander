@@ -9,8 +9,7 @@ int gdb_handlesig(CPUState *cpu, int sig, const char *reason, void *siginfo, int
     }
     current_cpu = cpu; /* at the first instruction nothing has set it */
     start_exclusive();
-    sig = talk_to_gdb(cpu, sig, reason, siginfo, siginfo_len);
+    int answer = talk_to_gdb(cpu, sig, reason, siginfo, siginfo_len);
     end_exclusive();
-    return sig;
+    return answer == -1 ? sig : answer; /* gdb has no number for some signals, and then it gives back the same one */
 }
-

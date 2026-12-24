@@ -20,7 +20,7 @@ export async function takeSnapshot(process: Process, files: ModuleFiles): Promis
   const { modules, target, knownPlace } = process;
   const memory = new PageMemory(target);
   if (knownPlace) memory.read(knownPlace.stack, 1);
-  const [registers, threads] = await Promise.all([process.registers(), target.threads(), modules.refresh(), memory.loadMissing()]);
+  const [registers, threads] = await Promise.all([process.registers(), process.threads(), memory.loadMissing()]);
   await files.load(modules.list);
   const { frames, states } = await readCalls(registers, modules.list, memory, target, files);
   return { registers, memory, threads, frames, states };

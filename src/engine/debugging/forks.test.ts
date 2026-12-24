@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { imageName } from "../../debugger/qemu/startQemu.ts";
-import { FORKS, SERVICE } from "../../debugger/testServer.ts";
+import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
 import { afterPrologue } from "./afterPrologue.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram } from "./qemuServer.ts";
@@ -17,9 +17,9 @@ afterAll(() => rm(folder, { recursive: true }));
 const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
 
 /** Each stop, with the number of its process from the first one that is there. */
-async function run(words: string, stops: number, seconds: number, program = FORKS) {
+async function run(words: string, stops: number, seconds: number, program = FORKS, inLibrary: string | null = null) {
   const open = await openProgram(program);
-  const places = [{ text: "work", address: afterPrologue(open, open.names.find("work")[0]!) }];
+  const places = inLibrary === null ? [{ text: "work", address: afterPrologue(open, open.names.find("work")[0]!) }] : [{ text: inLibrary, address: null }];
   const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, condition: null, reads: [], stops, seconds }, () => {});
   if ("problem" in found) throw new Error(found.problem);
   const numbers = [...new Set(found.map(({ process }) => process))];
@@ -31,7 +31,7 @@ test.skipIf(!hasQemu)("run stops in all the processes that a program makes, and 
   expect(await run("c", 9, 20)).toMatchObject([
     { ...stop, process: 0, stopped: "it is paused", variables: ["number = 1"] },
     { ...stop, process: 1, stopped: "it is paused", variables: ["number = 2"] },
-    { ...stop, process: 1, stopped: "SIGSEGV" },
+    { ...stop, process: 1, stopped: "SIGSEGV at 0x0" },
     { ...stop, process: 1, stopped: "SIGSEGV ended it" },
     { ...stop, process: 2, stopped: "it is paused", variables: ["number = 3"] },
     { ...stop, process: 2, stopped: "it ended with 6" },
@@ -58,4 +58,39 @@ test.skipIf(!hasQemu)("the debugger stays when a program closes all descriptors,
 test.skipIf(!hasQemu)("a signal that comes while the program is stopped does not repeat or hide a stop", async () => {
   const stops = await run("t", 50, 20, SERVICE);
   expect(stops.map(({ stopped, variables }) => variables[0] ?? stopped)).toEqual([...Array.from({ length: 20 }, (_, number) => `number = ${number}`), "it ended with 0"]);
+}, 30_000);
+
+/** What the variables or the stop say, without the place of the program. */
+async function runStarter(kind: string) {
+  const stops = await run(kind, 9, 20, STARTER);
+  return { stops: stops.map(({ stopped, variables }) => variables[0] ?? stopped), notes: stops.at(-1)!.notes.map((note) => note.replace(/ \S*\/(\w+)/, " $1")) };
+}
+
+test.skipIf(!hasQemu)("the places to stop wait until the program is there again after exec", async () => {
+  const [itself, script, shell, hidden] = await Promise.all(["e", "s", "c", "m"].map(runStarter));
+  expect(itself).toEqual({ stops: ["number = 1", "number = 2", "it ended with 7"], notes: ["it started starter"] });
+  expect(script).toEqual({ stops: ["number = 2", "it ended with 7"], notes: ["it started sh", "it started starter"] });
+  expect(shell).toEqual({ stops: ["number = 2", "number = 7", "it ended with 0"], notes: ["it started sh", "it started starter"] });
+  const libraries = await run("c", 9, 20, STARTER, "libc:write");
+  expect(libraries.map(({ process, stopped }) => [process, stopped])).toEqual([[0, "it is paused"], [1, "it is paused"], [1, "it ended with 0"]]);
+  expect(hidden!.stops).toEqual(["number = 2", "it ended with 7"]); // only the memory has the file
+}, 60_000);
+
+test.skipIf(!hasQemu)("exec keeps what a system keeps, and fails as in a system", async () => {
+  // 0: the variable, the descriptors and the ignored signal are not as in the system.
+  expect(await runStarter("v")).toEqual({ stops: ["number = 100", "it ended with 7"], notes: ["it started starter"] });
+  // The errors of a file that is not there, one without permission, and one that is not a program.
+  expect((await runStarter("f")).stops).toEqual(["number = 2", "number = 13", "number = 8", "it ended with 0"]);
+}, 60_000);
+
+test.skipIf(!hasQemu)("a program gets its own signals, also those that the debugger uses", async () => {
+  const stops = await run("s", 20, 20, SERVICE);
+  expect(stops.map(({ stopped, variables }) => variables[0] ?? stopped.replace(/ at 0x\w+/, ""))).toEqual([
+    "SIGINT", "number = 1", "SIGTRAP", "number = 2", "signal 143", "number = 3", "SIGTRAP", "number = 4", "SIGBUS", "number = 5", "it ended with 0",
+  ]);
+}, 30_000);
+
+test.skipIf(!hasQemu)("a process that ends while another thread of it stops does not wait for ever", async () => {
+  const stops = await run("r", 200, 25, SERVICE);
+  expect(stops.slice(-2).map(({ stopped, variables }) => variables[0] ?? stopped)).toEqual(["number = 6", "it ended with 0"]);
 }, 30_000);
