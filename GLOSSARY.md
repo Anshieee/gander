@@ -1,0 +1,112 @@
+# gander
+
+gander is a terminal tool for reading, debugging and emulating binaries. These are
+the words its code, docs and messages use.
+
+## The file
+
+**Project**:
+A set of **Images** that the user works on together, such as a program and its
+libraries.
+_Avoid_: workspace, session
+
+**Image**:
+One loaded binary, in the same shape for every file format.
+_Avoid_: binary object, module (a module is an **Image** in a running process)
+
+**Mapping**:
+A range of addresses and where its bytes come from. **Mappings** decide what is at
+an address.
+_Avoid_: segment (the ELF and Mach-O term)
+
+**Section**:
+A named range that the file describes. It is information for the reader and does
+not decide what is at an address.
+
+**Import**:
+Something the **Image** takes from another library. It has a name or an ordinal.
+_Avoid_: external symbol, undefined symbol
+
+**Import link**:
+The connection between an **Import** and the function or data in another **Image** of
+the **Project**.
+
+**Location**:
+An **Image** and an address in it.
+
+**Function hint**:
+An address that the file says is the start of a function, with the place that says
+so.
+
+**Coverage**:
+What gander knows about each byte of a file: decoded, recognized but not decoded,
+padding, or unknown.
+
+**Diagnostic**:
+A problem in the input that gander reports and then continues.
+
+## The analysis
+
+**Fact**:
+Something the **Discovery queue** or the user added, such as "0x401000 is a
+function".
+_Avoid_: property, attribute
+
+**Claim**:
+What one source says about something, with its **Origin**.
+
+**Origin**:
+Where a **Claim** comes from: the user, debug information, a type library,
+an agent, inference, or an observed run.
+_Avoid_: provenance, source
+
+**Discovery queue**:
+The work that finds code and publishes **Facts** in **Batches**.
+
+**Batch**:
+A group of **Facts** published together.
+
+**Request**:
+A question the engine can answer from **Facts** and other **Requests**, such as
+"the types in this function". Its answer is remembered.
+_Avoid_: pass, query, job
+
+**Call group**:
+Functions that call each other in a cycle, and so are solved together. Most groups
+hold one function.
+_Avoid_: SCC, component
+
+**Signature**:
+The types of a function's parameters and result, as its callers see them.
+
+**Type library**:
+Types and **Signatures** for one library, platform and version, such as libc on
+macOS ARM64.
+
+**Review mark**:
+What the user or an agent thinks of a function while auditing: reviewed or suspicious,
+with an optional note. A function without a mark is not reviewed.
+
+## Running code
+
+**Target**:
+Something that runs and can be controlled: a process, a kernel, or an emulated
+program.
+_Avoid_: debuggee, inferior
+
+**Address space**:
+The memory in which a live address has a meaning: one process, or the kernel.
+
+## The screen
+
+**Omnibox**:
+The one input that finds places and runs **Actions**.
+_Avoid_: command palette, search bar
+
+**Action**:
+Something the user or an agent can do. The **Omnibox**, the keys, the right click menu
+and the command line all offer the same **Actions**.
+_Avoid_: command
+
+**Listing**:
+The view of the code at its addresses.

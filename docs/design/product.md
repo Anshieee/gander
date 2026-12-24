@@ -1,0 +1,48 @@
+# What gander does
+
+- It is a daily tool for one security researcher first. It has no collaboration and
+  no plugins from other people in the first version.
+- It reads, debugs and emulates. It does not change binaries, and it does not
+  decompile.
+- It targets code from normal compilers
+  ([ADR 0004](../adr/0004-assume-normal-compilers.md)).
+- It opens a project with one or many binaries. A click on a call to an import goes to
+  the right library ([ADR 0008](../adr/0008-projects-with-many-images.md)).
+- After the first version, analyzing crashes and auditing by hand come first
+  ([workflows](research-workflows.md)).
+- An LLM agent can do what the user can do, through the command line
+  ([ADR 0009](../adr/0009-agents-are-first-class.md)).
+- It runs in the terminal. The mouse is as important as the keyboard: whatever looks
+  like a thing can be clicked. A left click follows it, a right click shows its
+  actions, and hovering shows a summary.
+
+## The omnibox
+
+| Input | Finds |
+|---|---|
+| `main` | functions, symbols, addresses |
+| `>rename` | actions |
+| `"usage` | strings |
+| `:todo` | comments |
+
+## The screen
+
+Functions are on the left and the listing is in the centre. Registers, stack and
+memory appear on the right while a target runs. The first version has no graph view,
+but the listing shows jumps with arrows in the margin.
+
+## Goals for speed
+
+| What | Goal |
+|---|---|
+| Show the entry point of a file | under 200 ms |
+| React to a key or click | under 16 ms |
+| Search 100,000 symbols | under 50 ms |
+| Analyze 10 MB | under 30 s |
+
+## Technology
+
+Bun, OpenTUI and React. Good parts of honk (omnibox, fuzzy matching, themes, key
+handling, database versions) are copied and adapted. The engine runs in a Worker
+and sends plain data to the screen. Early commands print JSON:
+`gander functions ./a.out --json`.

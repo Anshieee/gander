@@ -1,0 +1,16 @@
+{
+  "name": "gander",
+  "version": "0.0.0",
+  "description": "A terminal tool for reading, debugging and emulating binaries",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "6.0.3"
+  }
+}

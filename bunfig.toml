@@ -1,0 +1,5 @@
+[install]
+# Do not install a version published less than 7 days ago.
+minimumReleaseAge = 604800 # seconds
+# Fail when a package is missing, instead of fetching it while the program runs.
+auto = "disable"
