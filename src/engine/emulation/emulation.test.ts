@@ -56,6 +56,11 @@ emulatorTest("a function gets its arguments and gives its result", async () => {
   expect(await emulate("divide", ["1.5", "2"])).toBe("the argument 1 cannot have a fraction");
 });
 
+emulatorTest("a result in several registers has all its parts, or gander says that it cannot tell", async () => {
+  expect(await emulate("both", ["4"])).toEqual(["stopped: it returned", "result: rax: 0x4, rdx: 0x5"]);
+  for (const name of ["point", "complex_of"]) expect(await emulate(name, ["1.5"])).toEqual(["stopped: it returned", "result: (gander cannot tell the value of this type)"]);
+});
+
 emulatorTest("the functions of libc do the same as the real ones", async () => {
   // The bytes are what the same code gives on a Mac.
   const real = "0d040408010d01ff00ff0501040000006f6f6e652074776f207468652d2d2d006f6f666f75720021";
@@ -153,7 +158,7 @@ test("arguments are separated by spaces that are not in quotes", () => {
 emulatorTest("a breakpoint stops the function each time, also inside a step over", async () => {
   const letters = await start("upper", ["text:abc"]);
   if ("problem" in letters) throw new Error(letters.problem);
-  const inLoop = address(0x1fcbn);
+  const inLoop = address(0x20cbn);
   await letters.setBreakpoint(inLoop, true);
   await letters.run(20);
   const steps = [letters.steps];

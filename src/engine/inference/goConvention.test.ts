@@ -40,6 +40,8 @@ test("each part of an argument has a register, and an argument that does not fit
     "h 16", "i r11", "j 32", "k 40", // `i` still takes the last register
   ]);
   expect(placesOf("goStack")).toEqual(["a 0", "b 16", "c 48", "e 64", "f 72", "g 80", "h 96", "i 112", "j 113", "k 120"]);
+  const unnamed = { ...known("in_order"), parameters: known("in_order").parameters.slice(0, 1).map((each) => ({ ...each, name: null })) };
+  expect(GO_REGISTERS.argumentsOf({ origin: "user", function: unnamed, types: debug.types }).map(({ name }) => name)).toEqual([null, null]);
   // `b` has no bytes and aligns the next one. `d` is a complex number: two floats, also when both fit in 8 bytes.
   expect(placesOf("goRegisters", "with_gaps")).toEqual(["a rax", "c rbx", "e rcx"]);
   expect(placesOf("goStack", "with_gaps")).toEqual(["a 0", "c 8", "d 12", "e 24"]);

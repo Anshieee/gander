@@ -2,7 +2,7 @@ import type { Target } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerBytes } from "../run/integers.ts";
-import { HEAP, HEAP_END, importAddress, STACK, STACK_SIZE, THREAD, THREAD_SIZE } from "./layout.ts";
+import { GOROUTINE, GOROUTINE_SIZE, HEAP, HEAP_END, importAddress, STACK, STACK_SIZE, THREAD, THREAD_SIZE } from "./layout.ts";
 
 const POINTER_SIZE = 8;
 const DATA = { read: true, write: true, execute: false };
@@ -30,4 +30,12 @@ export async function loadProgram({ image, memory }: OpenImage, target: Target, 
   }
   for (const [at, value] of late) steps.push(target.write(address(at + base), integerBytes(value)));
   return (await Promise.all(steps)).every(Boolean);
+}
+
+/** A function of Go has its goroutine in r14. After code with another convention, it takes it from the 8 bytes before the thread. */
+export async function addGoroutine(target: Target): Promise<void> {
+  await target.map(address(GOROUTINE), GOROUTINE_SIZE, DATA);
+  await target.map(address(THREAD - GOROUTINE_SIZE), GOROUTINE_SIZE, DATA);
+  await target.write(address(THREAD - BigInt(POINTER_SIZE)), integerBytes(GOROUTINE));
+  await target.setRegister("r14", integerBytes(GOROUTINE));
 }

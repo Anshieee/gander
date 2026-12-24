@@ -51,7 +51,7 @@ test("a type that is only announced has no size", () => {
 // Built from results.s.
 test("the results of a function of Go are not parameters, also when the function is inlined", async () => {
   const { functions, types } = await read(await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/results.so")).bytes());
-  expect(functions.map((entry) => signatureText(types, entry)).sort()).toEqual(["(int, bool) split(int n)", "int next(int n)", "void update(integer n)"]);
+  expect(functions.map((entry) => signatureText(types, entry)).sort()).toEqual(["(float64, int) scale(float64 x, int n)", "(int, bool) split(int n)", "(string, bool) name()", "int answer()", "int next(int n)", "int numbers(int last)[1000]", "void update(integer n)"]);
   expect(functions.find(({ name }) => name === "split")!.results.map(({ name }) => name)).toEqual(["half", "odd"]);
 });
 

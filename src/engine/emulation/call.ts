@@ -1,27 +1,32 @@
 import type { TypeId } from "../../loaders/index.ts";
 import type { Signature } from "../signatures/signatures.ts";
-import { isInMemory } from "../inference/convention.ts";
-import { isRecord, shapeOfTyped } from "../inference/typed.ts";
+import { type Convention, isInMemory } from "../inference/convention.ts";
+import { hidesDictionary } from "../inference/goConvention.ts";
+import { nameOfRegister } from "../inference/variables.ts";
+import { isRecord, shapeOfTyped, sizeOfTyped } from "../inference/typed.ts";
 import type { Argument } from "./argument.ts";
+import { STACK_SIZE } from "./layout.ts";
 import { integerBytes } from "../run/integers.ts";
+import type { Shape } from "../values/shape.ts";
 
-/** The registers of the first arguments of C on Linux. */
-const INTEGERS = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"];
-const FLOATS = 8;
+const MAX_RESULT = Number(STACK_SIZE / 2n);
 
-/** Where a call puts its arguments. Each entry of `stack` has 8 bytes. */
-export interface Call { registers: Map<string, Uint8Array>; stack: bigint[] }
+/** Where a call puts its arguments. Each entry of `stack` has 8 bytes. `resultSize`: the bytes of the stack where the function writes its results. */
+export interface Call { registers: Map<string, Uint8Array>; stack: bigint[]; resultSize: number }
 
-/** Puts the arguments where C does on Linux. `addressOf`: the address that the function gets for an argument that is in memory. */
-export function prepareCall(signature: Signature | null, given: readonly Argument[], addressOf: (index: number) => bigint): Call | { problem: string } {
+/** Puts the arguments where the function takes them. `addressOf`: the address that the function gets for an argument that is in memory. */
+export function prepareCall(signature: Signature | null, given: readonly Argument[], convention: Convention, addressOf: (index: number) => bigint): Call | { problem: string } {
   const parameters = signature?.function.parameters;
   if (signature && given.length < parameters!.length) {
     return { problem: `it needs ${parameters!.length} arguments: ${parameters!.map(({ name }, i) => name ?? `argument ${i + 1}`).join(", ")}` };
   }
   const shapeOf = (id: TypeId | null | undefined) => (id == null ? null : shapeOfTyped({ types: signature!.types, id }));
   if (parameters?.some(({ type }) => isRecord(shapeOf(type)))) return { problem: "it takes a struct that is not behind a pointer, and gander cannot give one yet" };
+  const isWide = (shape: Shape) => shape?.kind === "array" || (shape?.kind === "number" && (shape.format === "other" || (shape.size ?? 0n) > 8n));
+  if (parameters?.some(({ type }) => isWide(shapeOf(type)))) return { problem: "it takes an array, a complex number or a number of more than 8 bytes, and gander cannot give one yet" };
+  if (signature && convention.language === "Go" && hidesDictionary(signature)) return { problem: "it is generic and takes a dictionary of its types, and gander cannot give one yet" };
   const returns = signature?.function.returns;
-  if (returns != null && isInMemory({ types: signature!.types, id: returns })) return { problem: "it returns a struct that does not fit in registers, and gander cannot take one yet" };
+  if (convention.language === "C" && returns != null && isInMemory({ types: signature!.types, id: returns })) return { problem: "it returns a struct that does not fit in registers, and gander cannot take one yet" };
 
   const registers = new Map<string, Uint8Array>();
   const stack: bigint[] = [];
@@ -32,17 +37,22 @@ export function prepareCall(signature: Signature | null, given: readonly Argumen
     if (takesFloat) {
       if (argument.kind !== "float" && argument.kind !== "integer") return { problem: `the argument ${i + 1} is a number` };
       const bytes = floatBytes(Number(argument.value), shape?.kind === "number" ? Number(shape.size) : 8);
-      if (floats < FLOATS) registers.set(`xmm${floats++}`, bytes);
+      if (floats < convention.floatArguments) registers.set(`xmm${floats++}`, bytes);
       else stack.push(new DataView(bytes.buffer).getBigUint64(0, true));
       continue;
     }
     if (argument.kind === "float") return { problem: `the argument ${i + 1} cannot have a fraction` };
     const value = argument.kind === "integer" ? argument.value : addressOf(i);
-    if (integers < INTEGERS.length) registers.set(INTEGERS[integers++]!, integerBytes(value));
+    if (integers < convention.arguments.length) registers.set(nameOfRegister(convention.arguments[integers++]!), integerBytes(value));
     else stack.push(value);
   }
-  registers.set("rax", integerBytes(BigInt(floats))); // a function like printf reads how many there are
-  return { registers, stack };
+  // C gives each of them 8 bytes, and Go only the ones of its type.
+  if (convention.language === "Go" && stack.length > 0) return { problem: "it takes arguments of Go on the stack, and gander cannot give them yet" };
+  if (convention.language === "C") registers.set("rax", integerBytes(BigInt(floats))); // a function like printf reads how many there are
+  const results = signature ? convention.allResultsOf(signature) : [];
+  const resultSize = Math.max(0, ...results.map(({ place, type }) => ("stack" in place ? place.stack + sizeOfTyped(type!)! : 0)));
+  if (resultSize > MAX_RESULT) return { problem: "its result does not fit in the stack" };
+  return { registers, stack, resultSize };
 }
 
 function floatBytes(value: number, size: number): Uint8Array {

@@ -3,7 +3,7 @@ import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Emulation, EmulationStop } from "./emulation.ts";
 import { readInteger } from "../run/integers.ts";
-import { argumentIndex, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
+import { argumentIndex, GOROUTINE, GOROUTINE_SIZE, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
 
 /** What a number means when it is an address: `main+0x12`, `argument 1+0x4` or `stack`. null: it is only a number. */
 export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint): string | null {
@@ -18,6 +18,7 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
   if (value === RETURN) return "the caller";
   if (value >= STACK && value < STACK + STACK_SIZE) return "stack";
   if (value >= HEAP && value < THREAD) return "malloc";
+  if (value >= GOROUTINE && value < GOROUTINE + GOROUTINE_SIZE) return `goroutine${offsetText(value - GOROUTINE)}`;
   const index = importIndex(address(value));
   return index === null ? null : `import ${open.image.imports[index]?.sourceName ?? "?"}`;
 }

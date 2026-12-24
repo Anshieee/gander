@@ -54,3 +54,10 @@ void clear(int size, int count, int frees) {
   for (int i = 0; i < count; i++) bytes[i] = 0;
   if (frees) free((void *)bytes);
 }
+
+/* Results that are not only in rax or xmm0. */
+struct pair { long first, second; };
+struct pair both(long a) { return (struct pair){a, a + 1}; }
+struct point { double x, y; };
+struct point point(double x) { return (struct point){x, x}; }
+_Complex double complex_of(double x) { return x; }

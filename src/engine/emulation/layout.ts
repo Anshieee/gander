@@ -37,6 +37,10 @@ export const THREAD_SIZE = 0x1000n;
 export const HEAP_END = address(THREAD + 0x800n);
 export const ERRNO = address(THREAD + 0x900n);
 
+/** The goroutine of a function of Go. It is all zeros, so the function thinks that its stack never ends. */
+export const GOROUTINE = 0x7ff8_0000_0000n;
+export const GOROUTINE_SIZE = 0x1000n;
+
 export const STACK = 0x7fff_0000_0000n;
 export const STACK_SIZE = 0x80_0000n;
 

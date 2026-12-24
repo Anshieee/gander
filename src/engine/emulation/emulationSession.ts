@@ -173,7 +173,7 @@ export class EmulationSession implements Run {
       isBad: !isPaused && stop.kind !== "returned",
       waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : null,
       ended: stop.kind === "returned",
-      result: stop.kind === "returned" ? resultText(open, start, emulation, registers) : null,
+      result: stop.kind === "returned" ? await resultText(open, start, emulation, registers) : null,
       steps, output: "", threads: [],
       calls: this.calls.map(({ at }) => ({ at: { path: this.path, address: at }, module: null, where: codePlaceText(open, at) })),
       ...(await this.values.describe(registers, (top) => target.read(top, STACK_SIZE))),

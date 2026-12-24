@@ -193,8 +193,9 @@ wrote in the few bytes between the end of an argument, or of memory of malloc, a
 
 An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.
 gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the
-function, unless `--returns getpid=5` says what it gives back. An import that is optional does not exist. Still missing: structs that
-are not behind a pointer, variables of a thread, C++ exceptions, and most AVX-512 instructions.
+function, unless `--returns getpid=5` says what it gives back. An import that is optional does not exist. A function of Go
+since 1.17 also runs, with a goroutine that is all zeros, and gives all its results: `half: 3, odd: true`. Still missing: structs that
+are not behind a pointer (also the strings and slices of Go), arguments of Go on the stack, closures of Go that use variables from outside, variables of a thread, C++ exceptions, and most AVX-512 instructions.
 
 On the screen, `m` emulates the function in the centre and asks for its arguments: `5 "hello" zeros:64`. The registers
 and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,

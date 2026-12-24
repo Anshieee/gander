@@ -1,6 +1,6 @@
 import type { Register } from "../../decoder/index.ts";
 import type { Signature } from "../signatures/signatures.ts";
-import type { Convention, Placed } from "./convention.ts";
+import type { AnyPlaced, Convention, Placed } from "./convention.ts";
 import type { Shape } from "../values/shape.ts";
 import { isRecord, MAX_DEPTH, shapeOfTyped, sizeOfTyped, type Typed } from "./typed.ts";
 
@@ -18,19 +18,26 @@ type Value = { name: string | null; type: Typed | null } | "dictionary";
 /** One value that takes a register of its own, as the length of a string. */
 interface Leaf { path: string; type: Typed; isFloat: boolean }
 
+const isNotVector = (placed: AnyPlaced): placed is Placed => !("vector" in placed.place);
+
 /** What Go does since 1.17: https://go.dev/s/regabi. */
 export const GO_REGISTERS: Convention = {
-  arguments: REGISTERS, result: 0, changedByCalls: CHANGED_BY_CALLS,
-  argumentsOf: (signature) => place(parametersOf(signature), REGISTERS, FLOAT_REGISTERS),
-  resultsOf: (signature) => place(resultsOf(signature), REGISTERS, FLOAT_REGISTERS).filter(({ place }) => "register" in place),
+  language: "Go", arguments: REGISTERS, result: 0, changedByCalls: CHANGED_BY_CALLS, floatArguments: FLOAT_REGISTERS,
+  argumentsOf: (signature) => place(parametersOf(signature), REGISTERS, FLOAT_REGISTERS).filter(isNotVector),
+  resultsOf: (signature) => place(resultsOf(signature), REGISTERS, FLOAT_REGISTERS).filter(isNotVector).filter(({ place }) => "register" in place),
+  allResultsOf: (signature) => place(resultsOf(signature), REGISTERS, FLOAT_REGISTERS),
 };
 
 /** What Go did before, and what its assembly still does. The results are on the stack too, after the arguments. */
 export const GO_STACK: Convention = {
-  arguments: [], result: null, changedByCalls: CHANGED_BY_CALLS,
-  argumentsOf: (signature) => place(parametersOf(signature), [], 0),
+  language: "Go", arguments: [], result: null, changedByCalls: CHANGED_BY_CALLS, floatArguments: 0,
+  argumentsOf: (signature) => place(parametersOf(signature), [], 0).filter(isNotVector),
   resultsOf: () => [],
+  allResultsOf: (signature) => place(resultsOf(signature), [], 0),
 };
+
+/** The function takes a dictionary that its signature does not have. */
+export const hidesDictionary = (signature: Signature): boolean => parametersOf(signature).includes("dictionary");
 
 function parametersOf({ origin, function: { name, parameters }, types }: Signature): Value[] {
   const all: Value[] = parameters.map(({ name, type }) => ({ name, type: type === null ? null : { types, id: type } }));
@@ -41,14 +48,14 @@ function parametersOf({ origin, function: { name, parameters }, types }: Signatu
   return all.toSpliced(isMethod ? 1 : 0, 0, "dictionary");
 }
 
-/** A declaration in C has at most one. */
+/** A declaration in C has at most one. Without a name, its parts still have theirs. */
 function resultsOf({ function: { results, returns }, types }: Signature): Value[] {
-  if (results.length > 0) return results.map(({ name, type }) => ({ name, type: type === null ? null : { types, id: type } }));
-  return returns === null ? [] : [{ name: null, type: { types, id: returns } }];
+  if (results.length > 0) return results.map(({ name, type }) => ({ name: name ?? "", type: type === null ? null : { types, id: type } }));
+  return returns === null ? [] : [{ name: "", type: { types, id: returns } }];
 }
 
-function place(values: readonly Value[], registers: readonly Register[], floatRegisters: number): Placed[] {
-  const found: Placed[] = [];
+function place(values: readonly Value[], registers: readonly Register[], floatRegisters: number): AnyPlaced[] {
+  const found: AnyPlaced[] = [];
   let [integers, floats, stack] = [0, 0, 0];
   for (const value of values) {
     if (value === "dictionary") {
@@ -58,13 +65,14 @@ function place(values: readonly Value[], registers: readonly Register[], floatRe
     }
     const { name, type } = value;
     const size = type && sizeOfTyped(type);
-    if (type === null || size === null) break; // the next ones could be anywhere
+    if (type === null || size === null || !Number.isSafeInteger(stack + size)) break; // the next ones could be anywhere
     const leaves = size === 0 ? null : leavesOf(type);
     const own = leaves?.filter(({ isFloat }) => !isFloat) ?? [];
     // A value is never in both: when one of its parts does not fit in a register, all of it goes on the stack.
     if (leaves && integers + own.length <= registers.length && floats + leaves.length - own.length <= floatRegisters) {
-      for (const { path, type } of own) found.push({ place: { register: registers[integers++]! }, name: name === null ? null : name + path, type });
-      floats += leaves.length - own.length;
+      for (const { path, type, isFloat } of leaves) {
+        found.push({ place: isFloat ? { vector: floats++ } : { register: registers[integers++]! }, name: name === null ? null : name + path, type });
+      }
     } else {
       const align = alignmentOf(type);
       stack = Math.ceil(stack / align) * align;

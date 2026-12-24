@@ -13,24 +13,47 @@ export type ArgumentPlace = { register: Register } | { stack: number };
 /** An argument, a result, or a part of one that has a register of its own. */
 export interface Placed { place: ArgumentPlace; name: string | null; type: Typed | null }
 
+/** `vector`: the number of an xmm register. */
+export type AnyPlaced = Omit<Placed, "place"> & { place: ArgumentPlace | { vector: number } };
+
 /** Where a function takes its arguments and leaves its result. */
 export interface Convention {
+  language: "C" | "Go";
   /** The registers of the first arguments, in order. */
   arguments: readonly Register[];
   /** null: no register has it. */
   result: Register | null;
   /** The registers that a function may change without giving them back. */
   changedByCalls: readonly Register[];
+  /** How many arguments can be in vector registers, from xmm0. */
+  floatArguments: number;
   /** The arguments that are in general registers or on the stack. The ones in vector registers are left out. */
   argumentsOf(signature: Signature): Placed[];
   /** The results that are in general registers. */
   resultsOf(signature: Signature): Placed[];
+  /** All the results that have a known place. The stack counts from the end of the arguments that are there. */
+  allResultsOf(signature: Signature): AnyPlaced[];
 }
+
+/** xmm0 to xmm7. */
+const FLOAT_REGISTERS = 8;
 
 /** What C and C++ do on Linux: rdi, rsi, rdx, rcx, r8 and r9. A call can change these, rax, r10 and r11. */
 const C: Convention = {
+  language: "C", floatArguments: FLOAT_REGISTERS,
   arguments: [7, 6, 2, 1, 8, 9], result: 0, changedByCalls: [0, 1, 2, 6, 7, 8, 9, 10, 11], argumentsOf,
   resultsOf: ({ function: { returns }, types }) => (returns === null ? [] : [{ place: { register: 0 }, name: null, type: { types, id: returns } }]),
+  allResultsOf: ({ function: { returns }, types }) => {
+    if (returns === null) return [];
+    const type = { types, id: returns };
+    const shape = shapeOfTyped(type);
+    const isFloat = hasFloat(type);
+    const isWide = (sizeOfTyped(type) ?? 0) > WORD;
+    // These can be in registers of both kinds, or in others: `long double`, a complex number, and a record with a float.
+    if (shape?.kind === "number" ? shape.format === "other" || (isFloat && isWide) : isFloat) return [];
+    if (isWide) return [{ place: { register: 0 }, name: "rax", type: null }, { place: { register: 2 }, name: "rdx", type: null }];
+    return [{ place: isFloat ? { vector: 0 } : { register: 0 }, name: null, type }];
+  },
 };
 
 const CONVENTIONS = { goRegisters: GO_REGISTERS, goStack: GO_STACK };
@@ -42,8 +65,6 @@ export function conventionAt({ image }: Pick<OpenImage, "image">, start: Address
 }
 
 const WORD = 8;
-/** xmm0 to xmm7. */
-const FLOAT_REGISTERS = 8;
 
 export function argumentsOf(signature: Signature): Placed[] {
   const { origin, function: { parameters, ranges: [code] }, types } = signature;

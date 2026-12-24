@@ -24,7 +24,8 @@ declarations give 10494 of 37203 pointers their type (28%).
 - A function can give back several values, and only the first one takes its type to the callers.
 - Go 1.17 does not say which functions are assembly, so gander thinks that these take registers too. In `fzf` of Alpine 3.15 they are
   75 of 2408 functions, such as `internal/bytealg.IndexByteString`.
-- `emulate` cannot run a function of Go. It puts the arguments where C does, and the function looks for its goroutine in `r14`.
+- `emulate` runs a function of Go, but cannot give it a string, a slice, an interface or an argument on the stack. The goroutine
+  is all zeros, so a function that asks for memory, such as one that uses `make`, stops when it looks for its thread.
 
 ### 7. Programs of Go 1.0 and 1.1 have no names without symbols
 

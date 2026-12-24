@@ -4,12 +4,13 @@ import type { Import } from "../../loaders/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Argument } from "./argument.ts";
+import { conventionAt } from "../inference/convention.ts";
 import { prepareCall } from "./call.ts";
 import { Heap, WrittenAfter } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
 import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
-import { loadProgram } from "./loadProgram.ts";
+import { addGoroutine, loadProgram } from "./loadProgram.ts";
 import type { Setting } from "./setting.ts";
 import { BadAccess, ProgramMemory } from "./programMemory.ts";
 
@@ -61,7 +62,8 @@ export class Emulation {
   static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [] }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
     const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index, argument.bytes.length), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
-    const call = prepareCall(open.signatures.at(start), given, (i) => {
+    const convention = conventionAt(open, start);
+    const call = prepareCall(open.signatures.at(start), given, convention, (i) => {
       const argument = given[i]!;
       return argument.kind === "address" ? argument.at + base : memory.find(({ index }) => index === i)!.at;
     });
@@ -77,6 +79,7 @@ export class Emulation {
       await target.map(at, BigInt(bytes.length), { read: true, write: true, execute: false });
       await target.write(at, Buffer.concat([bytes, bytesAfter(bytes.length)]));
     }
+    if (convention.language === "Go") await addGoroutine(target);
     for (const setting of settings) {
       const bytes = setting.kind === "bytes" ? setting.bytes : integerBytes(setting.to + base);
       if (await target.write(address(setting.at + base), bytes)) continue;
@@ -85,7 +88,7 @@ export class Emulation {
     }
     // The address to return to is 8 bytes before a multiple of 16, as after a call.
     const entries = [RETURN, ...call.stack];
-    const top = address(STACK + STACK_SIZE - 0x1000n - BigInt(Math.ceil(entries.length / 2) * 16) - 8n);
+    const top = address(STACK + STACK_SIZE - 0x1000n - BigInt(Math.ceil(entries.length / 2) * 16 + Math.ceil(call.resultSize / 16) * 16) - 8n);
     await target.write(top, Buffer.concat(entries.map(integerBytes)));
     for (const [name, value] of [...call.registers, ["rsp", integerBytes(top)], ["rip", integerBytes(start + base)]] as const) await target.setRegister(name, value);
     const writable = open.image.mappings.filter(({ permissions }) => permissions.write).map(async ({ address: at, size }) => (
