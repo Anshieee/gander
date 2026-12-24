@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import { analyzeImage, type OpenImage } from "../openImage.ts";
+import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { Resume, RunView } from "../run/run.ts";
 import { DebugSession } from "./debugSession.ts";
 
@@ -20,30 +21,37 @@ const open = await openProgram(PROGRAM);
 const functionNamed = (name: string) => open.functions.addresses(0, 100).find((start) => open.names.ofFunction(start) === name)!;
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
-const log = join(folder, "log");
+let log = "";
+let tests = 0;
 let run: DebugSession | null = null;
+beforeEach(() => { log = join(folder, `log-${tests++}`); }); // a server can write its own after the next test starts
 afterEach(async () => {
   await run?.stop();
   run = null;
-  await Bun.file(log).delete().catch(() => {}); // a test can end before its server writes it
 });
 process.on("exit", () => void rm(folder, { recursive: true }));
 
+/** The addresses are those of the program. */
+const inProgram = (at: Address) => ({ path: PROGRAM, address: at });
+const flat = (view: RunView) => ({ ...view, at: view.at && view.at.address });
+const noFiles: FindFile = async () => null;
+
 /** Starts a session whose name starts with the argument of the program. */
-async function start(session: string, breakpoints: readonly Address[] = [], remote?: string): Promise<RunView> {
-  const started = await DebugSession.start(open, serverCommand(session, log, remote), breakpoints);
+async function start(session: string, breakpoints: readonly Address[] = [], remote?: string) {
+  const started = await DebugSession.start(open, PROGRAM, serverCommand(session, log, remote), breakpoints.map(inProgram), noFiles);
   if ("problem" in started) throw new Error(started.problem);
   run = started.run;
-  return started.view;
+  return flat(started.view);
 }
 
-async function go(how: Resume | Resume["kind"]): Promise<RunView> {
+async function go(how: Resume | Resume["kind"]) {
   const view = await run!.resume(typeof how === "string" ? ({ kind: how } as Resume) : how);
   if (view === null || "problem" in view) throw new Error(view?.problem ?? "the connection ended");
-  return view;
+  return flat(view);
 }
-const goTo = (at: bigint) => go({ kind: "runTo", at: address(at) });
-const registerOf = (view: RunView, name: string) => view.registers.find(({ label }) => label === name);
+const goTo = (at: bigint) => go({ kind: "runTo", at: inProgram(address(at)) });
+const setBreakpoint = (at: Address, isOn: boolean) => run!.setBreakpoint(inProgram(at), isOn);
+const registerOf = (view: Pick<RunView, "registers">, name: string) => view.registers.find(({ label }) => label === name);
 
 /** What the server was asked, when it ends. */
 async function readLog(): Promise<string[]> {
@@ -59,18 +67,19 @@ test("a program starts at its entry point, and its addresses are those of the fi
   expect(registerOf(inMain, "rdi")).toMatchObject({ meaning: '"ready"', changed: true });
   expect((await go("step")).at).toBe(address(0x10c0n)); // the import stub
   expect((await go("step")).at).toBe(address(0x10c4n));
-  expect((await go("step")).at).toBe(address(0x12b7n)); // all of puts, which is in another file
+  const inPuts = await go("step");
+  expect(inPuts).toMatchObject({ at: null, stopped: "it is paused, in libc.so.6" });
+  expect(inPuts.calls.map(({ where }) => where)).toEqual(["libc.so.6", "main+0x35", "libc.so.6", "libc.so.6", "_start+0x1f"]);
+  expect((await go("stepOut")).at).toBe(address(0x12b7n));
 });
 
 test("a step over runs what a call does, unless there is a breakpoint in it", async () => {
   await start("calls");
-  await goTo(0x133en); // the call to qsort, which calls `compare`
-  await run!.setBreakpoint(functionNamed("twice"), true);
-  await go("step");
-  await go("step");
-  expect((await go("step")).at).toBe(functionNamed("twice"));
-  await run!.setBreakpoint(functionNamed("twice"), false);
-  expect((await goTo(0x1343n)).at).toBe(address(0x1343n));
+  await goTo(0x131cn); // the call to qsort, which calls `compare`
+  await setBreakpoint(functionNamed("twice"), true);
+  expect((await go("stepOver")).at).toBe(functionNamed("twice"));
+  await setBreakpoint(functionNamed("twice"), false);
+  expect((await goTo(0x1321n)).at).toBe(address(0x1321n));
   const last = await go("run");
   expect(last).toMatchObject({ at: null, stopped: "it ended with 3", isBad: false, ended: true });
   expect(last.output).toBe("ready\n");
@@ -84,12 +93,28 @@ test("a program goes on from a breakpoint, and stops there the next time", async
   expect((await go("run")).ended).toBe(true);
 });
 
+test("a step out ends in the call that is waiting, and not in one inside it", async () => {
+  await start("start-out");
+  await goTo(0x125bn);
+  await goTo(functionNamed("sum"));
+  const out = await go("stepOut");
+  expect(out.at).toBe(address(0x1260n));
+  expect(registerOf(out, "rbx")!.value).toBe("0x2");
+});
+
 test("a step over a call to the same function ends in the same call", async () => {
   await start("start-over");
   await goTo(0x125bn);
   const over = await go("stepOver");
   expect(over.at).toBe(address(0x1260n));
   expect(registerOf(over, "rbx")!.value).toBe("0x2");
+});
+
+test("the calls of a deep recursion need more of the stack than the first pages", async () => {
+  await start("deep", [address(0x124fn)]); // in the last call of `sum`
+  const { calls } = await go("run");
+  expect(calls).toHaveLength(505);
+  expect(calls.slice(-4).map(({ where }) => where.replace(/\+.*/, ""))).toEqual(["main", "libc.so.6", "libc.so.6", "_start"]);
 });
 
 test("running to a place stops before it at a breakpoint, and keeps the one of that place", async () => {
@@ -102,7 +127,7 @@ test("running to a place stops before it at a breakpoint, and keeps the one of t
 
 test("a signal stops the program, which gets it when it goes on", async () => {
   await start("signal", [functionNamed("on_signal")]);
-  expect(await go("run")).toMatchObject({ at: null, stopped: "SIGUSR1, outside this file", isBad: true });
+  expect(await go("run")).toMatchObject({ at: null, stopped: "SIGUSR1, in libc.so.6", isBad: true });
   const inHandler = await go("run");
   expect(inHandler).toMatchObject({ at: functionNamed("on_signal"), stopped: "it is paused" });
   expect(registerOf(inHandler, "rdi")!.value).toBe("0xa"); // the number of Linux, and not the one of GDB
@@ -120,7 +145,7 @@ test("a program that never ends stops when the user says so", async () => {
   const running = go("run");
   await Bun.sleep(100);
   run!.interrupt();
-  expect(await running).toMatchObject({ stopped: "it was stopped while it ran, outside this file", isBad: false, ended: false });
+  expect(await running).toMatchObject({ stopped: "it was stopped while it ran, in libc.so.6", isBad: false, ended: false });
 });
 
 test("a stop that the user asks for before the program runs is not lost", async () => {
@@ -139,18 +164,79 @@ test("a program that gander started ends with it, also while it runs", async () 
   expect((await readLog()).at(-1)).toBe("k");
 });
 
+test("the user can look at another thread and step it, and the first one does not stop twice", async () => {
+  const path = join(PROGRAM, "../threads");
+  const at = (offset: bigint) => ({ path, address: address(offset) });
+  const work = at(0x1246n);
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads", log, "env -i gdbserver - ./threads"), [work], noFiles);
+  if ("problem" in started) throw new Error(started.problem);
+  run = started.run;
+  const first = await go("run");
+  const namesOf = ({ threads }: Pick<RunView, "threads">) => threads.map(({ name, isActive }) => `${name.replace(/\d+$/, "N")}${isActive ? "*" : ""}`);
+  expect(namesOf(first)).toEqual(["threads N", "a<sleeper> N", "threads N*"]);
+  expect(first.calls.map(({ where }) => where).slice(0, 2)).toEqual(["work", "worker+0x16"]);
+
+  const main = (await run.selectThread(first.threads[0]!.id)) as RunView;
+  expect(namesOf(main)).toEqual(["threads N*", "a<sleeper> N", "threads N"]);
+  expect(main).toMatchObject({ at: null, stopped: "another thread stopped, in libc.so.6" });
+  expect(main.calls.some(({ where }) => where.startsWith("main+"))).toBe(true);
+  expect(registerOf(main, "rsp")!.value).not.toBe(registerOf(first, "rsp")!.value);
+  expect(await run.selectThread("1")).toEqual({ problem: "The thread 1 ended" });
+
+  await run.selectThread(first.threads[2]!.id);
+  expect((await go("step")).at).toBe(address(0x124an));
+  expect((await run.resume({ kind: "run" })) as RunView).toMatchObject({ at: work, calls: [{}, { where: "worker+0x22" }, {}, {}] });
+  expect((await go("run")).stopped).toBe("it ended with 18");
+});
+
+test("a step out is of the thread that the user looks at", async () => {
+  const path = join(PROGRAM, "../threads");
+  const createsWorker = { path, address: address(0x12ebn) };
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("threads-out", log, "env -i gdbserver - ./threads"), [], noFiles);
+  if ("problem" in started) throw new Error(started.problem);
+  run = started.run;
+  const { threads } = await go({ kind: "runTo", at: createsWorker });
+  await run.selectThread(threads[1]!.id); // it waits for the worker
+  const out = await go("stepOut");
+  expect(out.threads.find(({ isActive }) => isActive)!.name).toStartWith("a<sleeper>");
+  expect(out.calls[0]!.where).toBe("sleeper+0x16");
+});
+
 test("a process that ran before goes on alone, without breakpoints", async () => {
-  const at = address(0x1317n); // in the loop
+  const at = address(0x1367n); // in the loop
   const view = await start("wait-attached", [at], "./program w > /dev/null & exec sudo gdbserver --attach - $!");
-  expect(view).toMatchObject({ stopped: "it is paused, outside this file", isBad: false });
+  expect(view).toMatchObject({ stopped: "it is paused, in libc.so.6", isBad: false });
   expect((await go("run")).at).toBe(at);
   await run!.stop();
   run = null;
-  expect((await readLog()).slice(-2)).toEqual([expect.stringMatching(/^z0,\w+317,1$/), "D"]);
+  expect((await readLog()).slice(-2)).toEqual([expect.stringMatching(/^z0,\w+367,1$/), "D"]);
 });
 
 test("a process of another file, and a command that is not gdbserver, are problems", async () => {
   const other = await openProgram(join(PROGRAM, "../../core/program"));
-  expect(await DebugSession.start(other, serverCommand("start-other", log), [])).toEqual({ problem: "the process is of another file" });
-  expect(await DebugSession.start(open, "echo no such machine >&2", [])).toEqual({ problem: "there is no gdbserver there: no such machine" });
+  expect(await DebugSession.start(other, "other", serverCommand("start-other", log), [], noFiles)).toEqual({ problem: "the process is of another file" });
+  expect(await DebugSession.start(open, PROGRAM, "echo no such machine >&2", [], noFiles)).toEqual({ problem: "there is no gdbserver there: no such machine" });
+});
+
+test("the calls go through a library, and a step in it works as in the program", async () => {
+  const folder = join(PROGRAM, "../../core");
+  const [path, library] = [join(folder, "program"), join(folder, "libwalk.so")];
+  const afterCall = { path: library, address: address(0x1035n) };
+  let files: FindFile = noFiles;
+  const started = await DebugSession.start(await openProgram(path), path, serverCommand("library", log, "env -i gdbserver - ./fx/program"), [afterCall], (module) => files(module));
+  if ("problem" in started) throw new Error(started.problem);
+  run = started.run;
+  const inVisit = { path, address: address(0x1040n) };
+  await run.setBreakpoint(inVisit, true);
+  const callsOf = (view: Pick<RunView, "calls">) => view.calls.map(({ at, where }) => `${where} ${at?.address.toString(16)}`);
+  // Without the file of the library, its rules for the stack come from the memory of the process.
+  expect(callsOf(await go("run"))).toEqual(["sub_1040 1040", "libwalk.so undefined", "sub_1080+0x73 10f3", "sub_1020+0x4 1024"]);
+  files = async (module) => (module.path.endsWith("libwalk.so") ? library : null);
+  const view = (await run.look(files))!; // the breakpoint in the library is there now
+  expect(callsOf(view)).toEqual(["sub_1040 1040", "walk 1034", "sub_1080+0x73 10f3", "sub_1020+0x4 1024"]);
+  expect((await run.resume({ kind: "run" })) as RunView).toMatchObject({ at: afterCall, calls: [{ where: "walk" }, {}, {}] });
+  expect((await go("step")).at).toBe(address(0x1039n));
+  await run.resume({ kind: "runTo", at: { path: library, address: address(0x1032n) } });
+  await run.setBreakpoint(inVisit, false);
+  expect(((await run.resume({ kind: "stepOver" })) as RunView).stopped).toBe("SIGSEGV at 0x10");
 });

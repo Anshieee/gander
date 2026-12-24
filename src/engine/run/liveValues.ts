@@ -1,5 +1,5 @@
 import type { RegisterValues, Target } from "../../debugger/index.ts";
-import { address, hex } from "../../shared/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
 import { decodeText } from "../listing/reference.ts";
 import { integerOf } from "./integers.ts";
 import type { LiveValue } from "./run.ts";
@@ -9,6 +9,8 @@ const REGISTERS = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp", "r8",
 const FLAGS: readonly [name: string, bit: number][] = [["CF", 0], ["PF", 2], ["ZF", 6], ["SF", 7], ["OF", 11]];
 const VECTORS = 16;
 const STACK_ENTRIES = 32;
+/** How many bytes of the stack to describe. */
+export const STACK_SIZE = STACK_ENTRIES * 8;
 const MAX_TEXT = 48;
 
 /** `text`: the memory at the value can have text that is worth showing. */
@@ -20,9 +22,10 @@ export class LiveValues {
 
   constructor(private readonly target: Target, private readonly meaningOf: (value: bigint) => Meaning) {}
 
-  async describe(registers: RegisterValues): Promise<{ registers: LiveValue[]; stack: LiveValue[] }> {
-    const entries = await this.target.read(address(registerValue(registers, "rsp")), STACK_ENTRIES * 8);
-    const stack = Array.from({ length: entries ? STACK_ENTRIES : 0 }, (_, i) => this.valueOf(`+${(i * 8).toString(16)}`, integerOf(entries!.subarray(i * 8))));
+  /** `readStack` gives the bytes at the top of the stack. */
+  async describe(registers: RegisterValues, readStack: (top: Address) => Uint8Array | null | Promise<Uint8Array | null>): Promise<{ registers: LiveValue[]; stack: LiveValue[] }> {
+    const entries = await readStack(address(registerValue(registers, "rsp")));
+    const stack = Array.from({ length: Math.floor((entries?.length ?? 0) / 8) }, (_, i) => this.valueOf(`+${(i * 8).toString(16)}`, integerOf(entries!.subarray(i * 8))));
     const vectors = Array.from({ length: VECTORS }, (_, i) => `xmm${i}`).filter((name) => registers.get(name)!.some((byte) => byte !== 0));
     const flags = Buffer.from(registers.get("eflags")!).readUInt32LE();
     const general = REGISTERS.map((name) => this.valueOf(name, registerValue(registers, name)));

@@ -17,12 +17,12 @@ import { ValueView } from "./view/ValueView.tsx";
 
 export function App({ project }: { project: Project }) {
   useSyncExternalStore(project.subscribe, project.getVersion);
-  const { active: workspace, stacks, libraries } = project;
+  const { active: workspace, stacks, libraries, runner } = project;
   const { width, height } = useTerminalDimensions();
-  const { file, functionsShown, usesShown, omniboxOpen, editor, runner } = workspace;
+  const { file, functionsShown, usesShown, omniboxOpen, editor } = workspace;
   useKeyboard((key) => {
     const { active } = project; // it can be another one before the next draw
-    if (!active.omniboxOpen && !active.editor.question && !active.runner.question && !stacks.question && !libraries.question) pressKey(key, active);
+    if (!active.omniboxOpen && !active.editor.question && !runner.question && !stacks.question && !libraries.question) pressKey(key, active);
   });
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
   const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
@@ -36,7 +36,7 @@ export function App({ project }: { project: Project }) {
             {layout.functions > 0 ? <FunctionList workspace={workspace} width={layout.functions} height={height - 1} /> : null}
             <Main workspace={workspace} width={layout.main} height={height - 1} />
             {layout.uses > 0 ? <UseList workspace={workspace} width={layout.uses} height={height - 1} /> : null}
-            {runner.view ? <RunPanel workspace={workspace} width={layout.side} height={height - 1} /> : null}
+            {runner.view ? <RunPanel runner={runner} width={layout.side} height={height - 1} /> : null}
             {stacks.shown && !runner.view ? <StackPanel stacks={stacks} width={layout.side} height={height - 1} /> : null}
           </>
         ) : <text fg={theme.muted} padding={1}>{message}</text>}

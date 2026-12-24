@@ -1,10 +1,11 @@
 // bun replay.ts <recording> <log>: answers as the gdbserver of the recording did, and keeps what it was asked.
-import { Bodies, rawPacket, runs, type Stage } from "./recording.ts";
+import { Bodies, Keys, rawPacket, runs, type Stage } from "./recording.ts";
 
 const [recording, log] = process.argv.slice(2) as [string, string];
 const stages: Stage[] = await Bun.file(recording).json();
 const asked: string[] = [];
 const questions = new Bodies();
+const keys = new Keys();
 const answer = (body: string) => process.stdout.write(rawPacket(body));
 let stage = stages.shift()!;
 let isRunning = false;
@@ -29,6 +30,7 @@ const fail = (problem: string) => {
 for await (const bytes of process.stdin) {
   for (const question of questions.read(bytes)) {
     asked.push(question);
+    const key = keys.of(question);
     if (question === "\x03") {
       if (isRunning) stop();
     } else if (isRunning) {
@@ -40,7 +42,7 @@ for await (const bytes of process.stdin) {
     } else if (question === "k") {
       await end();
     } else {
-      const known = stage.answers[question];
+      const known = stage.answers[key];
       if (known === undefined) await fail(`the recording has no answer for ${question}`);
       answer(known!);
     }

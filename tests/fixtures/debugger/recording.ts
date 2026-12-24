@@ -1,4 +1,4 @@
-/** What a target answers until the program runs again, by the question. The letters of an answer are its bytes. */
+/** What a target answers until the program runs again, by its key. The letters of an answer are its bytes. */
 export interface Stage {
   answers: Record<string, string>;
   /** What makes the program run, and what the target says when it stops. null: the session ended here. */
@@ -6,6 +6,17 @@ export interface Stage {
 }
 
 export const runs = (question: string) => /^(c|s|C..|S..|vCont;.*)$/.test(question);
+
+/** Gives a key to each question. The registers depend on the thread that was selected before. */
+export class Keys {
+  private thread = "";
+
+  of(question: string): string {
+    if (question.startsWith("Hg")) this.thread = `${question} `;
+    else if (runs(question)) this.thread = "";
+    return question === "g" ? `${this.thread}g` : question;
+  }
+}
 
 /** The bodies of the packets, as they come, and "\x03" when one asks to stop. */
 export class Bodies {

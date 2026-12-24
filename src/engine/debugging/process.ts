@@ -1,35 +1,45 @@
 import { connectToServer, type Output, type RegisterValues, type Stop, Target } from "../../debugger/index.ts";
-import type { Instruction } from "../../decoder/index.ts";
+import { type Decoder, type Instruction, openDecoder } from "../../decoder/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
+import { ProcessModules } from "./modules.ts";
 import { NORMAL_SIGNALS } from "./signals.ts";
 
 /** The type of the entry of auxv with the first instruction of the program. */
 const ENTRY = 9;
 /** Enough for the headers of the file and its build ID. */
 const START_SIZE = 0x400;
+const MAX_INSTRUCTION = 15;
 
-/** A process of the open file. Addresses are those of the process, and `toImage` gives the ones of the file. */
+/** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
   private readonly breakpoints = new Set<Address>();
   /** The end of `runTo`. */
   private temporary: Address | null = null;
+  /** The thread that the user looks at and steps. null: the one that stopped. */
+  private selected: string | null = null;
+  /** The signals that stopped threads, which get them when they go on. */
+  private readonly signals = new Map<string, number>();
+  /** Where threads stopped. A breakpoint there does not stop them again when the process goes on. */
+  private readonly places = new Map<string | null, Address>();
   /** The user asked to stop, which must also work while the process is stopped for a moment. */
   private isInterrupted = false;
-  /** Those of the last stop, because each question can take long. null: nobody asked for them. */
+  /** Those of the active thread, because each question can take long. null: nobody asked for them. */
   private known: Promise<RegisterValues> | null = null;
 
   private constructor(
-    private readonly open: OpenImage, readonly target: Target, private readonly base: bigint, readonly output: Output,
+    readonly target: Target, readonly modules: ProcessModules, private readonly decoder: Decoder, readonly output: Output,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop,
-  ) {}
+  ) {
+    this.stopped(stop);
+  }
 
-  /** `how`: `host:port`, or a command that talks with gdbserver. A program that starts now runs until its first instruction. */
-  static async start(open: OpenImage, how: string): Promise<Process | { problem: string }> {
-    const { entry } = open.image;
+  /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. A program that starts now runs until its first instruction. */
+  static async start({ image, memory }: OpenImage, path: string, how: string): Promise<Process | { problem: string }> {
+    const { entry, mappings, details } = image;
     if (entry === null) return { problem: "only a program can run, and this file has no entry point" };
     const connected = await connectToServer(how);
     if ("problem" in connected) return connected;
@@ -41,10 +51,11 @@ export class Process {
       channel.close();
       return { problem: `there is no gdbserver there${output.text === "" ? "" : `: ${output.text.trim()}`}` };
     }
-    const base = entryOf(await target.about("auxv")) - entry;
-    const [first] = open.image.mappings;
-    const start = open.memory.read(first!.address, START_SIZE);
-    const inProcess = await target.read(address(first!.address + base), start.length);
+    const moved = entryOf(await target.about("auxv")) - entry;
+    const [first] = mappings;
+    const last = mappings.at(-1)!;
+    const start = memory.read(first!.address, START_SIZE);
+    const inProcess = await target.read(address(first!.address + moved), start.length);
     const wasRunning = await target.wasRunning();
     if (!inProcess || !Buffer.from(start).equals(inProcess)) {
       if (wasRunning) await target.detach();
@@ -53,8 +64,9 @@ export class Process {
       return { problem: "the process is of another file" };
     }
     await target.ignoreSignals(NORMAL_SIGNALS);
-    const process = new Process(open, target, base, output, wasRunning, target.start);
-    if (!wasRunning) await process.runTo(entry); // before that, the system puts the libraries in memory
+    const modules = new ProcessModules(target, { path, start: first!.address + moved, end: last.address + last.size + moved, buildId: details.elf.buildId });
+    const process = new Process(target, modules, await openDecoder(), output, wasRunning, target.start);
+    if (!wasRunning) await process.runTo(address(entry + moved)); // before that, the system puts the libraries in memory
     output.text = ""; // only gdbserver wrote until now
     return process;
   }
@@ -63,66 +75,77 @@ export class Process {
     return this.stop.reason.kind === "exited" || this.stop.reason.kind === "killed";
   }
 
-  /** The address in the file. null: it is not in this file. */
-  toImage(at: bigint): Address | null {
-    const found = address(at - this.base);
-    return this.open.memory.mappingOf(found) ? found : null;
-  }
-
   async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
     if (isOn) this.breakpoints.add(at);
     else this.breakpoints.delete(at);
-    await this.target.setBreakpoint(this.toProcess(at), isOn);
+    await this.target.setBreakpoint(at, isOn);
   }
 
   async run(): Promise<void> {
-    const at = this.toImage((await this.place()).pc);
-    if (at !== null && this.stopsAt(at)) {
-      await this.stepInstruction();
+    for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
+      await this.stepInstruction(thread, pc);
       if (this.stop.reason.kind !== "step") return;
     }
     if (this.isInterrupted) {
       this.stop = { ...this.stop, reason: { kind: "interrupted" } };
       return;
     }
-    this.known = null;
-    this.stop = await this.target.run(this.signal);
+    const signals = new Map(this.signals);
+    this.signals.clear();
+    this.places.clear();
+    this.stopped(await this.target.run(signals));
   }
 
-  /** Runs one instruction of the thread. A call to a function of another file is one too. */
+  /** Runs one instruction of the active thread, also when it leaves its file. */
   async step(): Promise<void> {
-    const isReturn = this.instructionAt((await this.place()).pc)?.flow.kind === "return";
-    await this.stepInstruction();
-    if (this.stop.reason.kind !== "step" || isReturn) return;
-    const { pc, stack } = await this.place();
-    if (this.toImage(pc) !== null) return;
-    const top = await this.target.read(stack, 8);
-    const caller = top && this.toImage(integerOf(top));
-    if (caller && this.open.code.positionOf(caller) !== null) await this.runTo(caller, address(stack + 8n));
+    await this.stepInstruction(this.thread, (await this.place()).pc);
+  }
+
+  /** Runs until the function of the active thread returns to `caller`. */
+  async stepOut(caller: Address): Promise<void> {
+    const { stack } = await this.place();
+    await this.runTo(caller, stack + 1n); // the same function can also return there from a call inside this one
+  }
+
+  /** Makes another thread the active one, until the process runs. false: it is gone. */
+  async select(thread: string): Promise<boolean> {
+    if (!(await this.target.select(thread))) return false;
+    this.selected = thread === this.stop.thread ? null : thread;
+    this.known = null;
+    return true;
+  }
+
+  /** The active thread. null: the target does not say which one stopped. */
+  get thread(): string | null {
+    return this.selected ?? this.stop.thread;
+  }
+
+  /** Where the active thread is, when nobody has to ask for it. */
+  get knownPlace(): Stop["place"] {
+    return this.selected === null ? this.stop.place : null;
   }
 
   /** Runs one instruction, and all that it calls. */
   async stepOver(): Promise<void> {
     const { pc, stack } = await this.place();
-    const instruction = this.instructionAt(pc);
+    const instruction = await this.instructionAt(pc);
     if (instruction?.flow.kind !== "call") return this.step();
-    await this.runTo(address(this.toImage(pc)! + BigInt(instruction.size)), stack);
+    await this.runTo(address(pc + BigInt(instruction.size)), stack);
   }
 
-  /** Runs until an address of the file. `stack`: a call to the same function from inside has a lower one, and does not count. */
+  /** Runs until an address. `stack`: a call to the same function from inside has a lower one, and does not count. */
   async runTo(to: Address, stack: bigint | null = null): Promise<void> {
-    const { thread } = this.stop;
-    const at = this.toProcess(to);
+    const { thread } = this;
     this.temporary = to;
-    await this.target.setBreakpoint(at, true);
+    this.sendBreakpoint(to, true);
     for (;;) {
       await this.run();
       if (this.stop.reason.kind !== "breakpoint" || stack === null) break;
       const place = await this.place();
-      if (place.pc !== at || (this.stop.thread === thread && place.stack >= stack)) break;
+      if (place.pc !== to || (this.stop.thread === thread && place.stack >= stack)) break;
     }
     this.temporary = null;
-    if (!this.ended && !this.breakpoints.has(to)) await this.target.setBreakpoint(at, false);
+    if (!this.ended && !this.breakpoints.has(to)) this.sendBreakpoint(to, false);
   }
 
   interrupt(): void {
@@ -130,10 +153,15 @@ export class Process {
     this.target.interrupt();
   }
 
+  /** What `interrupt` did is for one `resume` of the user. */
+  forgetInterrupt(): void {
+    this.isInterrupted = false;
+  }
+
   /** Ends a process that gander started, and leaves any other one as it was. */
   async close(): Promise<void> {
     if (!this.ended && this.wasRunning) {
-      for (const at of this.breakpoints) await this.target.setBreakpoint(this.toProcess(at), false);
+      for (const at of this.breakpoints) await this.target.setBreakpoint(at, false);
       await this.target.detach();
     } else if (!this.ended) {
       this.target.kill();
@@ -145,46 +173,42 @@ export class Process {
     return (this.known ??= this.target.registers());
   }
 
-  /** null: it is not in this file. */
-  private instructionAt(pc: Address): Instruction | null {
-    const at = this.toImage(pc);
-    const position = at === null ? null : this.open.code.positionOf(at);
-    return position === null ? null : this.open.code.block(position)[0] ?? null;
+  private async instructionAt(pc: Address): Promise<Instruction | null> {
+    const bytes = await this.target.read(pc, MAX_INSTRUCTION);
+    return bytes && (this.decoder.load(pc, bytes).block(0)[0] ?? null);
   }
 
   /** A target does not run the instruction of a breakpoint, so the breakpoint has to go away for a moment. */
-  private async stepInstruction(): Promise<void> {
-    const { pc } = await this.place();
-    const at = this.toImage(pc);
-    const isStop = at !== null && this.stopsAt(at);
-    if (isStop) await this.target.setBreakpoint(pc, false);
+  private async stepInstruction(thread: string | null, pc: Address): Promise<void> {
+    const isStop = this.stopsAt(pc);
+    if (isStop) this.sendBreakpoint(pc, false);
+    const signal = this.signals.get(thread ?? "") ?? null;
+    this.signals.delete(thread ?? "");
+    this.stopped(await this.target.step(thread, signal));
+    if (isStop && !this.ended) this.sendBreakpoint(pc, true);
+  }
+
+  private stopped(stop: Stop): void {
+    this.stop = stop;
+    this.selected = null;
     this.known = null;
-    this.stop = await this.target.step(this.stop.thread, this.signal);
-    if (isStop && !this.ended) await this.target.setBreakpoint(pc, true);
+    if (stop.place) this.places.set(stop.thread, stop.place.pc);
+    if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
+  }
+
+  /** Does not wait for the answer, which could take long. The target does things in order, and the next question says when it is gone. */
+  private sendBreakpoint(at: Address, isOn: boolean): void {
+    this.target.setBreakpoint(at, isOn).catch(() => {});
   }
 
   private stopsAt(at: Address): boolean {
     return this.breakpoints.has(at) || this.temporary === at;
   }
 
-  private toProcess(at: Address): Address {
-    return address(at + this.base);
-  }
-
   private async place(): Promise<{ pc: Address; stack: Address }> {
+    if (this.knownPlace) return this.knownPlace;
     const registers = await this.registers();
     return { pc: address(registerValue(registers, "rip")), stack: address(registerValue(registers, "rsp")) };
-  }
-
-  /** What `interrupt` did is for one `resume` of the user. */
-  forgetInterrupt(): void {
-    this.isInterrupted = false;
-  }
-
-  /** The signal that stopped the process, which it gets when it goes on. */
-  private get signal(): number | null {
-    const { reason } = this.stop;
-    return reason.kind === "signal" ? reason.signal : null;
   }
 }
 

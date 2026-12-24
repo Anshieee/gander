@@ -1,13 +1,19 @@
+import { basename } from "node:path";
 import { ConnectionEnded } from "../../debugger/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
+import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
+import { instructionOf } from "../crash/findCrash.ts";
 import { offsetText } from "../emulation/describe.ts";
 import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
+import type { Location } from "../project/linkScope.ts";
 import { integerOf } from "../run/integers.ts";
-import { LiveValues, registerValue } from "../run/liveValues.ts";
+import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
 import type { Resume, Run, RunView } from "../run/run.ts";
+import { codePlaceText } from "../uses/describeUse.ts";
 import { Process } from "./process.ts";
 import { MEMORY_SIGNALS, signalName } from "./signals.ts";
+import { takeSnapshot } from "./snapshot.ts";
 
 /** Where siginfo has the address of the memory. */
 const SIGNAL_ADDRESS = 16;
@@ -18,21 +24,25 @@ export class DebugSession implements Run {
   private readonly values: LiveValues;
   /** Ends when the process stops. null: it does not run. */
   private running: Promise<unknown> | null = null;
+  /** Where the function of the active thread returns. null: nothing says it. */
+  private caller: Address | null = null;
+  /** The breakpoints of libraries that are not in memory yet. */
+  private readonly waiting = new Map<string, Location>();
 
-  private constructor(private readonly open: OpenImage, private readonly process: Process) {
+  private constructor(private readonly open: OpenImage, private readonly path: string, private readonly process: Process, private files: ModuleFiles) {
     this.values = new LiveValues(process.target, (value) => {
       const name = this.nameOf(value);
       return { name, text: name === null && value >= FIRST_PAGE };
     });
   }
 
-  /** `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
-  static async start(open: OpenImage, how: string, breakpoints: readonly Address[]): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
+  /** `path`: the one of the open file. `how`: `host:port`, or a command that talks with gdbserver. `breakpoints`: those that the user already put. */
+  static async start(open: OpenImage, path: string, how: string, breakpoints: readonly Location[], findFile: FindFile): Promise<{ run: DebugSession; view: RunView } | { problem: string }> {
     try {
-      const process = await Process.start(open, how);
+      const process = await Process.start(open, path, how);
       if ("problem" in process) return process;
-      for (const at of breakpoints) if (!process.ended) await process.setBreakpoint(at, true);
-      const run = new DebugSession(open, process);
+      const run = new DebugSession(open, path, process, filesOf(path, findFile));
+      for (const at of breakpoints) run.waiting.set(keyOf(at), at);
       return { run, view: await run.describe() };
     } catch (error) {
       if (!(error instanceof ConnectionEnded)) throw error;
@@ -41,33 +51,44 @@ export class DebugSession implements Run {
   }
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
-    if (how.kind === "stepBack" || how.kind === "giveResult") return { problem: "Only the emulator can go back" };
-    const going = this.goOn(how);
-    this.running = going;
-    const view = await going;
-    this.running = null;
-    return view;
-  }
-
-  private async goOn(how: Exclude<Resume, { kind: "giveResult" }>): Promise<RunView | null> {
     const { process } = this;
-    process.forgetInterrupt();
-    try {
-      switch (how.kind) {
-        case "step": await process.step(); break;
-        case "stepOver": await process.stepOver(); break;
-        case "run": await process.run(); break;
-        case "runTo": await process.runTo(how.at); break;
+    switch (how.kind) {
+      case "step": return this.goOn(() => process.step());
+      case "stepOver": return this.goOn(() => process.stepOver());
+      case "stepOut": {
+        const { caller } = this;
+        return caller === null ? { problem: "gander does not know where this function returns" } : this.goOn(() => process.stepOut(caller));
       }
-      return await this.describe();
-    } catch (error) {
-      if (!(error instanceof ConnectionEnded)) throw error;
-      return null;
+      case "run": return this.goOn(() => process.run());
+      case "runTo": {
+        const to = this.toProcess(how.at);
+        return to === null ? { problem: `The process does not have ${basename(how.at.path)}` } : this.goOn(() => process.runTo(to));
+      }
+      case "stepBack": case "giveResult": return { problem: "Only the emulator can go back" };
     }
   }
 
-  setBreakpoint(at: Address, isOn: boolean): Promise<void> {
-    return this.process.setBreakpoint(at, isOn);
+  async look(findFile: FindFile): Promise<RunView | null> {
+    this.files = filesOf(this.path, findFile);
+    return this.goOn(async () => {});
+  }
+
+  async selectThread(id: string): Promise<RunView | { problem: string } | null> {
+    let isThere = true;
+    const view = await this.goOn(async () => { isThere = await this.process.select(id); });
+    return isThere ? view : { problem: `The thread ${id} ended` };
+  }
+
+  async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
+    const found = this.toProcess(at);
+    if (found !== null) {
+      await this.process.setBreakpoint(found, isOn);
+    } else if (isOn) {
+      this.waiting.set(keyOf(at), at);
+    } else {
+      this.waiting.delete(keyOf(at));
+    }
+    return found !== null;
   }
 
   interrupt(): void {
@@ -84,23 +105,53 @@ export class DebugSession implements Run {
     }
   }
 
+  private async goOn(go: () => Promise<void>): Promise<RunView | null> {
+    this.process.forgetInterrupt();
+    const going = this.runAndDescribe(go);
+    this.running = going;
+    const view = await going;
+    this.running = null;
+    return view;
+  }
+
+  private async runAndDescribe(go: () => Promise<void>): Promise<RunView | null> {
+    try {
+      await go();
+      return await this.describe();
+    } catch (error) {
+      if (!(error instanceof ConnectionEnded)) throw error;
+      return null;
+    }
+  }
+
   private async describe(): Promise<RunView> {
     const { process } = this;
     const { reason } = process.stop;
-    const common = { kind: "process", waitsFor: null, result: null, steps: null, output: process.output.text } as const;
-    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [] };
-    const registers = await process.registers();
-    const at = process.toImage(registerValue(registers, "rip"));
+    const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
+    if (process.ended) return { ...common, at: null, stopped: await this.stopText(), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
+    const [{ registers, memory, threads, calls }, stopped] = await Promise.all([takeSnapshot(process, this.files), this.stopText()]);
+    for (const [key, at] of this.waiting) if (this.toProcess(at) !== null) {
+      this.waiting.delete(key);
+      await this.setBreakpoint(at, true);
+    }
+    const [first, second] = calls;
+    this.caller = second ? address(second.pc) : null;
+    const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
-      ...common, ended: false, at,
-      stopped: `${await this.stopText()}${at === null ? ", outside this file" : ""}`,
-      isBad: reason.kind === "signal",
-      ...(await this.values.describe(registers)),
+      ...common, ended: false, at: first!.at, isBad: reason.kind === "signal", output: process.output.text, ...values,
+      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
+      stopped: first!.at ? stopped : `${stopped}, ${first!.module ? `in ${basename(first!.module.path)}` : "outside of any file"}`,
+      calls: calls.map(({ at, module, name, pc, isExact }) => {
+        if (at?.path !== this.path) return { at, module, where: name ?? (module ? basename(module.path) : hex(pc)) };
+        const start = isExact ? at.address : instructionOf(this.open, address(at.address + 1n), false);
+        return { at: { path: this.path, address: start }, module, where: codePlaceText(this.open, start) };
+      }),
     };
   }
 
   private async stopText(): Promise<string> {
-    const { reason } = this.process.stop;
+    const { reason, thread } = this.process.stop;
+    if (this.process.thread !== thread) return "another thread stopped";
     switch (reason.kind) {
       case "exited": return `it ended with ${reason.code}`;
       case "killed": return `${signalName(reason.signal)} ended it`;
@@ -113,11 +164,33 @@ export class DebugSession implements Run {
     }
   }
 
-  /** What a number means when it is an address of the file. */
+  /** Where the process has a place of a file. null: the file is not in its memory. */
+  private toProcess({ path, address: at }: Location): Address | null {
+    for (const module of this.process.modules.list) {
+      const file = this.files.locate(module, module.start);
+      if (file?.path === path) return address(at - file.address + module.start);
+    }
+    return null;
+  }
+
+  /** What a number means when it is an address of a file. */
   private nameOf(value: bigint): string | null {
-    const at = this.process.toImage(address(value));
-    if (at === null) return null;
-    const start = this.open.functions.startOf(at);
-    return start === null ? referenceText(describeAddress(this.open, at)) : `${this.open.names.ofFunction(start)}${offsetText(at - start)}`;
+    const module = this.process.modules.at(value);
+    const place = module && this.files.locate(module, value);
+    if (!place) return module && `${basename(module.path)}+${hex(value - module.start)}`;
+    if (place.path !== this.path) {
+      const symbol = this.files.of(module)!.symbolAt(place.address);
+      return symbol ? `${symbol.name}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
+    }
+    const start = this.open.functions.startOf(place.address);
+    return start === null ? referenceText(describeAddress(this.open, place.address)) : `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;
   }
 }
+
+/** The file of the program is the one that is open. */
+const filesOf = (path: string, findFile: FindFile) => new ModuleFiles(async (module) => (module.path === path ? path : findFile(module)));
+
+/** Such as "p6a1.6a3" or "6a3". */
+const numberOf = (thread: string) => Number.parseInt(thread.slice(thread.indexOf(".") + 1), 16);
+
+const keyOf = ({ path, address: at }: Location) => `${path} ${at}`;

@@ -1,37 +1,47 @@
-import type { Resume, RunView } from "../../engine/index.ts";
+import type { Location, Resume, RunView } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
+import type { Project } from "../model/project.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
+import { Breakpoints } from "./breakpoints.ts";
 
-type Question = Asked & ({ kind: "arguments"; start: Address } | { kind: "result" } | { kind: "debug" });
+type Question = Asked & ({ kind: "arguments"; file: Workspace; start: Address } | { kind: "result" } | { kind: "debug" });
 
 /** The function that runs in the emulator, or the process of the program, as the screen shows it. */
 export class Runner {
   question: Question | null = null;
   /** null: nothing runs. */
   view: RunView | null = null;
-  /** Where code stops. They stay when it ends, for the next time. */
-  readonly breakpoints = new Set<Address>();
+  readonly breakpoints = new Breakpoints();
   /** The code runs, and `view` is what it was before. */
   isRunning = false;
   /** What the user gave to each function, for the next time. */
-  private readonly given = new Map<Address, string>();
+  private readonly given = new Map<string, string>();
   /** How the user got to the program the last time. */
   private server = "";
+  /** The file whose engine runs the code. */
+  private file: Workspace | null = null;
 
-  constructor(private readonly workspace: Workspace) {}
+  constructor(private readonly project: Project) {}
 
   /** Something runs, is paused or starts. */
-  get isActive(): boolean {
-    return this.isRunning || this.view !== null;
+  isActiveIn(file: Workspace): boolean {
+    return this.file === file && (this.isRunning || this.view !== null);
+  }
+
+  /** The next instruction is there. */
+  isAt(path: string, address: Address): boolean {
+    const at = this.view?.at;
+    return at?.address === address && at.path === path;
   }
 
   /** Asks for the arguments of the function in the centre, and gets it ready to run. */
   askArguments(): void {
-    const { current, listing } = this.workspace;
+    const file = this.project.active;
+    const { current, listing } = file;
     if (current?.kind !== "code" || !listing.page || this.isRunning) return;
     const { signature, name } = listing.page;
-    this.ask({ kind: "arguments", start: current.function, title: `Emulate ${signature ?? name}`, text: this.given.get(current.function) ?? "", problem: null });
+    this.ask({ kind: "arguments", file, start: current.function, title: `Emulate ${signature ?? name}`, text: this.given.get(`${file.path} ${current.function}`) ?? "", problem: null });
   }
 
   /** Asks how to get to the gdbserver of the program. */
@@ -42,25 +52,29 @@ export class Runner {
   /** `how`: `host:port`, or a command that talks with gdbserver. */
   async debug(how: string): Promise<void> {
     this.server = how.trim();
-    this.view = null;
     this.isRunning = true;
-    this.workspace.editor.say("The program starts");
-    const view = await this.workspace.engine.debug(this.server, [...this.breakpoints]);
+    const { project } = this;
+    const { editor } = project.active;
+    const file = await this.take(project.openProgram());
+    editor.say("The program starts");
+    if (file.file.kind !== "open") await file.analyzed; // it was closed to have more memory
+    const view = await file.engine.debug(this.server, this.breakpoints.all, project.libraries.places);
     this.isRunning = false;
-    this.workspace.editor.clearMessage();
+    editor.clearMessage();
     if ("problem" in view) this.askServerAgain(view.problem);
-    else await this.show(view);
+    else this.show(view);
   }
 
   /** Puts a breakpoint at the selected instruction, or takes it away. */
   async toggleBreakpoint(): Promise<void> {
-    const { here, listing, engine, editor } = this.workspace;
+    const { here, listing, path, editor } = this.project.active;
     if (here?.kind !== "code" || listing.selected?.kind !== "instruction") return editor.say("Only an instruction can have a breakpoint");
     if (this.isRunning) return editor.say("Stop the program first, with d");
-    const isOn = !this.breakpoints.delete(here.at);
-    if (isOn) this.breakpoints.add(here.at);
-    this.workspace.update({});
-    await engine.setBreakpoint(here.at, isOn);
+    const at = { path, address: here.at };
+    const isOn = this.breakpoints.toggle(at);
+    this.project.changed();
+    const isKnown = (await this.file?.engine.setBreakpoint(at, isOn)) ?? true;
+    if (!isKnown && isOn) editor.say("The breakpoint waits until the program has this file");
   }
 
   async answer(text: string): Promise<void> {
@@ -70,8 +84,10 @@ export class Runner {
       return this.debug(text);
     }
     if (question.kind === "result") return this.go({ kind: "giveResult", text }, question);
-    this.given.set(question.start, text);
-    await this.wait(this.workspace.engine.emulate(question.start, text, [...this.breakpoints]), { ...question, text });
+    this.given.set(`${question.file.path} ${question.start}`, text);
+    this.isRunning = true;
+    const { engine } = await this.take(question.file);
+    await this.wait(engine.emulate(question.start, text, this.breakpoints.all), { ...question, text });
   }
 
   /** Runs one instruction or more. At an import that gander does not know, only the user can say how to go on. */
@@ -85,23 +101,60 @@ export class Runner {
 
   /** Runs until the selected instruction. */
   async runToRow(): Promise<void> {
-    const { here } = this.workspace;
-    if (here?.kind === "code") await this.resume({ kind: "runTo", at: here.at });
+    const { here, path } = this.project.active;
+    if (here?.kind === "code") await this.resume({ kind: "runTo", at: { path, address: here.at } });
   }
 
   /** Stops the code while it runs, or ends it when it does not. */
   stop(): void {
-    const { engine } = this.workspace;
-    if (this.isRunning) return void engine.interrupt();
+    if (this.isRunning) return void this.file?.engine.interrupt();
     if (!this.view) return;
-    void engine.stopRun();
+    void this.end();
+  }
+
+  /** Ends the code also while it runs or starts. */
+  async end(): Promise<void> {
+    const { file } = this;
     this.view = null;
-    this.workspace.update({});
+    this.file = null;
+    this.project.changed();
+    await file?.engine.stopRun();
+  }
+
+  /** Shows the calls and the registers of another thread, which the next steps run. */
+  async openThread(id: string): Promise<void> {
+    if (this.view && !this.isRunning) await this.wait(this.file!.engine.selectThread(id), null);
+  }
+
+  /** Goes to the code of a call. Without the file of a library, asks where it is. */
+  openCall(index: number): void {
+    const { at, module } = this.view!.calls[index]!;
+    if (at) return this.project.openLocation(at);
+    if (module) void this.project.libraries.followModule(this.file!, module, () => void this.look(index));
+  }
+
+  /** The calls after one of a library need the file of the library. */
+  private async look(index: number): Promise<void> {
+    const { project, file } = this;
+    if (!file || this.isRunning) return;
+    const view = await file.engine.look(project.libraries.places);
+    if (this.file !== file || !view) return;
+    this.view = view;
+    const at = view.calls[index]?.at;
+    if (at) project.openLocation(at);
+    project.changed();
+  }
+
+  /** Makes a file the one that runs code, and ends what another one runs. */
+  private async take(file: Workspace): Promise<Workspace> {
+    await this.end();
+    this.file = file;
+    return file;
   }
 
   closeQuestion(): void {
     this.question = null;
-    this.workspace.update({});
+    this.project.changed();
   }
 
   private askServerAgain(problem: string | null): void {
@@ -110,33 +163,33 @@ export class Runner {
 
   private ask(question: Question): void {
     this.question = question;
-    this.workspace.update({});
+    this.project.changed();
   }
 
   private go(how: Resume, question: Question | null): Promise<void> {
-    return this.wait(this.workspace.engine.resume(how), question);
+    return this.wait(this.file!.engine.resume(how), question);
   }
 
   /** Shows where the function stopped, or asks again when the answer cannot be used. */
   private async wait(answer: Promise<RunView | { problem: string } | null>, question: Question | null): Promise<void> {
     this.isRunning = true;
     this.question = null;
-    this.workspace.update({});
+    this.project.changed();
     const view = await answer;
     this.isRunning = false;
     if (view === null) {
       const isProcess = this.view?.kind === "process";
       this.view = null;
-      return this.workspace.editor.say(isProcess ? "The connection with gdbserver ended" : "The emulator ended because of a bug in it");
+      return this.project.active.editor.say(isProcess ? "The connection with gdbserver ended" : "The emulator ended because of a bug in it");
     }
     if (!("problem" in view)) return this.show(view);
     if (question) this.ask({ ...question, ...view });
-    else this.workspace.editor.say(view.problem);
+    else this.project.active.editor.say(view.problem);
   }
 
-  private async show(view: RunView): Promise<void> {
+  private show(view: RunView): void {
     this.view = view;
-    if (view.at !== null) await this.workspace.showRunning(view.at);
-    this.workspace.update({});
+    if (view.at) this.project.showRunning(view.at);
+    this.project.changed();
   }
 }

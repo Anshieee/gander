@@ -1,0 +1,91 @@
+import type { Target } from "../../../debugger/index.ts";
+import { CallFrames, type CoreModule, type Image, type ImageSymbol, loadImage, type Module, readLoadedFile } from "../../../loaders/index.ts";
+import { type Address, address } from "../../../shared/index.ts";
+import type { Location } from "../../project/linkScope.ts";
+
+/** The file of a module, with what the calls in it need. */
+export class ModuleFile {
+  private constructor(readonly path: string, readonly frames: CallFrames, private readonly image: Image, readonly start: Address) {}
+
+  /** null: gander cannot read the file. */
+  static async read(path: string): Promise<ModuleFile | null> {
+    const bytes = await Bun.file(path).bytes();
+    const loaded = loadImage(bytes);
+    const first = loaded.kind === "loaded" ? loaded.image.mappings[0] : undefined;
+    return loaded.kind === "loaded" && first ? new ModuleFile(path, CallFrames.read(bytes), loaded.image, first.address) : null;
+  }
+
+  /** The symbol of the function that has an address of the file. */
+  symbolAt(at: bigint): ImageSymbol | null {
+    return this.image.symbols.find(({ kind, address, size }) => kind !== "data" && at >= address && at < address + size) ?? null;
+  }
+}
+
+/** The rules of a module, and the address of its start in them. */
+interface Rules { frames: CallFrames; start: bigint }
+
+const PAGE = 0x1000;
+/** Libc has 160 KB of rules, and OpenSSL 600 KB. With more, a slow network would make the user wait for too long. */
+const MAX_RULES = 4n * 2n ** 20n;
+
+/** Finds the file of a module, or gives null when it is not there. */
+export type FindFile = (module: Module) => Promise<string | null>;
+
+/** The files of the modules of a process. It reads each one only once. */
+export class ModuleFiles {
+  private readonly files = new Map<string, Promise<ModuleFile | null>>();
+  private readonly known = new Map<CoreModule, ModuleFile | null>();
+  /** Those that came from the memory of the process, because there is no file. */
+  private readonly loaded = new Map<CoreModule, Rules | null>();
+  private readonly missing = new Set<CoreModule>();
+
+  constructor(private readonly findFile: FindFile) {}
+
+  /** Looks for the files of all the modules, because only the rules of one say which one is next in a stack. */
+  async load(modules: readonly CoreModule[]): Promise<void> {
+    await Promise.all(modules.map(async (module) => {
+      const key = `${module.path} ${module.buildId}`;
+      if (!this.files.has(key)) this.files.set(key, this.read(module));
+      this.known.set(module, await this.files.get(key)!);
+    }));
+  }
+
+  /** null: it is not there, or `load` did not look for it. */
+  of(module: CoreModule): ModuleFile | null {
+    return this.known.get(module) ?? null;
+  }
+
+  /** The rules to go up the stack from the code of a module. */
+  rulesOf(module: CoreModule): Rules | null {
+    const file = this.of(module) ?? this.loaded.get(module) ?? null;
+    if (!file && !this.loaded.has(module)) this.missing.add(module);
+    return file;
+  }
+
+  /** Gets the rules that `rulesOf` did not have from the memory of the process. false: nobody asked for others. */
+  async loadMissing(target: Target): Promise<boolean> {
+    const modules = [...this.missing];
+    this.missing.clear();
+    await Promise.all(modules.map(async (module) => this.loaded.set(module, await readRules(target, module))));
+    return modules.length > 0;
+  }
+
+  /** The place in the file of an address in the memory of the process. */
+  locate(module: CoreModule, at: bigint): Location | null {
+    const file = this.of(module);
+    return file && { path: file.path, address: address(at - module.start + file.start) };
+  }
+
+  private async read({ path, buildId }: CoreModule): Promise<ModuleFile | null> {
+    const found = await this.findFile({ path, buildId, offset: null });
+    return found === null ? null : ModuleFile.read(found);
+  }
+}
+
+async function readRules(target: Target, { start }: CoreModule): Promise<Rules | null> {
+  const page = await target.read(address(start), PAGE);
+  const place = page && readLoadedFile(page)?.callFrames;
+  if (!place || place.size > MAX_RULES) return null;
+  const part = await target.read(address(start + place.from), Number(place.size));
+  return part && { frames: CallFrames.readLoaded(page, place.offset, part), start: 0n };
+}

@@ -3,10 +3,10 @@ import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 
 const HINTS = "^O go to   n name   ; comment   Enter follow   Esc back   q quit";
-const EMULATOR_HINTS = "s step   o over   b back   c continue   t to this row   p breakpoint   d end";
-const PROCESS_HINTS = "s step   o over   c continue   t to this row   p breakpoint   d stop or end";
+const EMULATOR_HINTS = "s step   o over   w out   b back   c continue   t to this row   p breakpoint   d end";
+const PROCESS_HINTS = "s step   o over   w out   c continue   t to this row   p breakpoint   d stop or end";
 
-export function StatusBar({ workspace: { path, file, editor: { message }, runner } }: { workspace: Workspace }) {
+export function StatusBar({ workspace: { path, file, editor: { message }, project: { runner } } }: { workspace: Workspace }) {
   return (
     <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between" backgroundColor={theme.bar} paddingX={1} overflow="hidden">
       <box flexDirection="row" flexShrink={0}>

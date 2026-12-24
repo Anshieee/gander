@@ -5,7 +5,7 @@ import type { Session } from "./session.ts";
 
 /** What the screen can ask. The names and the arguments are those of `Session`. */
 export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo"
-  | "emulate" | "debug" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
+  | "emulate" | "debug" | "look" | "selectThread" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
 
 /** The engine, seen from the thread of the screen. */
 export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<Awaited<ReturnType<Session[T]>>> } & { stop(): void };

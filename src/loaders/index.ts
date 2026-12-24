@@ -1,7 +1,7 @@
 export type { Coverage, CoverageKind, CoverageRange } from "./coverage/coverage.ts";
 export type { DebugFunction, DebugInfo } from "./debug/debugInfo.ts";
 export { readCrashLog, type Stack } from "./crash/crashLog.ts";
-export { CoreDump, type CoreModule } from "./crash/core/coreDump.ts";
+export { CoreDump, type CoreModule, type CoreThread } from "./crash/core/coreDump.ts";
 export type { Signal } from "./crash/core/coreNotes.ts";
 export { type CallFrame, CallFrames, type RegisterRule } from "./elf/callFrames.ts";
 export type { Frame, Module } from "./crash/frame.ts";
@@ -9,6 +9,7 @@ export { readDebugInfo } from "./debug/index.ts";
 export { LineTable, type SourceLine } from "./debug/lineTable.ts";
 export type { DebugType, EnumType, Member, RecordType, TypeId, TypeTable } from "./debug/types.ts";
 export type { DebugVariable, Place } from "./debug/variables.ts";
+export { readLoadedFile } from "./elf/loadedFile.ts";
 export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";
 export { type CodeRange, findCodeRanges } from "./image/codeRanges.ts";
 export type { CodeExtent } from "./image/codeExtent.ts";

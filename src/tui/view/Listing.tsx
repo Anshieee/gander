@@ -14,7 +14,7 @@ const OPERANDS_WIDTH = 34;
 
 /** The code of one function. */
 export function Listing({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
-  const { listing, panel, runner } = workspace;
+  const { listing, panel, path, project: { runner } } = workspace;
   const { page, selected } = listing;
   const selectedBlock = selected?.kind === "instruction" ? selected.block.first : null;
   return (
@@ -36,9 +36,9 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
             listing.select(row.address);
           }}
         >
-          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{runner.breakpoints.has(row.address) ? "*" : " "}{`${blockMark(row)} `}</text>
-          <text fg={runner.breakpoints.has(row.address) ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={row.address === runner.view?.at ? theme.highlight : undefined}>{row.address.toString(16)}</text>
-          <text fg={theme.accent} wrapMode="none" flexShrink={0}>{row.address === runner.view?.at ? "< " : "  "}</text>
+          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{runner.breakpoints.has({ path, address: row.address }) ? "*" : " "}{`${blockMark(row)} `}</text>
+          <text fg={runner.breakpoints.has({ path, address: row.address }) ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={runner.isAt(path, row.address) ? theme.highlight : undefined}>{row.address.toString(16)}</text>
+          <text fg={theme.accent} wrapMode="none" flexShrink={0}>{runner.isAt(path, row.address) ? "< " : "  "}</text>
           {row.kind === "gap"
             ? <text fg={theme.dim} wrapMode="none" flexShrink={0}>{`(${row.size} bytes not reached)`}</text>
             : renderInstruction(row, workspace)}

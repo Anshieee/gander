@@ -1,6 +1,7 @@
 import { CoreDump, readCrashLog, type Stack } from "../../loaders/index.ts";
 import { LinkScope } from "../project/linkScope.ts";
 import { coreStacks } from "./core/coreStacks.ts";
+import { ModuleFiles } from "./core/moduleFiles.ts";
 
 /** More than the part of the header that says what a file is. */
 const HEADER_SIZE = 64;
@@ -13,8 +14,10 @@ export async function readStacks(logPath: string, program: string, places: reado
   if ("problem" in core) return core;
   const scope = await LinkScope.open(program, places);
   if ("problem" in scope) return scope;
-  return coreStacks(core, async (module) => {
+  const files = new ModuleFiles(async (module) => {
     const link = await scope.findModule(module);
     return link.kind === "found" ? link.path : null;
   });
+  await files.load(core.modules);
+  return coreStacks(core, files);
 }

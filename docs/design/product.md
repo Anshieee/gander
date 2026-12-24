@@ -142,8 +142,8 @@ are not behind a pointer, variables of a thread, C++ exceptions, and most AVX-51
 
 On the screen, `m` emulates the function in the centre and asks for its arguments: `5 "hello" zeros:64`. The registers
 and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,
-`o` runs a call to its end, `b` goes back, `c` runs until something stops it, `t` runs until the selected row, and `d`
-stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
+`o` runs a call to its end, `w` runs until the function returns, `b` goes back, `c` runs until something stops it,
+`t` runs until the selected row, and `d` stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
 The screen cannot change registers or memory yet, and it does not show live memory.
 
 ## Debugging
@@ -158,8 +158,19 @@ gander ./a.out --debug box:5000
 ```
 
 `ctrl+d` asks for the same on the screen. A program that starts now stops at its entry point. The keys are those of
-the emulator: `s`, `o`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
-emulator, and `*` marks it. A call to another file is one step, because its code is not here.
+the emulator: `s`, `o`, `w`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
+emulator, and `*` marks it. The keys of IDA and x64dbg do the same: `F2` breakpoint, `F4` to the row, `F7` one instruction,
+`F8` over a call, and `F9` continue.
+
+`s` always runs exactly one instruction, also when it goes to a library, as `stepi` in gdb. `w` goes back out, as `finish`.
+
+The panel shows the calls of the thread that stopped, also through libraries. When gander does not have the file of a
+library, it reads the rules for its calls from the memory of the process. A click goes to the code of a call, in
+its own file, and asks where a library is when gander does not find it. The other threads have one line each, as in Binary
+Ninja. A click on one shows its calls and registers, and then the keys step that thread. `s` runs only that thread, and
+the other keys run all of them. The keys and the breakpoints work in
+all the files, so the process can stop in libc. A breakpoint of a library that the process does not have yet waits
+for a stop where it does.
 
 The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
 ran before gander goes on alone when gander ends, without breakpoints. One that gander started ends with it.

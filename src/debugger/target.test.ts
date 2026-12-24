@@ -42,6 +42,7 @@ test("a target that only gives the signal says why it stopped too", async () => 
   const reasonOf = async (answer: string) => (await (await connectTo({ ...DESCRIPTION, c: answer }).target).run()).reason;
   expect(await reasonOf("T05swbreak:;thread:1;")).toEqual({ kind: "breakpoint" });
   expect(await reasonOf("S05")).toEqual({ kind: "step" });
+  expect((await (await connectTo({ ...DESCRIPTION, s: "T0507:20efffffff7f0000;10:0912400000000000;thread:1;" }).target).step()).place).toEqual({ pc: address(0x401209n), stack: address(0x7fffffffef20n) });
   expect(await reasonOf("T0b06:0*,;thread:1;")).toEqual({ kind: "signal", signal: 11 });
 });
 
