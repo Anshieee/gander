@@ -101,6 +101,11 @@ export class Walker {
     return walk;
   }
 
+  /** The function at an address never returns to its caller. */
+  neverReturns(start: Address): boolean {
+    return this.endless.isReachedBy(start, null);
+  }
+
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `run` got to. */
   *referencesTo(start: number, end: number): Generator<Reference, void> {
     if (this.result) return yield* referencesBetween(this.result.references, start, end);

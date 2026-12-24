@@ -7,7 +7,7 @@ import type { AnalysisResult } from "../discovery/result.ts";
  * The analysis finds something else for the same file. Change it together with the analysis: a test
  * fails when the result of the fixtures changes and this does not.
  */
-export const ANALYSIS_VERSION = 6;
+export const ANALYSIS_VERSION = 8;
 
 const MAGIC = "gander analysis\n";
 /** All the arrays start at a multiple of this, which the ones with 64 bits need. */

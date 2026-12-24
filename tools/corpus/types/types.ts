@@ -41,7 +41,9 @@ export async function reportTypes(filter: string | undefined, update: boolean): 
 
 const isFailure = (result: Measure | Failure | null): result is Failure => result !== null && "kind" in result;
 
+const right = ({ typed, wrong }: Deduced) => typed - wrong;
+
 const worseIn = (before: Numbers, now: Numbers) => WAYS.flatMap((way) => [
-  ...(now[way].typed < before[way].typed ? [`${way}: ${before[way].typed} pointers had a type, and now ${now[way].typed}`] : []),
+  ...(right(now[way]) < right(before[way]) ? [`${way}: ${right(before[way])} types were right, and now ${right(now[way])}`] : []),
   ...(now[way].wrong > before[way].wrong ? [`${way}: ${before[way].wrong} types were wrong, and now ${now[way].wrong}`] : []),
 ]);

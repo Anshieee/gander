@@ -1,7 +1,7 @@
 import type { Instruction } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
-import { neverReturns } from "../discovery/noReturn.ts";
+import type { Functions } from "../discovery/functions.ts";
 import { findBlocks } from "../listing/blocks.ts";
 import { readFunction } from "../listing/instructions.ts";
 import type { Code } from "../code/code.ts";
@@ -14,7 +14,7 @@ export interface GraphBlock {
 }
 
 /** The blocks of a function in order of address, and how the program goes from one to another. */
-export function readGraph(code: Code, entry: CodeFunction): GraphBlock[] {
+export function readGraph(code: Code, functions: Functions, entry: CodeFunction): GraphBlock[] {
   const instructions = [...readFunction(code, entry)].flatMap((piece) =>
     piece.kind === "gap" ? [] : [{ address: code.addressOf(piece.instruction.offset), instruction: piece.instruction }]);
   let at = 0;
@@ -26,7 +26,7 @@ export function readGraph(code: Code, entry: CodeFunction): GraphBlock[] {
 
   const byAddress = new Map(blocks.map(({ first }, i) => [first, i]));
   const switches = new Map(entry.switches.map(({ from, targets }) => [from, targets]));
-  const lastCalls = new Set(entry.calls.filter(({ to }) => to.kind === "import" && neverReturns(to.import)).map(({ from }) => from));
+  const lastCalls = new Set(entry.calls.filter(({ to }) => functions.neverReturns(to)).map(({ from }) => from));
   blocks.forEach((block, i) => {
     const { address, instruction: { flow, size } } = block.instructions.at(-1)!;
     const next = flow.kind === "next" || (flow.kind === "call" && !lastCalls.has(address)) || flow.kind === "conditionalJump" ? [address + BigInt(size)] : [];

@@ -42,7 +42,7 @@ bash tools/corpus/switches/build.sh work          # on Linux
 bun tools/corpus/main.ts switches work/out
 ```
 
-It finds 6207 of the 6225 switches of 216 programs, with the same targets in the same order. `ISSUES.md` has the others.
+It finds 6220 of the 6225 switches of 216 programs, with the same targets in the same order. `ISSUES.md` has the others.
 
 `check` needs LLVM and lld. Set `LLVM_BIN` when LLVM is not in `/opt/homebrew/opt/llvm/bin`, and `LLD` when lld is not
 `/opt/homebrew/opt/lld/bin/ld.lld`. gander never runs a file of the corpus.

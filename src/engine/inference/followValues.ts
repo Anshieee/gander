@@ -52,7 +52,7 @@ class Follower {
   }
 
   run(): ValueFlow {
-    const blocks = readGraph(this.open.code, this.entry);
+    const blocks = readGraph(this.open.code, this.open.functions, this.entry);
     const after: (State | undefined)[] = [];
     let changed = new Set(blocks.keys());
     for (let round = 0; round < MAX_ROUNDS && changed.size > 0; round++) {

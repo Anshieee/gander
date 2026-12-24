@@ -14,7 +14,7 @@ test("the code after a call that never returns does not follow it", async () => 
   const { code, functions } = analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes);
   const tell = functions.at(address(0x1259n));
   if (tell?.kind !== "code") throw new Error("tell has no code");
-  const blocks = readGraph(code, tell);
+  const blocks = readGraph(code, functions, tell);
   const after = blocks.find(({ first }) => first === 0x12den)!;
   expect(after.before.map((i) => blocks[i]!.instructions.at(-1)!.address)).toEqual([address(0x126en)]);
 });

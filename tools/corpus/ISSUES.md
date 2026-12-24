@@ -35,19 +35,6 @@ The section `.gosymtab` of these programs has the names, and `strip` keeps it.
 
 `valgrind --xml=yes` writes `<frame><ip>0x10920D</ip><fn>put</fn>...`, and gander only reads the text.
 
-### 19. A function of the program that never returns is not known
-
-gander knows that `exit` never returns, but not that a function of the program that ends with `exit` or `longjmp` does
-the same. It follows the code after the call, which can be the next function or a place that needs other values:
-
-```
-call tcc_error        ; never returns
-mov rax, [rsp+0x30]   ; a real path also gets here, with the address of a table in r14
-```
-
-In tcc, gander reaches a switch that uses `r14` this way first, and loses it. 13 of the 18 switches that `switches` reports
-are in tcc. We looked at the code of three, and all have this cause. IDA and Ghidra find these functions.
-
 ### 20. The code that runs after an exception has few types
 
 gander does not keep which calls lead to each `catch` or destructor, so it knows nothing about the registers there.
