@@ -1,5 +1,7 @@
 export type { Coverage, CoverageKind, CoverageRange } from "./coverage/coverage.ts";
 export type { DebugFunction, DebugInfo } from "./debug/debugInfo.ts";
+export { readCrashLog, type Stack } from "./crash/crashLog.ts";
+export type { Frame, Module } from "./crash/frame.ts";
 export { readDebugInfo } from "./debug/index.ts";
 export { LineTable, type SourceLine } from "./debug/lineTable.ts";
 export type { DebugType, EnumType, Member, RecordType, TypeId, TypeTable } from "./debug/types.ts";

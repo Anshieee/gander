@@ -5,6 +5,7 @@ export { createListing, type ListingRow } from "./listing/listing.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
 export { createDataRow, type DataRow, placeOfRow, sizeOfData } from "./data/dataRows.ts";
 export { ValueLines } from "./values/valueLines.ts";
+export { findCrash, type CrashFrame, type CrashStack } from "./crash/findCrash.ts";
 export { describeUse, placeText, type UseText } from "./uses/describeUse.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { locate } from "./session/place.ts";

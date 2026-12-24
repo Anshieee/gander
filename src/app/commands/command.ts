@@ -15,7 +15,7 @@ interface Help {
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Row[] }
 
 /** A command that needs the functions of the file and its debug information. */
-export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author): Rows | Problem }
+export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, path: string): Rows | Problem | Promise<Rows | Problem> }
 
 /** `results`: such as `getpid=5`, for the imports that gander does not know. `settings`: such as `count=3`, for what is in the image. */
 export interface RunOptions { seconds: number; results: readonly string[]; settings: readonly string[] }

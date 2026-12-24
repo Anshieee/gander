@@ -27,4 +27,4 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
 }
 
 /** Such as `main+0x12`. */
-export const placeText = ({ where, offset }: UseText) => (offset === 0 ? where : `${where}+${hex(BigInt(offset))}`);
+export const placeText = ({ where, offset }: Pick<UseText, "where" | "offset">) => (offset === 0 ? where : `${where}+${hex(BigInt(offset))}`);

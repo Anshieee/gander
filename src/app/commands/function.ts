@@ -38,7 +38,7 @@ export const functionCommand: CodeCommand = {
       calls: cut("calls", targets.map((to) => targetText(opened, to)), MAX_ENTRIES, "listing"),
       strings: cut("strings", references.flatMap((reference) => (reference.kind === "string" ? [`${hex(reference.address)} ${referenceText(reference)}`] : [])), MAX_ENTRIES, "listing"),
       data: cut("data", references.flatMap((reference) => (isData(opened, reference) ? [dataText(opened, reference)] : [])), MAX_ENTRIES, "listing"),
-      code: cut("code", rows.map(codeText), MAX_CODE, "listing"),
+      code: cut("code", rows.map((row) => `${hex(row.address)}  ${instructionText(row)}`), MAX_CODE, "listing"),
       leftOut,
     }];
   },
@@ -67,8 +67,8 @@ function dataText({ variables, debug }: OpenImage, reference: DataReference): st
   return `${hex(address)} ${name}${variable ? `: ${typeText(debug.types, variable.type)}` : ""}`;
 }
 
-/** Such as `0x1838  mov edi, dword ptr [r14 + 4]    ; domain = addrinfo->ai_family`. */
-function codeText(row: ListingRow): string {
+/** Such as `mov edi, dword ptr [r14 + 4]    ; addrinfo->ai_family; domain`. */
+export function instructionText(row: ListingRow): string {
   const [instruction, ...notes] = row.kind === "gap" ? [`(${row.size} bytes not reached)`] : [
     `${row.text.mnemonic} ${row.text.operands}`.trim(),
     // A jump has its address in the operands, and what is relative to `rip` does not.
@@ -77,5 +77,5 @@ function codeText(row: ListingRow): string {
     row.meaning?.argument,
   ];
   const comment = [...notes, row.comment && `comment: ${JSON.stringify(row.comment)}`].filter(Boolean).join("; ");
-  return `${hex(row.address)}  ${comment ? `${instruction!.padEnd(INSTRUCTION_WIDTH)}; ${comment}` : instruction}`;
+  return comment ? `${instruction!.padEnd(INSTRUCTION_WIDTH)}; ${comment}` : instruction!;
 }

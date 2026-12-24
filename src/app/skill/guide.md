@@ -54,6 +54,15 @@ A function has its real name, `sub_<address>` when nothing names it, and an impo
 To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`,
 and read each function that has one.
 
+## Start from a crash
+
+```sh
+gander crash ./a.out asan.txt      # a log of ASan, Valgrind, gdb, systemd, glibc or the kernel of Linux
+```
+
+It gives the instruction of each call in the log. The first stack is the crash, and the others say, for example, who freed
+the memory. `at` is null for code of other files. The log must have the name of the file that you give, or its build ID.
+
 ## Check an idea by running it
 
 `emulate` runs one function in an emulator. It never touches the system, so it needs no permission.

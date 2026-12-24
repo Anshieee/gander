@@ -94,6 +94,10 @@ read, and `reviewed` says that it is fine. `gander marks <file> unmarked` gives 
 marks as reviewed, `!` marks as suspicious and asks why, and `/` leaves only some of the functions in the list. The marks of an
 agent have another color.
 
+`gander crash <file> <log>` finds the code of each call in a crash log of ASan, Valgrind, gdb, systemd, glibc or the
+kernel of Linux, also when the file has no symbols. It finds where the file was in memory from the calls that say it, or from
+the names and the last three digits of the addresses. Core dumps are not read yet.
+
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
 has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.

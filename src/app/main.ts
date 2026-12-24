@@ -5,6 +5,7 @@ import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
+import { crashCommands } from "./commands/crash.ts";
 import { dataCommands } from "./commands/data.ts";
 import { editCommands } from "./commands/edits.ts";
 import { emulateCommands } from "./commands/emulate.ts";
@@ -14,7 +15,7 @@ import { typeCommands } from "./commands/types.ts";
 import { type Rows, toList, toText } from "./output.ts";
 import { runSkill } from "./skill/skill.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...dataCommands, ...typeCommands, ...editCommands, ...markCommands, ...emulateCommands, ...crashCommands };
 
 const WIDTH = 34;
 
@@ -75,7 +76,7 @@ async function main(): Promise<number> {
     for (const _ of file.image.functions.discover());
     const problem = await file.saveAnalysis();
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
-    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : command.run(file.image, args, author);
+    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);
