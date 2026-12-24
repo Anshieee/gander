@@ -3,13 +3,14 @@ import type { DebugVariable, Member, Place, TypeTable } from "../../loaders/inde
 import { hex } from "../../shared/index.ts";
 import type { Row } from "../output.ts";
 import type { CodeCommand } from "./command.ts";
+import { describeLine } from "./describeLine.ts";
 import { findFunctionByText } from "./findFunction.ts";
 
 export const typeCommands: Record<string, CodeCommand> = {
   types: {
     needs: "code",
     summary: "The types with a name, from declarations and from the debug information",
-    run: ({ debug, declarations }) => [...(declarations.types ? [declarations.types] : []), debug.types].flatMap((types) => findTypes(types).map((type) => ({ kind: type.kind, size: "size" in type ? sizeText(type.size) : null, name: type.name }))),
+    run: ({ debug, declarations }) => [...(declarations.types ? [declarations.types] : []), debug.types].flatMap((types) => findTypes(types).map((type) => ({ kind: type.kind, size: "size" in type ? sizeText(type.size) : null, name: type.name, source: describeLine(type.declared) }))),
   },
   type: {
     needs: "code",

@@ -37,6 +37,8 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --limit <number>                  how many rows to print at most. The answer says how many are left
   --skip <number>                   how many rows to leave out at the start
   --libraries <path>                a folder to search for libraries, such as the root of a firmware image, or one library. It can be there many times
+  -I, --headers <folder>            a folder to search for headers, for include. It can be there many times
+  -D, --define <name>=<value>       a macro that a header needs, for include. It can be there many times
   --agent                           the edit is by an agent and not by the user. undo and redo then change those edits
   --reason <text>                   why the agent makes the edit
   --seconds <number>                how long emulate can run. Without it, 5
@@ -44,7 +46,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, headers: { type: "string", multiple: true, short: "I" }, define: { type: "string", multiple: true, short: "D" }, set: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -91,7 +93,7 @@ async function main(): Promise<number> {
     const undeclared = await loadDeclarations(file.image);
     for (const _ of spreadDeclarations(file.image));
     diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
-    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, path, values.libraries ?? []);
+    rows = command.needs === "emulator" ? await command.run(file.image, args, { seconds: Number(values.seconds), results: values.returns ?? [], settings: values.set ?? [] }) : await command.run(file.image, args, author, { path, libraries: values.libraries ?? [], headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   const shown = rows.slice(skip, skip + limit);

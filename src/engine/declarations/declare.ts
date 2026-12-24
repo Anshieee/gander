@@ -1,12 +1,15 @@
-import type { DebugInfo } from "../../loaders/index.ts";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { DebugFunction, DebugInfo, Image } from "../../loaders/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Author } from "../edits/edit.ts";
 import type { Edit, NewEdit } from "../edits/editFile.ts";
 import type { Edits } from "../edits/edits.ts";
 import type { OpenImage } from "../openImage.ts";
-import { compile, objectKey } from "./compiler.ts";
-import type { DeclaredFunction } from "./declarations.ts";
+import { type HeaderOptions, includeText, objectKey } from "./compiler.ts";
+import { type DeclaredFunction, NOTHING } from "./declarations.ts";
+import { compileWithHeaders, headerFunctionIn } from "./headers.ts";
 import { readText } from "./readText.ts";
 import { addressIn, type DeclaredText, writeSource } from "./writeSource.ts";
 
@@ -42,13 +45,24 @@ export async function declare(open: OpenImage, text: string, at: Address | null,
   return change(open, changes);
 }
 
-/** Takes away the declaration of a function, or of a type by its name, such as `struct conn`. */
+/**
+ * Uses the types of a header, and what its functions take and return. `header`: a file, or a name such as `openssl/ssl.h`
+ * in one of the folders or in libc.
+ */
+export async function include(open: OpenImage, header: string, { folders, macros }: HeaderOptions, author: Author): Promise<readonly Edit[] | Problem> {
+  const all = folders.map((folder) => resolve(folder));
+  if ([...all, ...macros].some((option) => /["\n]/.test(option))) return { problem: "a folder or a macro cannot have quotes" };
+  const path = resolve(header);
+  return declare(open, existsSync(path) ? includeText(`"${path}"`, { folders: [...all, dirname(path)], macros }) : includeText(`<${header}>`, { folders: all, macros }), null, author);
+}
+
+/** Takes away the declaration of a function, or of a type by its name, such as `struct conn`, or a header. */
 export async function undeclare(open: OpenImage, what: Address | string, author: Author): Promise<readonly Edit[] | Problem> {
   if (typeof what !== "string") {
     const known = open.edits.prototypes.get(open.functions.realStart(what));
     return known ? change(open, [{ ...author, kind: "prototype", address: known.address, name: known.name, value: null }]) : { problem: `nobody declared the function at 0x${what.toString(16)}` };
   }
-  const known = [...open.edits.types.keys()].find((name) => name === what || name.split(", ").includes(what));
+  const known = [...open.edits.types.keys()].find((name) => name === what || name.split(", ").includes(what) || name === `#include <${what}>` || name === `#include "${resolve(what)}"`);
   return known === undefined ? { problem: `nobody declared ${what}` } : change(open, [{ ...author, kind: "type", name: known, value: null }]);
 }
 
@@ -57,24 +71,40 @@ export async function loadDeclarations(open: OpenImage): Promise<Problem | null>
   const text = textOf(open.edits);
   const source = writeSource(text);
   if (source === open.declarations.source) return null;
-  const compiled = await compileText(open.edits, text);
+  const compiled = await compileText(open, text);
   if (compiled && "problem" in compiled) {
-    open.declarations.replace(source, new Map(), null);
+    open.declarations.replace(source, NOTHING);
     return compiled;
   }
   const functions = new Map<Address, DeclaredFunction>();
+  const imports = new Map<string, DebugFunction>();
+  const inProgram = functionsByName(open.image);
+  for (const entry of compiled?.functions ?? []) {
+    const name = headerFunctionIn(entry.name);
+    if (name === null) continue;
+    imports.set(name, entry);
+    const [start, ...others] = inProgram.get(name) ?? [];
+    if (start !== undefined && others.length === 0) functions.set(start, { by: "header", function: entry });
+  }
   for (const entry of compiled?.functions ?? []) {
     const address = addressIn(entry.name);
     const edit = address === null ? undefined : open.edits.prototypes.get(address);
     if (edit) functions.set(edit.address, { by: edit.by, function: entry });
   }
-  open.declarations.replace(source, functions, compiled?.types ?? null);
+  open.declarations.replace(source, { functions, imports, types: compiled?.types ?? null });
   return null;
+}
+
+/** With several addresses, they are different functions of different files of the source. */
+function functionsByName({ symbols }: Image): Map<string, Set<Address>> {
+  const all = new Map<string, Set<Address>>();
+  for (const { name, kind, address } of symbols) if (kind === "function") all.set(name, (all.get(name) ?? new Set()).add(address));
+  return all;
 }
 
 /** Writes the edits only when all the declarations together still compile. */
 async function change(open: OpenImage, changes: readonly NewEdit[]): Promise<readonly Edit[] | Problem> {
-  const compiled = await compileText(open.edits, textOf(open.edits, changes));
+  const compiled = await compileText(open, textOf(open.edits, changes));
   if (compiled && "problem" in compiled) return compiled;
   const added = open.edits.addAll(changes);
   if ("problem" in added) return added;
@@ -93,12 +123,12 @@ function textOf(edits: Edits, changes: readonly NewEdit[] = []): DeclaredText {
 }
 
 /** null: there is nothing to compile. The object file is kept, so that the same declarations never need the compiler again. */
-async function compileText(edits: Edits, text: DeclaredText): Promise<DebugInfo | Problem | null> {
+async function compileText({ edits, image }: OpenImage, text: DeclaredText): Promise<DebugInfo | Problem | null> {
   if (text.types.size + text.prototypes.size === 0) return null;
   const source = writeSource(text);
   const key = await objectKey(source);
   const known = edits.compiled(key);
-  const object = known ?? (await compile(source));
+  const object = known ?? (await compileWithHeaders(source, new Set([...functionsByName(image).keys(), ...image.imports.map(({ name }) => name)])));
   if ("problem" in object) return object;
   const loaded = loadImage(object);
   if (loaded.kind === "unsupported") return { problem: `gander cannot read what the compiler made: ${loaded.reason}` };

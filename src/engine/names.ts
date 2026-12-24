@@ -28,7 +28,7 @@ export class Names {
    */
   at(at: Address): string | null {
     const real = this.functions.realStart(at);
-    return this.given(real) ?? this.byAddress.get(real) ?? this.functions.importAt(at)?.name ?? null;
+    return this.given(real) ?? this.byAddress.get(real) ?? (this.functions.importAt(at) ?? this.functions.importInSlot(at))?.name ?? null;
   }
 
   /** The name that the user or an agent gave to an address. */

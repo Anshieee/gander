@@ -20,13 +20,13 @@ that its callers do not mix their types.
 
 - Binaries contradict themselves, for example with casts and unions. A conflict is
   a normal result that the user can see. It is never an error.
-- When sources disagree, the order is: user, debug information, type library,
+- When sources disagree, the order is: user, debug information, type library or header,
   agent, inference. An observed run is evidence, but it does not prove the general case.
 - Recursive types need a depth limit so that solving always ends.
 
 ## Between functions
 
-A type that the user or an agent declared goes from one function to another, in `src/engine/spread/`. It goes in both
+A type that the user, an agent or a header of a library declared goes from one function to another, in `src/engine/spread/`. It goes in both
 directions: a function learns from its callers, and a caller learns from what it calls.
 
 ```c

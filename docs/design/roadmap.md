@@ -37,8 +37,8 @@ The user or an agent says a type in C, and gander takes it to the other function
 
 1. Declare types and functions, and spread them in one binary. Done: [ADR 0003](../adr/0003-types-from-constraints.md) and
    [ADR 0013](../adr/0013-types-in-c-from-a-compiler.md).
-2. Import the headers of a library, with the folders to look in (`-I`). Keep which header each type came from and show it. The
-   version of the headers can be another one than the one of the program, and gander still imports them.
+2. Import the headers of a library, and show which header each type came from. Done. Missing: a function without a name that the user
+   renames, such as `inflate`, does not take its signature from a header, and names of C++ do not match.
 3. Name a member of a struct from the listing.
 
 ## Stack frame

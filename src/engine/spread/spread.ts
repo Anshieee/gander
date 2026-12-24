@@ -56,7 +56,7 @@ export class Spread {
     return visited && { flow: visited.flow, calls: this.callsOf(visited.entry.calls, visited.flow) };
   });
 
-  /** `declared`: the functions with a declaration, which is where the types start. */
+  /** `declared`: the functions with a declaration, and the places of imports that have one. The types start there. */
   constructor(private readonly open: OpenImage, private readonly declared: readonly Address[]) {
     this.callers = new CallerIndex(open);
   }
@@ -235,12 +235,13 @@ function originalOf(node: Node, same: ReadonlyMap<Node, Node>): Node {
 /** Finds what the other functions learn from the declarations, in small steps. It needs all the functions of the image. */
 export function* spreadDeclarations(open: OpenImage): Generator<void, void> {
   const { declarations } = open;
-  const { functions } = declarations;
-  if (functions.size === 0) return;
-  const spread = new Spread(open, [...functions.keys()]);
+  const { described } = declarations;
+  if (described.types === null) return;
+  const imports = open.image.imports.filter((each) => each.slots.length > 0 && open.signatures.ofImport(each)?.origin === "header");
+  const spread = new Spread(open, [...described.functions.keys(), ...imports.map(({ slots: [first] }) => first!)]);
   for (const _ of spread.run()) {
     yield;
-    if (declarations.functions !== functions) return; // they changed meanwhile
+    if (declarations.described !== described) return; // they changed meanwhile
   }
   declarations.spread = spread;
 }

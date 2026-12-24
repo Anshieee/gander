@@ -14,7 +14,7 @@ const PROGRESS_MS = 200;
 const EDITS_MS = 500;
 
 /** After these, the types can be other ones. */
-const CHANGE_DECLARATIONS: readonly Topic[] = ["declare", "undo", "redo"];
+const CHANGE_DECLARATIONS: readonly Topic[] = ["declare", "include", "undo", "redo"];
 
 declare const self: Worker;
 const send = (message: WorkerMessage) => self.postMessage(message);
@@ -60,7 +60,7 @@ async function useDeclarations(image: OpenImage, session: Session): Promise<void
   const { source } = declarations;
   const failed = await loadDeclarations(image);
   if (failed) send({ kind: "declarationsFailed", ...failed });
-  const canSpread = functions.result !== null && declarations.functions.size > 0 && declarations.spread === null;
+  const canSpread = functions.result !== null && declarations.types !== null && declarations.spread === null;
   if (canSpread) await doInSteps(spreadDeclarations(image));
   if (!canSpread && declarations.source === source) return;
   session.refresh();

@@ -3,13 +3,12 @@ import type { Address } from "../../shared/index.ts";
 import type { Functions } from "../discovery/functions.ts";
 import type { Names } from "../names.ts";
 import { signatureText } from "../types/typeText.ts";
-import type { Declarations } from "../declarations/declarations.ts";
-import type { Editor } from "../edits/editFile.ts";
+import type { DeclaredFunction, Declarations } from "../declarations/declarations.ts";
 import { findLibcImports } from "./libc.ts";
 
 /** The types that a function takes and returns, as its callers see them. */
 export interface Signature {
-  origin: Editor | "debugInfo" | "library";
+  origin: DeclaredFunction["by"] | "debugInfo" | "library";
   function: DebugFunction;
   /** Where the types of the function are. */
   types: TypeTable;
@@ -43,18 +42,20 @@ export class Signatures {
     return (imported && this.ofImport(imported)) ?? declared;
   }
 
-  /** What the user or an agent said. ADR 0003 has the order of the sources. */
+  /** What the user, an agent or a header said. ADR 0003 has the order of the sources. */
   private declaredAt(start: Address): Signature | null {
-    const { functions, types } = this.declarations;
+    const { functions, types } = this.declarations.described;
     const known = functions.get(start);
     return known ? { origin: known.by, function: { ...known.function, name: this.names.ofFunction(start) }, types: types! } : null;
   }
 
   ofImport(imported: Import): Signature | null {
-    if (!this.libc || !this.isFromLibc(imported)) return null;
     const { name } = imported;
-    const found = this.ofLibc.get(name) ?? this.ofLibc.get(name.replace(PREFIX, ""));
-    return found ? { origin: "library", function: { ...found, name }, types: this.libc.types } : null;
+    const found = this.libc && this.isFromLibc(imported) ? this.ofLibc.get(name) ?? this.ofLibc.get(name.replace(PREFIX, "")) : undefined;
+    if (found) return { origin: "library", function: { ...found, name }, types: this.libc!.types };
+    const { imports, types } = this.declarations.described;
+    const known = imports.get(name);
+    return known ? { origin: "header", function: { ...known, name }, types: types! } : null;
   }
 
   /** As C declares it. */

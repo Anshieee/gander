@@ -1,4 +1,4 @@
-import { declare, type Edit, undeclare } from "../../engine/index.ts";
+import { declare, type Edit, include, undeclare } from "../../engine/index.ts";
 import type { CodeCommand, Problem } from "./command.ts";
 import { describeEdit } from "./edits.ts";
 import { findAddress } from "./findAddress.ts";
@@ -15,15 +15,21 @@ export const declareCommands: Record<string, CodeCommand> = {
       return at !== null && typeof at === "object" ? at : rowsOf(await declare(opened, text, at, author));
     },
   },
+  include: {
+    needs: "code",
+    summary: "Uses the types and the functions of a header. -I says where it is, and -D gives it a macro",
+    args: "<header>",
+    run: async (opened, [header], author, { headers }) => (header === undefined ? { problem: "say which header, such as openssl/ssl.h or ./src/conn.h" } : rowsOf(await include(opened, header, headers, author))),
+  },
   undeclare: {
     needs: "code",
-    summary: "Takes away the declaration of a function or of a type",
-    args: "<function or type>",
+    summary: "Takes away the declaration of a function, of a type or of a header",
+    args: "<function, type or header>",
     run: async (opened, words, author) => {
       const text = words.join(" ");
-      if ([...opened.edits.types.keys()].some((name) => name.split(", ").includes(text))) return rowsOf(await undeclare(opened, text, author));
-      const at = findAddress(opened, text || undefined);
-      return typeof at === "object" ? at : rowsOf(await undeclare(opened, at, author));
+      const taken = await undeclare(opened, text, author);
+      const at = "problem" in taken ? findAddress(opened, text || undefined) : null;
+      return at === null || typeof at === "object" ? rowsOf(taken) : rowsOf(await undeclare(opened, at, author));
     },
   },
 };

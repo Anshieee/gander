@@ -1,4 +1,4 @@
-import type { Author, Edits, LinkScope, OpenImage } from "../../engine/index.ts";
+import type { Author, Edits, HeaderOptions, LinkScope, OpenImage } from "../../engine/index.ts";
 import type { Image } from "../../loaders/index.ts";
 import type { Row, Rows } from "../output.ts";
 
@@ -14,8 +14,11 @@ interface Help {
 /** A command that only needs what the loader reads, so it is fast on a large file. */
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Row[] }
 
+/** `libraries`: the files and folders where they can be. `headers`: how to read one. */
+export interface FileOptions { path: string; libraries: readonly string[]; headers: HeaderOptions }
+
 /** A command that needs the functions of the file and its debug information. */
-export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, path: string, places: readonly string[]): Rows | Problem | Promise<Rows | Problem> }
+export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, options: FileOptions): Rows | Problem | Promise<Rows | Problem> }
 
 /** `results`: such as `getpid=5`, for the imports that gander does not know. `settings`: such as `count=3`, for what is in the image. */
 export interface RunOptions { seconds: number; results: readonly string[]; settings: readonly string[] }

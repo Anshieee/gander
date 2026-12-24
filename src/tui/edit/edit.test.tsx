@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
 import { openScreen } from "../testScreen.tsx";
 
 let screen: Awaited<ReturnType<typeof openScreen>>;
@@ -122,4 +123,18 @@ test.skipIf(!Bun.which("zig"))("y says in C what the function takes, and the oth
   await screen.until((text) => title(text).startsWith("long first(mine *c)") && text.includes("c->number"));
   await screen.control("z"); // the function, and not the type that came with it
   await screen.until((text) => title(text).startsWith("long first(void *any)"));
+}, 20_000);
+
+test.skipIf(!Bun.which("zig"))("an action uses the types of a header", async () => {
+  screen = await openScreen("device.so");
+  await screen.until((text) => text.includes("functions") && text.includes("sub_14c0"));
+  await screen.click("sub_14c0");
+  await screen.until((text) => title(text).startsWith("sub_14c0"));
+  await screen.control("o");
+  await screen.typeAndEnter(">types and functions of a header");
+  await screen.until("Header, such as");
+  await screen.typeAndEnter(`device.h -I ${join(import.meta.dir, "../../../tests/fixtures/headers")}`);
+  await screen.until("DEVICE_EVENTS");
+  await screen.typeAndEnter(" -D DEVICE_EVENTS=int");
+  await screen.until((text) => title(text).includes("device *, from device_open through run") && text.includes("device->speed"));
 }, 20_000);

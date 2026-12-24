@@ -5,9 +5,9 @@ import { hashOf } from "../storage/hash.ts";
 
 /** What `zig cc` has and a plain clang does not is the headers of libc for Linux. */
 const DEFAULT = "zig cc";
-const FLAGS = ["-target", "x86_64-linux-gnu", "-std=gnu23", "-D_GNU_SOURCE", "-w", "-fno-color-diagnostics", "-fno-caret-diagnostics"];
-/** Without the last one, the compiler leaves out the types that no function uses. */
-const COMPILE = ["-c", "-g", "-O0", "-fno-builtin", "-fno-sanitize=all", "-fno-asynchronous-unwind-tables", "-fno-eliminate-unused-debug-types"];
+const FLAGS = ["-target", "x86_64-linux-gnu", "-std=gnu23", "-D_GNU_SOURCE", "-w", "-fno-color-diagnostics", "-fno-caret-diagnostics", "-ferror-limit=0"];
+/** `-fno-eliminate...`: without it, the compiler leaves out the types that no function uses. The folder is what the types of a text have as theirs. */
+const COMPILE = ["-c", "-g", "-O0", "-fno-builtin", "-fno-sanitize=all", "-fno-asynchronous-unwind-tables", "-fno-eliminate-unused-debug-types", "-ffile-compilation-dir=/declared"];
 
 /** A declaration at the top of the source, from the syntax tree that clang writes. */
 export interface SyntaxNode {
@@ -16,9 +16,25 @@ export interface SyntaxNode {
   tagUsed?: string;
   /** The record has its members here, and is not only announced. */
   completeDefinition?: boolean;
+  type?: { qualType: string };
+  /** Of a function that takes more arguments than it says. */
+  variadic?: boolean;
+  inner?: readonly SyntaxNode[];
   /** The offsets are in bytes. A place without an offset is in no file, and `includedFrom` says that it is in a header. */
   loc: { offset?: number; includedFrom?: unknown };
   range: { begin: { offset?: number }; end: { offset?: number; tokLen?: number } };
+}
+
+/** What a header needs. `macros`: such as `WIDTH=8`. */
+export interface HeaderOptions { folders: readonly string[]; macros: readonly string[] }
+
+/** One option in the comment after an `#include`. */
+const OPTION = / -([ID]) "([^"]+)"/g;
+
+/** A line that includes a header. The options go in a comment, so they stay with the header. */
+export function includeText(header: string, { folders, macros }: HeaderOptions): string {
+  const options = [...folders.map((folder) => ` -I "${folder}"`), ...macros.map((macro) => ` -D "${macro}"`)];
+  return `#include ${header}${options.length === 0 ? "" : ` //${options.join("")}`}`;
 }
 
 const SOURCE = "declarations.c";
@@ -27,7 +43,7 @@ const OBJECT = "declarations.o";
 /** The declarations of a source, which has a name for each part in `#line`. With errors, they are the ones that clang could read. */
 export async function readSyntax(source: string): Promise<{ nodes: readonly SyntaxNode[]; errors: string } | { problem: string }> {
   return inFolder(source, async (folder) => {
-    const read = await run(folder, ["-fsyntax-only", "-Xclang", "-ast-dump=json", SOURCE]);
+    const read = await run(folder, [...headerFlags(source), "-fsyntax-only", "-Xclang", "-ast-dump=json", SOURCE]);
     if ("problem" in read) return read;
     // zig also expects an object file, and says that it is missing. That is the only error without the name of a part.
     const errors = read.errors.split("\n").filter((line) => !line.startsWith(`${SOURCE}:`)).join("\n");
@@ -41,10 +57,16 @@ export const objectKey = (source: string): Promise<string> => hashOf(new TextEnc
 /** Compiles a source to an object file with debug information. */
 export async function compile(source: string): Promise<Uint8Array<ArrayBuffer> | { problem: string }> {
   return inFolder(source, async (folder) => {
-    const made = await run(folder, [...COMPILE, SOURCE, "-o", OBJECT]);
+    const made = await run(folder, [...headerFlags(source), ...COMPILE, SOURCE, "-o", OBJECT]);
     if ("problem" in made) return made;
     return made.errors === "" ? Bun.file(join(folder, OBJECT)).bytes() : { problem: made.errors };
   });
+}
+
+/** The options of all the headers of a source. The folders go after the ones of libc, because they can have another libc, as `/usr/include` does. */
+function headerFlags(source: string): string[] {
+  const options = Array.from(source.matchAll(/^#include .*$/gm)).flatMap(([line]) => [...line.matchAll(OPTION)]);
+  return options.flatMap(([, kind, value]) => (kind === "I" ? ["-idirafter", value!] : ["-D", value!]));
 }
 
 async function inFolder<T>(source: string, work: (folder: string) => Promise<T>): Promise<T> {

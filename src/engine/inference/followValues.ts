@@ -61,7 +61,9 @@ class Follower {
   constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
     for (const { from, to } of entry.calls) {
       const signature = to.kind === "function" ? open.signatures.at(to.address) : to.kind === "import" ? open.signatures.ofImport(to.import) : null;
-      if (signature) this.signatures.set(from, { signature, origin: originOf(signature, to.kind === "function" ? open.functions.realStart(to.address) : from) });
+      const start = to.kind === "function" ? open.functions.realStart(to.address) : from;
+      const imported = to.kind === "import" ? to.import : open.functions.importAt(start);
+      if (signature) this.signatures.set(from, { signature, origin: originOf(signature, imported?.slots[0] ?? start) });
     }
   }
 

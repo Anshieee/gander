@@ -11,21 +11,22 @@ export interface Declaration {
 
 interface Piece { start: number; end: number; nodes: SyntaxNode[] }
 
-const INCLUDE = /^[ \t]*#[ \t]*include[ \t]*([<"][^>"]+[>"])[ \t]*$/gm;
+/** With the options of `includeText` after it. */
+const INCLUDE = /^[ \t]*#[ \t]*include[ \t]*([<"][^>"]+[>"])[ \t]*(\/\/(?: -[ID] "[^"\n]+")+)?[ \t]*$/gm;
 
 /** Splits a text in C into its declarations. `known`: the types that were declared before, by name. */
 export async function readText(text: string, known: ReadonlyMap<string, string>): Promise<Declaration[] | { problem: string }> {
-  const headers = Array.from(text.matchAll(INCLUDE), ([, header]) => `#include ${header}`);
+  const headers = Array.from(text.matchAll(INCLUDE), ([, header, options]): Declaration => ({ kind: "type", name: `#include ${header}`, text: `#include ${header}${options ? ` ${options}` : ""}` }));
   const rest = text.replace(INCLUDE, "");
   if (/^[ \t]*#/m.test(rest)) return { problem: "gander only keeps the #include lines of the preprocessor" };
-  const types = new Map([...known, ...headers.map((name) => [name, name] as const)]);
+  const types = new Map([...known, ...headers.map(({ name, text }) => [name, text] as const)]);
   // The text can have a new version of a type, and the source cannot have both. The first look only finds the names, so
   // it does not matter that types are missing.
   const alone = await readAfter("", rest);
   if ("problem" in alone) return alone;
   for (const { name } of alone.found) types.delete(name);
   const { found, errors } = await readAfter(writeTypes(types), rest).then((read) => ("problem" in read ? { found: [], errors: read.problem } : read));
-  return errors === "" ? [...headers.map((name): Declaration => ({ kind: "type", name, text: name })), ...found] : { problem: errors };
+  return errors === "" ? [...headers, ...found] : { problem: errors };
 }
 
 async function readAfter(before: string, text: string): Promise<{ found: Declaration[]; errors: string } | { problem: string }> {

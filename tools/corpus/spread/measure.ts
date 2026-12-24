@@ -60,7 +60,7 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
       .map(([at, entry]) => ({ at, entry, callers: callers.of(at).steps.length })).sort((a, b) => b.callers - a.callers || (a.at < b.at ? -1 : 1))[0];
     if (best) declared.set(best.at, { by: "user", function: best.entry });
   }
-  open.declarations.replace("measure", declared, debug.types);
+  open.declarations.replace("measure", { functions: declared, imports: new Map(), types: debug.types });
   for (const _ of spreadDeclarations(open));
 
   const result: SpreadMeasure = { pointers: 0, declared: declared.size, right: 0, firstMember: 0, wrong: 0, problems: [] };

@@ -2,13 +2,13 @@ import type { Address } from "../../shared/index.ts";
 import type { Signature } from "../signatures/signatures.ts";
 import { isRecord, nameOfType, pointedBy, shapeOfTyped, type Typed } from "./typed.ts";
 
-/** Who says what a type is. `at`: the function that the user or an agent declared. */
-export type Origin = { kind: "user" | "agent"; at: Address } | { kind: "debugInfo" } | { kind: "library" };
+/** Who says what a type is. `at`: the function that the user, an agent or a header declared, or the place of an import. */
+export type Origin = { kind: "user" | "agent" | "header"; at: Address } | { kind: "debugInfo" } | { kind: "library" };
 
 /** The order of ADR 0003. */
-const RANK: Record<Origin["kind"], number> = { user: 3, debugInfo: 2, library: 1, agent: 0 };
+const RANK: Record<Origin["kind"], number> = { user: 3, debugInfo: 2, header: 1, library: 1, agent: 0 };
 
-export const originOf = ({ origin }: Signature, at: Address): Origin => (origin === "user" || origin === "agent" ? { kind: origin, at } : { kind: origin });
+export const originOf = ({ origin }: Signature, at: Address): Origin => (origin === "debugInfo" || origin === "library" ? { kind: origin } : { kind: origin, at });
 
 /** Something says that a value points to a record. */
 export interface Evidence { target: Typed; origin: Origin }

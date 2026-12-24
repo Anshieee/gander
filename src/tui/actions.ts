@@ -20,6 +20,7 @@ export const ACTIONS: readonly Action[] = [
   { title: "Rename the selected thing", keys: ["n"], run: (workspace) => workspace.editor.askName() },
   { title: "Comment the selected row", keys: [";"], run: (workspace) => workspace.editor.askComment() },
   { title: "Say in C what the function takes and returns", keys: ["y"], run: (workspace) => workspace.editor.askPrototype() },
+  { title: "Use the types and functions of a header", keys: [], run: (workspace) => workspace.editor.askHeader() },
   { title: "Mark the function as reviewed, or take the mark away", keys: ["v"], run: (workspace) => void workspace.editor.toggleMark("reviewed") },
   { title: "Mark the function as suspicious, or take the mark away", keys: ["!"], run: (workspace) => void workspace.editor.toggleMark("suspicious") },
   { title: "Show only the functions without a mark, the suspicious ones, the reviewed ones, or all", keys: ["/"], run: (workspace) => workspace.nextFilter() },
