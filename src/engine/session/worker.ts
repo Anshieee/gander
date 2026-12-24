@@ -1,6 +1,6 @@
-import { openDecoder } from "../../decoder/index.ts";
-import { loadImage, readDebugInfo } from "../../loaders/index.ts";
-import { type OpenImage, openImage } from "../openImage.ts";
+import type { OpenImage } from "../openImage.ts";
+import { userFolders } from "../storage/folders.ts";
+import { type OpenFile, openFile } from "../storage/openFile.ts";
 import type { Question, WorkerMessage } from "./protocol.ts";
 import { Session } from "./session.ts";
 
@@ -13,26 +13,25 @@ const send = (message: WorkerMessage) => self.postMessage(message);
 
 self.onmessage = async ({ data: path }: MessageEvent<string>) => {
   const opened = await open(path);
-  if (typeof opened === "string") return send({ kind: "failed", problem: opened });
-  const session = new Session(opened);
+  if ("problem" in opened) return send({ kind: "failed", problem: opened.problem });
+  const session = new Session(opened.image);
   self.onmessage = ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
     const answer = (session[topic] as (...ask: unknown[]) => unknown)(...ask);
     send({ kind: "answer", id, answer });
   };
-  send({ kind: "opened", start: session.start(), diagnostics: [...opened.image.diagnostics, ...opened.debug.diagnostics] });
-  await analyze(opened, session);
+  send({ kind: "opened", start: session.start(), diagnostics: opened.diagnostics });
+  await analyze(opened.image, session);
+  await opened.saveAnalysis(); // without it, the next time only takes longer
 };
 
-async function open(path: string): Promise<OpenImage | string> {
-  let bytes: Uint8Array;
+async function open(path: string): Promise<OpenFile | { problem: string }> {
   try {
-    bytes = await Bun.file(path).bytes();
+    return await openFile(path, userFolders());
   } catch (error) {
-    return (error as Error).message;
+    // The file cannot be read. Anything else is a bug and keeps its trace.
+    if (!(error instanceof Error && "code" in error)) throw error;
+    return { problem: error.message };
   }
-  const result = loadImage(bytes);
-  if (result.kind === "unsupported") return result.reason;
-  return openImage(await openDecoder(), result.image, await readDebugInfo(result.image, bytes), bytes);
 }
 
 async function analyze({ functions }: OpenImage, session: Session): Promise<void> {

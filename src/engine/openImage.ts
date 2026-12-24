@@ -2,6 +2,7 @@ import type { Decoder } from "../decoder/index.ts";
 import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
 import type { Address } from "../shared/index.ts";
 import { Code } from "./code/code.ts";
+import type { AnalysisResult } from "./discovery/result.ts";
 import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
@@ -34,6 +35,17 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
     pointers: new PointerIndex(image, memory),
     variables: new Variables(debug, memory, names),
   };
+}
+
+/** What to keep of an image for `restoreAnalysis`. null: `discover` did not end. */
+export function analysisOf({ functions: { result }, pointers }: OpenImage): AnalysisResult | null {
+  return result && { ...result, pointers: pointers.sorted };
+}
+
+/** Uses what `analysisOf` gave for the same file. */
+export function restoreAnalysis({ functions, pointers }: OpenImage, result: AnalysisResult): void {
+  functions.restore(result);
+  pointers.restore(result.pointers);
 }
 
 /** Opens an image and finds all its functions, which can take many seconds. */

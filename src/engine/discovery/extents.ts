@@ -12,7 +12,7 @@ export class Extents {
       const position = code.positionOf(start);
       if (position !== null) this.ends.set(position, Math.max(this.ends.get(position) ?? 0, position + Number(size)));
     }
-    this.starts = new SortedPositions(this.ends.keys());
+    this.starts = SortedPositions.from(this.ends.keys());
   }
 
   /** The position is after the start of a function and before its end. */

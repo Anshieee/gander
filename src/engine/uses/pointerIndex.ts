@@ -7,13 +7,22 @@ const HIGH_WORD = 2n ** 32n;
 
 /** Finds the pointers in the data by what they point to. */
 export class PointerIndex {
-  private sorted: References | null = null;
+  private known: References | null = null;
 
   constructor(private readonly image: Image, private readonly memory: Memory) {}
 
+  /** The place of each pointer and what it points to, in order of the second. */
+  get sorted(): References {
+    return this.known ??= sortReferences([this.marked(), this.unmarked()]);
+  }
+
+  /** Uses the pointers that this found in the same file at another time. */
+  restore(sorted: References): void {
+    this.known = sorted;
+  }
+
   /** The pointers to a range of `Memory.offsetOf`. */
   *to(start: number, end: number): Generator<Pointer, void> {
-    this.sorted ??= sortReferences([this.marked(), this.unmarked()]);
     for (const { from, to } of referencesBetween(this.sorted, start, end)) yield { at: this.memory.addressOf(from), to: this.memory.addressOf(to) };
   }
 

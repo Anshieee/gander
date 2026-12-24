@@ -6,12 +6,15 @@ import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
 import type { ImportFinder } from "./importStubs.ts";
 import { neverReturns } from "./noReturn.ts";
-import { type Reference, type References, NO_REFERENCES, referencesBetween, sortReferences } from "./references.ts";
+import { type Reference, referencesBetween, sortReferences } from "./references.ts";
+import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
 import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
 
 /** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
 type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references">;
+
+type WalkResult = Omit<AnalysisResult, "pointers">;
 
 /** More than what a screen shows. */
 const MAX_RECENT = 200;
@@ -26,8 +29,8 @@ export class Walker {
   private readonly walks = new Map<number, WalkSummary>();
   /** The last walks that something asked for. */
   private readonly recent = new Map<number, Walk>();
-  /** All of them, when `run` ended. */
-  private references: References | null = null;
+  /** null: `run` did not end. After that nothing changes. */
+  result: WalkResult | null = null;
   starts: SortedPositions;
   private readonly known: Set<number>;
   private readonly entries: Set<number>;
@@ -41,26 +44,48 @@ export class Walker {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.landingPads));
-    this.starts = new SortedPositions(this.known);
+    this.starts = SortedPositions.from(this.known);
+  }
+
+  /** Uses the result of an earlier `run` in the place of doing it again. */
+  restore(result: WalkResult): void {
+    this.starts = SortedPositions.of(result.starts);
+    this.finish(result);
+    for (const stub of result.stubs) this.imports.stubAt(stub); // so that they have their names
   }
 
   /** Stops after each function, so that whoever runs it can do something else in between. */
   *run(): Generator<void, void> {
+    if (this.result) return;
     yield* this.follow(this.starts);
     yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
     yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
     if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.image));
-    this.references = sortReferences(Array.from(this.walks.values(), ({ references }) => references));
-    for (const walk of this.walks.values()) walk.references = NO_REFERENCES;
+    const walks = [...this.walks].sort(([a], [b]) => a - b);
+    this.finish({
+      starts: this.starts.sorted,
+      entries: SortedPositions.from(this.entries).sorted,
+      stubs: this.starts.sorted.filter((start) => this.imports.stubAt(start) !== null),
+      ranges: Int32Array.from(walks.flatMap(([, { ranges }]) => ranges.flatMap(({ start, end }) => [start, end]))),
+      data: sortAddresses(this.data),
+      references: sortReferences(walks.map(([, { references }]) => references)),
+    });
+  }
+
+  private finish(result: WalkResult): void {
+    this.result = result;
+    this.dataAfter = findNext(result.data);
+    // Without these, a large program needs much less memory.
+    for (const part of [this.walks, this.known, this.entries, this.data, this.codeReferences]) part.clear();
   }
 
   /** The walk of a function. When `run` did not get to it yet, this walks it now. */
   walkOf(start: number): Walk {
     const known = this.recent.get(start);
     if (known) return known;
-    const walk = this.walk(start, new SortedPositions(this.entries));
-    if (!this.walks.has(start)) return walk; // it can still change
+    const walk = this.walk(start, this.result ? SortedPositions.of(this.result.entries) : SortedPositions.from(this.entries));
+    if (!this.result && !this.walks.has(start)) return walk; // it can still change
     this.recent.set(start, walk);
     if (this.recent.size > MAX_RECENT) this.recent.delete(this.recent.keys().next().value!);
     return walk;
@@ -68,7 +93,7 @@ export class Walker {
 
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `run` got to. */
   *referencesTo(start: number, end: number): Generator<Reference, void> {
-    if (this.references) return yield* referencesBetween(this.references, start, end);
+    if (this.result) return yield* referencesBetween(this.result.references, start, end);
     for (const { references } of this.walks.values()) {
       for (let i = 0; i < references.length; i += 2) {
         const to = references[i + 1]!;
@@ -82,6 +107,7 @@ export class Walker {
     const start = this.starts.atOrBefore(position);
     if (start === undefined) return null;
     const stub = this.imports.stubAt(start);
+    if (!stub && this.result) return isInRanges(this.result.ranges, start, position) ? start : null;
     const ranges = stub ? [{ start, end: start + stub.size }] : (this.walks.get(start) ?? this.walkOf(start)).ranges;
     return ranges.some((range) => position >= range.start && position < range.end) ? start : null;
   }
@@ -98,7 +124,7 @@ export class Walker {
   /** Walks these functions, and then what they lead to. */
   private *follow(pending: Iterable<number>): Generator<void, void> {
     for (;;) {
-      const entries = new SortedPositions(this.entries);
+      const entries = SortedPositions.from(this.entries);
       const calls: number[] = [];
       const jumps: number[] = [];
       for (const start of pending) {
@@ -116,7 +142,7 @@ export class Walker {
       }
       const changed = [...this.add(calls, "call"), ...this.add(jumps, "jump")];
       if (changed.length === 0) return;
-      pending = new SortedPositions(changed);
+      pending = SortedPositions.from(changed);
     }
   }
 
@@ -142,7 +168,7 @@ export class Walker {
       return true;
     });
     const before = this.starts;
-    this.starts = new SortedPositions(this.known);
+    this.starts = SortedPositions.from(this.known);
     // The function that has the place now, and the one that had it before.
     return added.flatMap((position) => [this.starts.atOrBefore(position)!, before.atOrBefore(position) ?? position]);
   }
@@ -151,7 +177,7 @@ export class Walker {
   private *closeTables(): Generator<void, void> {
     for (let count = -1; count !== this.data.size;) {
       count = this.data.size;
-      const dataAfter = this.dataAfter = findNext(this.data);
+      const dataAfter = this.dataAfter = findNext(sortAddresses(this.data));
       yield* this.follow([...this.walks].filter(([, walk]) => walk.openTables.some(({ table, end }) => dataAfter(table) !== end)).map(([start]) => start));
     }
   }
@@ -168,8 +194,21 @@ export class Walker {
   }
 }
 
-function findNext(addresses: Iterable<Address>): (after: Address) => Address | null {
-  const sorted = BigUint64Array.from(addresses).sort();
+const sortAddresses = (addresses: Iterable<Address>) => BigUint64Array.from(addresses).sort();
+
+/** The last range that starts before a position has it, and belongs to the function that starts at `first`. */
+function isInRanges(ranges: Int32Array, first: number, position: number): boolean {
+  let low = 0;
+  let high = ranges.length / 2;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (ranges[2 * middle]! <= position) low = middle + 1;
+    else high = middle;
+  }
+  return low > 0 && ranges[2 * low - 2]! >= first && position < ranges[2 * low - 1]!;
+}
+
+function findNext(sorted: BigUint64Array): (after: Address) => Address | null {
   return (after) => {
     let low = 0;
     let high = sorted.length;

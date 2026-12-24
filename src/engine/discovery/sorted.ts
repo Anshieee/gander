@@ -1,9 +1,14 @@
 /** Positions in order, without repeats, to look for the closest one. */
 export class SortedPositions {
-  private readonly sorted: Int32Array;
+  private constructor(readonly sorted: Int32Array) {}
 
-  constructor(positions: Iterable<number>) {
-    this.sorted = Int32Array.from(new Set(positions)).sort();
+  static from(positions: Iterable<number>): SortedPositions {
+    return new SortedPositions(Int32Array.from(new Set(positions)).sort());
+  }
+
+  /** The positions must be in order already, without repeats. */
+  static of(sorted: Int32Array): SortedPositions {
+    return new SortedPositions(sorted);
   }
 
   [Symbol.iterator]() {

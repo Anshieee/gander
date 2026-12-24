@@ -8,6 +8,8 @@ export { ValueLines } from "./values/valueLines.ts";
 export { describeUse, placeText, type UseText } from "./uses/describeUse.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { locate } from "./session/place.ts";
+export { type OpenFile, openFile } from "./storage/openFile.ts";
+export { type Folders, userFolders } from "./storage/folders.ts";
 export { findTypes, type NamedType } from "./types/findTypes.ts";
 export { signatureText, typeText } from "./types/typeText.ts";
 export { type Reference, referenceText } from "./listing/reference.ts";

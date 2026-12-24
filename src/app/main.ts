@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { openDecoder } from "../decoder/index.ts";
-import { analyzeImage } from "../engine/index.ts";
-import { loadImage, readDebugInfo } from "../loaders/index.ts";
+import { openFile, userFolders } from "../engine/index.ts";
+import { loadImage } from "../loaders/index.ts";
+import type { Diagnostic } from "../shared/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
 import { dataCommands } from "./commands/data.ts";
@@ -24,18 +24,20 @@ async function main(): Promise<number> {
   if (name !== undefined && !command && path === undefined) return showFile(name);
   if (!command || path === undefined) return fail(USAGE);
 
-  const bytes = await Bun.file(path).bytes();
-  const result = loadImage(bytes);
-  if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
-
-  const { image } = result;
-  const diagnostics = [...image.diagnostics];
+  const diagnostics: Diagnostic[] = [];
   let rows: Row[] | Problem;
-  if (command.needs === "image") rows = command.run(image);
-  else {
-    const debug = await readDebugInfo(image, bytes);
-    diagnostics.push(...debug.diagnostics);
-    rows = command.run(analyzeImage(await openDecoder(), image, debug, bytes), args);
+  if (command.needs === "image") {
+    const result = loadImage(await Bun.file(path).bytes());
+    if (result.kind === "unsupported") return fail(`${path}: ${result.reason}`);
+    diagnostics.push(...result.image.diagnostics);
+    rows = command.run(result.image);
+  } else {
+    const file = await openFile(path, userFolders());
+    if ("problem" in file) return fail(`${path}: ${file.problem}`);
+    for (const _ of file.image.functions.discover());
+    const problem = await file.saveAnalysis();
+    diagnostics.push(...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []));
+    rows = command.run(file.image, args);
   }
   if ("problem" in rows) return fail(`${path}: ${rows.problem}`);
   if (values.json) {

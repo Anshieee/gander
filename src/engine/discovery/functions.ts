@@ -4,6 +4,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { CallTarget, DiscoveredFunction } from "./function.ts";
 import { ImportFinder } from "./importStubs.ts";
+import type { AnalysisResult } from "./result.ts";
 import type { Reference } from "./references.ts";
 import type { Walk } from "./walk.ts";
 import { Walker } from "./walker.ts";
@@ -20,6 +21,16 @@ export class Functions {
   constructor(private readonly code: Code, memory: Memory, image: Image, debugFunctions: readonly DebugFunction[]) {
     this.imports = new ImportFinder(code, image);
     this.walker = new Walker(code, memory, image, debugFunctions, this.imports);
+  }
+
+  /** What `discover` found, for `restore`. null: it did not end. */
+  get result(): Omit<AnalysisResult, "pointers"> | null {
+    return this.walker.result;
+  }
+
+  /** Uses what `discover` found in the same file at another time. */
+  restore(result: AnalysisResult): void {
+    this.walker.restore(result);
   }
 
   /** Finds functions from the hints of the file, and then from calls, jumps and pointers, in small steps. */
