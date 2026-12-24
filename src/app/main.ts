@@ -25,6 +25,7 @@ const WIDTH = 34;
 const USAGE = `gander <file>                     read the file on the screen
 gander <file> --crash <log>       read the file next to a crash log
 gander <file> --libraries <path>  read the file, and follow its calls into the libraries of a folder
+gander <file> --debug <server>    run the program step by step. <server> is host:port, or a command such as "ssh box gdbserver - ./a.out"
 gander <command> <file> [--json]
 gander skill                      print the guide for agents
 gander skill setup [folder]       put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
@@ -42,7 +43,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --set <address>=<value>           what a global variable has before emulate runs, such as count=3 or 0x4020=bytes:00ff. It can be there many times
 `;
 
-const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
+const OPTIONS = { help: { type: "boolean", short: "h" }, crash: { type: "string" }, debug: { type: "string" }, json: { type: "boolean", default: false }, limit: { type: "string", default: "Infinity" }, skip: { type: "string", default: "0" }, agent: { type: "boolean", default: false }, reason: { type: "string" }, seconds: { type: "string", default: "5" }, returns: { type: "string", multiple: true }, libraries: { type: "string", multiple: true }, set: { type: "string", multiple: true } } as const;
 
 async function main(): Promise<number> {
   const { values, positionals: [name, path, ...args] } = parseArgs({ allowPositionals: true, options: OPTIONS });
@@ -57,7 +58,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  if (name !== undefined && !command && path === undefined) return showFile(name, values.libraries ?? [], values.crash ?? null);
+  if (name !== undefined && !command && path === undefined) return showFile(name, values.libraries ?? [], values.crash ?? null, values.debug ?? null);
   if (name !== undefined && !command) return fail(`there is no command ${name}\n\n${USAGE}`);
   if (!command || path === undefined) return fail(USAGE);
   if (!(Number(values.seconds) > 0)) return fail(`${values.seconds} is not a number of seconds`);
@@ -102,7 +103,7 @@ async function main(): Promise<number> {
   return 0;
 }
 
-async function showFile(path: string, places: readonly string[], crashLog: string | null): Promise<number> {
+async function showFile(path: string, places: readonly string[], crashLog: string | null, server: string | null): Promise<number> {
   if (!(await Bun.file(path).exists())) return fail(`there is no command or file ${path}\n\n${USAGE}`);
   const missing = places.find((place) => !existsSync(place));
   if (missing !== undefined) return fail(`there is no file or folder ${missing}`);
@@ -110,7 +111,7 @@ async function showFile(path: string, places: readonly string[], crashLog: strin
   // React is faster in this mode, and in the other one it stops the program when a list of props has a bigint.
   process.env.NODE_ENV = "production";
   const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
-  await startTui(path, places, crashLog);
+  await startTui(path, places, crashLog, server);
   return 0;
 }
 

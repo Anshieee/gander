@@ -5,8 +5,8 @@ import { readProject, startEngine, userFolders, writeProject } from "../engine/i
 import { App } from "./App.tsx";
 import { MAX_MEMORY, Project } from "./model/project.ts";
 
-/** Shows a file and the libraries that are in some places, and a crash of it when there is a log, until the user quits. It throws when the engine has a bug. */
-export async function startTui(path: string, places: readonly string[], crashLog: string | null): Promise<void> {
+/** Shows a file and the libraries that are in some places, a crash of it when there is a log, and a process of it when there is a gdbserver, until the user quits. It throws when the engine has a bug. */
+export async function startTui(path: string, places: readonly string[], crashLog: string | null, server: string | null): Promise<void> {
   const folders = userFolders();
   const saved = await readProject(folders.data, resolve(path));
   // A click must not take the focus from the input of the omnibox.
@@ -16,7 +16,7 @@ export async function startTui(path: string, places: readonly string[], crashLog
     startEngine: (file, onEvent) => startEngine(file, folders, onEvent, (message) => ended.reject(new Error(message))),
     saved: { ...saved, places: [...new Set([...saved.places, ...places.map((place) => resolve(place))])] },
     save: (project) => writeProject(folders.data, project),
-    crashLog, maxMemory: MAX_MEMORY, quit: ended.resolve,
+    crashLog, server, maxMemory: MAX_MEMORY, quit: ended.resolve,
   });
   // The terminal was closed, or something asks the program to end.
   for (const signal of ["SIGHUP", "SIGTERM"] as const) process.once(signal, () => ended.resolve());
@@ -25,6 +25,6 @@ export async function startTui(path: string, places: readonly string[], crashLog
     await ended.promise;
   } finally {
     renderer.destroy();
-    project.stop();
+    await project.stop();
   }
 }

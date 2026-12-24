@@ -6,7 +6,7 @@ import type { OpenImage } from "../openImage.ts";
 import type { Argument } from "./argument.ts";
 import { prepareCall } from "./call.ts";
 import { Heap, WrittenAfter } from "./heap.ts";
-import { integerBytes, integerOf, readInteger } from "./integers.ts";
+import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
 import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
 import { loadProgram } from "./loadProgram.ts";
@@ -42,6 +42,7 @@ export class Emulation {
   private isInterrupted = false;
   stop: EmulationStop = { kind: "step" };
   readonly tools: Tools;
+  private readonly breakpoints = new Set<Address>();
 
   private constructor(
     private readonly open: OpenImage, readonly target: Target, private readonly base: bigint,
@@ -138,9 +139,19 @@ export class Emulation {
   /** Runs until an address of the file. `stack`: a call to the same function from inside has a lower one, and does not count. */
   async runTo(to: Address, stack = 0n): Promise<void> {
     await this.target.setBreakpoint(this.toProgram(to), true);
-    do await this.run(Infinity);
-    while (this.stop.kind === "breakpoint" && (await this.place()).stack < stack);
-    await this.target.setBreakpoint(this.toProgram(to), false);
+    for (;;) {
+      await this.run(Infinity);
+      if (this.stop.kind !== "breakpoint") break;
+      const place = await this.place();
+      if (place.at !== to || place.stack >= stack) break;
+    }
+    if (!this.breakpoints.has(to)) await this.target.setBreakpoint(this.toProgram(to), false);
+  }
+
+  async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
+    if (isOn) this.breakpoints.add(at);
+    else this.breakpoints.delete(at);
+    await this.target.setBreakpoint(this.toProgram(at), isOn);
   }
 
   /** Goes back one instruction. */
@@ -187,7 +198,7 @@ export class Emulation {
     }
   }
 
-  private record({ reason, steps }: TargetStop): void {
+  private record({ reason, steps }: Omit<TargetStop, "thread">): void {
     this.steps = steps!;
     this.stop = this.describe(reason);
   }

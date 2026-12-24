@@ -3,7 +3,8 @@ import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 
 const HINTS = "^O go to   n name   ; comment   Enter follow   Esc back   q quit";
-const RUN_HINTS = "s step   o over   b back   c continue   t to this row   d end";
+const EMULATOR_HINTS = "s step   o over   b back   c continue   t to this row   p breakpoint   d end";
+const PROCESS_HINTS = "s step   o over   c continue   t to this row   p breakpoint   d stop or end";
 
 export function StatusBar({ workspace: { path, file, editor: { message }, runner } }: { workspace: Workspace }) {
   return (
@@ -17,7 +18,7 @@ export function StatusBar({ workspace: { path, file, editor: { message }, runner
         ) : null}
         {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
       </box>
-      <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? RUN_HINTS : HINTS)}</text>
+      <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? (runner.view.kind === "emulator" ? EMULATOR_HINTS : PROCESS_HINTS) : HINTS)}</text>
     </box>
   );
 }

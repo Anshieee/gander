@@ -24,7 +24,7 @@ export { type Folders, userFolders } from "./storage/folders.ts";
 export { type Argument, parseArgument } from "./emulation/argument.ts";
 export { parseSetting, type Setting } from "./emulation/setting.ts";
 export { Emulation } from "./emulation/emulation.ts";
-export type { EmulationView, LiveValue, Resume } from "./emulation/emulationSession.ts";
+export type { LiveValue, Resume, RunView } from "./run/run.ts";
 export { describeEmulation } from "./emulation/report.ts";
 export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";

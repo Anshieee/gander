@@ -6,12 +6,14 @@ import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type FunctionMark, type Mark, markAt, markFunction } from "../edits/mark.ts";
-import { EmulationSession, type EmulationView, type Resume } from "../emulation/emulationSession.ts";
+import { DebugSession } from "../debugging/debugSession.ts";
+import { EmulationSession } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
+import type { Resume, Run, RunView } from "../run/run.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
 import { describeUse, type UseText } from "../uses/describeUse.ts";
@@ -73,12 +75,12 @@ export class Session {
   /** The same for the functions that a filter leaves. */
   private lastFiltered: { filter: FunctionFilter; functions: readonly Address[] } | null = null;
 
-  private readonly emulation: EmulationSession;
+  /** What runs now. It waits for what starts. */
+  private run: Promise<Run | null> = Promise.resolve(null);
   private readonly links: Links;
 
   /** `path`: the one of the file, because a crash log knows it by its name. */
   constructor(private readonly opened: OpenImage, private readonly path: string) {
-    this.emulation = new EmulationSession(opened);
     this.links = new Links(path);
   }
 
@@ -225,21 +227,31 @@ export class Session {
   }
 
   /** Gets a function ready to run in the emulator. */
-  emulate(start: Address, text: string): Promise<EmulationView | { problem: string }> {
-    return this.emulation.start(start, text);
+  emulate(start: Address, text: string, breakpoints: readonly Address[]): Promise<RunView | { problem: string }> {
+    return this.startRun(() => EmulationSession.start(this.opened, start, text, breakpoints));
   }
 
-  resume(how: Resume): Promise<EmulationView | { problem: string } | null> {
-    return this.emulation.resume(how);
+  /** Starts the program, or takes control of a process of it. `how`: `host:port`, or a command that talks with gdbserver. */
+  debug(how: string, breakpoints: readonly Address[]): Promise<RunView | { problem: string }> {
+    return this.startRun(() => DebugSession.start(this.opened, how, breakpoints));
   }
 
-  /** Stops the function that runs. The answer to `resume` says where. */
-  interrupt(): void {
-    this.emulation.interrupt();
+  async resume(how: Resume): Promise<RunView | { problem: string } | null> {
+    return (await this.run)!.resume(how);
   }
 
-  stopEmulation(): void {
-    this.emulation.stop();
+  /** Stops the code that runs. The answer to `resume` says where. */
+  async interrupt(): Promise<void> {
+    (await this.run)?.interrupt();
+  }
+
+  async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
+    await (await this.run)?.setBreakpoint(at, isOn);
+  }
+
+  async stopRun(): Promise<void> {
+    await (await this.run)?.stop();
+    this.run = Promise.resolve(null);
   }
 
   /** The analysis went on, or there was an edit, so what this remembers can be old. */
@@ -247,6 +259,14 @@ export class Session {
     this.last = null;
     this.lastUses = null;
     this.lastFiltered = null;
+  }
+
+  private async startRun(start: () => Promise<{ run: Run; view: RunView } | { problem: string }>): Promise<RunView | { problem: string }> {
+    await this.stopRun();
+    const starting = start();
+    this.run = starting.then((started) => ("problem" in started ? null : started.run));
+    const started = await starting;
+    return "problem" in started ? started : started.view;
   }
 
   private edited<T>(result: T): T {

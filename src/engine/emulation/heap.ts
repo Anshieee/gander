@@ -1,6 +1,6 @@
 import type { Target } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
-import { readInteger, integerBytes } from "./integers.ts";
+import { readInteger, integerBytes } from "../run/integers.ts";
 import { bytesAfter, findChangeAfter, HEAP_END } from "./layout.ts";
 
 const PAGE = 0x1000n;

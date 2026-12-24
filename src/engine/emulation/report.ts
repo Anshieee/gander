@@ -4,9 +4,10 @@ import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
-import { addressText, afterText, findPlace, offsetText, registerValue, stopText, textIn } from "./describe.ts";
+import { addressText, afterText, findPlace, offsetText, stopText } from "./describe.ts";
 import type { Emulation } from "./emulation.ts";
-import { integerOf } from "./integers.ts";
+import { integerOf } from "../run/integers.ts";
+import { registerValue, textIn } from "../run/liveValues.ts";
 import { bytesAfter, findChangeAfter } from "./layout.ts";
 
 /** Something that the function did. */

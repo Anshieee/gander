@@ -15,7 +15,7 @@ function connectTo(answers: Record<string, string>) {
       channel.send = (bytes) => {
         for (const text of reader.read(bytes)) {
           asked.push(text);
-          queueMicrotask(() => onBytes(new TextEncoder().encode(`$${answers[text] ?? ""}#00`)));
+          queueMicrotask(() => onBytes(Buffer.from(`$${answers[text] ?? ""}#00`, "latin1")));
         }
       };
     },
@@ -25,9 +25,9 @@ function connectTo(answers: Record<string, string>) {
 }
 
 const DESCRIPTION = {
-  "qXfer:features:read:target.xml:0,1000": `m<target><xi:include href="core.xml"/>`,
-  "qXfer:features:read:target.xml:26,1000": `l</target>`,
-  "qXfer:features:read:core.xml:0,1000": `l<reg name="rax" bitsize="64"/><reg name="eflags" bitsize="32" regnum="17"/><reg name="cs" bitsize="32"/>`,
+  "qXfer:features:read:target.xml:0,10000": `m<target><xi:include href="core.xml"/>`,
+  "qXfer:features:read:target.xml:26,10000": `l</target>`,
+  "qXfer:features:read:core.xml:0,10000": `l<reg name="rax" bitsize="64"/><reg name="eflags" bitsize="32" regnum="17"/><reg name="cs" bitsize="32"/>`,
 };
 
 test("the registers are those that the target describes", async () => {
@@ -54,4 +54,10 @@ test("memory that does not exist is not an error, and a target that ended is", a
   end();
   expect(waiting).rejects.toThrow("ended");
   expect(connected.step()).rejects.toThrow("ended");
+});
+
+test("the bytes about a process arrive as they are, also in parts", async () => {
+  const { target } = connectTo({ ...DESCRIPTION, "qXfer:auxv:read::0,10000": "m\x80\x9f", "qXfer:auxv:read::2,10000": "l\xff" });
+  expect((await (await target).about("auxv")).toHex()).toBe("809fff");
+  expect(await (await target).about("siginfo")).toBeEmpty();
 });

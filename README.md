@@ -1,7 +1,7 @@
 # gander
 
 A terminal tool for reading, debugging and emulating binaries. It is at an early stage:
-it reads files and emulates one function, and it has no debugger yet.
+it reads files, emulates one function, and debugs programs on Linux.
 
 - [What it does](docs/design/product.md)
 - [Roadmap](docs/design/roadmap.md)
@@ -30,6 +30,12 @@ bun src/app/main.ts links ./rootfs/bin/httpd --libraries ./rootfs
 ```
 
 On the screen, `--libraries` lets a click on a call to an import open its library.
+
+`--debug` runs a program on Linux step by step, through `gdbserver`:
+
+```sh
+bun src/app/main.ts ./a.out --debug "ssh box gdbserver - ./a.out"
+```
 
 An LLM agent uses the same commands. `skill` prints the guide for it, and `skill setup` installs a skill for Claude Code that leads to the guide:
 

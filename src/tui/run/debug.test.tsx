@@ -1,0 +1,54 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PROGRAM, serverCommand } from "../../debugger/testServer.ts";
+import { openScreen } from "../testScreen.tsx";
+
+const SIZE = { width: 130, height: 48 };
+let screen: Awaited<ReturnType<typeof openScreen>>;
+let isOpen = false;
+let folder: string;
+afterEach(async () => {
+  if (isOpen) await screen.close();
+  isOpen = false;
+  await rm(folder, { recursive: true });
+});
+
+const title = (text: string) => text.split("\n")[0]!;
+
+test("the program starts with the file, stops at a breakpoint, and ends with gander", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  const log = join(folder, "log");
+  screen = await openScreen(PROGRAM, SIZE, null, { server: serverCommand("start-screen", log) });
+  isOpen = true;
+  await screen.until((text) => text.includes("Process") && text.includes("it is paused") && title(text).includes("_start"));
+  await screen.type("g");
+  await screen.typeAndEnter("twice");
+  await screen.until((text) => title(text).includes("twice"));
+  await screen.type("p");
+  await screen.until("*┌ 1214");
+  await screen.type("b");
+  await screen.until("Only the emulator can go back");
+  await screen.type("c");
+  expect(await screen.until("1214<")).toMatch(/rdi +0x1/);
+  await screen.type("p");
+  await screen.until((text) => !text.includes("*┌"));
+  await screen.type("s");
+  await screen.until("1218<");
+  await screen.close();
+  isOpen = false;
+  while (!(await Bun.file(log).exists())) await Bun.sleep(20);
+  expect((await Bun.file(log).text()).split("\n").at(-1)).toBe("k");
+}, 30_000);
+
+test("a server that cannot be used is asked for again, with the problem", async () => {
+  folder = await mkdtemp(join(tmpdir(), "gander-"));
+  screen = await openScreen(PROGRAM, SIZE, null, { server: "echo no such machine >&2" });
+  isOpen = true;
+  expect(await screen.until("there is no gdbserver there: no such machine")).toContain("echo no such machine");
+  await screen.escape();
+  await screen.until((text) => !text.includes("no such machine"));
+  await screen.control("d");
+  await screen.until("Debug with host:port");
+}, 30_000);

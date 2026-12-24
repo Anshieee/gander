@@ -70,7 +70,7 @@ export class PacketReader {
 }
 
 function decode(packet: Uint8Array): string {
-  if (!packet.includes(ESCAPE) && !packet.includes(REPEAT)) return new TextDecoder("latin1").decode(packet);
+  if (!packet.includes(ESCAPE) && !packet.includes(REPEAT)) return Buffer.from(packet).toString("latin1"); // the "latin1" of TextDecoder changes some bytes
   let text = "";
   for (let i = 0; i < packet.length; i++) {
     const byte = packet[i]!;

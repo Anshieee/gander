@@ -2,7 +2,7 @@ import type { Address } from "../../shared/index.ts";
 import { shapeOf } from "../values/shape.ts";
 import type { OpenImage } from "../openImage.ts";
 import { parseArgument } from "./argument.ts";
-import { integerBytes } from "./integers.ts";
+import { integerBytes } from "../run/integers.ts";
 
 /** What a place of the image has before the function runs: some bytes, or the address of something in the image. */
 export type Setting = { at: Address } & ({ kind: "bytes"; bytes: Uint8Array } | { kind: "pointer"; to: Address });

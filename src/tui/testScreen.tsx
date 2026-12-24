@@ -10,8 +10,11 @@ import { Project } from "./model/project.ts";
 import type { Panel } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 
+/** How often to look for something on the screen. A real machine takes longer than a recording of it. */
+const TRIES = process.env.GANDER_RECORD === undefined ? 200 : 2000;
+
 /** Opens a fixture, or a file with its full path, on a screen for tests, with the real engine in its thread. */
-export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder }: { maxMemory?: number; dataFolder?: string } = {}) {
+export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder, server = null }: { maxMemory?: number; dataFolder?: string; server?: string | null } = {}) {
   let quits = 0;
   const opened: string[] = [];
   const path = resolve(import.meta.dir, "../../tests/fixtures/elf", fixture);
@@ -22,7 +25,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
       opened.push(basename(file));
       return startEngine(file, folders, onEvent, (message) => { throw new Error(message); });
     },
-    saved: await readProject(folders.data, path), save: (saved) => writeProject(folders.data, saved), crashLog, maxMemory, quit: () => quits++,
+    saved: await readProject(folders.data, path), save: (saved) => writeProject(folders.data, saved), crashLog, server, maxMemory, quit: () => quits++,
   });
   const test = await testRender(<App project={project} />, { ...size, exitOnCtrlC: false });
 
@@ -33,7 +36,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
   /** Waits until the screen shows something, and gives the screen. */
   const until = async (shows: string | ((screen: string) => boolean)) => {
     const check = typeof shows === "string" ? (screen: string) => screen.includes(shows) : shows;
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < TRIES; i++) {
       const screen = await text();
       if (check(screen)) return screen;
       await act(async () => { await Bun.sleep(10); });
@@ -68,6 +71,6 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     control: (key: string) => act(async () => { test.mockInput.pressKey(key, { ctrl: true }); }),
     /** A lone escape byte can start a longer key, so the terminal waits before it reports it. */
     escape: () => act(async () => { test.mockInput.pressEscape(); await Bun.sleep(50); }),
-    close: () => act(async () => { project.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),
+    close: () => act(async () => { await project.stop(); test.renderer.destroy(); await rm(folder, { recursive: true }); }),
   };
 }

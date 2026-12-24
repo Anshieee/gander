@@ -1,0 +1,217 @@
+[
+ {
+  "answers": {
+   "QStartNoAckMode": "OK",
+   "qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386": "PacketSize=2001f;QPassSignals+;QProgramSignals+;QStartupWithShell+;QEnvironmentHexEncoded+;QEnvironmentReset+;QEnvironmentUnset+;QSetWorkingDir+;QCatchSyscalls+;qXfer:libraries-svr4:read+;augmented-libraries-svr4-read+;qXfer:auxv:read+;qXfer:siginfo:read+;qXfer:siginfo:write+;qXfer:features:read+;QStartNoAckMode+;qXfer:osdata:read+;multiprocess+;fork-events+;vfork-events+;exec-events+;QNonStop+;QDisableRandomization+;qXfer:threads:read+;ConditionalTracepoints+;TraceStateVariables+;TracepointSource+;DisconnectedTracing+;StaticTracepoints+;InstallInTrace+;qXfer:statictrace:read+;qXfer:traceframe-info:read+;EnableDisableTracepoints+;QTBuffer:size+;tracenz+;ConditionalBreakpoints+;BreakpointCommands+;QAgent+;Qbtrace:bts+;Qbtrace-conf:bts:size+;Qbtrace:pt+;Qbtrace-conf:pt:size+;Qbtrace:off+;qXfer:btrace:read+;qXfer:btrace-conf:read+;swbreak+;hwbreak+;qXfer:exec-file:read+;vContSupported+;QThreadOptions=3;QThreadEvents+;no-resumed+",
+   "?": "T0506:0*,;07:10eef*\"7f0* ;10:3045fef7ff7f0* ;thread:10f3;core:1;",
+   "qXfer:features:read:target.xml:0,10000": "l<?xml version=\"1.0\"?>\n<!DOCTYPE target SYSTEM \"gdb-target.dtd\">\n<target>\n  <architecture>i386:x86-64</architecture>\n  <osabi>GNU/Linux</osabi>\n  <feature name=\"org.gnu.gdb.i386.core\">\n * <flags id=\"i386_eflags\" size=\"4\">\n *\"<field name=\"CF\" start=\"0\" end=\"0\" type=\"bool\"/>\n *\"<field name=\"\" start=\"1\" end=\"1\" type=\"bool\"/>\n *\"<field name=\"PF\" start=\"2\" end=\"2\" type=\"bool\"/>\n *\"<field name=\"AF\" start=\"4\" end=\"4\" type=\"bool\"/>\n *\"<field name=\"ZF\" start=\"6\" end=\"6\" type=\"bool\"/>\n *\"<field name=\"SF\" start=\"7\" end=\"7\" type=\"bool\"/>\n *\"<field name=\"TF\" start=\"8\" end=\"8\" type=\"bool\"/>\n *\"<field name=\"IF\" start=\"9\" end=\"9\" type=\"bool\"/>\n *\"<field name=\"DF\" start=\"10\" end=\"10\" type=\"bool\"/>\n *\"<field name=\"OF\" start=\"11\" end=\"11\" type=\"bool\"/>\n *\"<field name=\"NT\" start=\"14\" end=\"14\" type=\"bool\"/>\n *\"<field name=\"RF\" start=\"16\" end=\"16\" type=\"bool\"/>\n *\"<field name=\"VM\" start=\"17\" end=\"17\" type=\"bool\"/>\n *\"<field name=\"AC\" start=\"18\" end=\"18\" type=\"bool\"/>\n *\"<field name=\"VIF\" start=\"19\" end=\"19\" type=\"bool\"/>\n *\"<field name=\"VIP\" start=\"20\" end=\"20\" type=\"bool\"/>\n *\"<field name=\"ID\" start=\"21\" end=\"21\" type=\"bool\"/>\n * </flags>\n * <reg name=\"rax\" bitsize=\"64\" type=\"int64\" regnum=\"0\"/>\n * <reg name=\"rbx\" bitsize=\"64\" type=\"int64\" regnum=\"1\"/>\n * <reg name=\"rcx\" bitsize=\"64\" type=\"int64\" regnum=\"2\"/>\n * <reg name=\"rdx\" bitsize=\"64\" type=\"int64\" regnum=\"3\"/>\n * <reg name=\"rsi\" bitsize=\"64\" type=\"int64\" regnum=\"4\"/>\n * <reg name=\"rdi\" bitsize=\"64\" type=\"int64\" regnum=\"5\"/>\n * <reg name=\"rbp\" bitsize=\"64\" type=\"data_ptr\" regnum=\"6\"/>\n * <reg name=\"rsp\" bitsize=\"64\" type=\"data_ptr\" regnum=\"7\"/>\n * <reg name=\"r8\" bitsize=\"64\" type=\"int64\" regnum=\"8\"/>\n * <reg name=\"r9\" bitsize=\"64\" type=\"int64\" regnum=\"9\"/>\n * <reg name=\"r10\" bitsize=\"64\" type=\"int64\" regnum=\"10\"/>\n * <reg name=\"r11\" bitsize=\"64\" type=\"int64\" regnum=\"11\"/>\n * <reg name=\"r12\" bitsize=\"64\" type=\"int64\" regnum=\"12\"/>\n * <reg name=\"r13\" bitsize=\"64\" type=\"int64\" regnum=\"13\"/>\n * <reg name=\"r14\" bitsize=\"64\" type=\"int64\" regnum=\"14\"/>\n * <reg name=\"r15\" bitsize=\"64\" type=\"int64\" regnum=\"15\"/>\n * <reg name=\"rip\" bitsize=\"64\" type=\"code_ptr\" regnum=\"16\"/>\n * <reg name=\"eflags\" bitsize=\"32\" type=\"i386_eflags\" regnum=\"17\"/>\n * <reg name=\"cs\" bitsize=\"32\" type=\"int32\" regnum=\"18\"/>\n * <reg name=\"ss\" bitsize=\"32\" type=\"int32\" regnum=\"19\"/>\n * <reg name=\"ds\" bitsize=\"32\" type=\"int32\" regnum=\"20\"/>\n * <reg name=\"es\" bitsize=\"32\" type=\"int32\" regnum=\"21\"/>\n * <reg name=\"fs\" bitsize=\"32\" type=\"int32\" regnum=\"22\"/>\n * <reg name=\"gs\" bitsize=\"32\" type=\"int32\" regnum=\"23\"/>\n * <reg name=\"st0\" bitsize=\"80\" type=\"i387_ext\" regnum=\"24\"/>\n * <reg name=\"st1\" bitsize=\"80\" type=\"i387_ext\" regnum=\"25\"/>\n * <reg name=\"st2\" bitsize=\"80\" type=\"i387_ext\" regnum=\"26\"/>\n * <reg name=\"st3\" bitsize=\"80\" type=\"i387_ext\" regnum=\"27\"/>\n * <reg name=\"st4\" bitsize=\"80\" type=\"i387_ext\" regnum=\"28\"/>\n * <reg name=\"st5\" bitsize=\"80\" type=\"i387_ext\" regnum=\"29\"/>\n * <reg name=\"st6\" bitsize=\"80\" type=\"i387_ext\" regnum=\"30\"/>\n * <reg name=\"st7\" bitsize=\"80\" type=\"i387_ext\" regnum=\"31\"/>\n * <reg name=\"fctrl\" bitsize=\"32\" type=\"int\" regnum=\"32\" group=\"float\"/>\n * <reg name=\"fstat\" bitsize=\"32\" type=\"int\" regnum=\"33\" group=\"float\"/>\n * <reg name=\"ftag\" bitsize=\"32\" type=\"int\" regnum=\"34\" group=\"float\"/>\n * <reg name=\"fiseg\" bitsize=\"32\" type=\"int\" regnum=\"35\" group=\"float\"/>\n * <reg name=\"fioff\" bitsize=\"32\" type=\"int\" regnum=\"36\" group=\"float\"/>\n * <reg name=\"foseg\" bitsize=\"32\" type=\"int\" regnum=\"37\" group=\"float\"/>\n * <reg name=\"fooff\" bitsize=\"32\" type=\"int\" regnum=\"38\" group=\"float\"/>\n * <reg name=\"fop\" bitsize=\"32\" type=\"int\" regnum=\"39\" group=\"float\"/>\n  </feature>\n  <feature name=\"org.gnu.gdb.i386.sse\">\n * <vector id=\"v8bf16\" type=\"bfloat16\" count=\"8\"/>\n * <vector id=\"v8h\" type=\"ieee_half\" count=\"8\"/>\n * <vector id=\"v4f\" type=\"ieee_single\" count=\"4\"/>\n * <vector id=\"v2d\" type=\"ieee_double\" count=\"2\"/>\n * <vector id=\"v16i8\" type=\"int8\" count=\"16\"/>\n * <vector id=\"v8i16\" type=\"int16\" count=\"8\"/>\n * <vector id=\"v4i32\" type=\"int32\" count=\"4\"/>\n * <vector id=\"v2i64\" type=\"int64\" count=\"2\"/>\n * <union id=\"vec128\">\n *\"<field name=\"v8_bfloat16\" type=\"v8bf16\"/>\n *\"<field name=\"v8_half\" type=\"v8h\"/>\n *\"<field name=\"v4_float\" type=\"v4f\"/>\n *\"<field name=\"v2_double\" type=\"v2d\"/>\n *\"<field name=\"v16_int8\" type=\"v16i8\"/>\n *\"<field name=\"v8_int16\" type=\"v8i16\"/>\n *\"<field name=\"v4_int32\" type=\"v4i32\"/>\n *\"<field name=\"v2_int64\" type=\"v2i64\"/>\n *\"<field name=\"uint128\" type=\"uint128\"/>\n * </union>\n * <flags id=\"i386_mxcsr\" size=\"4\">\n *\"<field name=\"IE\" start=\"0\" end=\"0\" type=\"bool\"/>\n *\"<field name=\"DE\" start=\"1\" end=\"1\" type=\"bool\"/>\n *\"<field name=\"ZE\" start=\"2\" end=\"2\" type=\"bool\"/>\n *\"<field name=\"OE\" start=\"3\" end=\"3\" type=\"bool\"/>\n *\"<field name=\"UE\" start=\"4\" end=\"4\" type=\"bool\"/>\n *\"<field name=\"PE\" start=\"5\" end=\"5\" type=\"bool\"/>\n *\"<field name=\"DAZ\" start=\"6\" end=\"6\" type=\"bool\"/>\n *\"<field name=\"IM\" start=\"7\" end=\"7\" type=\"bool\"/>\n *\"<field name=\"DM\" start=\"8\" end=\"8\" type=\"bool\"/>\n *\"<field name=\"ZM\" start=\"9\" end=\"9\" type=\"bool\"/>\n *\"<field name=\"OM\" start=\"10\" end=\"10\" type=\"bool\"/>\n *\"<field name=\"UM\" start=\"11\" end=\"11\" type=\"bool\"/>\n *\"<field name=\"PM\" start=\"12\" end=\"12\" type=\"bool\"/>\n *\"<field name=\"FZ\" start=\"15\" end=\"15\" type=\"bool\"/>\n * </flags>\n * <reg name=\"xmm0\" bitsize=\"128\" type=\"vec128\" regnum=\"40\"/>\n * <reg name=\"xmm1\" bitsize=\"128\" type=\"vec128\" regnum=\"41\"/>\n * <reg name=\"xmm2\" bitsize=\"128\" type=\"vec128\" regnum=\"42\"/>\n * <reg name=\"xmm3\" bitsize=\"128\" type=\"vec128\" regnum=\"43\"/>\n * <reg name=\"xmm4\" bitsize=\"128\" type=\"vec128\" regnum=\"44\"/>\n * <reg name=\"xmm5\" bitsize=\"128\" type=\"vec128\" regnum=\"45\"/>\n * <reg name=\"xmm6\" bitsize=\"128\" type=\"vec128\" regnum=\"46\"/>\n * <reg name=\"xmm7\" bitsize=\"128\" type=\"vec128\" regnum=\"47\"/>\n * <reg name=\"xmm8\" bitsize=\"128\" type=\"vec128\" regnum=\"48\"/>\n * <reg name=\"xmm9\" bitsize=\"128\" type=\"vec128\" regnum=\"49\"/>\n * <reg name=\"xmm10\" bitsize=\"128\" type=\"vec128\" regnum=\"50\"/>\n * <reg name=\"xmm11\" bitsize=\"128\" type=\"vec128\" regnum=\"51\"/>\n * <reg name=\"xmm12\" bitsize=\"128\" type=\"vec128\" regnum=\"52\"/>\n * <reg name=\"xmm13\" bitsize=\"128\" type=\"vec128\" regnum=\"53\"/>\n * <reg name=\"xmm14\" bitsize=\"128\" type=\"vec128\" regnum=\"54\"/>\n * <reg name=\"xmm15\" bitsize=\"128\" type=\"vec128\" regnum=\"55\"/>\n * <reg name=\"mxcsr\" bitsize=\"32\" type=\"i386_mxcsr\" regnum=\"56\" group=\"vector\"/>\n  </feature>\n  <feature name=\"org.gnu.gdb.i386.linux\">\n * <reg name=\"orig_rax\" bitsize=\"64\" type=\"int\" regnum=\"57\"/>\n  </feature>\n  <feature name=\"org.gnu.gdb.i386.segments\">\n * <reg name=\"fs_base\" bitsize=\"64\" type=\"int\" regnum=\"58\"/>\n * <reg name=\"gs_base\" bitsize=\"64\" type=\"int\" regnum=\"59\"/>\n  </feature>\n  <feature name=\"org.gnu.gdb.i386.avx\">\n * <reg name=\"ymm0h\" bitsize=\"128\" type=\"uint128\" regnum=\"60\"/>\n * <reg name=\"ymm1h\" bitsize=\"128\" type=\"uint128\" regnum=\"61\"/>\n * <reg name=\"ymm2h\" bitsize=\"128\" type=\"uint128\" regnum=\"62\"/>\n * <reg name=\"ymm3h\" bitsize=\"128\" type=\"uint128\" regnum=\"63\"/>\n * <reg name=\"ymm4h\" bitsize=\"128\" type=\"uint128\" regnum=\"64\"/>\n * <reg name=\"ymm5h\" bitsize=\"128\" type=\"uint128\" regnum=\"65\"/>\n * <reg name=\"ymm6h\" bitsize=\"128\" type=\"uint128\" regnum=\"66\"/>\n * <reg name=\"ymm7h\" bitsize=\"128\" type=\"uint128\" regnum=\"67\"/>\n * <reg name=\"ymm8h\" bitsize=\"128\" type=\"uint128\" regnum=\"68\"/>\n * <reg name=\"ymm9h\" bitsize=\"128\" type=\"uint128\" regnum=\"69\"/>\n * <reg name=\"ymm10h\" bitsize=\"128\" type=\"uint128\" regnum=\"70\"/>\n * <reg name=\"ymm11h\" bitsize=\"128\" type=\"uint128\" regnum=\"71\"/>\n * <reg name=\"ymm12h\" bitsize=\"128\" type=\"uint128\" regnum=\"72\"/>\n * <reg name=\"ymm13h\" bitsize=\"128\" type=\"uint128\" regnum=\"73\"/>\n * <reg name=\"ymm14h\" bitsize=\"128\" type=\"uint128\" regnum=\"74\"/>\n * <reg name=\"ymm15h\" bitsize=\"128\" type=\"uint128\" regnum=\"75\"/>\n  </feature>\n  <feature name=\"org.gnu.gdb.i386.mpx\">\n * <struct id=\"br128\">\n *\"<field name=\"lbound\" type=\"uint64\"/>\n *\"<field name=\"ubound_raw\" type=\"uint64\"/>\n * </struct>\n * <struct id=\"_bndstatus\" size=\"8\">\n *\"<field name=\"bde\" start=\"2\" end=\"63\" type=\"uint64\"/>\n *\"<field name=\"error\" start=\"0\" end=\"1\" type=\"uint64\"/>\n * </struct>\n * <union id=\"status\">\n *\"<field name=\"raw\" type=\"data_ptr\"/>\n *\"<field name=\"status\" type=\"_bndstatus\"/>\n * </union>\n * <struct id=\"_bndcfgu\" size=\"8\">\n *\"<field name=\"base\" start=\"12\" end=\"63\" type=\"uint64\"/>\n *\"<field name=\"reserved\" start=\"2\" end=\"11\" type=\"uint64\"/>\n *\"<field name=\"preserved\" start=\"1\" end=\"1\" type=\"uint64\"/>\n *\"<field name=\"enabled\" start=\"0\" end=\"0\" type=\"uint64\"/>\n * </struct>\n * <union id=\"cfgu\">\n *\"<field name=\"raw\" type=\"data_ptr\"/>\n *\"<field name=\"config\" type=\"_bndcfgu\"/>\n * </union>\n * <reg name=\"bnd0raw\" bitsize=\"128\" type=\"br128\" regnum=\"76\"/>\n * <reg name=\"bnd1raw\" bitsize=\"128\" type=\"br128\" regnum=\"77\"/>\n * <reg name=\"bnd2raw\" bitsize=\"128\" type=\"br128\" regnum=\"78\"/>\n * <reg name=\"bnd3raw\" bitsize=\"128\" type=\"br128\" regnum=\"79\"/>\n * <reg name=\"bndcfgu\" bitsize=\"64\" type=\"cfgu\" regnum=\"80\"/>\n * <reg name=\"bndstatus\" bitsize=\"64\" type=\"status\" regnum=\"81\"/>\n  </feature>\n</target>\n",
+   "qXfer:auxv:read::0,10000": "l!\u0000*\"\u0000\u00000ü÷ÿ\u0000\u00003\u0000*\"\u0000ð\u0007\u0000*\"\u0010\u0000*\"\u0000ÿû\u001f\u0000* \u0006\u0000*\"\u0000\u0000\u0010\u0000*\"\u0011\u0000*\"\u0000d\u0000*\"\u0000\u0003\u0000*\"\u0000@@U* \u0000\u0000\u0004\u0000*\"\u00008\u0000*\"\u0000\u0005\u0000*\"\u0000\r\u0000*\"\u0000\u0007\u0000*\"\u0000\u0000Pü÷ÿ\u0000\u0000\b\u0000*+\t\u0000*\"\u0000 QU* \u0000\u0000\u000b\u0000*\"\u0000è\u0003\u0000*\"\f\u0000*\"\u0000è\u0003\u0000*\"\r\u0000*\"\u0000è\u0003\u0000*\"\u000e\u0000*\"\u0000è\u0003\u0000*\"\u0017\u0000*+\u0019\u0000*\"\u0000¹ïÿÿÿ\u0000\u0000\u001a\u0000*\"\u0000\u0002\u0000*\"\u0000\u001f\u0000*\"\u0000îïÿÿÿ\u0000\u0000\u000f\u0000*\"\u0000Éïÿÿÿ\u0000\u0000\u001b\u0000*\"\u0000\u001c\u0000*\"\u0000\u001c\u0000*\"\u0000 \u0000*3",
+   "m555555554000,400": "7f454c460201010*/3003e00010*\"20110*(40*+88380*0400038000d0040001f001e00060*\"040*\"40*+40*+40*+d8020*(d8020*)80*+30*\"040*\"18030*(18030*(18030*(1c0**1c0*+10*+10*\"040*Rd8070*(d8070**10**10*\"050*\"0010*+10*+10*)95030*(95030**10**10*\"040*\"0020*+20*+20*)ac010*(ac010**10**10*\"060*\"882d0*(883d0*(883d0*(88020*(98020**10**20*\"060*\"982d0*(983d0*(983d0*(f0010*(f0010*)80*+40*\"040*\"38030*(38030*(38030*(30*+30*,80*+40*\"040*\"68030*(68030*(68030*(440**440*+40**53e57464040*\"38030*(38030*(38030*(30*+30*,80**50e57464040*\"0c20**c20**c20*)5c0**5c0*+40**51e57464060*r10*+52e57464040*\"882d0*(883d0*(883d0*(78020*(78020*)10**2f6c696236342f6c642d6c696e75782d7838362d36342e736f2e320*'40*\"20*\"0050*\"474e5500020* c0040*\"030*+28000c0040*\"010*+40*\"140*\"030*\"474e55007df440d39baed9a646f941fca7581e18b85ed22c040*\"10*\"0010*\"474e550*'30*\"020*320*\"0c0*\"010*\"060*&810*!110* c0**281d8c1cd165ce6d0*L3e0*\"120*2",
+   "qAttached": "0",
+   "QPassSignals:e;10;14;17;1a;1b;1c": "OK",
+   "Z0,555555555120,1": "OK",
+   "g": "0*}0*+10eef*\"7f0*}0*?3045fef7ff7f0*\"020* 330*\"2b0*}0*}0* 7f030*(f* 0*}0*}0*}0*}0*}0*c801f0* 3b0*}0*}0*}0*}0*}0*}0*}0*C"
+  },
+  "next": {
+   "asked": "c",
+   "answer": "T05swbreak:;06:0*,;07:10eef*\"7f0* ;10:20515*\"550* ;thread:10f3;core:1;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "z0,555555555120,1": "OK",
+   "g": "380*:30eef*\"7f0* 80a3fcf7ff7f0* b8e8fff7ff7f0* e0e2fff7ff7f0*010eef*\"7f0*040b4fff7ff7f0* 10eaf*\"7f0*!3020*(20515*\"550* 10eef*\"7f0*@20515*\"550*!6020* 330*\"2b0*}0*}0* 7f030*(f* 0*jff0*854450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffee10,100": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(10*+fffb8b1f0*%60*,10*)110**640*+30**40405*\"550*!40**380*+50*+d0*+70*,50fcf7ff7f0*!80*;90**20515*\"550*!b0**e8030*)c0**e8030*(",
+   "m7fffffffefd1,2f": "2e2f70726f6772616d0063005057443d2f686f6d652f67616e646572002e2f70726f6772616d0*.",
+   "m7fffffffefdb,25": "63005057443d2f686f6d652f67616e646572002e2f70726f6772616d0*.",
+   "m7fffffffefdd,23": "5057443d2f686f6d652f67616e646572002e2f70726f6772616d0*.",
+   "m7ffff7fc3000,30": "7f454c460201010*/3003e00010*240*+78110*(",
+   "m1f8bfbff,30": "E01",
+   "m1000,30": "E01",
+   "m7ffff7fc5000,30": "7f454c46020101030*-3003e00010*\"30f5010*&40*+4896030*&",
+   "m7fffffffee30,30": "ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(",
+   "m7ffff7fca380,30": "f30f1efa554889e5415741564531f641554c8d2d703603004154534883ec28c745b4020*\"488b05533603004989c4",
+   "m7ffff7ffe8b8,30": "0*.30fcf7ff7f0* 7133fcf7ff7f0* e033fcf7ff7f0* 60d1fbf7ff7f0* e0e2fff7ff7f0* ",
+   "m7ffff7ffe2e0,30": "00405*\"550* b8e8fff7ff7f0* 987d5*\"550* c0e8fff7ff7f0*0e0e2fff7ff7f0* ",
+   "m7fffffffee10,30": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0",
+   "m7ffff7ffb440,30": "676c6962632e6d616c6c6f632e6d78666173740*V",
+   "m7fffffffea10,30": "0* 80*'1487c9f7ff7f0* 40eaf* 030*\"00b3aefeaf9f38d4dc75e91133040* b0c3fdf7ff7f0* ",
+   "Z0,55555555533e,1": "OK"
+  },
+  "next": {
+   "asked": "c",
+   "answer": "T05swbreak:;06:18eef*\"7f0* ;07:d0ecf*\"7f0* ;10:3e535*\"550* ;thread:10f3;core:1;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "z0,55555555533e,1": "OK",
+   "g": "630*+20**1c525*\"550*!40*+20**d0ecf*\"7f0* 18eef*\"7f0* d0ecf*\"7f0* 203be0f7ff7f0*110*+2020*)20*:907d5*\"550*\"d0fff7ff7f0* 3e535*\"550* 46020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffecd0,100": "030*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* 40edf*\"7f0* 18eef*\"7f0* 40405* 020*\"7d525*\"550* 18eef*\"7f0* 9b593bdea7f7dbe9020*:907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*A20**10eef*\"7f0*\"b3aefeaf9f38d4f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550*@",
+   "m100000003,30": "E01",
+   "md4389faffeaeb300,30": "E01",
+   "m7fffffffedd0,30": "20515*\"550* 10eef*\"7f0*P45515*\"550* ",
+   "m7fffffffee18,30": "d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0210**",
+   "m7fffffffed90,30": "f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550* ",
+   "m7ffff7c2a1ca,30": "89c7e8ffd90100e8baee0600f0832df28e1d00017410ba3c0*\"0f1f0031ff89d00f05ebf831c0ebd6*!2e0f1f84",
+   "m7fffffffed40,30": "907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*0",
+   "m255554040,30": "E01",
+   "me9dbf7a7de3b599b,30": "E01",
+   "m7ffff7ffd000,30": "e0e2fff7ff7f0*!40**d8e5fff7ff7f0*060d1fbf7ff7f0*0",
+   "me9dbf7a7df1b599b,30": "E01",
+   "me9dbe7dd4619599b,30": "E01",
+   "m7fff00000000,30": "E01",
+   "m7fffffffee10,30": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0",
+   "m7fffffffedf0,30": "0*,45515*\"550*!8eef*\"7f0* 380*+20**d1ef*\"f7f0* ",
+   "m7ffff7c2a28b,30": "4c8b3df68c1d004d8b37498b8ea0*\"04885c97417488955c0488b49084889de4489e749030effd1488b55c0498bbe",
+   "m7fffffffee30,30": "ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(",
+   "m7fffffffecd0,30": "030*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* ",
+   "m7ffff7e03b20,30": "a0a25*\"550*0203be0f7ff7f0* 203be0f7ff7f0* 303be0f7ff7f0* 303be0f7ff7f0* ",
+   "Z0,555555555214,1": "OK"
+  },
+  "next": {
+   "asked": "vCont;s:10f3",
+   "answer": "T0506:18eef*\"7f0* ;07:c8ecf*\"7f0* ;10:d0505*\"550* ;thread:10f3;core:1;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "g": "630*+20**1c525*\"550*!40*+20**d0ecf*\"7f0* 18eef*\"7f0* c8ecf*\"7f0* 203be0f7ff7f0*110*+2020*)20*:907d5*\"550*\"d0fff7ff7f0* d0505*\"550* 46020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffecc8,100": "43535*\"550*!30*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* 40edf*\"7f0* 18eef*\"7f0* 40405* 020*\"7d525*\"550* 18eef*\"7f0* 9b593bdea7f7dbe9020*:907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*A20**10eef*\"7f0*\"b3aefeaf9f38d4f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550*0",
+   "m100000003,30": "E01",
+   "md4389faffeaeb300,30": "E01",
+   "m7fffffffedd0,30": "20515*\"550* 10eef*\"7f0*P45515*\"550* ",
+   "m7fffffffee18,30": "d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0210**",
+   "m7fffffffed90,30": "f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550* ",
+   "m7ffff7c2a1ca,30": "89c7e8ffd90100e8baee0600f0832df28e1d00017410ba3c0*\"0f1f0031ff89d00f05ebf831c0ebd6*!2e0f1f84",
+   "m7fffffffed40,30": "907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*0",
+   "m255554040,30": "E01",
+   "me9dbf7a7de3b599b,30": "E01",
+   "m7ffff7ffd000,30": "e0e2fff7ff7f0*!40**d8e5fff7ff7f0*060d1fbf7ff7f0*0",
+   "me9dbf7a7df1b599b,30": "E01",
+   "me9dbe7dd4619599b,30": "E01",
+   "m7fff00000000,30": "E01",
+   "m7fffffffee10,30": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0",
+   "m7fffffffedf0,30": "0*,45515*\"550*!8eef*\"7f0* 380*+20**d1ef*\"f7f0* ",
+   "m7ffff7c2a28b,30": "4c8b3df68c1d004d8b37498b8ea0*\"04885c97417488955c0488b49084889de4489e749030effd1488b55c0498bbe",
+   "m7fffffffee30,30": "ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(",
+   "m7fffffffecd0,30": "030*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* ",
+   "m7fffffffecc8,30": "43535*\"550*!30*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* ",
+   "m7ffff7e03b20,30": "a0a25*\"550*0203be0f7ff7f0* 203be0f7ff7f0* 303be0f7ff7f0* 303be0f7ff7f0* "
+  },
+  "next": {
+   "asked": "vCont;s:10f3",
+   "answer": "T0506:18eef*\"7f0* ;07:c8ecf*\"7f0* ;10:d4505*\"550* ;thread:10f3;core:1;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "g": "630*+20**1c525*\"550*!40*+20**d0ecf*\"7f0* 18eef*\"7f0* c8ecf*\"7f0* 203be0f7ff7f0*110*+2020*)20*:907d5*\"550*\"d0fff7ff7f0* d4505*\"550* 46020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffecc8,100": "43535*\"550*!30*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* 40edf*\"7f0* 18eef*\"7f0* 40405* 020*\"7d525*\"550* 18eef*\"7f0* 9b593bdea7f7dbe9020*:907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*A20**10eef*\"7f0*\"b3aefeaf9f38d4f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550*0",
+   "m100000003,30": "E01",
+   "md4389faffeaeb300,30": "E01",
+   "m7fffffffedd0,30": "20515*\"550* 10eef*\"7f0*P45515*\"550* ",
+   "m7fffffffee18,30": "d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0210**",
+   "m7fffffffed90,30": "f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550* ",
+   "m7ffff7c2a1ca,30": "89c7e8ffd90100e8baee0600f0832df28e1d00017410ba3c0*\"0f1f0031ff89d00f05ebf831c0ebd6*!2e0f1f84",
+   "m7fffffffed40,30": "907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*0",
+   "m255554040,30": "E01",
+   "me9dbf7a7de3b599b,30": "E01",
+   "m7ffff7ffd000,30": "e0e2fff7ff7f0*!40**d8e5fff7ff7f0*060d1fbf7ff7f0*0",
+   "me9dbf7a7df1b599b,30": "E01",
+   "me9dbe7dd4619599b,30": "E01",
+   "m7fff00000000,30": "E01",
+   "m7fffffffee10,30": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0",
+   "m7fffffffedf0,30": "0*,45515*\"550*!8eef*\"7f0* 380*+20**d1ef*\"f7f0* ",
+   "m7ffff7c2a28b,30": "4c8b3df68c1d004d8b37498b8ea0*\"04885c97417488955c0488b49084889de4489e749030effd1488b55c0498bbe",
+   "m7fffffffee30,30": "ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(",
+   "m7fffffffecd0,30": "030*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* ",
+   "m7fffffffecc8,30": "43535*\"550*!30*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* ",
+   "m7ffff7e03b20,30": "a0a25*\"550*0203be0f7ff7f0* 203be0f7ff7f0* 303be0f7ff7f0* 303be0f7ff7f0* "
+  },
+  "next": {
+   "asked": "vCont;s:10f3",
+   "answer": "T0506:18eef*\"7f0* ;07:c8ecf*\"7f0* ;10:a0a0c4f7ff7f0* ;thread:10f3;core:0;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "g": "630*+20**1c525*\"550*!40*+20**d0ecf*\"7f0* 18eef*\"7f0* c8ecf*\"7f0* 203be0f7ff7f0*110*+2020*)20*:907d5*\"550*\"d0fff7ff7f0* a0a0c4f7ff7f0* 46020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffecc8,8": "43535*\"550* ",
+   "Z0,555555555343,1": "OK"
+  },
+  "next": {
+   "asked": "c",
+   "answer": "T05swbreak:;06:d4ecf*\"7f0* ;07:90e7f*\"7f0* ;10:14525*\"550* ;thread:10f3;core:0;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "g": "1c525*\"550*!10*Jd4ecf*\"7f0*!30**d4ecf*\"7f0* 90e7f*\"7f0*!40**1c525*\"550*!10*+2020*)10**d0ecf*\"7f0* 80e8f*\"7f0* d4ecf*\"7f0* 14525*\"550*!2020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "z0,555555555343,1": "OK",
+   "m7fffffffe790,100": "2c525*\"550*!10**10e8f*\"7f0* 9898c4f7ff7f0*!20**d0ecf*\"7f0* 50e8f*\"7f0*!40**1c525*\"550*080e6fff7ff7f0*!40*+20**d0ecf*\"7f0* 80e8f*\"7f0* 80e8f*\"7f0* c0ecf*\"7f0* 4d9cc4f7ff7f0*!90*Jb0dafff7ff7f0* c70ee03dff7f0* d739fff7ff7f0*!40*+10**1c525*\"550*080e8f*\"7f0*(ff7f0* b0dafff7ff7f0* 98e8f*\"7f0* ",
+   "m7fffffffe810,30": "c0ecf*\"7f0* 4d9cc4f7ff7f0*!90*Jb0dafff7ff7f0* ",
+   "m7ffff7c49898,30": "85c07e24418b074983c6044983c704418946fc4883eb0175d7e972f*\"662e0f1f840*&418b45004983c604",
+   "m7fffffffecd0,30": "030*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* ",
+   "m7fffffffe850,30": "040*+10**1c525*\"550*080e8f*\"7f0*(ff7f0* ",
+   "m7ffff7ffe680,30": "d8e5fff7ff7f0*Q40**80e6fff7ff7f0* ",
+   "m7fffffffe880,30": "b0dafff7ff7f0* 98e8f*\"7f0* 90e9f*\"7f0* f*\"ff0*\"006058fcf7ff7f0* b0dafff7ff7f0* ",
+   "m7fffffffecc0,30": "18eef*\"7f0* 43535*\"550*!30*\"010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* ",
+   "m7ffff7c49c4d,30": "4d39f774084c89ffe886e7fdff488b45c864482b0425280*\"0f851f040* 4881c478040* 5b415c415d415e415f",
+   "m7ffff7ffdab0,30": "0050fcf7ff7f0* 18435*\"550* 58cefff7ff7f0*060d1fbf7ff7f0* b0dafff7ff7f0* ",
+   "m7fff3de00ec7,30": "E01",
+   "m7ffff7ff39d7,30": "7265616c6c6f6300212075707065725f636173650064656c696d5b305d20213d20275c3027005f69746f610070746872",
+   "m7fff00000000,30": "E01",
+   "m7fffffffe898,30": "f*\"ff0*\"006058fcf7ff7f0* b0dafff7ff7f0*P",
+   "m7fffffffecd4,30": "010*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* 40edf* ",
+   "m7fffffffe790,30": "2c525*\"550*!10**10e8f*\"7f0* 9898c4f7ff7f0*!20**d0ecf*\"7f0* ",
+   "z0,555555555214,1": "OK",
+   "Z0,555555555343,1": "OK"
+  },
+  "next": {
+   "asked": "c",
+   "answer": "T05swbreak:;06:18eef*\"7f0* ;07:d0ecf*\"7f0* ;10:43535*\"550* ;thread:10f3;core:1;",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {
+   "z0,555555555343,1": "OK",
+   "g": "0*-20*+10*\"030*\"080*+10*\"030*\"d0ecf*\"7f0* 18eef*\"7f0* d0ecf*\"7f0*!40**1c525*\"550*!10*+2020*)20*:907d5*\"550*\"d0fff7ff7f0* 43535*\"550*!2020* 330*\"2b0*}0*}0* 7f030*(f* 0*Ha0a25*\"550*0a0925*\"550* a0925*\"550* 54450*\"2a002a002a002a002b002c54450*<2a002a002a002a002b002c002a00480*Lff00ff0*\"002f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f0*}0*}0*Z801f0* f*,4047fbf7ff7f0*}0*}0*}0*}0*}0*}0*}0*)",
+   "m7fffffffecd0,100": "010*\"030*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* 40edf*\"7f0* 18eef*\"7f0* 40405* 020*\"7d525*\"550* 18eef*\"7f0* 9b593bdea7f7dbe9020*:907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*A20**10eef*\"7f0*\"b3aefeaf9f38d4f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550*@",
+   "m300000001,30": "E01",
+   "md4389faffeaeb300,30": "E01",
+   "m7fffffffedd0,30": "20515*\"550* 10eef*\"7f0*P45515*\"550* ",
+   "m7fffffffee18,30": "d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0210**",
+   "m7fffffffed90,30": "f0edf*\"7f0* 8ba2c2f7ff7f0* 30eef*\"7f0* 907d5*\"550* 30eef*\"7f0* 7d525*\"550* ",
+   "m7ffff7c2a1ca,30": "89c7e8ffd90100e8baee0600f0832df28e1d00017410ba3c0*\"0f1f0031ff89d00f05ebf831c0ebd6*!2e0f1f84",
+   "m7fffffffed40,30": "907d5*\"550*\"d0fff7ff7f0* 9b591bdfa7f7dbe99b591946dde7dbe90*\"00ff7f0*0",
+   "m255554040,30": "E01",
+   "me9dbf7a7de3b599b,30": "E01",
+   "m7ffff7ffd000,30": "e0e2fff7ff7f0*!40**d8e5fff7ff7f0*060d1fbf7ff7f0*0",
+   "me9dbf7a7df1b599b,30": "E01",
+   "me9dbe7dd4619599b,30": "E01",
+   "m7fff00000000,30": "E01",
+   "m7fffffffee10,30": "020**d1ef*\"f7f0* dbef*\"f7f0*0ddef*\"f7f0*0",
+   "m7fffffffedf0,30": "0*,45515*\"550*!8eef*\"7f0* 380*+20**d1ef*\"f7f0* ",
+   "m7ffff7c2a28b,30": "4c8b3df68c1d004d8b37498b8ea0*\"04885c97417488955c0488b49084889de4489e749030effd1488b55c0498bbe",
+   "m7fffffffee30,30": "ddef*\"f7f0*0210*,30fcf7ff7f0* 330**f0070*(",
+   "m7fffffffecd0,30": "010*\"030*\"00b3aefeaf9f38d4d0edf*\"7f0* 18eef*\"7f0* 90edf*\"7f0* caa1c2f7ff7f0* "
+  },
+  "next": {
+   "asked": "c",
+   "answer": "W03",
+   "interrupted": false
+  }
+ },
+ {
+  "answers": {},
+  "next": null
+ }
+]

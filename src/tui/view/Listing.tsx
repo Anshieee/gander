@@ -36,8 +36,8 @@ export function Listing({ workspace, width, height }: { workspace: Workspace; wi
             listing.select(row.address);
           }}
         >
-          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{` ${blockMark(row)} `}</text>
-          <text fg={theme.dim} wrapMode="none" flexShrink={0} bg={row.address === runner.view?.at ? theme.highlight : undefined}>{row.address.toString(16)}</text>
+          <text fg={row.kind === "instruction" && row.block.first === selectedBlock ? theme.accent : theme.border} wrapMode="none" flexShrink={0}>{runner.breakpoints.has(row.address) ? "*" : " "}{`${blockMark(row)} `}</text>
+          <text fg={runner.breakpoints.has(row.address) ? theme.problem : theme.dim} wrapMode="none" flexShrink={0} bg={row.address === runner.view?.at ? theme.highlight : undefined}>{row.address.toString(16)}</text>
           <text fg={theme.accent} wrapMode="none" flexShrink={0}>{row.address === runner.view?.at ? "< " : "  "}</text>
           {row.kind === "gap"
             ? <text fg={theme.dim} wrapMode="none" flexShrink={0}>{`(${row.size} bytes not reached)`}</text>

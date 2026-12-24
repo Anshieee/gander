@@ -1,9 +1,12 @@
 import type { Address, Channel } from "../shared/index.ts";
 import { Connection } from "./gdb/connection.ts";
+import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
 import { parseStop, type Stop } from "./stop.ts";
 
 const MAX_WRITE = 2 ** 20;
+
+const hexByte = (value: number) => value.toString(16).padStart(2, "0");
 
 /** The bytes of each register by its name, such as `rax`. The least significant byte is the first. */
 export type RegisterValues = ReadonlyMap<string, Uint8Array>;
@@ -13,13 +16,44 @@ interface Access { read: boolean; write: boolean; execute: boolean }
 
 /** Something that runs and can be controlled. All its addresses are those that the program sees. */
 export class Target {
-  private constructor(private readonly connection: Connection, private readonly places: readonly RegisterPlace[]) {}
+  private constructor(
+    private readonly connection: Connection, private readonly places: readonly RegisterPlace[],
+    /** Why the program did not run when the connection started. */
+    readonly start: Stop,
+  ) {}
 
   static async connect(channel: Channel): Promise<Target> {
     const connection = new Connection(channel);
     await connection.ask("QStartNoAckMode");
-    await connection.ask("qSupported:swbreak+;hwbreak+;qXfer:features:read+");
-    return new Target(connection, await readRegisterPlaces(connection));
+    // gdbserver only describes all the registers with xmlRegisters, and it ends when nobody asked before where the program is.
+    await connection.ask("qSupported:swbreak+;hwbreak+;qXfer:features:read+;xmlRegisters=i386");
+    const start = parseStop(await connection.ask("?"));
+    return new Target(connection, await readRegisterPlaces(connection), start);
+  }
+
+  /** Lets the program have these signals without a stop. The numbers are those of GDB. */
+  async ignoreSignals(signals: readonly number[]): Promise<void> {
+    await this.connection.ask(`QPassSignals:${signals.map((signal) => signal.toString(16)).join(";")}`);
+  }
+
+  /** Bytes that the target has about the process, such as "auxv" and "siginfo". They are empty when it does not have them. */
+  async about(kind: "auxv" | "siginfo"): Promise<Uint8Array> {
+    return Buffer.from(await readObject(this.connection, kind), "latin1");
+  }
+
+  /** false: the target started the program. */
+  async wasRunning(): Promise<boolean> {
+    return (await this.connection.ask("qAttached")) === "1";
+  }
+
+  /** Ends the program. */
+  kill(): void {
+    this.connection.ask("k").catch(() => {}); // the target ends too, and does not have to answer
+  }
+
+  /** Leaves the program, which goes on without anyone. */
+  async detach(): Promise<void> {
+    await this.connection.ask("D");
   }
 
   async registers(): Promise<RegisterValues> {
@@ -64,13 +98,14 @@ export class Target {
     await this.connection.ask(`${isOn ? "Z" : "z"}0,${at.toString(16)},1`);
   }
 
-  /** Runs until something stops it. */
-  run(): Promise<Stop> {
-    return this.resume("c");
+  /** Runs until something stops it. `signal`: one that the program gets first. */
+  run(signal: number | null = null): Promise<Stop> {
+    return this.resume(signal === null ? "c" : `C${hexByte(signal)}`);
   }
 
-  step(): Promise<Stop> {
-    return this.resume("s");
+  /** `thread`: the only one that runs. */
+  step(thread: string | null = null, signal: number | null = null): Promise<Stop> {
+    return this.resume(thread === null ? "s" : `vCont;${signal === null ? "s" : `S${hexByte(signal)}`}:${thread}`);
   }
 
   stepBack(): Promise<Stop> {

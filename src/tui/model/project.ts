@@ -10,6 +10,9 @@ export type StartEngine = (path: string, onEvent: (event: EngineEvent) => void) 
 /** With more than this, a new file closes another one. */
 export const MAX_MEMORY = 2 ** 31;
 
+/** The longest time that a process can take to end when the user quits. */
+const END_MS = 5000;
+
 /** A place in one of the files. */
 interface Visit { path: string; place: Place }
 
@@ -20,6 +23,8 @@ interface ProjectOptions {
   /** Keeps the project for the next time. */
   save: (project: SavedProject) => Promise<void>;
   crashLog: string | null;
+  /** How to get to the gdbserver of the program. null: the program does not run at the start. */
+  server: string | null;
   /** How many bytes the files can use. */
   maxMemory: number;
   quit: () => void;
@@ -39,8 +44,11 @@ export class Project {
   private readonly history = new History<Visit>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
+  /** null: the program started already, or nobody asked for it. */
+  private server: string | null;
 
   constructor(private readonly options: ProjectOptions) {
+    this.server = options.server;
     this.stacks = new Stacks(this, options.crashLog);
     this.libraries = new Libraries(this, options.saved.places);
     this.hashes = options.saved.files;
@@ -86,6 +94,9 @@ export class Project {
     const before = this.hashes[file.path];
     this.hashes = { ...this.hashes, [file.path]: hash };
     this.save();
+    const { server } = this;
+    this.server = null;
+    if (server !== null) void file.runner.debug(server);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 
@@ -112,7 +123,13 @@ export class Project {
     if (visit) this.show(visit);
   }
 
-  stop(): void {
+  /** Ends what runs before the engines, because a process that gander did not start must go on as it was. */
+  async stop(): Promise<void> {
+    const running = [...this.files.values()].filter(({ runner }) => runner.isActive);
+    const late = Promise.withResolvers<void>();
+    const timer = setTimeout(late.resolve, END_MS);
+    await Promise.race([Promise.all(running.map(({ engine }) => engine.stopRun())), late.promise]);
+    clearTimeout(timer);
     for (const { engine } of this.files.values()) engine.stop();
   }
 
@@ -146,7 +163,7 @@ export class Project {
   }
 
   private closeOldest(): void {
-    const oldest = [...this.files.values()].find((file) => file !== this.active && file !== this.stacks.shown?.file && !file.runner.view);
+    const oldest = [...this.files.values()].find((file) => file !== this.active && file !== this.stacks.shown?.file && !file.runner.isActive);
     if (!oldest) return;
     oldest.engine.stop();
     this.files.delete(oldest.path);

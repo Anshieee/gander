@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { startEmulator } from "../../emulator/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { address } from "../../shared/index.ts";
 import { analyzeImage } from "../openImage.ts";
 import { parseArgument, splitArguments } from "./argument.ts";
 import { Emulation } from "./emulation.ts";
-import { integerOf } from "./integers.ts";
+import { integerOf } from "../run/integers.ts";
 import { describeEmulation } from "./report.ts";
 import { parseSetting } from "./setting.ts";
 
@@ -147,6 +148,32 @@ emulatorTest("a step over a call waits for that call, and not for one inside it"
 
 test("arguments are separated by spaces that are not in quotes", () => {
   expect(splitArguments(' 5 "a b"  text:"c d"e "')).toEqual(["5", "text:a b", "text:c de", "text:"]);
+});
+
+emulatorTest("a breakpoint stops the function each time, also inside a step over", async () => {
+  const letters = await start("upper", ["text:abc"]);
+  if ("problem" in letters) throw new Error(letters.problem);
+  const inLoop = address(0x1fcbn);
+  await letters.setBreakpoint(inLoop, true);
+  await letters.run(20);
+  const steps = [letters.steps];
+  await letters.runTo(inLoop); // the breakpoint stays after it
+  steps.push(letters.steps);
+  await letters.run(20);
+  expect(letters.stop.kind).toBe("breakpoint");
+  expect(letters.steps - steps[1]!).toBe(steps[1]! - steps[0]!);
+  await letters.setBreakpoint(inLoop, false);
+  await letters.run(20);
+  expect(letters.stop.kind).toBe("returned");
+  letters.target.close();
+
+  const first = open.names.find("depth")[0]!;
+  const nested = await start("depth", ["2"]);
+  if ("problem" in nested) throw new Error(nested.problem);
+  await nested.setBreakpoint(first, true);
+  while (nested.stop.kind === "step") await nested.stepOver();
+  expect(nested.stop.kind).toBe("breakpoint");
+  nested.target.close();
 });
 
 emulatorTest("an instruction that cannot run changes nothing, and going back gives the one before it", async () => {

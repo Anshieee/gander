@@ -8,7 +8,8 @@
    The command line and its skill for agents are part of it.
 3. **Projects with many images**: a click on an import, or on a call of a crash log, goes to the right library
    (done).
-4. **Linux debugger**, through `gdbserver` in a virtual machine.
+4. **Linux debugger**, through `gdbserver` in a virtual machine. Done: steps, breakpoints, registers and the stack.
+   Missing: the libraries of the process, its calls, its memory in the data view, and the registers of a core dump.
 5. **Windows.** PE x86-64, PDB, then processes and the kernel.
 6. **Mach-O ARM64**, with the dyld shared cache.
 

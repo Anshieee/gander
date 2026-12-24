@@ -146,6 +146,25 @@ and the stack are at the right, with what each value means, and `<` marks the ne
 stops it or closes the emulator. At an import that gander does not know, any of them asks what the import gives back.
 The screen cannot change registers or memory yet, and it does not show live memory.
 
+## Debugging
+
+`--debug` runs the program that is open, in a real process. gander talks with `gdbserver`, which can be in
+another machine. It is a command that runs it, or `host:port`:
+
+```sh
+gander ./a.out --debug "ssh box gdbserver - ./a.out argument"
+gander ./a.out --debug "ssh box sudo gdbserver --attach - 1234"
+gander ./a.out --debug box:5000
+```
+
+`ctrl+d` asks for the same on the screen. A program that starts now stops at its entry point. The keys are those of
+the emulator: `s`, `o`, `c`, `t` and `d`. A process cannot go back. `p` puts a breakpoint at a row, also for the
+emulator, and `*` marks it. A call to another file is one step, because its code is not here.
+
+The program gets its signals, and the panel says which one stopped it, such as `SIGSEGV at 0x10`. A process that
+ran before gander goes on alone when gander ends, without breakpoints. One that gander started ends with it.
+There is no command for this yet, because an agent needs the permission of the user to run code in a real process.
+
 `gander <file>` opens the screen. The screen asks the engine only for the rows around what it
 shows, so it answers while the analysis of a large file still runs.
 

@@ -3,7 +3,7 @@ import type { Signature } from "../signatures/signatures.ts";
 import { isInMemory } from "../inference/convention.ts";
 import { isRecord, shapeOfTyped } from "../inference/typed.ts";
 import type { Argument } from "./argument.ts";
-import { integerBytes } from "./integers.ts";
+import { integerBytes } from "../run/integers.ts";
 
 /** The registers of the first arguments of C on Linux. */
 const INTEGERS = ["rdi", "rsi", "rdx", "rcx", "r8", "r9"];

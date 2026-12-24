@@ -1,7 +1,7 @@
 import type { Target } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
-import { integerBytes } from "./integers.ts";
+import { integerBytes } from "../run/integers.ts";
 import { HEAP, HEAP_END, importAddress, STACK, STACK_SIZE, THREAD, THREAD_SIZE } from "./layout.ts";
 
 const POINTER_SIZE = 8;

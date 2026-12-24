@@ -48,7 +48,7 @@ export class Workspace {
   readonly uses: ScrollList<UseRow, Address>;
   /** Names, comments and marks. */
   readonly editor = new Editor(this);
-  /** The function that runs in the emulator. */
+  /** The code that runs, in the emulator or in a process. */
   readonly runner = new Runner(this);
   /** Ends when the analysis does. */
   readonly analyzed: Promise<void>;

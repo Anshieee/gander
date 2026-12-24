@@ -1,8 +1,8 @@
 import { type Address, address, hex } from "../../shared/index.ts";
-import { decodeText, describeAddress, referenceText } from "../listing/reference.ts";
+import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Emulation, EmulationStop } from "./emulation.ts";
-import { integerOf, readInteger } from "./integers.ts";
+import { readInteger } from "../run/integers.ts";
 import { argumentIndex, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
 
 /** What a number means when it is an address: `main+0x12`, `argument 1+0x4` or `stack`. null: it is only a number. */
@@ -30,12 +30,6 @@ export function addressText(open: OpenImage, emulation: Emulation, value: bigint
 
 export const offsetText = (offset: bigint) => (offset === 0n ? "" : offset < 0n ? `-${hex(-offset)}` : `+${hex(offset)}`);
 
-/** The text of the zero-terminated bytes. null: they are not text. */
-export function textIn(bytes: Uint8Array): string | null {
-  const end = bytes.findLastIndex((byte) => byte !== 0) + 1;
-  return end > 0 ? decodeText(bytes.subarray(0, end)) : null;
-}
-
 /** The instruction where the function is, or the call to the import that stopped it. null: it is not in the image. */
 export async function findPlace(open: OpenImage, emulation: Emulation, at: bigint, stack: bigint): Promise<Address | null> {
   if (importIndex(address(at)) === null) return emulation.toImage(at);
@@ -61,11 +55,9 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
     case "notInstruction": return "there is no instruction here";
     case "notSupported": return "the emulator does not know this instruction";
     case "step": case "breakpoint": return "it is paused";
-    case "signal": return `signal ${stop.signal}`;
+    case "signal": case "exited": case "killed": return stop.kind; // only a process has these
   }
 }
 
 /** `at`: the first byte that the function wrote after memory of malloc. */
 export const afterText = (at: string, size: bigint) => `it wrote ${at}, after the ${size} bytes that malloc gave`;
-
-export const registerValue = (registers: ReadonlyMap<string, Uint8Array>, name: string): bigint => integerOf(registers.get(name)!);
