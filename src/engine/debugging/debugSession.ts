@@ -197,7 +197,7 @@ export class DebugSession implements Run {
   }
 
   interrupt(): void {
-    this.process.interrupt();
+    this.process.interruption.ask();
   }
 
   /** The last thing that the process wrote. After `stop` it is complete. */
@@ -224,7 +224,7 @@ export class DebugSession implements Run {
 
   /** `isRun`: it goes on when the process starts another program. */
   private async goOn(go: () => Promise<void>, isRun = false): Promise<RunView | null> {
-    this.process.forgetInterrupt();
+    this.process.interruption.isAsked = false; // it is for one `resume` of the user
     const going = this.turns.add(() => this.runAndDescribe(go, isRun));
     this.running = going;
     const view = await going;

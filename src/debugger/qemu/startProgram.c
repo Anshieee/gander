@@ -113,7 +113,11 @@ static int start_program(int folder, const char *file, char **argp, char **envp,
     g_autoptr(GPtrArray) args = g_ptr_array_new_with_free_func(g_free);
     g_autofree char *full = NULL, *name = NULL;
     int fd = -1, ret, error;
+    char link;
 
+    if ((flags & ~(AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW)) || ((flags & AT_SYMLINK_NOFOLLOW) && readlinkat(folder, file, &link, 1) >= 0)) {
+        return safe_execveat(folder, file, argp, envp, flags); /* the system says what is wrong */
+    }
     for (char **each = argp; *each; each++) {
         g_ptr_array_add(args, g_strdup(*each));
     }

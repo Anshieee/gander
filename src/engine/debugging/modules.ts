@@ -8,14 +8,11 @@ const LIBRARY = /<library name="([^"]*)"[^>]*\sl_addr="0x([0-9a-f]+)"/g;
 
 /** The files that are in the memory of a process. */
 export class ProcessModules {
-  /** The first one is the program. */
-  list: readonly CoreModule[];
   /** Those that were there at some moment, by their name and place. */
   private readonly known = new Map<string, Promise<CoreModule | null>>();
 
-  constructor(private readonly target: Target, program: CoreModule) {
-    this.list = [program];
-  }
+  /** `list`: those that are known already. The first one is the program. */
+  constructor(private readonly target: Target, public list: readonly CoreModule[]) {}
 
   /** The program can open and close libraries while it runs. */
   async refresh(): Promise<void> {

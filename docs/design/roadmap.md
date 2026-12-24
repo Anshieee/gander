@@ -82,7 +82,6 @@ because QEMU does not look at its connection then. Missing:
 - Send `linksInRoot.c` to QEMU too.
 - Variables, `--serve` and `--send` on the screen. Only the command has them.
 - Send `oneThread.c` to QEMU, or use the change of upstream when there is one (its issue 2465), and take it away here.
-- The address of a `SIGSEGV`. QEMU 10.0 does not give it, and newer ones do.
 - Steps back for programs, with `rr replay`, which has the same protocol.
 
 **System mode**, `qemu-system-x86_64 -kernel bzImage -s -S`. The trial only ran the BIOS, so try a real kernel first:
