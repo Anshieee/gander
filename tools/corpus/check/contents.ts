@@ -22,7 +22,7 @@ export function contentsOf(image: Image, info: DebugInfo | null, bytes: Uint8Arr
 /** Also the memory at the stack pointer of each thread, which has the number 7. */
 export const coreContents = (core: CoreDump): Record<string, readonly unknown[]> => ({
   threads: core.threads.map((thread) => ({ ...thread, stack: core.read(thread.registers[7]!, 64), module: core.moduleAt(thread.registers[16]!)?.path })),
-  modules: core.modules, signal: [core.signal],
+  modules: core.modules, regions: core.regions, signal: [core.signal],
 });
 
 /** The rules to go up the stack from the start and from the middle of some functions. */
