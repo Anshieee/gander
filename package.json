@@ -5,6 +5,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "bin": { "gander": "src/app/main.ts" },
   "scripts": {
     "typecheck": "tsc",
     "test": "bun test"

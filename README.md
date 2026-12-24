@@ -1,8 +1,17 @@
 # gander
 
-A terminal tool for reading, debugging and emulating binaries. It is at the design stage, and
-there is nothing to run yet apart from the [spikes](spikes/).
+A terminal tool for reading, debugging and emulating binaries. It is at an early stage:
+it reads files from the command line, and it has no screen yet.
 
 - [What it does](docs/design/product.md)
 - [Roadmap](docs/design/roadmap.md)
 - [Decisions](docs/adr/)
+
+## Try it
+
+It opens x86-64 ELF files for now. Add `--json` to get JSON.
+
+```sh
+bun src/app/main.ts info ./a.out
+bun src/app/main.ts imports ./a.out --json
+```

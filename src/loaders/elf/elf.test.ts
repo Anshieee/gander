@@ -1,0 +1,77 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { address } from "../../shared/index.ts";
+import type { Image } from "../image/image.ts";
+import { loadElf } from "./index.ts";
+
+// Built from hello.c, next to it. The expected values come from llvm-readelf.
+const hello = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/hello")).bytes();
+
+function load(bytes: Uint8Array): Image {
+  const result = loadElf(bytes);
+  if (result.kind === "unsupported") throw new Error(result.reason);
+  return result.image;
+}
+
+test("imports have their library, version and slots", () => {
+  const libc = { kind: "named", library: "libc.so.6", version: "GLIBC_2.2.5" } as const;
+  const { imports, diagnostics } = load(hello);
+  expect(diagnostics).toEqual([]);
+  expect(imports).toEqual([
+    { name: "__libc_start_main", kind: "function", optional: false, from: { ...libc, version: "GLIBC_2.34" }, slots: [address(0x10028e8n)] },
+    { name: "missing", kind: "unknown", optional: true, from: { kind: "any" }, slots: [address(0x10028f0n), address(0x1002918n)] },
+    { name: "stderr", kind: "data", optional: false, from: libc, slots: [address(0x10028f8n)] },
+    { name: "fprintf", kind: "function", optional: false, from: libc, slots: [address(0x1002920n)] },
+    { name: "strtol", kind: "function", optional: false, from: libc, slots: [address(0x1002928n)] },
+    { name: "strlen", kind: "function", optional: false, from: libc, slots: [address(0x1002930n)] },
+    { name: "__tls_get_addr", kind: "function", optional: false, from: { kind: "named", library: "ld-linux-x86-64.so.2", version: "GLIBC_2.3" }, slots: [] },
+  ]);
+});
+
+test("a file without symbols still says where its functions start", () => {
+  const { symbols, functionHints } = load(hello);
+  expect(symbols).toEqual([]);
+  expect(functionHints).toEqual([
+    { address: address(0x1001660n), origin: "entry" },
+    { address: address(0x1001660n), origin: "unwindTable" },
+    { address: address(0x1001690n), origin: "unwindTable" },
+    { address: address(0x1001700n), origin: "unwindTable" },
+  ]);
+});
+
+test("a file without section headers gives the same image, except for its sections", () => {
+  const bytes = hello.slice();
+  bytes.fill(0, 0x28, 0x30); // where the section headers are
+  bytes.fill(0, 0x3c, 0x40); // how many there are, and which one has the names
+  const { sections, coverage, ...stripped } = load(bytes);
+  const { sections: _, coverage: __, ...whole } = load(hello);
+  expect(sections).toEqual([]);
+  expect(coverage.some(({ kind }) => kind === "unknown")).toBe(true);
+  expect(stripped).toEqual(whole);
+});
+
+test("the build ID is found when only a section has it", () => {
+  const bytes = hello.slice();
+  const lastSegment = 0x40 + 10 * 56;
+  bytes[lastSegment] = 0; // it had type 4, notes
+  expect(load(bytes).details.elf.buildId).toBe("1234567890abcdef");
+});
+
+test("a cut file gives what is left, and says what is missing", () => {
+  const { imports, sections, diagnostics } = load(hello.subarray(0, 0x900));
+  expect(imports).toHaveLength(7);
+  expect(sections).toEqual([]);
+  expect(diagnostics).toContainEqual({ part: "section headers", problem: "24 of 24 entries are outside the file" });
+});
+
+test("damaged files never throw, and coverage always adds up to the file", () => {
+  let seed = 1;
+  const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;
+  for (let run = 0; run < 2000; run++) {
+    const bytes = hello.slice(0, run % 2 ? hello.length : random(hello.length));
+    for (let i = 0; i < 8; i++) bytes[4 + random(bytes.length)] = [0, 0x7f, 0xff, random(256)][random(4)]!;
+    const result = loadElf(bytes);
+    if (result.kind === "unsupported") continue;
+    expect(result.image.coverage.reduce((sum, { size }) => sum + size, 0n)).toBe(BigInt(bytes.length));
+  }
+});
