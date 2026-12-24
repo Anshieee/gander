@@ -66,7 +66,8 @@ test("; writes a comment at the selected row of code, a value and bytes, and : f
   await screen.enter();
   await screen.until((text) => title(text).startsWith("int twice"));
   // The input starts with the old text, and without text the comment goes away.
-  await screen.type(";");
+  // The key does nothing until the row arrives, which the screen does not show.
+  do await screen.type(";"); while (!(await screen.text()).includes("Comment at 0x15e1"));
   await screen.typeAndEnter(clear);
   await screen.until((text) => !text.includes("sets the frame"));
 });
