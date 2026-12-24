@@ -44,8 +44,8 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     throw new Error(`the screen never showed ${shows}:\n${await text()}`);
   };
   /** Waits for a text in one of the panels, and clicks on it. */
-  const click = async (label: string, place: Panel = "functions") => {
-    const find = (line: string) => (place === "functions" ? line.indexOf(label) : line.indexOf(label, FUNCTIONS_WIDTH));
+  const click = async (label: string | RegExp, place: Panel = "functions") => {
+    const find = (line: string) => (place === "functions" ? line : line.slice(FUNCTIONS_WIDTH).padStart(line.length)).search(typeof label === "string" ? RegExp.escape(label) : label);
     const lines = (await until((screen) => screen.split("\n").some((line) => find(line) >= 0))).split("\n");
     const y = lines.findIndex((line) => find(line) >= 0);
     await act(async () => { await test.mockMouse.click(find(lines[y]!), y); });

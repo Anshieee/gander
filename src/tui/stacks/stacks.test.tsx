@@ -72,18 +72,58 @@ test("i shows how data from outside gets to the function, and a click goes to a 
   await screen.until((text) => !text.includes("From outside"));
 });
 
-test("a core dump shows more calls when the user says where a library is", async () => {
-  const core = join(import.meta.dir, "../../../tests/fixtures/core");
+const CORE = join(import.meta.dir, "../../../tests/fixtures/core");
+
+/** A folder with a program and its core dump, and without its libraries. */
+async function unpack(name: string) {
   const folder = await mkdtemp(join(tmpdir(), "gander-core-"));
-  await writeFile(join(folder, "core"), Bun.gunzipSync(await Bun.file(join(core, "program.core.gz")).bytes()));
-  await cp(join(core, "program"), join(folder, "program"));
-  screen = await openScreen(join(folder, "program"), SIZE, join(folder, "core"));
-  const text = await screen.until("libwalk.so");
+  await writeFile(join(folder, "core"), Bun.gunzipSync(await Bun.file(join(CORE, `${name}.core.gz`)).bytes()));
+  await cp(join(CORE, name), join(folder, name));
+  return { folder, program: join(folder, name), core: join(folder, "core") };
+}
+
+test("a core dump shows more calls when the user says where a library is", async () => {
+  const { folder, program, core } = await unpack("program");
+  screen = await openScreen(program, { width: 160, height: 40 }, core);
+  const text = await screen.until("need the file");
+  expect(text).toContain("Core dump");
   expect(text).not.toContain("walk+");
-  expect(text).not.toContain("sub_1040+0xc");
-  await screen.click("2   libwalk.so", "main");
+  await screen.click(/(?<!file )libwalk\.so /, "main");
   await screen.until("Folder or file of libwalk.so");
-  await screen.typeAndEnter(`${"\x7f".repeat(200)}${core}`);
-  await screen.until((text) => title(text).startsWith("restore") && text.includes("sub_1040+0xc") && text.includes("5   walk"));
+  await screen.typeAndEnter(`${"\x7f".repeat(200)}${CORE}`);
+  await screen.until((text) => title(text).startsWith("restore") && text.includes("sub_1040+0xc"));
+  expect(await screen.text()).not.toContain("need the file");
+  await rm(folder, { recursive: true });
+});
+
+test("a core dump has threads, memory and callers, and new names", async () => {
+  const { folder, program, core } = await unpack("threads");
+  screen = await openScreen(program, { width: 160, height: 60 }, core);
+  await screen.until((text) => title(text).startsWith("crash") && text.includes("SIGSEGV at 0x10"));
+  await screen.type("]");
+  await screen.until((text) => title(text).startsWith("main"));
+  await screen.type("s");
+  await screen.until("A core dump cannot run");
+  await screen.type("[");
+  await screen.until((text) => title(text).startsWith("crash"));
+
+  await screen.alt("m");
+  await screen.until("[stack of thread");
+  await screen.escape();
+  await screen.type("n");
+  await screen.typeAndEnter(`${"\x7f".repeat(10)}write_it`);
+  await screen.until("write_it+0xe");
+
+  await screen.click("thread 26165", "main");
+  await screen.until("another thread crashed");
+  await screen.type("l");
+  await screen.until((text) => !text.includes("Core dump"));
+  await rm(folder, { recursive: true });
+});
+
+test("a core dump of a library shows the first call in the library", async () => {
+  const { folder, core } = await unpack("program");
+  screen = await openScreen(join(CORE, "libwalk.so"), SIZE, core);
+  await screen.until((text) => title(text).startsWith("restore") && text.includes("SIGSEGV at 0x20"));
   await rm(folder, { recursive: true });
 });

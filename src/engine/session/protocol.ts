@@ -1,14 +1,18 @@
 import type { Diagnostic } from "../../shared/index.ts";
 import type { Folders } from "../storage/folders.ts";
 import type { Place } from "./place.ts";
+import type { Running } from "./running.ts";
 import type { Session } from "./session.ts";
 
-/** What the screen can ask. The names and the arguments are those of `Session`. */
-export type Topic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo"
-  | "emulate" | "debug" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
+/** What the screen can ask about the file. The names and the arguments are those of `Session`. */
+type FileTopic = "functions" | "listing" | "data" | "value" | "uses" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
+/** What it can ask about code that runs. The names and the arguments are those of `Running`. */
+type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
+export type Topic = FileTopic | RunTopic;
+type Answers = Pick<Session, FileTopic> & Pick<Running, RunTopic>;
 
 /** The engine, seen from the thread of the screen. */
-export type Engine = { [T in Topic]: (...ask: Parameters<Session[T]>) => Promise<Awaited<ReturnType<Session[T]>>> } & { stop(): void };
+export type Engine = { [T in Topic]: (...ask: Parameters<Answers[T]>) => Promise<Awaited<ReturnType<Answers[T]>>> } & { stop(): void };
 
 /** The first message to the engine. */
 export interface Start { path: string; folders: Folders }

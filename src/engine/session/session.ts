@@ -1,29 +1,22 @@
-import { join } from "node:path";
 import type { Import, Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
-import type { FindFile } from "../crash/core/moduleFiles.ts";
 import { readStacks } from "../crash/readStacks.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
 import { filterFunctions, type FunctionFilter, type Mark, markAt, markFunction } from "../edits/mark.ts";
-import { DebugSession } from "../debugging/debugSession.ts";
-import { LibraryStore } from "../debugging/libraryStore.ts";
-import { EmulationSession } from "../emulation/emulationSession.ts";
 import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { ImportLink, Location, ModuleLink } from "../project/linkScope.ts";
+import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
-import type { MemoryView } from "../run/liveMemory.ts";
-import type { FoundInRun, Resume, Run, RunView } from "../run/run.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
 import { describeUse } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import { ValueLines } from "../values/valueLines.ts";
-import { Links } from "./links.ts";
+import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
 import type { DataLine, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
 import { crashViews, routeViews, type StackView } from "./stackViews.ts";
@@ -41,14 +34,8 @@ export class Session {
   /** The same for the functions that a filter leaves. */
   private lastFiltered: { filter: FunctionFilter; functions: readonly Address[] } | null = null;
 
-  /** What runs now. It waits for what starts. */
-  private run: Promise<Run | null> = Promise.resolve(null);
-  private readonly links: Links;
-
-  /** `path`: the one of the file, because a crash log knows it by its name. `cache`: the folder for what gander can get again. */
-  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly cache: string) {
-    this.links = new Links(path);
-  }
+  /** `path`: the one of the file, because a crash log knows it by its name. */
+  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly links: Links) {}
 
   /** The entry point of the program. A library can have none, and then it is the first function, or the first bytes. */
   start(): Place | null {
@@ -170,7 +157,7 @@ export class Session {
     return "problem" in scope ? scope : scope.findModule(module);
   }
 
-  /** The stacks of a crash log or a core dump of a program. `places`: the files and folders where its libraries can be. */
+  /** The stacks of a crash log of a program. `places`: the files and folders where its libraries can be. */
   async crash(logPath: string, program: string, places: readonly string[]): Promise<readonly StackView[] | { problem: string }> {
     const read = await readStacks(logPath, program, places).catch((error: Error) => ({ problem: error.message })); // the user can write any path
     if ("problem" in read) return read;
@@ -192,79 +179,11 @@ export class Session {
     return this.edited(this.opened.edits.redo(by));
   }
 
-  /** Gets a function ready to run in the emulator. */
-  emulate(start: Address, text: string, breakpoints: readonly Location[]): Promise<RunView | { problem: string }> {
-    return this.startRun(() => EmulationSession.start(this.opened, this.path, start, text, breakpoints));
-  }
-
-  /** Starts the program, or takes control of a process of it. `how`: `host:port`, or a command that talks with gdbserver. `places`: where its libraries can be. */
-  debug(how: string, breakpoints: readonly Location[], places: readonly string[]): Promise<RunView | { problem: string }> {
-    return this.startRun(() => DebugSession.start(this.opened, this.path, how, breakpoints, this.fileFinder(places), new LibraryStore(join(this.cache, "libraries"))));
-  }
-
-  async resume(how: Resume): Promise<RunView | { problem: string } | null> {
-    return (await this.run)!.resume(how);
-  }
-
-  /** Describes what runs again, after the user said where more libraries are. */
-  async look(places: readonly string[]): Promise<RunView | null> {
-    return (await this.run)?.look(this.fileFinder(places)) ?? null;
-  }
-
-  /** Gets the file of a library from the computer of the process that runs. null: it cannot. */
-  async getLibrary(name: string): Promise<string | null> {
-    return (await this.run)?.getLibrary(name) ?? null;
-  }
-
-  /** Finds an address of what runs: the one of a place of a file, or of text such as "rsp+0x20". */
-  async findInRun(what: Location | string): Promise<FoundInRun> {
-    return (await this.run)?.find(what) ?? { problem: "Nothing runs" };
-  }
-
-  /** The memory of what runs. null: it is not there. */
-  async memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
-    return (await this.run)?.memory(inside, around, margin, width) ?? null;
-  }
-
-  async selectThread(id: string): Promise<RunView | { problem: string } | null> {
-    return (await this.run)!.selectThread(id);
-  }
-
-  /** Stops the code that runs. The answer to `resume` says where. */
-  async interrupt(): Promise<void> {
-    (await this.run)?.interrupt();
-  }
-
-  /** false: what runs does not have the file yet. */
-  async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
-    return (await this.run)?.setBreakpoint(at, isOn) ?? true;
-  }
-
-  async stopRun(): Promise<void> {
-    await (await this.run)?.stop();
-    this.run = Promise.resolve(null);
-  }
-
   /** The analysis went on, or there was an edit, so what this remembers can be old. */
   refresh(): void {
     this.last = null;
     this.lastUses = null;
     this.lastFiltered = null;
-  }
-
-  private fileFinder(places: readonly string[]): FindFile {
-    return async (module) => {
-      const link = await this.findModule(module, this.path, places);
-      return "kind" in link && link.kind === "found" ? link.path : null;
-    };
-  }
-
-  private async startRun(start: () => Promise<{ run: Run; view: RunView } | { problem: string }>): Promise<RunView | { problem: string }> {
-    await this.stopRun();
-    const starting = start();
-    this.run = starting.then((started) => ("problem" in started ? null : started.run));
-    const started = await starting;
-    return "problem" in started ? started : started.view;
   }
 
   private edited<T>(result: T): T {

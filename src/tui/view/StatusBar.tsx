@@ -4,7 +4,10 @@ import { theme } from "../theme.ts";
 
 const HINTS = "^O go to   n name   ; comment   Enter follow   Esc back   q quit";
 const EMULATOR_HINTS = "s step   o over   w out   b back   c continue   t to this row   p breakpoint   d end";
+const CORE_HINTS = "] caller   [ called   alt+m memory   h bytes   d close";
 const PROCESS_HINTS = "s step   o over   w out   c continue   t to this row   p breakpoint   d stop or end";
+
+const RUN_HINTS = { emulator: EMULATOR_HINTS, process: PROCESS_HINTS, core: CORE_HINTS } as const;
 
 export function StatusBar({ workspace: { path, file, editor: { message }, project: { runner } } }: { workspace: Workspace }) {
   return (
@@ -18,7 +21,7 @@ export function StatusBar({ workspace: { path, file, editor: { message }, projec
         ) : null}
         {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
       </box>
-      <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? (runner.view.kind === "emulator" ? EMULATOR_HINTS : PROCESS_HINTS) : HINTS)}</text>
+      <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? RUN_HINTS[runner.view.kind] : HINTS)}</text>
     </box>
   );
 }

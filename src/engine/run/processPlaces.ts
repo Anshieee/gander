@@ -1,0 +1,86 @@
+import { basename } from "node:path";
+import type { RegisterValues } from "../../debugger/index.ts";
+import type { CoreModule, Frame } from "../../loaders/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
+import type { ModuleFiles } from "../crash/core/moduleFiles.ts";
+import { instructionOf } from "../crash/findCrash.ts";
+import { offsetText } from "../emulation/describe.ts";
+import { describeAddress, referenceText } from "../listing/reference.ts";
+import type { OpenImage } from "../openImage.ts";
+import type { Location } from "../project/linkScope.ts";
+import { codePlaceText } from "../uses/describeUse.ts";
+import { findAddress } from "./findAddress.ts";
+import type { LiveMemory } from "./liveMemory.ts";
+import type { Meaning } from "./liveValues.ts";
+import type { FoundInRun, RunCall } from "./run.ts";
+
+const FIRST_PAGE = 0x1000n;
+
+/** Knows what each address of a process is in the files of the process. */
+export class ProcessPlaces {
+  /** `path`: the one of the open file. `modules`: those that the process has now. */
+  constructor(private readonly open: OpenImage, private readonly path: string, public files: ModuleFiles, private readonly modules: () => readonly CoreModule[]) {}
+
+  moduleAt(at: bigint): CoreModule | null {
+    return this.modules().find(({ start, end }) => at >= start && at < end) ?? null;
+  }
+
+  /** Where the process has a place of a file. null: the file is not in its memory. */
+  toProcess({ path, address: at }: Location): Address | null {
+    for (const module of this.modules()) {
+      const file = this.files.locate(module, module.start);
+      if (file?.path === path) return address(at - file.address + module.start);
+    }
+    return null;
+  }
+
+  /** What a number means when it is an address of a file. */
+  nameOf(value: bigint): string | null {
+    const module = this.moduleAt(value);
+    const place = module && this.files.locate(module, value);
+    if (!place) return module && `${basename(module.path)}+${hex(value - module.start)}`;
+    if (place.path !== this.path) {
+      const symbol = this.files.of(module)!.symbolAt(place.address);
+      return symbol ? `${symbol.name}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
+    }
+    const start = this.open.functions.startOf(place.address);
+    return start === null ? referenceText(describeAddress(this.open, place.address)) : `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;
+  }
+
+  /** The memory at a small number, or at one that already has a name, is not text for the user. */
+  meaningOf(value: bigint): Meaning {
+    const name = this.nameOf(value);
+    return { name, text: name === null && value >= FIRST_PAGE };
+  }
+
+  /** The name of what starts at an address in the open file. */
+  startingAt(at: Address): string | null {
+    const module = this.moduleAt(at);
+    const place = module && this.files.locate(module, at);
+    return place?.path === this.path ? this.open.names.at(place.address) : null;
+  }
+
+  callOf({ pc, name, isExact }: Frame): RunCall {
+    const place = isExact ? pc! : pc! - 1n; // the call, and not where it returns
+    const found = this.moduleAt(place);
+    const at = found && this.files.locate(found, place);
+    const module = found && { path: found.path, buildId: found.buildId, offset: null };
+    if (at?.path !== this.path) return { at, module, where: name ?? (module ? basename(module.path) : hex(pc!)) };
+    const start = isExact ? at.address : instructionOf(this.open, address(at.address + 1n), false);
+    return { at: { path: this.path, address: start }, module, where: codePlaceText(this.open, start) };
+  }
+
+  async find(what: Location | string, registers: RegisterValues, memory: LiveMemory): Promise<FoundInRun> {
+    const at = typeof what === "string" ? findAddress(what, registers) : this.toProcess(what);
+    const region = at === null ? null : await memory.regionOf(at);
+    if (at === null || !region) return { problem: `The process has no memory at ${typeof what === "string" ? what : hex(what.address)}` };
+    const module = region.isCode && typeof what === "string" ? this.moduleAt(at) : null;
+    if (!module) return { kind: "memory", at: address(at) };
+    return { kind: "code", at: this.files.locate(module, at), module: { path: module.path, buildId: module.buildId, offset: null } };
+  }
+}
+
+/** Says why the code stopped, and where when gander cannot show it. */
+export function stoppedText(why: string, { at, module }: RunCall): string {
+  return at ? why : `${why}, ${module ? `in ${basename(module.path)}` : "outside of any file"}`;
+}

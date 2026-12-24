@@ -35,7 +35,8 @@ export interface RunThread { id: string; name: string; isActive: boolean }
 
 /** What the screen shows of code that runs. */
 export interface RunView {
-  kind: "emulator" | "process";
+  /** `core`: a process that crashed, which cannot run again. */
+  kind: "emulator" | "process" | "core";
   /** The next instruction. null: gander does not have its file. */
   at: Location | null;
   stopped: string;

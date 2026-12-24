@@ -21,6 +21,8 @@ export class Runner {
   private readonly given = new Map<string, string>();
   /** How the user got to the program the last time. */
   private server = "";
+  /** The call in the centre. */
+  call = 0;
   /** The file whose engine runs the code. */
   file: Workspace | null = null;
 
@@ -67,6 +69,22 @@ export class Runner {
     editor.clearMessage();
     if ("problem" in view) this.askServerAgain(view.problem);
     else this.show(view);
+  }
+
+  /** Opens a core dump of the program, which is like a process that cannot run again. */
+  async openCore(path: string): Promise<{ problem: string } | null> {
+    const { project } = this;
+    this.isRunning = true;
+    const file = await this.take(project.openProgram());
+    await file.analyzed; // before that, the functions of its calls can be missing
+    const view = await file.engine.openCore(path, project.libraries.places);
+    this.isRunning = false;
+    if ("problem" in view) {
+      this.file = null;
+      return view;
+    }
+    this.show(view);
+    return null;
   }
 
   /** Puts a breakpoint at the selected instruction, or takes it away. */
@@ -133,7 +151,16 @@ export class Runner {
 
   /** Goes to the code of a call. Without the file of a library, asks where it is. */
   openCall(index: number): void {
+    this.call = index;
     this.followCode(this.view!.calls[index]!, () => this.openCall(index));
+  }
+
+  /** Goes to the function that called with 1, or to the one that it called with -1. It leaves out those whose files gander does not have. */
+  moveCall(delta: 1 | -1): void {
+    const { calls } = this.view!;
+    let next = this.call + delta;
+    while (calls[next]?.at === null) next += delta;
+    if (calls[next]) this.openCall(next);
   }
 
   /** Goes to code. Without its file, gets the file first and then does `again`. */
@@ -157,10 +184,21 @@ export class Runner {
   private async look(): Promise<boolean> {
     const { project, file } = this;
     if (!file || this.isRunning) return false;
-    const view = await file.engine.look(project.libraries.places);
-    if (this.file !== file || !view) return false;
+    return this.update(file, await file.engine.look(project.libraries.places));
+  }
+
+  /** After a change in a file. A core dump never stops again, so its names would stay old. */
+  async refresh(file: Workspace): Promise<void> {
+    const active = this.view?.kind === "core" ? this.view.threads.find(({ isActive }) => isActive) : undefined;
+    if (active && this.file === file) this.update(file, await file.engine.selectThread(active.id));
+  }
+
+  /** Shows a new description of the same stop. false: there is none. */
+  private update(file: Workspace, view: RunView | { problem: string } | null): boolean {
+    if (this.file !== file || !view || "problem" in view) return false;
     this.view = view;
-    project.changed();
+    this.memory.refresh();
+    this.project.changed();
     return true;
   }
 
@@ -208,7 +246,10 @@ export class Runner {
 
   private show(view: RunView): void {
     this.view = view;
-    if (view.at) this.project.showRunning(view.at);
+    // A crash is often in libc, and the user wants the code that they are reading.
+    this.call = view.kind === "core" ? Math.max(0, view.calls.findIndex(({ at }) => at?.path === this.file!.path)) : 0;
+    const at = view.calls[this.call]?.at ?? view.at;
+    if (at) this.project.showRunning(at);
     if (view.ended) this.memory.close();
     else this.memory.refresh();
     this.project.changed();

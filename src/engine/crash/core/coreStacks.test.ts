@@ -32,7 +32,7 @@ test("a core dump gives the same calls as gdb, through a library and the handler
     if (line.includes("<signal handler called>")) expect(name).toBe("restore");
     else expect(line).toContain(pc!.toString(16).padStart(16, "0"));
   }
-  expect(stack!.frames.filter(({ isExact }) => isExact).map(({ index }) => index)).toEqual([0, 3]);
+  expect(stack!.frames.filter(({ isExact }) => isExact).map(({ index }) => index)).toEqual([0, 2, 3]);
   expect(stack!.frames[5]).toMatchObject({ name: "walk", module: { path: "/tmp/fx/libwalk.so", offset: { from: "memory", value: 0x1035n } } });
 });
 

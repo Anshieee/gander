@@ -1,6 +1,8 @@
 import type { OpenImage } from "../openImage.ts";
 import { type OpenFile, openFile } from "../storage/openFile.ts";
-import type { Question, Start, WorkerMessage } from "./protocol.ts";
+import { Links } from "./links.ts";
+import type { Question, Start, Topic, WorkerMessage } from "./protocol.ts";
+import { Running } from "./running.ts";
 import { Session } from "./session.ts";
 
 /** How long the analysis works before it looks for questions. A key must have its answer in 16 ms. */
@@ -15,9 +17,12 @@ const send = (message: WorkerMessage) => self.postMessage(message);
 self.onmessage = async ({ data }: MessageEvent<Start>) => {
   const opened = await open(data);
   if ("problem" in opened) return send({ kind: "failed", problem: opened.problem });
-  const session = new Session(opened.image, data.path, data.folders.cache);
+  const links = new Links(data.path);
+  const session = new Session(opened.image, data.path, links);
+  const running = new Running(opened.image, data.path, links, data.folders.cache);
   self.onmessage = async ({ data: { id, topic, ask } }: MessageEvent<Question>) => {
-    const answer = await (session[topic] as (...ask: unknown[]) => unknown)(...ask);
+    const owner = (topic in running ? running : session) as unknown as Record<Topic, (...ask: unknown[]) => unknown>;
+    const answer = await owner[topic](...ask);
     send({ kind: "answer", id, answer });
   };
   send({ kind: "opened", hash: opened.hash, start: session.start(), diagnostics: opened.diagnostics });

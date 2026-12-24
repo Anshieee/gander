@@ -19,13 +19,15 @@ export function unwind(start: readonly bigint[], load: Machine["load"], rulesAt:
   while (frames.length < MAX_FRAMES) {
     const pc = machine.registers[INSTRUCTION];
     if (pc == null || pc === 0n && !isExact) break;
-    frames.push({ pc, isExact });
+    const frame = { pc, isExact };
+    frames.push(frame);
     // A call at the end of a function returns to the address after it, which can be another function.
     const rules = rulesAt(isExact ? pc : pc - 1n);
     if (rules === "unknown") return { frames, endedAt: pc };
     const next = rules === "notCode" ? afterBadCall(machine, rulesAt) : goUp(machine, rules);
     if (!next) break;
     const isSignalReturn = rules !== "notCode" && rules.isSignalReturn;
+    if (isSignalReturn) frame.isExact = true; // no call goes to this code, so it starts at `pc`
     const before = machine.registers[STACK_POINTER]!;
     const after = next[STACK_POINTER];
     // The handler of a signal can have a stack of its own. In any other case the caller is further up.

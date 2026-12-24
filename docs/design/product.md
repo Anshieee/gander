@@ -103,6 +103,12 @@ says which one is missing. It does not guess calls.
 On the screen, `gander a.out --crash asan.txt` or the key `l` shows the stacks of the log at the right and goes to the instruction that
 failed. `]` goes to the caller and `[` goes back to what it called.
 
+A core dump is like a process that a debugger stopped, as in gdb, IDA and Binary Ninja, but it cannot run again. The same panel has
+the calls, the other threads, the registers and the stack, and `alt+m` shows the memory. Linux leaves out of the dump what is the
+same in a file, such as the code, so gander reads that from the program and the libraries, as gdb does. The bytes that nobody has are empty,
+also in the pages that protect the stack of a thread, where gdb shows zeros. The screen goes to the first call in the
+program and not to the one in libc, where gdb starts, because after `abort` that one says nothing. gander does not open a core dump of another build of the program, and gdb only warns.
+
 `gander routes <file> <function>` shows how data from outside can get to a function. For each input of the program, such as
 `recv` or `fread`, it finds the closest function that reaches both:
 

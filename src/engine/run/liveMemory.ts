@@ -1,9 +1,9 @@
-import type { Region, Target } from "../../debugger/index.ts";
+import type { Region } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import { placeOfRow } from "../data/dataRows.ts";
 import type { Rows } from "../session/rows.ts";
 import { integerOf } from "./integers.ts";
-import { PageMemory } from "./pageMemory.ts";
+import { type MemorySource, PageMemory } from "./pageMemory.ts";
 
 const POINTER_SIZE = 8;
 
@@ -39,8 +39,8 @@ export class LiveMemory {
   private before: PageMemory | null = null;
   private known: Promise<readonly Region[]> | null = null;
 
-  constructor(target: Target, private readonly readRegions: () => Promise<readonly Region[]>, private readonly names: Names) {
-    this.now = new PageMemory(target);
+  constructor(source: MemorySource, private readonly readRegions: () => Promise<readonly Region[]>, private readonly names: Names) {
+    this.now = new PageMemory(source);
   }
 
   /** The code ran and stopped again. `memory`: what was read already since then. */
