@@ -106,9 +106,9 @@ function targetOf(open: OpenImage, { source }: Node, variables: LocalVariables):
 function typeOf(open: OpenImage, { source }: Node, claimedPlaces: ReadonlyMap<number, Node>): Typed | null {
   switch (source.kind) {
     case "unknown": case "stackAddress": case "globalAddress": return null;
-    case "global": return globalPart(open, source.at, source.width)?.type ?? null;
-    case "stackSlot": return stackPart(claimedPlaces, source.offset, POINTER_SIZE)?.type ?? null;
-    case "load": return pointedPart(source.base, source.offset, source.scaled, source.width)?.type ?? null;
+    case "global": return typeIn(globalPart(open, source.at, source.width));
+    case "stackSlot": return typeIn(stackPart(claimedPlaces, source.offset, POINTER_SIZE));
+    case "load": return typeIn(pointedPart(source.base, source.offset, source.scaled, source.width));
     // The address of an element of an array has the type of the array.
     case "address": return source.scaled !== null && source.offset === 0 && isWholeStep(source.base.target, source.scaled) ? source.base.type : null;
     case "oneOf": {
@@ -133,7 +133,9 @@ function derivedTarget({ source }: Node): Typed | null {
 }
 
 /** What an address inside of a record points to. null: the record does not say what it has there. */
-const targetIn = (part: Part | null) => (part && part.field?.record !== part.type ? part.type : null);
+const targetIn = (part: Part | null) => (part && part.field?.record !== part.type ? typeIn(part) : null);
+
+const typeIn = (part: Part | null) => (part && !part.isOneOfSeveral ? part.type : null);
 
 /** The part of a record that an operand means, from the value of its base register. */
 export function pointedPart({ target }: Node, offset: number, scaled: number | null, width: Width): Part | null {

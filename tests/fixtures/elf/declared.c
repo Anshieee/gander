@@ -56,6 +56,14 @@ APART static void finish(void *any) { release(any); use_client(any); sink = ((in
 APART static void put(void *any) { sink = ((int *)any)[1]; release(any); sink = 2; }
 APART static void close_client(struct client *client) { put(client); sink = client->port; }
 
+// Nothing says if the message has a connection or a server now.
+struct message { int kind; union { struct conn *conn; struct server *server; } about; struct server *from; };
+APART static void about(void *any) { sink = ((int *)any)[0]; sink = 3; }
+APART static void from(void *any) { sink = ((int *)any)[0]; sink = 4; }
+APART static void deliver(struct message *message) { about(message->about.server); from(message->from); sink = message->kind; }
+
+__attribute__((visibility("default"))) void run_message(struct message *message) { deliver(message); }
+
 __attribute__((visibility("default"))) void run_clients(struct client *client, void *bytes) {
   copy_client(client, bytes);
   copy_numbers(bytes, client);

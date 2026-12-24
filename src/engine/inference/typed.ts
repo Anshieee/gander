@@ -34,6 +34,8 @@ export interface Part {
   type: Typed;
   /** The record that has it directly. null: it is in none. */
   field: Field | null;
+  /** A union has other types at the same place, and nothing says which one it is now. */
+  isOneOfSeveral?: true;
 }
 
 /** `offset`: from the start of the record, as the code uses it. `name`: null when the record says nothing about it. */
@@ -60,7 +62,10 @@ export function partAt(type: Typed, offset: number, width: Width, depth = 0): Pa
       return part ? { ...part, field: part.field ?? { record: type, offset, name: member.name } } : [];
     });
     // In a union, the member with the size that the code uses is the best one.
-    return parts.find((part) => sizeOfTyped(part.type) === width) ?? parts[0] ?? { path: "", type, field: { record: type, offset, name: null } };
+    const best = parts.filter((part) => sizeOfTyped(part.type) === width);
+    const [first, ...others] = best.length > 0 ? best : parts;
+    if (first && shape.kind === "union" && others.some((other) => textOf(other.type) !== textOf(first.type))) return { ...first, isOneOfSeveral: true };
+    return first ?? { path: "", type, field: { record: type, offset, name: null } };
   }
   if (shape?.kind === "array" && shape.counts.length === 1) {
     const elementSize = shape.of === null ? null : sizeOf(types, shapeOf(types, shape.of));

@@ -81,6 +81,13 @@ test("a record is also the one that it starts with", () => {
   expect(members("put")).toEqual(["object->kind from release"]);
 });
 
+test("one member of a union does not go on, because the record can have another one there", () => {
+  const { members, incoming } = declare("deliver");
+  expect(members("deliver")).toContain("message->about.conn"); // it is still the name of the place
+  expect(incoming("about")).toEqual([]);
+  expect(incoming("from")).toEqual(["rdi: server *, from deliver"]);
+});
+
 test("what an agent says never takes away what the user said", () => {
   expect(declareBy("agent", ["count"], ["parse"]).incoming("first")).toEqual(["rdi: conn *, from parse through run"]);
 });
