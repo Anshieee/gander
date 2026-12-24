@@ -9,6 +9,13 @@ const FLAGS = ["-target", "x86_64-linux-gnu", "-std=gnu23", "-D_GNU_SOURCE", "-w
 /** `-fno-eliminate...`: without it, the compiler leaves out the types that no function uses. The folder is what the types of a text have as theirs. */
 const COMPILE = ["-c", "-g", "-O0", "-fno-builtin", "-fno-sanitize=all", "-fno-asynchronous-unwind-tables", "-fno-eliminate-unused-debug-types", "-ffile-compilation-dir=/declared"];
 
+/** The offsets are in bytes. A place without an offset is in no file, and `includedFrom` says that it is in a header. */
+interface FilePlace { offset?: number; tokLen?: number; includedFrom?: unknown }
+/** `expansionLoc`: what a macro writes is where the source uses the macro. */
+type SyntaxPlace = FilePlace & { expansionLoc?: FilePlace };
+
+export const placeOf = (place: SyntaxPlace): FilePlace => place.expansionLoc ?? place;
+
 /** A declaration at the top of the source, from the syntax tree that clang writes. */
 export interface SyntaxNode {
   kind: string;
@@ -20,9 +27,8 @@ export interface SyntaxNode {
   /** Of a function that takes more arguments than it says. */
   variadic?: boolean;
   inner?: readonly SyntaxNode[];
-  /** The offsets are in bytes. A place without an offset is in no file, and `includedFrom` says that it is in a header. */
-  loc: { offset?: number; includedFrom?: unknown };
-  range: { begin: { offset?: number }; end: { offset?: number; tokLen?: number } };
+  loc: SyntaxPlace;
+  range: { begin: SyntaxPlace; end: SyntaxPlace };
 }
 
 /** What a header needs. `macros`: such as `WIDTH=8`. */

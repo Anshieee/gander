@@ -160,7 +160,8 @@ gander include ./a.out pcre2.h -I ./pcre2 -D PCRE2_CODE_UNIT_WIDTH=8 --agent --r
 gander types ./a.out          # `source` is the header and the line of each type
 ```
 
-The imports and symbols with the name of a function of the header get its types. Another version of the library can have other
+The imports and symbols with the name of a function of the header get its types. In a program without symbols, `rename` a function
+to the name in the header, such as `inflate`, and it gets the signature too. Another version of the library can have other
 members, so compare a few offsets with the code before you trust them.
 
 To audit a file, read the functions without a mark one by one, and mark each one that you read to the end.

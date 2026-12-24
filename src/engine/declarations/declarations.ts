@@ -9,13 +9,13 @@ export interface DeclaredFunction { by: Editor | "header"; function: DebugFuncti
 /** What the compiler says about the declarations. */
 export interface Described {
   functions: ReadonlyMap<Address, DeclaredFunction>;
-  /** The functions of headers that the image takes from libraries, by name. */
-  imports: ReadonlyMap<string, DebugFunction>;
+  /** The functions of headers, by name. */
+  headers: ReadonlyMap<string, DebugFunction>;
   /** null: nobody declared anything. */
   types: TypeTable | null;
 }
 
-export const NOTHING: Described = { functions: new Map(), imports: new Map(), types: null };
+export const NOTHING: Described = { functions: new Map(), headers: new Map(), types: null };
 
 /** What the user and agents declared about an image, as the compiler describes it. It changes with each edit. */
 export class Declarations {
@@ -27,7 +27,7 @@ export class Declarations {
     return this.described.types;
   }
 
-  /** The source that the rest comes from. */
+  /** The source that the rest comes from, and the names that count. */
   source = "";
 
   replace(source: string, described: Described): void {

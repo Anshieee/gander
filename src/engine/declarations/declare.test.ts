@@ -2,8 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { address } from "../../shared/index.ts";
-import type { Author } from "../edits/edit.ts";
+import { type Address, address } from "../../shared/index.ts";
+import { type Author, rename } from "../edits/edit.ts";
 import type { OpenImage } from "../openImage.ts";
 import { describeIncoming } from "../spread/describeIncoming.ts";
 import { spreadDeclarations } from "../spread/spread.ts";
@@ -29,7 +29,8 @@ async function open(data: string, name = "values.so"): Promise<OpenImage> {
 }
 
 const problemOf = (result: Awaited<ReturnType<typeof declare>>) => ("problem" in result ? result.problem : null);
-const signatureOf = (image: OpenImage) => image.signatures.textAt(TWICE);
+const signatureAt = (image: OpenImage, at: Address) => image.signatures.textAt(at);
+const signatureOf = (image: OpenImage) => signatureAt(image, TWICE);
 
 test("a type comes after the ones that it needs whole, and a pointer needs none", () => {
   const types = new Map([["struct a", "struct a { struct b b; struct c *c; list_t list; }"], ["struct c", "struct c { struct a a; }"], ["struct b", "struct b { int x; }"], ["list_t", "typedef struct { struct a *first; } list_t"]]);
@@ -99,13 +100,29 @@ describe.skipIf(!Bun.which("zig"))("with a compiler", () => {
     expect(problemOf(await include(image, "device.h", { folders: [folder], macros: [] }, USER))).toContain("define DEVICE_EVENTS");
     expect(problemOf(await include(image, "device.h", { folders: [folder], macros: ["DEVICE_EVENTS=int"] }, USER))).toBeNull();
     const imports = image.image.imports.flatMap((each) => image.signatures.textOfImport(each) ?? []);
-    // A macro of the header breaks `device_reset`, and nothing uses `device_unused`.
+    // A macro of the header breaks `device_reset`.
     expect(imports.sort()).toEqual(["device *device_open(const char *path)", "int device_listen(device *device, on_event call, ...)", "void device_close(device *device)"]);
     expect(findTypes(image.declarations.types!, "device_name").map((type) => type.declared)).toEqual([{ file: join(folder, "parts.h"), line: 1 }]);
 
     for (const _ of spreadDeclarations(image));
     const show = address(0x14c0n); // run gives it what device_open returned
     expect(describeIncoming(image, show).map(({ text }) => text)).toEqual(["device *, from device_open through run"]);
+
+    // The name is enough for a function to be the one of the header, and that does not need the compiler.
+    process.env.GANDER_CC = "no-such-compiler";
+    try {
+      for (const [author, origin] of [[AGENT, "agent"], [USER, "header"]] as const) {
+        rename(image, show, "device_show", author);
+        expect(await loadDeclarations(image)).toBeNull();
+        expect(image.signatures.at(show)?.origin).toBe(origin);
+        expect(signatureAt(image, show)).toBe("int device_show(device *device)");
+        image.edits.undo(author.by);
+      }
+      expect(await loadDeclarations(image)).toBeNull();
+      expect(signatureAt(image, show)).toBeNull();
+    } finally {
+      delete process.env.GANDER_CC;
+    }
 
     expect(problemOf(await undeclare(image, "device.h", USER))).toBeNull();
     expect(image.signatures.textOfImport(image.image.imports.find(({ name }) => name === "device_open")!)).toBeNull();

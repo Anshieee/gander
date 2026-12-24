@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { DebugFunction, DebugInfo, Image } from "../../loaders/index.ts";
+import type { DebugFunction, DebugInfo } from "../../loaders/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Author } from "../edits/edit.ts";
@@ -70,41 +70,46 @@ export async function undeclare(open: OpenImage, what: Address | string, author:
 export async function loadDeclarations(open: OpenImage): Promise<Problem | null> {
   const text = textOf(open.edits);
   const source = writeSource(text);
-  if (source === open.declarations.source) return null;
-  const compiled = await compileText(open, text);
+  if (withNames(source, open.declarations.described.headers, open.edits) === open.declarations.source) return null;
+  const compiled = await compileText(open.edits, text);
   if (compiled && "problem" in compiled) {
     open.declarations.replace(source, NOTHING);
     return compiled;
   }
-  const functions = new Map<Address, DeclaredFunction>();
-  const imports = new Map<string, DebugFunction>();
-  const inProgram = functionsByName(open.image);
-  for (const entry of compiled?.functions ?? []) {
+  const headers = new Map((compiled?.functions ?? []).flatMap((entry) => {
     const name = headerFunctionIn(entry.name);
-    if (name === null) continue;
-    imports.set(name, entry);
-    const [start, ...others] = inProgram.get(name) ?? [];
-    if (start !== undefined && others.length === 0) functions.set(start, { by: "header", function: entry });
-  }
+    return name === null ? [] : [[name, entry] as const];
+  }));
+  const functions = findInProgram(open, headers);
   for (const entry of compiled?.functions ?? []) {
     const address = addressIn(entry.name);
     const edit = address === null ? undefined : open.edits.prototypes.get(address);
     if (edit) functions.set(edit.address, { by: edit.by, function: entry });
   }
-  open.declarations.replace(source, { functions, imports, types: compiled?.types ?? null });
+  open.declarations.replace(withNames(source, headers, open.edits), { functions, headers, types: compiled?.types ?? null });
   return null;
 }
 
-/** With several addresses, they are different functions of different files of the source. */
-function functionsByName({ symbols }: Image): Map<string, Set<Address>> {
-  const all = new Map<string, Set<Address>>();
-  for (const { name, kind, address } of symbols) if (kind === "function") all.set(name, (all.get(name) ?? new Set()).add(address));
-  return all;
+/** The functions of the program with the name of one of a header, in the file or because somebody named them. */
+function findInProgram({ image: { symbols }, edits }: OpenImage, headers: ReadonlyMap<string, DebugFunction>): Map<Address, DeclaredFunction> {
+  const byName = new Map<string, Set<Address>>();
+  for (const { name, kind, address } of symbols) if (kind === "function" && headers.has(name)) byName.set(name, (byName.get(name) ?? new Set()).add(address));
+  const found = new Map<Address, DeclaredFunction>();
+  // With several addresses, they are different functions of different files of the source.
+  for (const [name, addresses] of byName) if (addresses.size === 1) for (const address of addresses) found.set(address, { by: "header", function: headers.get(name)! });
+  // The name of an agent can be a guess, and then the types are one too.
+  for (const { address, value, by } of namedAs(headers, edits)) found.set(address, { by: by === "agent" ? "agent" : "header", function: headers.get(value!)! });
+  return found;
 }
+
+const namedAs = (headers: ReadonlyMap<string, DebugFunction>, { names }: Edits) => [...names.values()].filter(({ value }) => headers.has(value!));
+
+/** The source, and the names that make a function one of a header. When this changes, the types do too. */
+const withNames = (source: string, headers: ReadonlyMap<string, DebugFunction>, edits: Edits) => [source, ...namedAs(headers, edits).map(({ address, value, by }) => `// ${address} ${value} ${by}`)].join("\n");
 
 /** Writes the edits only when all the declarations together still compile. */
 async function change(open: OpenImage, changes: readonly NewEdit[]): Promise<readonly Edit[] | Problem> {
-  const compiled = await compileText(open, textOf(open.edits, changes));
+  const compiled = await compileText(open.edits, textOf(open.edits, changes));
   if (compiled && "problem" in compiled) return compiled;
   const added = open.edits.addAll(changes);
   if ("problem" in added) return added;
@@ -123,12 +128,12 @@ function textOf(edits: Edits, changes: readonly NewEdit[] = []): DeclaredText {
 }
 
 /** null: there is nothing to compile. The object file is kept, so that the same declarations never need the compiler again. */
-async function compileText({ edits, image }: OpenImage, text: DeclaredText): Promise<DebugInfo | Problem | null> {
+async function compileText(edits: Edits, text: DeclaredText): Promise<DebugInfo | Problem | null> {
   if (text.types.size + text.prototypes.size === 0) return null;
   const source = writeSource(text);
   const key = await objectKey(source);
   const known = edits.compiled(key);
-  const object = known ?? (await compileWithHeaders(source, new Set([...functionsByName(image).keys(), ...image.imports.map(({ name }) => name)])));
+  const object = known ?? (await compileWithHeaders(source));
   if ("problem" in object) return object;
   const loaded = loadImage(object);
   if (loaded.kind === "unsupported") return { problem: `gander cannot read what the compiler made: ${loaded.reason}` };

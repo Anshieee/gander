@@ -53,8 +53,8 @@ export class Signatures {
     const { name } = imported;
     const found = this.libc && this.isFromLibc(imported) ? this.ofLibc.get(name) ?? this.ofLibc.get(name.replace(PREFIX, "")) : undefined;
     if (found) return { origin: "library", function: { ...found, name }, types: this.libc!.types };
-    const { imports, types } = this.declarations.described;
-    const known = imports.get(name);
+    const { headers, types } = this.declarations.described;
+    const known = headers.get(name);
     return known ? { origin: "header", function: { ...known, name }, types: types! } : null;
   }
 

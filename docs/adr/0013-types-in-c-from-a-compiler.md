@@ -23,8 +23,9 @@ gander declare ./a.out 0x401a20 "int parse(struct conn *c)"
 - **A header gives types and functions.** `gander include app openssl/ssl.h -I ~/openssl/include` gives a signature to each import
   and to each symbol of the program that has the name of a function of the header, and those types go on to the other
   functions. Only the name decides, so the version of the header can be another one. A name that several functions of the program
-  have gets nothing. For libc, the types that gander has count more.
-- **The functions of a header get a body too**, with `typeof`, because `void (*)(int)` has its name in the middle:
+  have gets nothing. A function that somebody names later, such as `sub_425ae0` as `inflate`, gets the signature at once. When an agent gave
+  the name, the signature counts as something that the agent said. For libc, the types that gander has count more.
+- **All the functions of a header get a body too**, so a new name does not need the compiler. OpenSSL takes 2 seconds once, and 2 MB. It is done with `typeof`, because `void (*)(int)` has its name in the middle:
 
   ```c
   __typeof__((device_open)(*(__typeof__(const char *) *)0)) header_device_open(__typeof__(const char *) path) { for (;;); }

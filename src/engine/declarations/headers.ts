@@ -1,4 +1,4 @@
-import { compile, readSyntax, type SyntaxNode } from "./compiler.ts";
+import { compile, placeOf, readSyntax, type SyntaxNode } from "./compiler.ts";
 
 /** The names of the functions that the source defines for the ones of a header. */
 const PREFIX = "header_";
@@ -7,15 +7,16 @@ const PREFIX = "header_";
 export const headerFunctionIn = (name: string | null) => (name?.startsWith(PREFIX) ? name.slice(PREFIX.length) : null);
 
 /**
- * Compiles a source, and describes the functions with some names that its headers announce. The compiler says nothing
- * about a function without code, so each one gets a definition with the types of the announced one.
+ * Compiles a source, and describes the functions that its headers announce. The compiler says nothing about a function
+ * without code, so each one gets a definition with the types of the announced one. All of them, because the user can
+ * give one of the names to a function later, and that must not need the compiler.
  */
-export async function compileWithHeaders(source: string, wanted: ReadonlySet<string>): Promise<Uint8Array<ArrayBuffer> | { problem: string }> {
+export async function compileWithHeaders(source: string): Promise<Uint8Array<ArrayBuffer> | { problem: string }> {
   if (!/^#include/m.test(source)) return compile(source);
   const read = await readSyntax(source);
   if ("problem" in read) return read;
   const functions = new Map<string, string>();
-  for (const node of read.nodes) if (node.kind === "FunctionDecl" && wanted.has(node.name!) && !functions.has(node.name!)) functions.set(node.name!, define(node));
+  for (const node of read.nodes) if (node.kind === "FunctionDecl" && placeOf(node.loc).includedFrom && !functions.has(node.name!)) functions.set(node.name!, define(node));
   for (;;) {
     const object = await compile(`${source}${[...functions.values()].join("\n")}\n`);
     if (!("problem" in object)) return object;

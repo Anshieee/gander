@@ -27,7 +27,7 @@ function declareBy(by: "user" | "agent", names: readonly string[], more: readonl
   const open = analyzeImage(decoder, loaded.kind === "loaded" ? loaded.image : null!, { ...debug, functions: [], globals: [] }, bytes, { libc });
   const functions = [...names.map((name) => [name, by] as const), ...more.map((name) => [name, "user"] as const)]
     .map(([name, by]) => [startOf(name), { by, function: debug.functions.find((entry) => entry.name === name)! }] as const);
-  open.declarations.replace(names.join(), { functions: new Map(functions), imports: new Map(), types: debug.types });
+  open.declarations.replace(names.join(), { functions: new Map(functions), headers: new Map(), types: debug.types });
   for (const _ of spreadDeclarations(open));
   return {
     /** The members that the code of a function uses, and the function that says so. */

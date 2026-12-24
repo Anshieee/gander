@@ -137,4 +137,8 @@ test.skipIf(!Bun.which("zig"))("an action uses the types of a header", async () 
   await screen.until("DEVICE_EVENTS");
   await screen.typeAndEnter(" -D DEVICE_EVENTS=int");
   await screen.until((text) => title(text).includes("device *, from device_open through run") && text.includes("device->speed"));
+  await screen.type("n");
+  await screen.until("Name of 0x14c0");
+  await screen.typeAndEnter("device_show");
+  await screen.until((text) => title(text).startsWith("int device_show(device *device)"));
 }, 20_000);

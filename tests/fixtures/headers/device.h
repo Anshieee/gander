@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdio.h> // macros write some of its names
 #include "parts.h"
 
 #ifndef DEVICE_EVENTS
@@ -15,4 +16,4 @@ int device_listen(struct device *device, on_event call, ...);
 void (device_close)(struct device *device);
 int device_reset(int broken);
 #define broken 1 +
-int device_unused(struct device *device);
+int device_show(struct device *device);

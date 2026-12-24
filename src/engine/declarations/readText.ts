@@ -1,4 +1,4 @@
-import { readSyntax, type SyntaxNode } from "./compiler.ts";
+import { placeOf, readSyntax, type SyntaxNode } from "./compiler.ts";
 import { writeTypes } from "./writeSource.ts";
 
 /** A type or a function that a text in C declares. */
@@ -47,8 +47,8 @@ async function readAfter(before: string, text: string): Promise<{ found: Declara
 function splitPieces(nodes: readonly SyntaxNode[], before: number): Piece[] {
   const pieces: Piece[] = [];
   for (const node of nodes) {
-    const { begin, end } = node.range;
-    if (node.kind === "EmptyDecl" || node.loc.includedFrom || begin.offset === undefined || begin.offset < before || end.offset === undefined) continue;
+    const [begin, end] = [placeOf(node.range.begin), placeOf(node.range.end)];
+    if (node.kind === "EmptyDecl" || placeOf(node.loc).includedFrom || begin.offset === undefined || begin.offset < before || end.offset === undefined) continue;
     const [start, stop] = [begin.offset, end.offset + end.tokLen!];
     const last = pieces.at(-1);
     if (last && start < last.end) {
