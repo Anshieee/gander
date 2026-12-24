@@ -4,6 +4,7 @@ import type { LiveValue, RunCall, RunThread } from "../../engine/index.ts";
 import { theme } from "../theme.ts";
 import { Row } from "../view/Row.tsx";
 import type { Runner } from "./runner.ts";
+import { Variables } from "./Variables.tsx";
 
 const TITLES = { emulator: "Emulator", process: "Process", core: "Core dump" } as const;
 const LABEL_WIDTH = 7;
@@ -14,7 +15,7 @@ const MAX_THREADS = 5;
 
 const idOf = (call: number) => `run-call-${call}`;
 
-/** The code that runs: why it stopped, its calls, its registers and its stack. */
+/** The code that runs: why it stopped, its calls and their variables, its registers and its stack. */
 export function RunPanel({ runner, width, height }: { runner: Runner; width: number; height: number }) {
   const { view, isRunning } = runner;
   const { kind, stopped, isBad, result, steps, registers, stack, threads, calls, output } = view!;
@@ -32,6 +33,7 @@ export function RunPanel({ runner, width, height }: { runner: Runner; width: num
       <scrollbox ref={list} flexGrow={1}>
         {output === "" ? null : <Output text={output} />}
         {calls.length === 0 ? null : <Calls title={active ? `Calls of ${active.name}` : "Calls"} calls={calls} selected={runner.call} onOpen={(index) => runner.openCall(index)} />}
+        {runner.variables.rows?.length ? <Variables rows={runner.variables.rows} runner={runner} /> : null}
         {active ? <Threads threads={threads.filter((thread) => thread !== active)} onOpen={(id) => void runner.openThread(id)} /> : null}
         <Values title="Registers" values={registers} onOpen={(value) => void runner.memory.follow(value)} />
         <Values title="Stack" values={stack} onOpen={(value) => void runner.memory.follow(value)} />

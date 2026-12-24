@@ -14,7 +14,7 @@ const POINTER_SIZE = 8;
 const MAX_ZEROS = 2 ** 16;
 
 /** Where the open file is in the memory of the code that runs. */
-interface FileInRun {
+export interface FileInRun {
   /** null: the file is not there. */
   toRun(at: Address): Address | null;
   /** null: the address is not in the file. */
@@ -26,25 +26,33 @@ interface FileInRun {
 /** The variables of the open file, with the values that they have now. null: the file is not in the memory. */
 export function runValuePage(open: OpenImage, memory: LiveMemory, file: FileInRun, question: ValueQuestion): Promise<ValuePage | null> {
   if (file.toRun(question.variable) === null) return Promise.resolve(null);
-  return memory.settle((regions) => ({ ...valuePage(open, new RunValues(open, memory, file, regions), question), isLive: true }));
+  const variable = { read: (at: Address, size: number) => memory.read(file.toRun(at)!, size), comments: open.edits.comments, missingAt: () => null };
+  return memory.settle((regions) => ({ ...valuePage(open, new RunValues(open, memory, file, regions, variable), question), isLive: true }));
 }
 
-class RunValues implements ValueSource {
+/** The bytes of the variable to describe. Its addresses can count from anything, such as the start of a register. */
+interface VariableBytes extends Required<Pick<ValueSource, "comments" | "missingAt">> { read(at: Address, size: number): Uint8Array }
+
+export class RunValues implements ValueSource {
   readonly maxText = 4096;
   readonly maxLooks = 500;
 
-  constructor(private readonly open: OpenImage, private readonly memory: LiveMemory, private readonly file: FileInRun, private readonly regions: readonly Region[]) {}
+  constructor(private readonly open: OpenImage, private readonly memory: LiveMemory, private readonly file: FileInRun, private readonly regions: readonly Region[], private readonly variable: VariableBytes) {}
 
   get types() {
     return this.open.debug.types;
   }
 
   get comments() {
-    return this.open.edits.comments;
+    return this.variable.comments;
   }
 
   read(at: Address, size: number): Uint8Array<ArrayBuffer> {
-    return new Uint8Array(this.memory.read(this.file.toRun(at)!, size));
+    return new Uint8Array(this.variable.read(at, size));
+  }
+
+  missingAt(at: Address): string | null {
+    return this.variable.missingAt(at);
   }
 
   isZero(at: Address, size: number): boolean {

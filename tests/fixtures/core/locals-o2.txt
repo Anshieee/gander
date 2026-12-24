@@ -1,0 +1,19 @@
+#0  stop (number=<optimized out>, text=text@entry=0x58f5310f5004 "four", where=where@entry=0x10) at locals.c:14
+14	  return *where;
+#0  stop (number=<optimized out>, text=text@entry=0x58f5310f5004 "four", where=where@entry=0x10) at locals.c:14
+No locals.
+#1  0x000058f5310f4280 in relay (where=where@entry=0x10, number=<optimized out>) at locals.c:18
+No locals.
+#2  0x000058f5310f42b0 in fail (ratio=10.5, letter=113 'q', where=0x10, pair=...) at locals.c:24
+        count = 116
+#3  0x000058f5310f4342 in walk (depth=<optimized out>, item=0x7ffd82ea18d0) at locals.c:32
+        pair = <optimized out>
+        depth = 99
+        here = <optimized out>
+        result = <optimized out>
+        other = <optimized out>
+#4  0x000058f5310f411b in main (argc=<optimized out>, argv=0x7ffd82ea1ee8) at locals.c:48
+        item = {name = 0x0, at = {x = 0, y = 0}, scores = {0, 1, 2, 3...}, next = 0x0}
+        constant = 42
+        text = "some"...
+        total = <optimized out>

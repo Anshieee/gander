@@ -1,0 +1,24 @@
+#0  0x00005dcdc7a7917d in stop (number=117, text=0x5dcdc7a7a008 "four", where=0x10) at locals.c:14
+14	  return *where;
+#0  0x00005dcdc7a7917d in stop (number=117, text=0x5dcdc7a7a008 "four", where=0x10) at locals.c:14
+No locals.
+#1  0x00005dcdc7a791b2 in relay (where=0x10, number=116) at locals.c:18
+No locals.
+#2  0x00005dcdc7a79214 in fail (where=0x10, pair=..., ratio=10.5, letter=113 'q') at locals.c:24
+        count = 116
+#3  0x00005dcdc7a792ba in walk (item=0x7ffe3e457050, depth=0) at locals.c:32
+        pair = {first = 1, second = 3.5}
+        depth = 99
+        here = {x = 0, y = -8}
+        result = -135030448
+#4  0x00005dcdc7a792f6 in walk (item=0x7ffe3e457050, depth=1) at locals.c:38
+        here = {x = 2, y = -8}
+        result = 0
+#5  0x00005dcdc7a792f6 in walk (item=0x7ffe3e457050, depth=2) at locals.c:38
+        here = {x = 4, y = -8}
+        result = -135030688
+#6  0x00005dcdc7a793f4 in main (argc=1, argv=0x7ffe3e457668) at locals.c:48
+        item = {name = 0x5dcdc7a7a00d "the "..., at = {x = 7, y = -8}, scores = {0, 1, 2, 3...}, next = 0x7ffe3e457050}
+        constant = 42
+        text = "some"...
+        total = 32766

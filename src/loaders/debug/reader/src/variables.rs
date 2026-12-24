@@ -1,107 +1,93 @@
-use crate::attributes::{Entry, Source};
-use crate::dwarf::{Reader, is_code};
+use crate::attributes::{Entry, Source, signed};
+use crate::dwarf::is_code;
 use crate::entities::Entities;
-use crate::output::{Location, NONE, Output, Variable};
+use crate::functions::Functions;
+use crate::output::{Location, NONE, Output, Place, Variable};
+use crate::places::{FrameBase, describe};
 use crate::types::Types;
-use gimli::{AttributeValue, DW_AT_location, Encoding, Expression, Operation};
+use gimli::{AttributeValue, DW_AT_const_value, DW_AT_location};
+use std::collections::{HashMap, HashSet};
 
-/// What `DW_AT_frame_base` says: the places of variables count from here.
+/// The kinds of `Place` that this file needs, in places.rs.
+const ADDRESS: u32 = 1;
+const CONSTANT: u32 = 5;
+
+/// The function that a variable belongs to: its number, where its places count from, and the block with braces, if any.
 #[derive(Clone, Copy)]
-pub enum FrameBase { Register(u16), CallFrame, Unknown }
+pub struct Owner { pub function: usize, pub base: FrameBase, pub block: Option<usize> }
 
-/// The numbers are the kinds in ../../readVariables.ts.
-#[derive(Clone, Copy)]
-enum Place { Other = 0, Address, Register, Memory, CallFrame, Constant, EntryValue }
-
-struct Found { at: usize, function: Option<usize>, parameter: bool, locations: Vec<Location> }
+struct Found { at: usize, owner: Option<Owner>, abstracted: Option<usize>, parameter: bool, locations: Vec<Location> }
 
 #[derive(Default)]
-pub struct Variables { all: Vec<Found> }
+pub struct Variables { all: Vec<Found>, blocks: Vec<Vec<(u64, u64)>> }
 
 impl Variables {
-    /// `function` is its number and where its places count from. Without it, only a fixed address matters.
-    pub fn add<'a>(&mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, function: Option<(usize, FrameBase)>, code: &[u64]) -> gimli::Result<()> {
-        let base = function.map_or(FrameBase::Unknown, |(_, base)| base);
+    /// The number of a block. None: the file does not say where its code is.
+    pub fn add_block<'a>(&mut self, source: &Source<'a, '_>, entry: &Entry<'a>, code: &[u64]) -> gimli::Result<Option<usize>> {
+        let ranges = source.code_of(entry, code)?;
+        if ranges.is_empty() { return Ok(None) }
+        self.blocks.push(ranges);
+        Ok(Some(self.blocks.len() - 1))
+    }
+
+    /// Without an `owner`, only a fixed address matters. `abstracted`: the function without code that has it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add<'a>(&mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, owner: Option<Owner>, abstracted: Option<usize>, code: &[u64], output: &mut Output) -> gimli::Result<()> {
+        let base = owner.map_or(FrameBase::Unknown, |owner| owner.base);
         let mut locations = Vec::new();
+        let mut add = |place: Option<Place>, start, end| locations.extend(place.map(|place| Location { start, end, place }));
         match entry.attr_value(DW_AT_location) {
-            Some(AttributeValue::Exprloc(expression)) => locations.push(describe(source, expression, base, 0, u64::MAX)),
+            Some(AttributeValue::Exprloc(expression)) => add(describe(source, expression, base, output), 0, u64::MAX),
             Some(value) => if let Some(mut list) = source.dwarf.attr_locations(source.unit, value)? {
                 while let Some(entry) = list.next()? {
                     if entry.range.begin < entry.range.end && is_code(code, entry.range.begin) {
-                        locations.push(describe(source, entry.data, base, entry.range.begin, entry.range.end));
+                        add(describe(source, entry.data, base, output), entry.range.begin, entry.range.end);
                     }
                 }
             },
-            None => {}
+            None => add(signed(entry, DW_AT_const_value).map(|value| Place { kind: CONSTANT, register: 0, value }), 0, u64::MAX),
         }
         // A static variable of a function has an address, like a global one.
-        let fixed = matches!(locations[..], [Location { kind, .. }] if kind == Place::Address as u32);
-        if function.is_some() || fixed {
+        let fixed = matches!(locations[..], [Location { place: Place { kind: ADDRESS, .. }, .. }]);
+        if owner.is_some() || fixed {
             let parameter = entry.tag() == gimli::DW_TAG_formal_parameter;
-            self.all.push(Found { at, function: function.map(|(function, _)| function), parameter, locations });
+            self.all.push(Found { at, owner, abstracted, parameter, locations });
         }
         Ok(())
     }
 
+    /// The static variables of a function are described only once, although the compiler made several copies of it.
+    pub fn share(&mut self, functions: &Functions, entities: &Entities) {
+        let mut statics: HashMap<usize, Vec<usize>> = HashMap::new();
+        for (i, found) in self.all.iter().enumerate() { if let Some(function) = found.abstracted { statics.entry(function).or_default().push(i) } }
+        if statics.is_empty() { return }
+        let repeated: HashSet<_> = self.all.iter().filter_map(|found| Some((found.owner?.function, entities.origin_of(found.at)?))).collect();
+        for (origin, function) in functions.origins(entities) {
+            for &i in statics.get(&origin).into_iter().flatten() {
+                let Found { at, parameter, ref locations, .. } = self.all[i];
+                if repeated.contains(&(function, at)) { continue }
+                self.all.push(Found { at, owner: Some(Owner { function, base: FrameBase::Unknown, block: None }), abstracted: None, parameter, locations: locations.clone() });
+            }
+        }
+    }
+
     /// The variables of a function are together, and in the order of the source.
     pub fn finish(mut self, entities: &Entities, types: &Types, output: &mut Output) {
-        self.all.sort_by_key(|variable| variable.function);
-        for Found { at, function, parameter, locations } in self.all {
-            let name = if function.is_some() { entities.own_name(at, output) } else { entities.full_name(at, output) };
+        let first_block = output.ranges.len() as u32;
+        let mut starts = vec![first_block];
+        for block in &self.blocks {
+            output.ranges.extend(block);
+            starts.push(output.ranges.len() as u32);
+        }
+        self.all.sort_by_key(|variable| variable.owner.map(|owner| owner.function));
+        for Found { at, owner, parameter, locations, .. } in self.all {
+            let name = if owner.is_some() { entities.own_name(at, output) } else { entities.full_name(at, output) };
+            let (first_range, end) = owner.and_then(|owner| owner.block).map_or((0, 0), |block| (starts[block], starts[block + 1]));
             output.variables.push(Variable {
-                function: function.map_or(NONE, |function| function as u32), name, of: types.index_of(entities.type_of(at)), parameter: parameter.into(),
-                first_location: output.locations.len() as u32, locations: locations.len() as u32,
+                function: owner.map_or(NONE, |owner| owner.function as u32), name, of: types.index_of(entities.type_of(at)), parameter: parameter.into(),
+                first_location: output.locations.len() as u32, locations: locations.len() as u32, first_range, ranges: end - first_range,
             });
             output.locations.extend(locations);
         }
-    }
-}
-
-pub fn frame_base(encoding: Encoding, entry: &Entry) -> FrameBase {
-    let Some(AttributeValue::Exprloc(expression)) = entry.attr_value(gimli::DW_AT_frame_base) else { return FrameBase::Unknown };
-    match operations(encoding, expression) {
-        (Some(Operation::Register { register }), None) => FrameBase::Register(register.0),
-        (Some(Operation::CallFrameCFA), None) => FrameBase::CallFrame,
-        _ => FrameBase::Unknown,
-    }
-}
-
-/// Most places are one operation. Others, such as a value in two registers, are not described.
-fn describe<'a>(source: &Source<'a, '_>, expression: Expression<Reader<'a>>, base: FrameBase, start: u64, end: u64) -> Location {
-    let encoding = source.unit.encoding();
-    let (kind, register, value) = match operations(encoding, expression) {
-        (Some(operation), None) => match operation {
-            Operation::Address { address } => (Place::Address, 0, address as i64),
-            Operation::AddressIndex { index } => source.dwarf.address(source.unit, index).map_or((Place::Other, 0, 0), |address| (Place::Address, 0, address as i64)),
-            Operation::Register { register } => (Place::Register, register.0, 0),
-            Operation::RegisterOffset { register, offset, .. } => (Place::Memory, register.0, offset),
-            Operation::FrameOffset { offset } => match base {
-                FrameBase::Register(register) => (Place::Memory, register, offset),
-                FrameBase::CallFrame => (Place::CallFrame, 0, offset),
-                FrameBase::Unknown => (Place::Other, 0, 0),
-            },
-            _ => (Place::Other, 0, 0),
-        },
-        // The variable has no place, but its value is known.
-        (Some(operation), Some(Operation::StackValue)) => match operation {
-            Operation::UnsignedConstant { value } => (Place::Constant, 0, value as i64),
-            Operation::SignedConstant { value } => (Place::Constant, 0, value),
-            Operation::EntryValue { expression } => match operations(encoding, Expression(expression)) {
-                (Some(Operation::Register { register }), None) => (Place::EntryValue, register.0, 0),
-                _ => (Place::Other, 0, 0),
-            },
-            _ => (Place::Other, 0, 0),
-        },
-        _ => (Place::Other, 0, 0),
-    };
-    Location { start, end, kind: kind as u32, register: register.into(), value }
-}
-
-/// The operations of an expression with one or two of them.
-fn operations<'a>(encoding: Encoding, expression: Expression<Reader<'a>>) -> (Option<Operation<Reader<'a>>>, Option<Operation<Reader<'a>>>) {
-    let mut all = expression.operations(encoding);
-    match (all.next(), all.next(), all.next()) {
-        (Ok(first), Ok(second), Ok(None)) => (first, second),
-        _ => (None, None),
     }
 }

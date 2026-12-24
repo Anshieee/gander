@@ -40,11 +40,9 @@ test("the debug information gives the names of the variables", () => {
   expect(meaningsOf(withDebug, "main")).toEqual(["host = argv[1]", "port = argv[2]"]);
 });
 
-test("a place of the stack with two variables does not get the name of one of them", () => {
-  // `info` and `now` start at the same place. Only `info` is long enough for the time inside it.
-  const both = ["buf = ?", "timer = ?", "timer = ?", "tm->tm_year"];
-  expect(meaningsOf(withDebug, "age").toSpliced(1, 1)).toEqual(both);
-  expect(meaningsOf(withDebug, "age")[1]).toBe("info.st_mtim.tv_sec");
+test("two variables of different blocks can be in the same place of the stack", () => {
+  // `info` and `now` start at the same place, and the debug information says where each block is. The first timer is 0.
+  expect(meaningsOf(withDebug, "age")).toEqual(["buf = ?", "info.st_mtim.tv_sec", "timer = ?", "now", "timer = &now", "tm->tm_year"]);
   expect(meaningsOf(stripped, "age")[1]).toBe("stat.st_mtim.tv_sec");
 });
 

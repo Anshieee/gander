@@ -12,7 +12,7 @@ const returnsAt = (offset: bigint): CallFrame => ({
 
 test("a call to an address without code keeps the caller", () => {
   const rulesAt: RulesAt = (pc) => (pc === 0n ? "notCode" : "unknown");
-  expect(unwind(at(0x100n, 0n), memory({ 0x100: 0x5000n }), rulesAt)).toEqual({
+  expect(unwind(at(0x100n, 0n), memory({ 0x100: 0x5000n }), rulesAt)).toMatchObject({
     frames: [{ pc: 0n, isExact: true }, { pc: 0x5000n, isExact: false }], endedAt: 0x5000n,
   });
 });

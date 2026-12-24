@@ -3,7 +3,7 @@ export interface Layout { functions: number; main: number; uses: number; side: n
 
 export const FUNCTIONS_WIDTH = 32;
 const USES_WIDTH = 40;
-const SIDE_WIDTH = 50;
+export const SIDE_WIDTH = 50;
 /** From this width, the uses leave enough room for the code. */
 const WIDTH_FOR_USES = 150;
 

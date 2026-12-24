@@ -23,6 +23,8 @@ export interface ValueSource {
   readonly maxLooks: number;
   /** A copy of the bytes. There are fewer when the memory does not have them. */
   read(at: Address, size: number): Uint8Array<ArrayBuffer>;
+  /** Why the bytes at an address are not known. null: the memory does not have them. */
+  missingAt?(at: Address): string | null;
   /** There are only zeros, and the system writes nothing there. */
   isZero(at: Address, size: number): boolean;
   /** What the pointer at an address points to. `isText`: its type says that there is text. */

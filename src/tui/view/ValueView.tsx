@@ -4,10 +4,8 @@ import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
 import { CommentText } from "./CommentText.tsx";
 import { Panel } from "./Panel.tsx";
-import { ReferenceText } from "./ReferenceText.tsx";
 import { Row } from "./Row.tsx";
-
-const COLORS = { plain: theme.muted, label: theme.text, number: theme.number };
+import { ValueText } from "./ValueText.tsx";
 
 /** The value of a variable, with one row for each part. */
 export function ValueView({ workspace, width, height }: { workspace: Workspace; width: number; height: number }) {
@@ -31,10 +29,7 @@ export function ValueView({ workspace, width, height }: { workspace: Workspace; 
         >
           <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1}>{row.address.toString(16)}</text>
           {renderOpener(row, workspace)}
-          {row.text.map(({ kind, text, goesTo, inRun }, i) =>
-            kind === "plain" || kind === "label" || kind === "number"
-              ? <text key={i} fg={COLORS[kind]} wrapMode="none" flexShrink={0}>{text}</text>
-              : <ReferenceText key={i} kind={kind} text={text} onFollow={goesTo ? () => workspace.open(goesTo) : inRun === null ? null : () => void runner.memory.follow(inRun)} />)}
+          <ValueText text={row.text} workspace={workspace} />
           {row.comments.map(({ at, comment }) => <CommentText key={String(at)} text={comment} />)}
         </Row>
       ))}

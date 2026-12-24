@@ -145,3 +145,19 @@ test("a variable has its value of the core dump, and the one of the file after i
   await screen.until((text) => title(text).includes("item first") && !title(text).includes("in memory") && /\.next = 0\s/.test(text));
   await rm(folder, { recursive: true });
 });
+
+test("a core dump shows the variables of the selected call, and a click opens one", async () => {
+  const { folder, program, core } = await unpack("locals-o0");
+  screen = await openScreen(program, { width: 160, height: 48 }, core);
+  expect(await screen.until("where = 0x10")).toContain("number = 117");
+  await screen.type("]");
+  await screen.type("]");
+  await screen.until("\u25b8 pair = { .first = 1, .second = 3.5 }");
+  await screen.click("pair = ", "main");
+  await screen.until((text) => text.includes("\u25be pair =") && / {4}\.second = 3\.5/.test(text));
+  await screen.click("ratio = ", "main");
+  await screen.until("7ffe3e456f10 "); // the memory where it is
+  await screen.click("pair = ", "main");
+  await screen.until("\u25b8 pair = { .first = 1");
+  await rm(folder, { recursive: true });
+});

@@ -6,7 +6,14 @@ const INSTRUCTION = 16;
 const MAX_FRAMES = 1000;
 
 /** `isExact`: the instruction at `pc` did not run yet. In the others, `pc` is where a call returns. */
-export interface UnwoundFrame { pc: bigint; isExact: boolean }
+export interface UnwoundFrame {
+  pc: bigint;
+  isExact: boolean;
+  /** With the numbers of DWARF. null: the function that it called did not keep it. */
+  registers: readonly (bigint | null)[];
+  /** The value of rsp before the call to the function. null: nothing says it. */
+  frameAddress: bigint | null;
+}
 
 /** What is known about an address: the rules of its file, that it is not code, or that its file is missing. */
 export type RulesAt = (pc: bigint) => CallFrame | "notCode" | "unknown";
@@ -19,12 +26,13 @@ export function unwind(start: readonly bigint[], load: Machine["load"], rulesAt:
   while (frames.length < MAX_FRAMES) {
     const pc = machine.registers[INSTRUCTION];
     if (pc == null || pc === 0n && !isExact) break;
-    const frame = { pc, isExact };
+    const frame: UnwoundFrame = { pc, isExact, registers: machine.registers, frameAddress: null };
     frames.push(frame);
     // A call at the end of a function returns to the address after it, which can be another function.
     const rules = rulesAt(isExact ? pc : pc - 1n);
     if (rules === "unknown") return { frames, endedAt: pc };
-    const next = rules === "notCode" ? afterBadCall(machine, rulesAt) : goUp(machine, rules);
+    if (rules !== "notCode") frame.frameAddress = frameAddressOf(machine, rules);
+    const next = rules === "notCode" ? afterBadCall(machine, rulesAt) : frame.frameAddress === null ? null : goUp(machine, rules, frame.frameAddress);
     if (!next) break;
     const isSignalReturn = rules !== "notCode" && rules.isSignalReturn;
     if (isSignalReturn) frame.isExact = true; // no call goes to this code, so it starts at `pc`
@@ -38,11 +46,15 @@ export function unwind(start: readonly bigint[], load: Machine["load"], rulesAt:
   return { frames, endedAt: null };
 }
 
-/** The registers of the caller. null: the function has none, or its data is damaged. */
-function goUp(machine: Machine, { frameAddress: rule, registers, returnRegister }: CallFrame): (bigint | null)[] | null {
-  const base = "expression" in rule ? null : machine.registers[rule.register];
-  const frame = "expression" in rule ? evaluate(rule.expression, machine) : base == null ? null : BigInt.asUintN(64, base + rule.offset);
-  if (frame === null) return null;
+/** null: the data of the function is damaged. */
+function frameAddressOf(machine: Machine, { frameAddress: rule }: CallFrame): bigint | null {
+  if ("expression" in rule) return evaluate(rule.expression, machine);
+  const base = machine.registers[rule.register];
+  return base == null ? null : BigInt.asUintN(64, base + rule.offset);
+}
+
+/** The registers of the caller. null: the function has none. */
+function goUp(machine: Machine, { registers, returnRegister }: CallFrame, frame: bigint): (bigint | null)[] | null {
   const next = machine.registers.map((value, register) => {
     const found = registers.get(register);
     return found ? restore(found, value, frame, machine) : register === STACK_POINTER ? frame : value;

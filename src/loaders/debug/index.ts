@@ -3,6 +3,7 @@ import type { Diagnostic } from "../../shared/index.ts";
 import { findCodeRanges } from "../image/codeRanges.ts";
 import type { DebugSection } from "../image/debugSection.ts";
 import type { Image } from "../image/image.ts";
+import { CallSites } from "./callSites.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable } from "./lineTable.ts";
 import type { TypeTable } from "./types.ts";
@@ -22,7 +23,7 @@ const MAX_SIZE = 2n ** 31n;
  */
 export async function readDebugInfo(image: Image, bytes: Uint8Array, splitFiles: readonly Uint8Array[] = []): Promise<DebugInfo> {
   const diagnostics: Diagnostic[] = [];
-  const nothing = () => ({ functions: [], lines: LineTable.empty, types: NO_TYPES, globals: [], missingFiles: [], diagnostics });
+  const nothing = () => ({ functions: [], lines: LineTable.empty, calls: CallSites.empty, types: NO_TYPES, globals: [], missingFiles: [], diagnostics });
   let total = 0n;
   const unpackAll = (described: readonly DebugSection[], bytes: Uint8Array): Sections | null => {
     const sections = new Map<string, Uint8Array>();

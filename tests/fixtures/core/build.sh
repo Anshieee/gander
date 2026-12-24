@@ -33,3 +33,12 @@ env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -ex 'print name' -ex 'prin
   -ex 'print counts' -ex 'print grid[99][98]' -ex 'print untouched' -ex 'print wrong' ./values dump 2>&1 | grep '^\$' > values.txt
 gzip -9 -c dump > values.core.gz
 rm dump
+
+# locals-*.txt is what gdb says about the variables of each call, without and with the optimizer.
+for level in 0 2; do
+  gcc -O$level -g -ffile-prefix-map=$PWD=/src -fcf-protection=none locals.c -o locals-o$level
+  env -i ./locals-o$level || true
+  env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -ex 'set print elements 4' -ex 'bt -full' ./locals-o$level dump 2>&1 | sed -n '/^#0/,$p' > locals-o$level.txt
+  gzip -9 -c dump > locals-o$level.core.gz
+  rm dump
+done

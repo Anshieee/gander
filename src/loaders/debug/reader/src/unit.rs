@@ -1,10 +1,12 @@
 use crate::attributes::{Entry, Source, number};
+use crate::calls::{add_argument, add_call};
 use crate::entities::{Entities, Entity};
 use crate::functions::Functions;
 use crate::lines::Files;
 use crate::output::{NONE, Output};
 use crate::types::{Types, is_type};
-use crate::variables::{FrameBase, Variables, frame_base};
+use crate::places::{FrameBase, frame_base};
+use crate::variables::{Owner, Variables};
 use gimli::{AttributeValue, DebugTypeSignature, DwTag, UnitType};
 
 /// What the entries of all units say.
@@ -22,7 +24,13 @@ struct Around {
     /// The closest entry that is part of names.
     scope: Option<usize>,
     /// The function that the variables belong to.
-    function: Option<(usize, FrameBase)>,
+    function: Option<Owner>,
+    /// The function when it is not one with code, but the description that several copies of it share.
+    abstracted: Option<usize>,
+    /// Where the places of the code count from. A function that was copied into another one uses those of the other one.
+    base: Option<FrameBase>,
+    /// The call that the entry describes.
+    call: Option<usize>,
     /// The type that the entry is a part of.
     owner: Option<usize>,
 }
@@ -65,12 +73,28 @@ impl<'a> Contents<'a> {
             gimli::DW_TAG_variant_part | gimli::DW_TAG_variant => inside.owner = around.owner,
             gimli::DW_TAG_subprogram => {
                 let function = self.functions.add(source, at, entry, code)?;
-                inside.function = function.map(|function| (function, frame_base(source.unit.encoding(), entry)));
+                inside.function = function.map(|function| {
+                    let base = match entry.attr_value(gimli::DW_AT_frame_base) {
+                        Some(AttributeValue::Exprloc(expression)) => frame_base(source, expression),
+                        _ => FrameBase::Unknown,
+                    };
+                    Owner { function, base, block: None }
+                });
+                inside.base = inside.function.map(|owner| owner.base);
+                inside.abstracted = if inside.function.is_none() { Some(at) } else { None };
             }
             // Its variables belong to another function, whose code the compiler copied here.
             gimli::DW_TAG_inlined_subroutine => inside.function = None,
-            gimli::DW_TAG_unspecified_parameters => if let Some((function, _)) = around.function { self.functions.set_variadic(function) },
-            gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => self.variables.add(source, at, entry, around.function, code)?,
+            // Its variables exist only in its code.
+            gimli::DW_TAG_lexical_block | gimli::DW_TAG_try_block | gimli::DW_TAG_catch_block => if let Some(owner) = &mut inside.function {
+                owner.block = self.variables.add_block(source, entry, code)?.or(owner.block);
+            },
+            gimli::DW_TAG_call_site | gimli::DW_TAG_GNU_call_site => inside.call = add_call(source, entry, around.base.unwrap_or(FrameBase::Unknown), code, output)?,
+            gimli::DW_TAG_call_site_parameter | gimli::DW_TAG_GNU_call_site_parameter => if let Some(call) = around.call {
+                add_argument(source, entry, call, around.base.unwrap_or(FrameBase::Unknown), output);
+            },
+            gimli::DW_TAG_unspecified_parameters => if let Some(Owner { function, .. }) = around.function { self.functions.set_variadic(function) },
+            gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable => self.variables.add(source, at, entry, around.function, around.abstracted, code, output)?,
             _ => {}
         }
         Ok(inside)
@@ -80,6 +104,7 @@ impl<'a> Contents<'a> {
     pub fn finish(mut self, output: &mut Output) {
         self.types.keep_whole(&self.entities);
         self.types.finish(&self.entities, output);
+        self.variables.share(&self.functions, &self.entities);
         self.functions.finish(&self.entities, &self.types, output);
         self.variables.finish(&self.entities, &self.types, output);
     }

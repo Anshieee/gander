@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { CodeRange } from "../image/codeRanges.ts";
+import { CallSites } from "./callSites.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable, type SourceLine } from "./lineTable.ts";
 import { readTypes } from "./readTypes.ts";
@@ -58,6 +59,7 @@ export async function readModule(files: readonly Sections[], code: readonly Code
       ...(variables.get(row) ?? { parameters: [], locals: [] }),
     })),
     lines: new LineTable(BigUint64Array.from({ length: rows.count }, (_, row) => rows.wide(row, 0)), (row) => line(rows.optional(row, 2), rows.number(row, 3))),
+    calls: new CallSites(tables),
     types: readTypes(tables),
     globals: variables.get(null)?.locals ?? [],
     missingFiles: Table.rows(0, splitFiles.count).map((row) => ({ folder: tables.string(splitFiles.number(row, 0)), name: tables.string(splitFiles.number(row, 1)) })),

@@ -25,6 +25,7 @@ export { type Folders, userFolders } from "./storage/folders.ts";
 export { type Argument, parseArgument } from "./emulation/argument.ts";
 export { parseSetting, type Setting } from "./emulation/setting.ts";
 export { Emulation } from "./emulation/emulation.ts";
+export type { VariableRow } from "./run/callVariables.ts";
 export type { MemoryRow, MemoryView } from "./run/liveMemory.ts";
 export type { FoundInRun, LiveValue, Resume, RunCall, RunThread, RunView } from "./run/run.ts";
 export { describeEmulation } from "./emulation/report.ts";

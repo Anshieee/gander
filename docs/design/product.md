@@ -77,7 +77,7 @@ call     socket
 ```
 
 `domain` is the parameter of the next call that the instruction prepares. When the compiler uses the same place of
-the stack for two variables and gander cannot tell which one it is, it says nothing. A function with more than
+the stack for two variables, the debug information says in which block of the source each one is. When gander still cannot tell which one it is, it says nothing. A function with more than
 100 KB of code does not have this. In programs with debug information, more than 99% of what gander deduces without
 the variables is the same as what they say.
 
@@ -105,7 +105,7 @@ On the screen, `gander a.out --crash asan.txt` or the key `l` shows the stacks o
 failed. `]` goes to the caller and `[` goes back to what it called.
 
 A core dump is like a process that a debugger stopped, as in gdb, IDA and Binary Ninja, but it cannot run again. The same panel has
-the calls, the other threads, the registers and the stack, and `alt+m` shows the memory. Linux leaves out of the dump what is the
+the calls, their variables, the other threads, the registers and the stack, and `alt+m` shows the memory. Linux leaves out of the dump what is the
 same in a file, such as the code, so gander reads that from the program and the libraries, as gdb does. The bytes that nobody has are empty,
 also in the pages that protect the stack of a thread, where gdb shows zeros. The screen goes to the first call in the
 program and not to the one in libc, where gdb starts, because after `abort` that one says nothing. gander does not open a core dump of another build of the program, and gdb only warns.
@@ -180,6 +180,26 @@ Ninja. A click on one shows its calls and registers, and then the keys step that
 the other keys run all of them. The keys and the breakpoints work in
 all the files, so the process can stop in libc. A breakpoint of a library that the process does not have yet waits
 for a stop where it does.
+
+Below the calls are the arguments and the local variables of the selected call, as in IDA and in the debuggers of editors. gdb needs
+`info args` and `info locals` for the same. `]` and `[` go to another call and show its variables. A click opens a
+variable with parts, and shows the memory of any other one:
+
+```
+Variables
+  where = 0x10
+▸ pair = { .first = 1, .second = 3.5 }
+  ratio = 10.5
+```
+
+Only the variables of the blocks where the code is are there. A variable that changed since the last stop has another color. In
+optimized code a value can be in registers, in several places, or only in the debug information. When a function lost one of its arguments, gander takes it from what
+the caller gave, as gdb does with `@entry`. `(optimized out)` is a variable that the compiler removed. `(not saved)` is one that was in a
+register that the next function could change: gdb shows what the register has now, which can be of another variable, and
+gander shows it only when the debug information says that the variable is still there after the call. lldb never shows it.
+The variables of functions that the compiler copied into another one, and those of libraries, are not there yet.
+At the first instruction of a function that was not optimized, its arguments are still in registers and the place where they will be has old bytes, as with
+`break *function` in gdb.
 
 A click on a register or on a value of the stack goes to what it points to: code in the listing, and anything else in a
 panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as

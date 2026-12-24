@@ -8,6 +8,7 @@ export type { Frame, Module } from "./crash/frame.ts";
 export { readDebugInfo } from "./debug/index.ts";
 export { LineTable, type SourceLine } from "./debug/lineTable.ts";
 export type { DebugType, EnumType, Member, RecordType, TypeId, TypeTable } from "./debug/types.ts";
+export type { CallArgument } from "./debug/callSites.ts";
 export type { DebugVariable, Place } from "./debug/variables.ts";
 export { readLoadedFile } from "./elf/loadedFile.ts";
 export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";

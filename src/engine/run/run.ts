@@ -4,6 +4,7 @@ import type { Address } from "../../shared/index.ts";
 import type { MemoryView } from "./liveMemory.ts";
 import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
+import type { CallQuestion, VariableRow } from "./callVariables.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 
 /** How stopped code goes on. */
@@ -78,6 +79,8 @@ export interface Run {
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null>;
   /** The value that a variable of the open file has now. null: the memory does not have it. */
   value(question: ValueQuestion): Promise<ValuePage | null>;
+  /** The arguments and the local variables of a call. null: the debug information of the open file does not have its function. */
+  variables(question: CallQuestion): Promise<VariableRow[] | null>;
   /** Describes another thread, which is the one that the next steps run. */
   selectThread(id: string): Promise<RunView | { problem: string } | null>;
   /** The code does not run now. false: its memory does not have the file yet. */

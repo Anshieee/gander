@@ -15,7 +15,7 @@ export function describeSimple(source: ValueSource, value: Value): ValueText {
   const { shape, at, size } = value;
   if (size === 0 || size > MAX_SIZE) return { kind: "plain", text: size === 0 ? "(not described)" : `(${size} bytes)`, to: null };
   const bytes = source.read(at, size);
-  if (bytes.length < size) return { kind: "plain", text: "(not in memory)", to: null };
+  if (bytes.length < size) return { kind: "plain", text: source.missingAt?.(at) ?? "(not in memory)", to: null };
   if (size === POINTER_SIZE && (shape?.kind === "pointer" || shape?.kind === "function")) return source.describePointer(at, shape.kind === "pointer" && isCharacter(shapeOf(source.types, shape.of)));
   switch (shape?.kind) {
     case "enum": {

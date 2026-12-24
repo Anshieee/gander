@@ -12,7 +12,15 @@ export type Place =
   | { kind: "constant"; value: bigint }
   /** The variable has no place, but its value is the one that a register had when the function started. */
   | { kind: "entryValue"; register: string }
-  /** A place that gander does not describe, such as a value in two registers. */
+  /** The compiler took away the parameter, but the caller still says what it would have given. `parameter`: its number in `CallSites`. */
+  | { kind: "removedParameter"; parameter: number }
+  /** The value itself is in the debug information. */
+  | { kind: "bytes"; bytes: Uint8Array }
+  /** An expression of DWARF gives the address of the variable, or its value. */
+  | { kind: "computed"; expression: Uint8Array; isValue: boolean }
+  /** Each part is in another place, from the first byte. null: the compiler removed that part. */
+  | { kind: "pieces"; pieces: readonly { size: number; place: Place | null }[] }
+  /** A place that gander does not describe, such as a pointer to a variable that the compiler removed. */
   | { kind: "other" };
 
 export interface DebugVariable {
@@ -23,4 +31,6 @@ export interface DebugVariable {
    * place, the compiler removed the variable.
    */
   places: readonly { range: { start: Address; end: Address } | null; place: Place }[];
+  /** The code of the block with braces that has the variable. null: all the function has it, or it is a global one. */
+  scope: readonly { start: Address; end: Address }[] | null;
 }
