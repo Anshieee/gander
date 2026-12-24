@@ -1,5 +1,6 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
+import { type CrashFrame, findCrash } from "../crash/findCrash.ts";
 import { createDataRow, type DataRow, placeOfRow } from "../data/dataRows.ts";
 import { comment, rename } from "../edits/edit.ts";
 import type { Edit, Editor } from "../edits/editFile.ts";
@@ -10,7 +11,7 @@ import type { Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
 import { typeText } from "../types/typeText.ts";
-import { describeUse, type UseText } from "../uses/describeUse.ts";
+import { codePlaceText, describeUse, type UseText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import type { ValueText } from "../values/simpleValue.ts";
 import { type ValueLine, ValueLines } from "../values/valueLines.ts";
@@ -54,6 +55,9 @@ export interface ValuePage extends Rows<ValueRow> {
 /** `goesTo`: the place that has the use. */
 export interface UseRow extends UseText { address: Address; goesTo: Place }
 
+/** `where`: the function with its name in gander, or the one that the log says. */
+export interface CrashStackView { title: string; frames: readonly (CrashFrame & { where: string | null })[] }
+
 const MAX_HITS = 50;
 
 /** Answers what the screen asks about an open image, with plain data. It never sends a whole list. */
@@ -69,7 +73,8 @@ export class Session {
 
   private readonly emulation: EmulationSession;
 
-  constructor(private readonly opened: OpenImage) {
+  /** `path`: the one of the file, because a crash log knows it by its name. */
+  constructor(private readonly opened: OpenImage, private readonly path: string) {
     this.emulation = new EmulationSession(opened);
   }
 
@@ -172,6 +177,17 @@ export class Session {
   /** Marks a function, or takes its mark away with null. */
   mark(start: Address, mark: Mark | null, why: string | null): Edit | { problem: string } {
     return this.edited(markFunction(this.opened, start, mark, { by: "user", reason: why }));
+  }
+
+  /** The stacks of a crash log. */
+  async crash(logPath: string): Promise<readonly CrashStackView[] | { problem: string }> {
+    const log = await Bun.file(logPath).text().catch((error: Error) => ({ problem: error.message })); // the user can write any path
+    if (typeof log === "object") return log;
+    const stacks = findCrash(this.opened, this.path, log);
+    if ("problem" in stacks) return stacks;
+    return stacks.map(({ title, frames }) => ({
+      title, frames: frames.map((frame) => ({ ...frame, where: frame.at === null ? frame.name : codePlaceText(this.opened, frame.at) })),
+    }));
   }
 
   /** Undoes the last edit of the user or of the agents. null: there is none. */

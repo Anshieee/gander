@@ -1,4 +1,4 @@
-import { createListing, findCrash, type OpenImage, placeText } from "../../engine/index.ts";
+import { codePlaceText, createListing, findCrash, type OpenImage } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -17,7 +17,7 @@ export const crashCommands: Record<string, CodeCommand> = {
         const line = at === null ? null : opened.debug.lines.at(at);
         return {
           stack: i + 1, frame: index, at: at && hex(at),
-          function: at === null ? name : functionAt(opened, at),
+          function: at === null ? name : codePlaceText(opened, at),
           code: at === null ? null : codeAt(opened, at),
           source: describeLine(line ?? source), module,
           title: j === 0 ? title : null,
@@ -26,11 +26,6 @@ export const crashCommands: Record<string, CodeCommand> = {
     },
   },
 };
-
-function functionAt({ functions, names }: OpenImage, at: Address): string {
-  const start = functions.startOf(at)!;
-  return placeText({ where: names.ofFunction(start), offset: Number(at - start) });
-}
 
 function codeAt(opened: OpenImage, at: Address): string {
   const { functions } = opened;

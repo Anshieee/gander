@@ -19,6 +19,7 @@ bun src/app/main.ts listing ./a.out main
 bun src/app/main.ts switches ./a.out
 bun src/app/main.ts type ./a.out "std::string"
 bun src/app/main.ts variables ./a.out main
+bun src/app/main.ts ./a.out --crash asan.txt    # the screen, with the code of each call in a crash log
 ```
 
 An LLM agent uses the same commands. `skill` prints the guide for it, and `skill setup` installs a skill for Claude Code that leads to the guide:

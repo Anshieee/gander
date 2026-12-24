@@ -22,7 +22,7 @@ export function startEngine(path: string, folders: Folders, onEvent: (event: Eng
     });
   return {
     functions: ask("functions"), listing: ask("listing"), data: ask("data"), value: ask("value"), uses: ask("uses"), locate: ask("locate"), search: ask("search"), searchComments: ask("searchComments"),
-    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), undo: ask("undo"), redo: ask("redo"),
+    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), crash: ask("crash"), undo: ask("undo"), redo: ask("redo"),
     emulate: ask("emulate"), resume: ask("resume"), interrupt: ask("interrupt"), stopEmulation: ask("stopEmulation"),
     stop: () => worker.terminate(),
   };

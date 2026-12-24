@@ -87,6 +87,16 @@ test("gdb and systemd", () => {
 #2  0x00007fffff60b24a n/a (libc.so.6 + 0x2724a)`)).toEqual([["Stack trace of thread 63:", "0x1210", "0x12fb", null]]);
 });
 
+test("the first frame did not call anything, also when it is after a call", () => {
+  expect(find("#0 0x555555555300 main (crash + 0x1300)\n#1 0x555555555300 main (crash + 0x1300)")).toEqual([["", "0x1300", "0x12fb"]]);
+});
+
+test("the build ID counts more than the name of the file", () => {
+  const frame = (path: string, id: string) => `#0 0x5555 (${path}+0x1210) (BuildId: ${id})`;
+  expect(find(frame("/w/renamed", "9c1c6715f2c2df436fb5812f658e87a62efa1ed9"))).toEqual([["", "0x1210"]]);
+  expect(find(frame("/w/crash", "00ff"))).toStartWith("no call of the log is in crash");
+});
+
 test("a log of another program says which one", () => {
   expect(find("#0 0x5555 (/w/other+0x1210)\n#1 0x7ffff (/lib/libc.so.6+0x10)")).toBe("no call of the log is in crash. The log has other, libc.so.6");
   expect(find("hello")).toBe("there are no calls in the log that gander can read");

@@ -1,0 +1,56 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openScreen } from "../testScreen.tsx";
+
+let screen: Awaited<ReturnType<typeof openScreen>>;
+afterEach(async () => { await screen.close(); });
+
+const LOG = join(import.meta.dir, "../../../tests/fixtures/crash.txt");
+const SIZE = { width: 160, height: 24 };
+/** The title of the centre. The functions are at its left only when there is room. */
+const title = (text: string) => text.split("\n")[0]!.slice(33).trim();
+
+test("a crash log goes to the instruction that failed, and ] goes to the callers", async () => {
+  screen = await openScreen("crash", SIZE, LOG);
+  const text = await screen.until((text) => title(text).startsWith("void put(") && text.includes("Invalid write of size 1"));
+  expect(text).toContain("put+0x6");
+  await screen.type("]");
+  await screen.until((text) => title(text).startsWith("void reuse("));
+  await screen.type("]");
+  await screen.until((text) => title(text).startsWith("int main("));
+  await screen.type("]"); // the next one is in the file of Valgrind, and it is left out
+  await screen.until((text) => title(text).startsWith("void reuse("));
+  await screen.type("[[[[");
+  await screen.until((text) => title(text).startsWith("void put("));
+
+  await screen.type("n");
+  await screen.typeAndEnter(`${"\x7f".repeat(10)}write_it`);
+  await screen.until("write_it+0x6");
+  await screen.type("l");
+  await screen.until((text) => !text.includes("Invalid write"));
+});
+
+test("a log that cannot be used says why, and the user can write another one", async () => {
+  screen = await openScreen("hello", SIZE);
+  await screen.until("7 functions");
+  await screen.type("l");
+  await screen.typeAndEnter(LOG);
+  await screen.until("no call of the log is in hello");
+  await screen.typeAndEnter("x");
+  await screen.until("no such file");
+  await screen.escape();
+  await screen.until((text) => !text.includes("Crash log to open"));
+});
+
+test("the list follows the call when the stack is long", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "gander-crash-"));
+  const log = join(folder, "long.txt");
+  await writeFile(log, Array.from({ length: 40 }, (_, i) => `#${i} 0x${i % 2 ? "555555555300 main" : "555555555210 put"} (crash + 0x${i % 2 ? "1300" : "1210"})`).join("\n"));
+  screen = await openScreen("crash", SIZE, log);
+  await screen.until((text) => title(text).startsWith("void put(") && !text.includes("39  main"));
+  await screen.type("]".repeat(39));
+  await screen.until((text) => text.includes("39  main+0x3c"));
+  await rm(folder, { recursive: true });
+});

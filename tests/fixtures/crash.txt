@@ -1,0 +1,12 @@
+==55== Invalid write of size 1
+==55==    at 0x109210: put (crash.c:10)
+==55==    by 0x10927A: reuse (crash.c:12)
+==55==    by 0x1093A4: main (crash.c:25)
+==55==  Address 0x4a39041 is 1 bytes inside a block of size 8 free'd
+==55==    at 0x484417B: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==55==    by 0x10926D: reuse (crash.c:12)
+==55==    by 0x1093A4: main (crash.c:25)
+==55==  Block was alloc'd at
+==55==    at 0x48417B4: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==55==    by 0x109255: reuse (crash.c:12)
+==55==    by 0x1093A4: main (crash.c:25)

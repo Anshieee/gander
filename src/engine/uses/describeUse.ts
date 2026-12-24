@@ -28,3 +28,9 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
 
 /** Such as `main+0x12`. */
 export const placeText = ({ where, offset }: Pick<UseText, "where" | "offset">) => (offset === 0 ? where : `${where}+${hex(BigInt(offset))}`);
+
+/** Such as `main+0x12`, for an address in a function. */
+export function codePlaceText({ functions, names }: OpenImage, at: Address): string {
+  const start = functions.startOf(at)!;
+  return placeText({ where: names.ofFunction(start), offset: Number(at - start) });
+}

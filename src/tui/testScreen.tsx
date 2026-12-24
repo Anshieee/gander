@@ -10,12 +10,12 @@ import { type Panel, Workspace } from "./model/workspace.ts";
 import { FUNCTIONS_WIDTH } from "./model/layout.ts";
 
 /** Opens a fixture on a screen for tests, with the real engine in its thread. */
-export async function openScreen(fixture: string, size = { width: 110, height: 20 }) {
+export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null) {
   let quits = 0;
   const path = join(import.meta.dir, "../../tests/fixtures/elf", fixture);
   const folder = await mkdtemp(join(tmpdir(), "gander-"));
   const folders = { data: join(folder, "data"), cache: join(folder, "cache") };
-  const workspace = new Workspace((onEvent) => startEngine(path, folders, onEvent, (message) => { throw new Error(message); }), () => quits++);
+  const workspace = new Workspace((onEvent) => startEngine(path, folders, onEvent, (message) => { throw new Error(message); }), () => quits++, crashLog);
   const test = await testRender(<App workspace={workspace} name={fixture} />, { ...size, exitOnCtrlC: false });
 
   const text = async () => {

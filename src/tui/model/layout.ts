@@ -1,19 +1,19 @@
 /** The columns of each panel. 0: it is hidden. */
-export interface Layout { functions: number; main: number; uses: number; run: number }
+export interface Layout { functions: number; main: number; uses: number; side: number }
 
 export const FUNCTIONS_WIDTH = 32;
 const USES_WIDTH = 40;
-const RUN_WIDTH = 50;
+const SIDE_WIDTH = 50;
 /** From this width, the uses leave enough room for the code. */
 const WIDTH_FOR_USES = 150;
 
-/** `usesShown` is null until the user shows or hides them. A function that runs takes their place. */
-export function layOut(width: number, { functionsShown, usesShown, runs }: { functionsShown: boolean; usesShown: boolean | null; runs: boolean }): Layout {
-  if (runs) {
+/** `usesShown` is null until the user shows or hides them. A function that runs, or a crash, takes their place. */
+export function layOut(width: number, { functionsShown, usesShown, sideShown }: { functionsShown: boolean; usesShown: boolean | null; sideShown: boolean }): Layout {
+  if (sideShown) {
     const functions = functionsShown && width >= WIDTH_FOR_USES ? FUNCTIONS_WIDTH : 0;
-    return { functions, uses: 0, run: RUN_WIDTH, main: width - functions - RUN_WIDTH };
+    return { functions, uses: 0, side: SIDE_WIDTH, main: width - functions - SIDE_WIDTH };
   }
   const functions = functionsShown ? FUNCTIONS_WIDTH : 0;
   const uses = usesShown ?? width >= WIDTH_FOR_USES ? USES_WIDTH : 0;
-  return { functions, uses, run: 0, main: width - functions - uses };
+  return { functions, uses, side: 0, main: width - functions - uses };
 }

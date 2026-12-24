@@ -98,6 +98,9 @@ agent have another color.
 kernel of Linux, also when the file has no symbols. It finds where the file was in memory from the calls that say it, or from
 the names and the last three digits of the addresses. Core dumps are not read yet.
 
+On the screen, `gander a.out --crash asan.txt` or the key `l` shows the stacks of the log at the right and goes to the instruction that
+failed. `]` goes to the caller and `[` goes back to what it called.
+
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
 has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.

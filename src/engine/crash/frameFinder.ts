@@ -30,7 +30,7 @@ export class FrameFinder {
     return buildId !== null && own !== null ? buildId === own : basename(path) === this.fileName;
   }
 
-  private fromModule({ module, name, nameOffset, pc }: Frame): Address | null {
+  private fromModule({ module, name, nameOffset }: Frame): Address | null {
     if (!module || !this.isThis(module)) return null;
     if (nameOffset !== null) return this.functionsOf(name!).map((start) => this.codeAt(start + nameOffset)).find((at) => at !== null) ?? null;
     if (!module.offset) return null;
@@ -41,7 +41,7 @@ export class FrameFinder {
       if (!source || !permissions.execute) continue;
       // The system maps whole pages, so the part in memory starts before the one of the file.
       const at = this.codeAt(start + value - (from === "disk" ? source.offset : source.offset % PAGE));
-      if (at !== null && (pc! - at) % PAGE === 0n) return at;
+      if (at !== null) return at;
     }
     return null;
   }
