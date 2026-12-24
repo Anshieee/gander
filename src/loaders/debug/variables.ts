@@ -1,0 +1,26 @@
+import type { Address } from "../../shared/index.ts";
+import type { TypeId } from "./types.ts";
+
+export type Place =
+  | { kind: "address"; address: Address }
+  | { kind: "register"; register: string }
+  /** In memory, at a register plus an offset. */
+  | { kind: "memory"; register: string; offset: bigint }
+  /** In memory, counted from the value of rsp before the call to the function. */
+  | { kind: "callFrame"; offset: bigint }
+  /** The variable has no place, because its value is always this one. */
+  | { kind: "constant"; value: bigint }
+  /** The variable has no place, but its value is the one that a register had when the function started. */
+  | { kind: "entryValue"; register: string }
+  /** A place that gander does not describe, such as a value in two registers. */
+  | { kind: "other" };
+
+export interface DebugVariable {
+  name: string | null;
+  type: TypeId | null;
+  /**
+   * Where it is, for each range of code. A range of null is all the code of the function. Without any
+   * place, the compiler removed the variable.
+   */
+  places: readonly { range: { start: Address; end: Address } | null; place: Place }[];
+}

@@ -1,17 +1,17 @@
 import { join } from "node:path";
-import { address } from "../../shared/index.ts";
 import type { CodeRange } from "../image/codeRanges.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable, type SourceLine } from "./lineTable.ts";
+import { readTypes } from "./readTypes.ts";
+import { readVariables } from "./readVariables.ts";
+import { Table, Tables } from "./tables.ts";
+import type { TypeId } from "./types.ts";
 
 /** Must match `SECTIONS` in reader/src/lib.rs. */
 export const SECTIONS = [
   ".debug_info", ".debug_abbrev", ".debug_str", ".debug_line", ".debug_line_str", ".debug_str_offsets",
-  ".debug_addr", ".debug_ranges", ".debug_rnglists", ".debug_aranges", ".debug_types",
+  ".debug_addr", ".debug_ranges", ".debug_rnglists", ".debug_aranges", ".debug_types", ".debug_loc", ".debug_loclists",
 ];
-/** Must match `NONE` and the tables in reader/src/output.rs. */
-const NONE = 0xffff_ffff;
-const FUNCTION_FIELDS = 5;
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -36,41 +36,23 @@ export async function readModule(sections: ReadonlyMap<string, Uint8Array>, code
   give(SECTIONS.length, new Uint8Array(BigUint64Array.from(code.flatMap(({ start, end }) => [start, end])).buffer));
 
   const result = read(); // it can move the memory too
-  const places = new Uint32Array(memory.buffer, result, 12);
-  // A copy, because the module and its memory are thrown away.
-  const table = (index: number) => memory.buffer.slice(places[index * 2]!, places[index * 2]! + places[index * 2 + 1]!);
-  const functions = new Uint32Array(table(0));
-  const ranges = new BigUint64Array(table(1));
-  const rows = new BigUint64Array(table(2));
-  const text = new Uint8Array(table(3));
-  const textStarts = new Uint32Array(table(4));
-  const problems = new Uint32Array(table(5));
-
-  const decoder = new TextDecoder();
-  const known = new Map<number, string>();
-  const string = (index: number): string => {
-    let value = known.get(index);
-    if (value === undefined) known.set(index, value = decoder.decode(text.subarray(textStarts[index]!, textStarts[index + 1]!)));
-    return value;
-  };
-  const line = (file: number, line: number): SourceLine | null => (file === NONE ? null : { file: string(file), line });
+  const tables = new Tables(memory.buffer, result);
+  const { functions, ranges, rows, problems } = tables;
+  const line = (file: number | null, line: number): SourceLine | null => (file === null ? null : { file: tables.string(file), line });
+  const variables = readVariables(tables);
 
   return {
-    functions: Array.from({ length: functions.length / FUNCTION_FIELDS }, (_, i) => {
-      const [name, file, number, first, count] = functions.subarray(i * FUNCTION_FIELDS) as unknown as [number, number, number, number, number];
-      return {
-        name: name === NONE ? null : string(name),
-        ranges: Array.from({ length: count }, (_, j) => {
-          const [start, end] = ranges.subarray((first + j) * 2) as unknown as [bigint, bigint];
-          return { start: address(start), size: end - start };
-        }),
-        declared: line(file, number),
-      };
-    }),
-    lines: new LineTable(rows.filter((_, i) => i % 2 === 0), (row) => {
-      const place = rows[row * 2 + 1]!;
-      return line(Number(place & 0xffff_ffffn), Number(place >> 32n));
-    }),
-    diagnostics: Array.from(problems, (index) => ({ part: "debug information", problem: string(index) })),
+    functions: Table.rows(0, functions.count).map((row) => ({
+      name: tables.name(functions.optional(row, 0)),
+      ranges: Table.rows(functions.number(row, 3), functions.number(row, 4)).map((at) => ({ start: ranges.address(at, 0), size: ranges.wide(at, 2) - ranges.wide(at, 0) })),
+      declared: line(functions.optional(row, 1), functions.number(row, 2)),
+      returns: functions.optional(row, 5) as TypeId | null,
+      variadic: functions.number(row, 6) === 1,
+      ...(variables.get(row) ?? { parameters: [], locals: [] }),
+    })),
+    lines: new LineTable(BigUint64Array.from({ length: rows.count }, (_, row) => rows.wide(row, 0)), (row) => line(rows.optional(row, 2), rows.number(row, 3))),
+    types: readTypes(tables),
+    globals: variables.get(null)?.locals ?? [],
+    diagnostics: Table.rows(0, problems.count).map((row) => ({ part: "debug information", problem: tables.string(problems.number(row, 0)) })),
   };
 }

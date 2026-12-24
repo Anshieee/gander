@@ -6,7 +6,10 @@ import type { DebugSection } from "../image/debugSection.ts";
 import type { Image } from "../image/image.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable } from "./lineTable.ts";
+import type { TypeTable } from "./types.ts";
 import { readModule, SECTIONS } from "./readModule.ts";
+
+const NO_TYPES: TypeTable = { ids: [], get: () => { throw new Error("there are no types"); } };
 
 /** More than this does not fit in the memory of the reader. */
 const MAX_SIZE = 2n ** 31n;
@@ -14,7 +17,7 @@ const MAX_SIZE = 2n ** 31n;
 /** Reads the DWARF of an image. An image without it gives an empty result. */
 export async function readDebugInfo(image: Image, bytes: Uint8Array): Promise<DebugInfo> {
   const diagnostics: Diagnostic[] = [];
-  const nothing = () => ({ functions: [], lines: LineTable.empty, diagnostics });
+  const nothing = () => ({ functions: [], lines: LineTable.empty, types: NO_TYPES, globals: [], diagnostics });
   const sections = new Map<string, Uint8Array>();
   let total = 0n;
   for (const section of image.debugSections) {

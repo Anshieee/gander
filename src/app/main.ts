@@ -6,9 +6,10 @@ import { loadImage, readDebugInfo } from "../loaders/index.ts";
 import { codeCommands } from "./commands/code.ts";
 import type { Command, Problem } from "./commands/command.ts";
 import { imageCommands } from "./commands/image.ts";
+import { typeCommands } from "./commands/types.ts";
 import { type Row, toList, toText } from "./output.ts";
 
-const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands };
+const COMMANDS: Record<string, Command> = { ...imageCommands, ...codeCommands, ...typeCommands };
 
 const USAGE = `gander <command> <file> [--json]
 

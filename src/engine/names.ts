@@ -1,4 +1,4 @@
-import type { DebugFunction, ImageSymbol } from "../loaders/index.ts";
+import type { DebugInfo, ImageSymbol } from "../loaders/index.ts";
 import { type Address, address } from "../shared/index.ts";
 import type { DiscoveredFunction } from "./discovery/function.ts";
 
@@ -9,8 +9,9 @@ export class Names {
   private readonly byAddress = new Map<Address, string>();
   private readonly byName = new Map<string, Address[]>();
 
-  constructor(debugFunctions: readonly DebugFunction[], symbols: readonly ImageSymbol[], functions: readonly DiscoveredFunction[]) {
-    for (const { name, ranges } of debugFunctions) if (name !== null) this.add(name, ranges[0]!.start);
+  constructor(debug: DebugInfo, symbols: readonly ImageSymbol[], functions: readonly DiscoveredFunction[]) {
+    for (const { name, ranges } of debug.functions) if (name !== null) this.add(name, ranges[0]!.start);
+    for (const { name, places: [first] } of debug.globals) if (name !== null && first?.place.kind === "address") this.add(name, first.place.address);
     for (const { name, address } of [...symbols].sort((a, b) => PREFERENCE[a.binding] - PREFERENCE[b.binding])) this.add(name, address);
     for (const entry of functions) if (entry.kind === "importStub") this.add(entry.import.name, entry.address);
   }

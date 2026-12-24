@@ -22,7 +22,7 @@ const functions = [
 test("functions have their full name and the line where their code is, and removed ones are left out", async () => {
   const debug = (await read(shapes))!;
   expect(debug.diagnostics).toEqual([]);
-  expect([...debug.functions].sort((a, b) => Number(a.ranges[0]!.start - b.ranges[0]!.start))).toEqual(functions);
+  expect([...debug.functions].sort((a, b) => Number(a.ranges[0]!.start - b.ranges[0]!.start))).toMatchObject(functions);
 });
 
 test("an address has the line of the code that the compiler moved there", async () => {

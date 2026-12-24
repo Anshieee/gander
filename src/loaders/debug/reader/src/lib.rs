@@ -1,17 +1,22 @@
 //! Reads DWARF for gander, as WebAssembly. TypeScript gives the bytes of each section, calls `read`,
 //! and copies the tables of the result out of the memory. `../readModule.ts` is the other side.
+mod attributes;
 mod dwarf;
+mod entities;
 mod functions;
 mod lines;
 mod output;
+mod types;
+mod unit;
+mod variables;
 
 use output::Output;
 use std::cell::RefCell;
 
 /// The sections in the order that TypeScript uses. The one after them has the ranges of code.
-const SECTIONS: [&str; 11] = [
+const SECTIONS: [&str; 13] = [
     ".debug_info", ".debug_abbrev", ".debug_str", ".debug_line", ".debug_line_str", ".debug_str_offsets",
-    ".debug_addr", ".debug_ranges", ".debug_rnglists", ".debug_aranges", ".debug_types",
+    ".debug_addr", ".debug_ranges", ".debug_rnglists", ".debug_aranges", ".debug_types", ".debug_loc", ".debug_loclists",
 ];
 
 thread_local! {

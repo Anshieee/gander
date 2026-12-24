@@ -1,5 +1,6 @@
 import type { Decoder } from "../decoder/index.ts";
-import type { DebugInfo, Image } from "../loaders/index.ts";
+import type { DebugFunction, DebugInfo, Image } from "../loaders/index.ts";
+import type { Address } from "../shared/index.ts";
 import { Code } from "./code/code.ts";
 import { discoverFunctions } from "./discovery/discover.ts";
 import type { DiscoveredFunction } from "./discovery/function.ts";
@@ -10,6 +11,8 @@ import { Names } from "./names.ts";
 export interface OpenImage {
   image: Image;
   debug: DebugInfo;
+  /** The functions of `debug` by their first address. */
+  debugFunctions: ReadonlyMap<Address, DebugFunction>;
   memory: Memory;
   code: Code;
   names: Names;
@@ -21,5 +24,9 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   const functions = discoverFunctions(code, memory, image, debug.functions);
-  return { image, debug, memory, code, functions, names: new Names(debug.functions, image.symbols, functions) };
+  return {
+    image, debug, memory, code, functions,
+    debugFunctions: new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry])),
+    names: new Names(debug, image.symbols, functions),
+  };
 }

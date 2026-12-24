@@ -1,0 +1,43 @@
+import type { DebugFunction, TypeId, TypeTable } from "../../loaders/index.ts";
+
+/** Real types are made of a few others. A damaged file can have one that is made of itself. */
+const MAX_PARTS = 1000;
+
+/**
+ * A type as C writes it. With `inner`, it is the declaration of that name, because C puts the name in
+ * the middle: `int (*callback)(char *)`.
+ */
+export function typeText(types: TypeTable, id: TypeId | null, inner = "", budget = { parts: MAX_PARTS }): string {
+  if (budget.parts-- <= 0) return "...";
+  const named = (name: string) => (inner === "" ? name : `${name}${inner.startsWith("[") ? "" : " "}${inner}`);
+  if (id === null) return named("void");
+  const type = types.get(id);
+  switch (type.kind) {
+    case "pointer": {
+      const target = type.of === null ? null : types.get(type.of).kind;
+      const text = `${type.syntax}${inner}`;
+      return typeText(types, type.of, target === "array" || target === "function" ? `(${text})` : text, budget);
+    }
+    case "qualified": {
+      // `const` of a pointer is after the star.
+      const after = type.of !== null && types.get(type.of).kind === "pointer";
+      if (after) return typeText(types, type.of, `${type.qualifier}${inner === "" ? "" : ` ${inner}`}`, budget);
+      return `${type.qualifier} ${typeText(types, type.of, inner, budget)}`;
+    }
+    case "array": return typeText(types, type.of, `${inner}${type.counts.map((count) => `[${count ?? ""}]`).join("")}`, budget);
+    case "function": {
+      const parameters = type.parameters.map((parameter) => typeText(types, parameter, "", budget));
+      if (type.variadic) parameters.push("...");
+      return typeText(types, type.returns, `${inner}(${parameters.join(", ")})`, budget);
+    }
+    case "number": case "alias": case "other": return named(type.name ?? "(unnamed type)");
+    case "struct": case "class": case "union": case "enum": return named(type.name ?? `(unnamed ${type.kind})`);
+  }
+}
+
+/** A function as C declares it, such as `int main(int argc, char **argv)`. */
+export function signatureText(types: TypeTable, { name, returns, parameters, variadic }: DebugFunction): string {
+  const all = parameters.map((parameter) => typeText(types, parameter.type, parameter.name ?? ""));
+  if (variadic) all.push("...");
+  return typeText(types, returns, `${name ?? "(unnamed function)"}(${all.join(", ")})`);
+}
