@@ -57,7 +57,11 @@ of the stack. `gander frame`, the listing and `ctrl+k` show it.
 4. No tool knows the size of a buffer that the code only takes the address of. gander shows the bytes until the next place.
 5. The arguments of a call that are on the stack have their names and types inside a function.
 
-Missing: declared types go to other functions only through registers, and a user cannot name a place of the stack.
+Missing: a user cannot name a place of the stack.
+
+Declared types go to other functions only through registers, and we keep it so. In the corpus, 171 of 9296 parameters that
+point to a record are on the stack. With all of them declared, 203 of 54963 uses of a pointer to a record would get a type
+that they do not have now (0.4%), and 169 of these are parameters in `libstdc++`.
 
 A write through a pointer that is not known does not change what gander remembers of the stack, so a value can be old.
 We tried to forget the places whose address the code gave away: `types` counts
