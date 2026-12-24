@@ -60,14 +60,19 @@ export class FrameFinder {
 
   /** An image moves by whole pages, so the place in the page says which part of the function it is. null: there are several. */
   private fromPage({ name, pc }: Frame): Address | null {
-    const found = (name === null ? [] : this.functionsOf(name)).flatMap((start) => {
-      const entry = this.open.functions.at(start)!;
+    const { functions } = this.open;
+    const places = (name === null ? [] : this.functionsOf(name)).flatMap((start) => {
+      const entry = functions.at(start)!;
       return (entry.kind === "code" ? entry.ranges : []).flatMap(({ address: first, size }) => {
         const inRange = first + ((((pc! - first) % PAGE) + PAGE) % PAGE);
-        return Array.from({ length: Math.ceil(size / Number(PAGE)) }, (_, i) => inRange + BigInt(i) * PAGE).filter((at) => at < first + BigInt(size));
+        const all = Array.from({ length: Math.ceil(size / Number(PAGE)) }, (_, i) => address(inRange + BigInt(i) * PAGE));
+        return all.filter((at) => at < first + BigInt(size)).map((at) => ({ at, isNamed: functions.partOf(at) === start }));
       });
     });
-    return found.length === 1 ? address(found[0]!) : null;
+    // Most logs have the name of the part. With debug information, gdb writes the name of the function.
+    const named = places.filter(({ isNamed }) => isNamed);
+    const [found, ...others] = named.length > 0 ? named : places;
+    return found && others.length === 0 ? found.at : null;
   }
 
   /** For a frame without an address: the first instruction of its line of the source, inside the function. */
@@ -86,10 +91,10 @@ export class FrameFinder {
     return null;
   }
 
-  /** ASan and gdb write the parameters of C++ after the name. */
+  /** The starts of the functions, or of their parts, because the kernel also writes `parse.cold+0x5`. ASan and gdb write the parameters of C++ after the name. */
   private functionsOf(name: string): Address[] {
     const { names, functions } = this.open;
-    const found = [name, name.replace(/\(.*\)( const)?$/, "")].map((text) => names.find(text).filter((at) => functions.has(at)));
+    const found = [name, name.replace(/\(.*\)( const)?$/, "")].map((text) => names.find(text).filter((at) => functions.partOf(at) === at));
     return found.find((addresses) => addresses.length > 0) ?? [];
   }
 

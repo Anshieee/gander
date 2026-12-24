@@ -17,7 +17,7 @@ export function rename(open: OpenImage, at: Address, name: string, author: Autho
   const imported = functions.importAt(address) ?? functions.importInSlot(address);
   if (imported) return { problem: `${imported.sourceName} is an import, and its name is the one that the library has` };
   if (CONTROL.test(name)) return { problem: "a name cannot have control characters" };
-  if (/^(0x|sub_)[0-9a-f]+$/i.test(name)) return { problem: `${name} is how gander writes an address` };
+  if (/^(0x|sub_|.*\.cold_)[0-9a-f]+$/i.test(name)) return { problem: `${name} is how gander writes an address` };
   const other = names.find(name).find((named) => named !== address);
   if (other !== undefined) return { problem: `0x${other.toString(16)} already has the name ${name}` };
   return problemAt(open, address) ?? edits.add({ ...author, kind: "name", address, value: name || null });
@@ -35,6 +35,7 @@ function problemAt({ code, functions, memory }: OpenImage, address: Address): { 
   const start = functions.startOf(address);
   if (start === null) return null;
   for (const piece of readFunction(code, functions.at(start)!)) {
+    if (piece.kind === "part") continue;
     const [at, size] = piece.kind === "gap" ? [piece.position, piece.size] : [piece.instruction.offset, piece.instruction.size];
     const first = code.addressOf(at);
     if (address >= first && address < first + BigInt(size)) return address === first ? null : { problem: `0x${address.toString(16)} is inside the instruction or data at 0x${first.toString(16)}` };

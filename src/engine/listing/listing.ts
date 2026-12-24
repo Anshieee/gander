@@ -27,7 +27,9 @@ export type ListingRow =
     comment: string | null;
   }
   /** Bytes inside the function that no known path reaches: data, padding, or code after a computed jump. */
-  | { kind: "gap"; address: Address; size: number; comment: string | null };
+  | { kind: "gap"; address: Address; size: number; comment: string | null }
+  /** Before the first row of a part that the compiler moved away, with the same address. A comment is in that row. */
+  | { kind: "part"; address: Address; name: string; comment: null };
 
 export function createListing(open: OpenImage, entry: DiscoveredFunction): ListingRow[] {
   const { code, debug, edits } = open;
@@ -39,6 +41,11 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
 
   return Array.from(readFunction(code, entry), (piece): ListingRow => {
+    if (piece.kind === "part") {
+      block = undefined;
+      const address = code.addressOf(piece.position);
+      return { kind: "part", address, name: open.names.ofFunction(address), comment: null };
+    }
     if (piece.kind === "gap") {
       const address = code.addressOf(piece.position);
       return { kind: "gap", address, size: piece.size, comment: commentAt(address) };

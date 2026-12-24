@@ -40,6 +40,15 @@ test("a type comes after the ones that it needs whole, and a pointer needs none"
 
 // Without the compiler, there is nothing to test.
 describe.skipIf(!Bun.which("zig"))("with a compiler", () => {
+  test("a declaration at a part that the compiler moved away is the one of its function", async () => {
+    const image = await open("part", "cold-stripped.so");
+    const [update, part] = [address(0x1050n), address(0x1030n)];
+    expect(problemOf(await declare(image, "int update(void *entry, int limit)", part, USER))).toBeNull();
+    expect(signatureAt(image, update)).toBe("int update(void *entry, int limit)");
+    expect(problemOf(await undeclare(image, part, USER))).toBeNull();
+    expect([...image.edits.prototypes.keys()]).toEqual([]);
+  }, 20_000);
+
   test("a declaration is there the next time without the compiler, and undo takes it back", async () => {
     const first = await open("next");
     expect(signatureOf(first)).toBe("int twice(int value)");

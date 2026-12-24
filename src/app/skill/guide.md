@@ -63,7 +63,7 @@ gander bytes ./a.out 0x4020 64
 ```
 
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
-A function has its real name, `sub_<address>` when nothing names it, and an import has the name of the import.
+A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
 In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions

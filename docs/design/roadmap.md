@@ -48,8 +48,8 @@ The user or an agent says a type in C, and gander takes it to the other function
 Done. `followValues.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
 of the stack. `gander frame`, the listing and `ctrl+k` show it.
 
-1. The distance is the same as in `.eh_frame` in 1047260 instructions of the corpus, another one in 893, and not known in
-   1113: `bun tools/corpus/main.ts stack`.
+1. The distance is the same as in `.eh_frame` in 1096422 instructions of the corpus, another one in 862, and not known in
+   49: `bun tools/corpus/main.ts stack`.
 2. It is lost after `alloca`, and where two paths meet with different ones. `stack` counts each cause.
 3. A place without a variable is `var_18`, 0x18 bytes under the return address, as in Binary Ninja and Ghidra. IDA counts
    from `rbp` when the function has it, so its number can be 8 less. In six programs of the corpus without their debug
@@ -57,11 +57,15 @@ of the stack. `gander frame`, the listing and `ctrl+k` show it.
 4. No tool knows the size of a buffer that the code only takes the address of. gander shows the bytes until the next place.
 5. The arguments of a call that are on the stack have their names and types inside a function.
 
-Missing: declared types go to other functions only through registers, and a user cannot name a place of the stack.
+Missing: a user cannot name a place of the stack.
+
+Declared types go to other functions only through registers, and we keep it so. In the corpus, 171 of 9296 parameters that
+point to a record are on the stack. With all of them declared, 203 of 54963 uses of a pointer to a record would get a type
+that they do not have now (0.4%), and 169 of these are parameters in `libstdc++`.
 
 A write through a pointer that is not known does not change what gander remembers of the stack, so a value can be old.
-We tried to forget the places whose address the code gave away: `types` still counts
-509 wrong types, and 3 pointers lose theirs, so we keep it.
+We tried to forget the places whose address the code gave away: `types` counts
+as many wrong types as before, and 3 pointers lose theirs, so we keep it.
 
 ## QEMU
 

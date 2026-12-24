@@ -54,7 +54,7 @@ function instructionAt({ code, functions }: OpenImage, at: Address) {
   const start = functions.startOf(at);
   if (start === null) return null;
   for (const piece of readFunction(code, functions.at(start)!)) {
-    if (piece.kind === "gap") continue;
+    if (piece.kind !== "instruction") continue;
     const first = code.addressOf(piece.instruction.offset);
     const end = address(first + BigInt(piece.instruction.size));
     if (at >= first && at < end) return { start: first, end, flow: piece.instruction.flow };

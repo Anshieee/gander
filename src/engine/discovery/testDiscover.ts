@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { openDecoder } from "../../decoder/index.ts";
-import type { Image } from "../../loaders/index.ts";
+import { CallFrames, type Image } from "../../loaders/index.ts";
 import { address, fileOffset } from "../../shared/index.ts";
 import { Code } from "../code/code.ts";
 import { Memory } from "../memory.ts";
@@ -12,7 +12,7 @@ export const at = (offset: number) => address(BASE + BigInt(offset));
 
 /** Discovers functions in code at 0x1000, with data at 0x2000. The first byte is the entry point. */
 export function discover(hex: string, {
-  fixedAddress = false, imports = [], codeExtents = [], pointers = [], sections = [], functionHints = [{ address: at(0), origin: "entry" }],
+  fixedAddress = false, imports = [], codeExtents = [], pointers = [], sections = [], symbols = [], functionHints = [{ address: at(0), origin: "entry" }],
 }: Partial<Image> = {}, data = new BigUint64Array()) {
   const code = Uint8Array.fromHex(hex.replaceAll(/\s/g, ""));
   const bytes = new Uint8Array([...code, ...new Uint8Array(data.buffer)]);
@@ -21,10 +21,10 @@ export function discover(hex: string, {
   });
   const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
   const image: Image = {
-    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], guardedCode: [], codeExtents, pointers, functionHints, debugSections: [],
+    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols, imports, coverage: [], diagnostics: [], guardedCode: [], codeExtents, pointers, functionHints, debugSections: [],
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
-  const open = () => new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, []);
+  const open = () => new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, [], () => CallFrames.read(bytes));
   const functions = open();
   for (const _ of functions.discover());
   const restored = open();

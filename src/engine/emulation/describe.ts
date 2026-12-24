@@ -9,7 +9,7 @@ import { argumentIndex, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } f
 export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint): string | null {
   const inImage = emulation.toImage(value);
   if (inImage !== null) {
-    const start = open.functions.startOf(inImage);
+    const start = open.functions.partOf(inImage);
     if (start === null) return referenceText(describeAddress(open, inImage));
     return `${open.names.ofFunction(start)}${offsetText(inImage - start)}`;
   }

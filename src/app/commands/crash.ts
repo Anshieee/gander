@@ -1,4 +1,4 @@
-import { codePlaceText, createListing, findCrash, type OpenImage, readStacks } from "../../engine/index.ts";
+import { codePlaceText, createListing, findCrash, findRow, type OpenImage, readStacks } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -30,6 +30,7 @@ export const crashCommands: Record<string, CodeCommand> = {
 };
 
 function codeAt(opened: OpenImage, at: Address): string {
-  const { functions } = opened;
-  return instructionText(createListing(opened, functions.at(functions.startOf(at)!)!).findLast(({ address }) => address <= at)!, opened);
+  const found = opened.functions.at(opened.functions.startOf(at)!)!;
+  const rows = createListing(opened, found);
+  return instructionText(rows[findRow(rows, found.kind === "code" ? found.parts : [], at)]!, opened);
 }

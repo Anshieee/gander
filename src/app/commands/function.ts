@@ -17,7 +17,7 @@ export const functionCommand: CodeCommand = {
     const found = findFunctionByText(opened, text);
     if ("problem" in found) return found;
     const { address } = found;
-    const mark = markAt(opened.edits, address);
+    const mark = markAt(opened, address);
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
@@ -71,6 +71,7 @@ function dataText({ variables, debug }: OpenImage, reference: DataReference): st
 
 /** Such as `mov edi, dword ptr [r14 + 4]    ; addrinfo->ai_family; domain`. */
 export function instructionText(row: ListingRow, { names }: OpenImage): string {
+  if (row.kind === "part") return `${row.name}:`;
   const [instruction, ...notes] = row.kind === "gap" ? [`(${row.size} bytes not reached)`] : [
     `${row.text.mnemonic} ${row.text.operands}`.trim(),
     // A jump has its address in the operands, and what is relative to `rip` does not.

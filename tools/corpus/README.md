@@ -44,8 +44,8 @@ bun tools/corpus/main.ts spread-update  # write the numbers of now
 ```
 
 `stack` compares where gander says that `rsp` and `rbp` are with the rules of `.eh_frame`, at each instruction of up to 1500
-functions of each file. It also says after which instructions gander does not know `rsp`, and fails when the values of a function never settle. The start of a function, and the
-code after an exception, take their place from the same rules when these use `rsp`, so there it proves nothing:
+functions of each file. It also says after which instructions gander does not know `rsp`, and fails when the values of a function never settle. The start of a function, the
+code after an exception, and the code after a loop that moves `rsp`, take their place from the same rules when these use `rsp`, so there it proves nothing:
 
 ```sh
 bun tools/corpus/main.ts stack         # compare with stack.json

@@ -43,7 +43,8 @@ These ideas come from loupe.
 
 Symbols of C++ and Rust have the name of the source everywhere, as in `Shape::area` for `_ZNK5Shape4areaEv`. It has no
 parameters, as the names in the debug information. Commands and the omnibox also take the name of the symbol. A part or a
-copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. The types of
+copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. A part is at the end
+of the listing of its function, below its name, and not in the list of functions. The types of
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
 
 A program of C++ without symbols still has the names of its classes. gander reads them with their bases and their tables, and

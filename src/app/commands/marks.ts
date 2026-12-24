@@ -25,7 +25,7 @@ export const markCommands: Record<string, CodeCommand> = {
       if (filter !== undefined && filter !== "unmarked" && !isMark(filter)) return { problem: `${filter} is not a mark. It can be reviewed, suspicious or unmarked` };
       const wanted: readonly Exclude<FunctionFilter, "all">[] = filter ? [filter] : MARKS;
       const found = wanted.flatMap((one) => filterFunctions(opened, one));
-      return found.map((address) => ({ address: hex(address), name: opened.names.ofFunction(address), ...(markAt(opened.edits, address) ?? { mark: null, by: null, why: null }) }));
+      return found.map((address) => ({ address: hex(address), name: opened.names.ofFunction(address), ...(markAt(opened, address) ?? { mark: null, by: null, why: null }) }));
     },
   },
 };

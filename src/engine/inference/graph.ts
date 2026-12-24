@@ -16,12 +16,12 @@ export interface GraphBlock {
 }
 
 /**
- * The blocks of a function in order of address, and how the program goes from one to another. Here a block also ends
+ * The blocks of a function in the order of `findBlocks`, and how the program goes from one to another. Here a block also ends
  * after a call that can throw, because its landing pad starts with what the registers have at that call.
  */
 export function readGraph(code: Code, functions: Functions, entry: CodeFunction): GraphBlock[] {
   const instructions = [...readFunction(code, entry)].flatMap((piece) =>
-    piece.kind === "gap" ? [] : [{ address: code.addressOf(piece.instruction.offset), instruction: piece.instruction }]);
+    piece.kind !== "instruction" ? [] : [{ address: code.addressOf(piece.instruction.offset), instruction: piece.instruction }]);
   let at = 0;
   const pads = landingPads(entry, instructions);
   const blocks: GraphBlock[] = [];
@@ -54,7 +54,7 @@ export function readGraph(code: Code, functions: Functions, entry: CodeFunction)
 function landingPads({ guarded }: CodeFunction, instructions: GraphBlock["instructions"]): Map<Address, Address> {
   const pads = new Map<Address, Address>();
   let i = 0;
-  for (const { address, instruction } of guarded.length > 0 ? instructions : []) {
+  for (const { address, instruction } of guarded.length > 0 ? instructions.toSorted((a, b) => (a.address < b.address ? -1 : 1)) : []) {
     while (i < guarded.length && address >= guarded[i]!.start + guarded[i]!.size) i++;
     if (i < guarded.length && address >= guarded[i]!.start && instruction.flow.kind === "call") pads.set(address, guarded[i]!.landingPad);
   }

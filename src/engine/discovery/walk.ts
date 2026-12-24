@@ -7,11 +7,12 @@ import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
 import { importNeverReturns } from "./noReturn.ts";
 import { numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
+import type { Piece } from "./gaps.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
 import { PathValues } from "./values.ts";
 
 export interface Walk {
-  /** Reached instructions, merged into ranges, in order. */
+  /** Reached instructions, merged into ranges: first those of the function, and then those of each part that the compiler moved away. */
   ranges: { start: number; end: number }[];
   /** The `otherEntries` of its surroundings. */
   otherEntries: readonly number[];
@@ -40,8 +41,6 @@ export interface Surroundings {
   memory: Memory;
   /** Other places where the function can run: after an exception, or after a jump from outside. */
   otherEntries: readonly number[];
-  /** The function owns the positions before this one, where the next function starts. */
-  limit: number;
   /** The first data after a table that something else points to. null: it is too early to say. */
   dataAfter: ((table: Address) => Address | null) | null;
   /** What a call reaches in another library. */
@@ -50,8 +49,8 @@ export interface Surroundings {
   neverReturns(call: Instruction): boolean;
 }
 
-/** Follows the code of one function from its start. */
-export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, importOf, neverReturns }: Surroundings): Walk {
+/** Follows the code of one function from its start. `pieces`: what it owns until the next function starts, and then the same for its parts. */
+export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntries, dataAfter, importOf, neverReturns }: Surroundings): Walk {
   const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, codeNumbers: [], openTables: [], invalid: [], canReturn: false };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
@@ -61,12 +60,13 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
   const reached = new Map<number, number>(); // position -> size
   const numbers = new Map<bigint, number>(); // a plain number -> the last instruction that has it
   // Paths can share their values here: each one copies them when it starts.
-  const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
+  const queue = [...otherEntries, pieces[0]!.start].map((position) => ({ position, values: PathValues.atStart() }));
 
-  const isInside = (position: number | null) => position !== null && position >= start && position < limit;
+  /** The piece that has a position. */
+  const pieceOf = (position: number) => pieces.find(({ start, end }) => position >= start && position < end);
   const jump = (from: number, to: Address, values: PathValues) => {
     const position = code.positionOf(to);
-    if (position === null || !isInside(position)) {
+    if (position === null || !pieceOf(position)) {
       walk.exits.push({ kind: "jump", from, to, slot: null });
       refer(from, to);
     } else if (!reached.has(position)) queue.push({ position, values });
@@ -83,7 +83,7 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     if (end === undefined) return null;
     const targets: Address[] = [];
     for (const to of readTargets(memory, table, end)) {
-      if (to === null || !isInside(code.positionOf(to))) break;
+      if (to === null || !pieceOf(code.positionOf(to) ?? -1)) break;
       targets.push(to);
     }
     return targets.length > 1 ? targets : null;
@@ -94,14 +94,19 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     if (reached.has(first)) continue;
     const values = shared.fork();
     let position: number | null = first;
-    while (position !== null && position < limit && !reached.has(position)) {
+    while (position !== null && !reached.has(position)) {
+      const limit = pieceOf(position)?.end;
+      if (limit === undefined) {
+        walk.canReturn = true; // it goes on in the next function
+        break;
+      }
       const block = code.block(position);
       position = null;
       for (const instruction of block) {
         const { offset, size, flow, memory: slot } = instruction;
         if (reached.has(offset)) break;
         if (offset >= limit) {
-          walk.canReturn = true; // it goes on in the next function
+          position = offset;
           break;
         }
         if (flow.kind === "invalid") {
@@ -157,16 +162,19 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
         values.apply(instruction);
         // The decoder gives a long block in parts.
         if (instruction === block.at(-1) && (flow.kind === "next" || flow.kind === "call" || flow.kind === "conditionalJump")) position = offset + size;
-        if (position !== null && position >= limit) walk.canReturn = true;
       }
     }
   }
 
   walk.references = Uint32Array.from(references);
-  for (const [position, size] of [...reached].sort(([a], [b]) => a - b)) {
-    const last = walk.ranges.at(-1);
-    if (last && position <= last.end) last.end = Math.max(last.end, position + size);
-    else walk.ranges.push({ start: position, end: position + size });
+  const sorted = [...reached].sort(([a], [b]) => a - b);
+  for (const piece of pieces) {
+    let last: Piece | undefined;
+    for (const [position, size] of sorted) {
+      if (position < piece.start || position >= piece.end) continue;
+      if (last && position <= last.end) last.end = Math.max(last.end, position + size);
+      else walk.ranges.push(last = { start: position, end: position + size });
+    }
   }
   return walk;
 }

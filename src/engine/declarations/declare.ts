@@ -38,9 +38,10 @@ export async function declare(open: OpenImage, text: string, at: Address | null,
     }
     const starts = at !== null ? [at] : names.find(name);
     if (starts.length !== 1) return { problem: starts.length === 0 ? `there is no function ${name}. Say which address it has` : `${starts.length} functions have the name ${name}. Say which address it has` };
-    const address = functions.realStart(starts[0]!);
-    if (functions.at(address)?.kind !== "code") return { problem: `there is no function of the program at 0x${address.toString(16)}` };
-    changes.push({ ...author, kind, address, name, value });
+    const start = functions.realStart(starts[0]!);
+    const entry = functions.at(start); // the whole function, when a part of it starts there
+    if (entry?.kind !== "code") return { problem: `there is no function of the program at 0x${start.toString(16)}` };
+    changes.push({ ...author, kind, address: entry.address, name, value });
   }
   return change(open, changes);
 }
@@ -59,7 +60,9 @@ export async function include(open: OpenImage, header: string, { folders, macros
 /** Takes away the declaration of a function, or of a type by its name, such as `struct conn`, or a header. */
 export async function undeclare(open: OpenImage, what: Address | string, author: Author): Promise<readonly Edit[] | Problem> {
   if (typeof what !== "string") {
-    const known = open.edits.prototypes.get(open.functions.realStart(what));
+    const { edits: { prototypes }, functions } = open;
+    const start = functions.realStart(what);
+    const known = prototypes.get(functions.at(start)?.address ?? start);
     return known ? change(open, [{ ...author, kind: "prototype", address: known.address, name: known.name, value: null }]) : { problem: `nobody declared the function at 0x${what.toString(16)}` };
   }
   const known = [...open.edits.types.keys()].find((name) => name === what || name.split(", ").includes(what) || name === `#include <${what}>` || name === `#include "${resolve(what)}"`);

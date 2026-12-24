@@ -17,7 +17,7 @@ export function describeAddress(open: OpenImage, to: Address): Reference {
   const at = open.functions.functionInSlot(to) ?? open.functions.realStart(to);
   const imported = open.functions.importInSlot(at) ?? open.functions.importAt(at);
   if (imported) return { kind: "import", import: imported };
-  if (open.functions.has(at)) return { kind: "function", address: at, name: open.names.ofFunction(at) };
+  if (open.functions.partOf(at) === at) return { kind: "function", address: at, name: open.names.ofFunction(at) };
   // Objects point to the first function of the table of their class.
   const table = open.names.at(address(at - TABLE_HEADER));
   const name = open.names.at(at) ?? (table?.startsWith("vtable for ") ? table : null);

@@ -13,14 +13,14 @@ export interface Block {
 }
 
 /**
- * The blocks of a function, in order of address. A block starts where the function can be entered, where
+ * The blocks of a function, in order of address, with the ones of its parts at the end. A block starts where the function can be entered, where
  * a jump or a case of a switch goes, and after an instruction that can go somewhere else.
  */
 export function findBlocks(code: Code, entry: DiscoveredFunction): Block[] {
   const pieces = [...readFunction(code, entry)];
   const starts = new Set<Address>(entry.kind === "code" ? [...entry.otherEntries, ...entry.switches.flatMap(({ targets }) => targets)] : []);
   for (const piece of pieces) {
-    if (piece.kind === "gap") continue;
+    if (piece.kind !== "instruction") continue;
     const { flow } = piece.instruction;
     if ((flow.kind === "jump" || flow.kind === "conditionalJump") && flow.to !== null) starts.add(flow.to);
   }
@@ -28,7 +28,7 @@ export function findBlocks(code: Code, entry: DiscoveredFunction): Block[] {
   const blocks: Block[] = [];
   let current: Block | null = null;
   for (const piece of pieces) {
-    if (piece.kind === "gap") {
+    if (piece.kind !== "instruction") {
       current = null;
       continue;
     }

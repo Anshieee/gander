@@ -4,9 +4,10 @@ import type { Address, Diagnostic } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
 import type { Layout, Panel, RightPanel } from "./layout.ts";
 import type { Project } from "./project.ts";
+import { listingOf } from "./listingOf.ts";
 import { BY_ADDRESS, BY_LINE, ScrollList } from "./scrollList.ts";
 
-type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
+export type PlaceOf<Kind extends Place["kind"]> = Extract<Place, { kind: Kind }>;
 
 /** The address, 16 bytes in hexadecimal and as text, and some room for names. */
 const WIDTH_FOR_16 = 84;
@@ -57,7 +58,7 @@ export class Workspace {
     ({ promise: this.analyzed, resolve: this.endAnalysis } = Promise.withResolvers<void>());
     this.engine = start((event) => this.handle(event));
     this.functions = new ScrollList(BY_ADDRESS, (around, margin) => this.engine.functions(this.filter, around, margin), () => this.changed());
-    this.listing = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.listing((this.current as PlaceOf<"code">).function, at, margin), () => this.changed());
+    this.listing = listingOf(this, () => this.changed());
     this.data = new ScrollList(BY_ADDRESS, (at, margin) => this.engine.data(this.current!.at, at, margin, this.bytesPerRow), () => this.changed());
     this.value = new ScrollList(BY_LINE, async (around, margin) => {
       const { variable, opened } = this.current as PlaceOf<"value">;
@@ -193,7 +194,7 @@ export class Workspace {
     if (kind !== "data" && (await this.project.runner.memory.openPlace({ path: this.path, address: at }))) return;
     if (kind === "code") {
       const row = this.listing.selected;
-      return this.open({ kind: "data", at, size: row?.kind === "instruction" ? row.bytes.length : row?.size ?? 1 });
+      return this.open({ kind: "data", at, size: row?.kind === "instruction" ? row.bytes.length : row?.kind === "gap" ? row.size : 1 });
     }
     if (kind === "value") return this.open({ kind: "data", at, size: this.value.selected?.size ?? 1 });
     const place = await this.engine.locate(at);
@@ -273,9 +274,7 @@ export class Workspace {
         this.project.fileOpened(this, event.hash);
         void this.project.runner.variables.refresh(); // the selected call can be in this file
         break;
-      case "edited":
-        this.reload();
-        break;
+      case "edited": return this.reload();
       case "declarationsFailed": return this.editor.say(`The declarations do not compile: ${event.problem}`);
       case "asksRun": return void this.project.runner.askFor(this, event.id, event.question);
       case "progress":
