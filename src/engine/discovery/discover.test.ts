@@ -12,7 +12,7 @@ const at = (offset: number) => address(BASE + BigInt(offset));
 
 /** Discovers functions in code at 0x1000, with data at 0x2000. The first byte is the entry point. */
 function discover(hex: string, {
-  imports = [], codeExtents = [], pointers = [], sections = [], functionHints = [{ address: at(0), origin: "entry" }],
+  fixedAddress = false, imports = [], codeExtents = [], pointers = [], sections = [], functionHints = [{ address: at(0), origin: "entry" }],
 }: Partial<Image> = {}, data = new BigUint64Array()) {
   const code = Uint8Array.fromHex(hex.replaceAll(/\s/g, ""));
   const bytes = new Uint8Array([...code, ...new Uint8Array(data.buffer)]);
@@ -21,7 +21,7 @@ function discover(hex: string, {
   });
   const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
   const image: Image = {
-    architecture: "x86-64", entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints,
+    architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols: [], imports, coverage: [], diagnostics: [], landingPads: [], codeExtents, pointers, functionHints,
     details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
   };
   return discoverFunctions(new Code(decoder, image, bytes), new Memory(image, bytes), image);
@@ -85,6 +85,21 @@ test("a pointer leads to a function, unless other code already reaches the place
   // 0: jmp 3; 2: int3; 3: ret; 4: ret
   const pointers = [3, 4].map((to) => ({ at: address(0x2000n), to: at(to) }));
   expect(discover("eb01 cc c3 c3", { pointers }).map(({ address }) => address)).toEqual([at(0), at(4)]);
-  const sections = [{ name: ".rodata", address: at(4), size: 1n, offset: null, hasCode: false }];
+  const sections = [{ name: ".text", address: at(0), size: 4n, offset: null, hasCode: true }];
   expect(discover("eb01 cc c3 c3", { pointers, sections }).map(({ address }) => address)).toEqual([at(0)]);
+});
+
+test("a function is found when the code computes its address", () => {
+  // 0: lea rdi, [rip + 1]; 7: ret; 8: ret
+  expect(discover("488d3d01000000 c3 c3").map(({ address }) => address)).toEqual([at(0), at(8)]);
+});
+
+test("in an image that never moves, a number can be the address of a function", () => {
+  // 0: mov edi, 0x1010; 5: ret; int3 until 16; 16: ret; int3 until 32; 32: ret; int3 until 48; 48: ret; int3 until 63; 63: ret; 64: ret
+  const hex = `bf10100000 c3 ${"cc".repeat(10)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(15)} c3 ${"cc".repeat(14)} c3 c3`;
+  // 40 is not aligned, and 64 has no padding before it. The slot of the import is not a pointer.
+  const data = BigUint64Array.of(at(32), at(40), at(48), at(64));
+  const imports: Image["imports"] = [{ name: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2010n)] }];
+  expect(discover(hex, { fixedAddress: true, imports }, data).map(({ address }) => address)).toEqual([at(0), at(16), at(32)]);
+  expect(discover(hex, { imports }, data).map(({ address }) => address)).toEqual([at(0)]);
 });

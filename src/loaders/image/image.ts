@@ -16,6 +16,8 @@ export type FormatDetails = { format: "elf"; elf: ElfDetails };
 export interface Image {
   architecture: "x86-64";
   entry: Address | null;
+  /** The system never moves the image, so it can hold addresses that `pointers` does not have. */
+  fixedAddress: boolean;
   mappings: readonly Mapping[];
   sections: readonly Section[];
   symbols: readonly ImageSymbol[];

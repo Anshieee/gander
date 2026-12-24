@@ -2,6 +2,10 @@ import type { Decoder, Instruction, InstructionText, LoadedCode } from "../../de
 import type { Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 
+const FUNCTION_ALIGNMENT = 16n;
+/** The last byte of the instructions that compilers put between functions: int3, and nop of all sizes. */
+const PADDING = new Set([0xcc, 0x90, 0x00]);
+
 interface Region { start: Address; end: bigint; first: number; loaded: LoadedCode; bytes: Uint8Array }
 
 /**
@@ -11,8 +15,8 @@ interface Region { start: Address; end: bigint; first: number; loaded: LoadedCod
 export class Code {
   readonly size: number;
   private readonly regions: Region[] = [];
-  /** Old linkers put data next to the code, in memory that the program can execute. */
-  private readonly dataBetweenCode: { start: bigint; end: bigint }[];
+  /** The sections with code. Memory that the program can execute also has headers, and data from old linkers. */
+  private readonly sections: { start: bigint; end: bigint }[];
 
   constructor(decoder: Decoder, { mappings, sections }: Pick<Image, "mappings" | "sections">, bytes: Uint8Array) {
     let first = 0;
@@ -23,8 +27,7 @@ export class Code {
       first += code.length;
     }
     this.size = first;
-    this.dataBetweenCode = sections.flatMap(({ address: start, size, hasCode }) =>
-      hasCode || start === null || this.positionOf(start) === null ? [] : [{ start, end: start + size }]);
+    this.sections = sections.flatMap(({ address: start, size, hasCode }) => (hasCode && start !== null ? [{ start, end: start + size }] : []));
   }
 
   /** null: there is no code at this address. */
@@ -33,9 +36,20 @@ export class Code {
     return null;
   }
 
-  /** The address is outside the code, or in a section that the file describes as data. */
+  /** The address is outside the code. The sections decide it, when the file has them. */
   isData(at: Address): boolean {
-    return this.positionOf(at) === null || this.dataBetweenCode.some(({ start, end }) => at >= start && at < end);
+    return this.positionOf(at) === null || (this.sections.length > 0 && !this.sections.some(({ start, end }) => at >= start && at < end));
+  }
+
+  /**
+   * A number that can be an address of code is probably the start of a function: it is aligned, and
+   * has padding before it. The cases of a switch are not like that, and few other numbers are.
+   */
+  looksLikeFunction(at: Address): boolean {
+    if (at % FUNCTION_ALIGNMENT !== 0n || this.isData(at)) return false;
+    const { first, bytes } = this.regionOf(this.positionOf(at)!);
+    const before = bytes[this.positionOf(at)! - first - 1];
+    return before !== undefined && PADDING.has(before); // nothing is before the header of the file
   }
 
   addressOf(position: number): Address {

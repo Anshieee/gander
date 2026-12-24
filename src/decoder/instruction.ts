@@ -30,6 +30,7 @@ export type Operation =
   /** Also with a change of size, such as movzx. */
   | { kind: "copy"; to: Register; from: Register }
   | { kind: "load"; to: Register; from: Operand; width: number }
+  /** Also a fixed number, which has no registers in the operand. */
   | { kind: "address"; to: Register; of: Operand }
   | { kind: "add"; to: Register; from: Register }
   | { kind: "compareRegister"; register: Register; with: bigint }

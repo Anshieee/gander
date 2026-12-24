@@ -3,6 +3,7 @@ import { type Address, address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { Extents } from "./extents.ts";
+import { findPointers } from "./findPointers.ts";
 import type { ImportFinder } from "./importStubs.ts";
 import { neverReturns } from "./noReturn.ts";
 import { SortedPositions } from "./sorted.ts";
@@ -21,6 +22,7 @@ export class Walker {
   private readonly extents: Extents;
   /** Data that code points to. It only grows, so the sizes of the tables cannot change forever. */
   private readonly data = new Set<Address>();
+  private readonly codeReferences = new Set<number>();
   private dataAfter: Surroundings["dataAfter"] = null;
 
   constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, private readonly imports: ImportFinder) {
@@ -34,8 +36,17 @@ export class Walker {
     this.follow(this.starts);
     this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
-    this.follow(this.add(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))).filter((position) => !this.isReached(position)), "pointer"));
-    this.closeTables();
+    this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
+    if (this.image.fixedAddress) this.followPointers(findPointers(this.code, this.memory, this.image));
+  }
+
+  private followPointers(places: readonly number[]): void {
+    for (;;) {
+      const changed = this.add([...places, ...this.codeReferences].filter((position) => !this.isReached(position)), "pointer");
+      if (changed.length === 0) return;
+      this.follow(changed);
+      this.closeTables();
+    }
   }
 
   /** Walks these functions, and then what they lead to. */
@@ -49,6 +60,7 @@ export class Walker {
         const walk = this.walk(start, entries);
         this.walks.set(start, walk);
         for (const at of walk.data) this.data.add(at);
+        for (const position of walk.codeReferences) this.codeReferences.add(position);
         for (const { kind, to } of walk.exits) {
           const position = to === null ? null : this.code.positionOf(to);
           if (position !== null) (kind === "call" ? calls : jumps).push(position);
@@ -64,7 +76,7 @@ export class Walker {
     const { code, memory, imports, dataAfter } = this;
     const limit = Math.min(this.starts.between(start + 1, code.size)[0] ?? Infinity, code.regionEnd(start));
     return walkFunction(start, {
-      code, memory, limit, dataAfter,
+      code, memory, limit, dataAfter, fixedAddress: this.image.fixedAddress,
       otherEntries: [...entries.between(start + 1, limit)],
       endsAt: ({ flow, memory: slot }) => {
         const target = flow.kind === "call" ? imports.reachedBy(flow.to, slot) : undefined;
@@ -91,8 +103,8 @@ export class Walker {
   private closeTables(): void {
     for (let count = -1; count !== this.data.size;) {
       count = this.data.size;
-      this.dataAfter = findNext(this.data);
-      this.follow([...this.walks].filter(([, walk]) => walk.hasOpenTable).map(([start]) => start));
+      const dataAfter = this.dataAfter = findNext(this.data);
+      this.follow([...this.walks].filter(([, walk]) => walk.openTables.some(({ table, end }) => dataAfter(table) !== end)).map(([start]) => start));
     }
   }
 

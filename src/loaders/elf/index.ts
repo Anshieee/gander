@@ -50,6 +50,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     architecture: "x86-64",
     entry,
     mappings,
+    fixedAddress: type === "executable",
     sections,
     symbols,
     imports: describeImports(dynamicSymbols, relocations, readSymbolLibraries(file, dynamic, dynamicSymbols.length)),

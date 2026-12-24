@@ -63,22 +63,24 @@ static enum Condition condition_of(unsigned id) {
   }
 }
 
-static bool is_high_byte(x86_reg reg) {
-  return reg == X86_REG_AH || reg == X86_REG_BH || reg == X86_REG_CH || reg == X86_REG_DH;
+// A general register whose value starts at its lowest bit: not ah, and not a segment such as ds.
+static bool holds_value(const cs_x86_op *op) {
+  return op->type == X86_OP_REG && general(op->reg) != NO_REGISTER &&
+    op->reg != X86_REG_AH && op->reg != X86_REG_BH && op->reg != X86_REG_CH && op->reg != X86_REG_DH;
 }
 
 static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const cs_x86_op *b) {
-  bool from_register = b->type == X86_OP_REG && !is_high_byte(b->reg);
   switch (in->id) {
     case X86_INS_MOV: case X86_INS_MOVZX: case X86_INS_MOVSX: case X86_INS_MOVSXD:
-      if (a->type != X86_OP_REG || a->size < 4) return OTHER;
-      return b->type == X86_OP_MEM ? LOAD : from_register ? COPY : OTHER;
+      if (!holds_value(a) || a->size < 4) return OTHER;
+      if (b->type == X86_OP_IMM) return ADDRESS;
+      return b->type == X86_OP_MEM ? LOAD : holds_value(b) ? COPY : OTHER;
     case X86_INS_LEA: return a->size == 8 ? ADDRESS : OTHER;
-    case X86_INS_ADD: return a->type == X86_OP_REG && a->size == 8 && from_register ? ADD : OTHER;
+    case X86_INS_ADD: return holds_value(a) && a->size == 8 && holds_value(b) ? ADD : OTHER;
     case X86_INS_CMP:
       if (b->type != X86_OP_IMM) return OTHER;
-      return a->type == X86_OP_MEM ? COMPARE_MEMORY : is_high_byte(a->reg) ? OTHER : COMPARE_REGISTER;
-    case X86_INS_AND: return a->type == X86_OP_REG && !is_high_byte(a->reg) && b->type == X86_OP_IMM ? MASK : OTHER;
+      return a->type == X86_OP_MEM ? COMPARE_MEMORY : holds_value(a) ? COMPARE_REGISTER : OTHER;
+    case X86_INS_AND: return holds_value(a) && b->type == X86_OP_IMM ? MASK : OTHER;
     default: return OTHER;
   }
 }
@@ -106,6 +108,8 @@ static void describe_operands(const cs_insn *in, Record *r) {
     const cs_x86_op *a = &x86->operands[0], *b = &x86->operands[1];
     r->operation = known ? operation_of(in, a, b) : OTHER;
     if (a->type == X86_OP_REG) r->to = general(a->reg);
+    // mov ecx, 0x2000 gives the same value as lea rcx, [0x2000].
+    if (r->operation == ADDRESS && b->type == X86_OP_IMM) r->displacement = b->imm;
     if (b->type == X86_OP_REG) r->from = general(b->reg);
     // The compared number has the size of the operand: cmp al, 0xf0 compares with 240.
     if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;

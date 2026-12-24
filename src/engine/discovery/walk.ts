@@ -1,5 +1,5 @@
 import type { Instruction } from "../../decoder/index.ts";
-import type { Address } from "../../shared/index.ts";
+import { type Address, address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
@@ -14,8 +14,10 @@ export interface Walk {
   computedJumps: number[];
   /** Data that the code points to. */
   data: Address[];
-  /** A jump table has no exact size, so its size depends on what comes after it. */
-  hasOpenTable: boolean;
+  /** Code whose address the code computes, as when it gives a function to another one. */
+  codeReferences: number[];
+  /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
+  openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
 }
 
@@ -23,6 +25,7 @@ export interface Walk {
 export interface Surroundings {
   code: Code;
   memory: Memory;
+  fixedAddress: boolean;
   /** Other places where the function can run: after an exception, or after a jump from outside. */
   otherEntries: readonly number[];
   /** The function owns the positions before this one, where the next function starts. */
@@ -34,8 +37,8 @@ export interface Surroundings {
 }
 
 /** Follows the code of one function from its start. */
-export function walkFunction(start: number, { code, memory, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], exits: [], switches: [], computedJumps: [], data: [], hasOpenTable: false, invalid: [] };
+export function walkFunction(start: number, { code, memory, fixedAddress, otherEntries, limit, dataAfter, endsAt }: Surroundings): Walk {
+  const walk: Walk = { ranges: [], exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], openTables: [], invalid: [] };
   const reached = new Map<number, number>(); // position -> size
   const queue = [...otherEntries, start].map((position) => ({ position, values: PathValues.atStart() }));
 
@@ -46,16 +49,27 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
     else if (!reached.has(position)) queue.push({ position, values: values.fork() });
   };
 
+  const codeReference = ({ operation, memory: relative }: Instruction): Address | null => {
+    if (operation.kind !== "address") return null;
+    if (relative !== null) return code.isData(relative) ? null : relative;
+    // A number in the code, which is an address only when the image cannot move.
+    const { base, index, displacement } = operation.of;
+    if (!fixedAddress || base !== null || index !== null) return null;
+    const number = address(BigInt.asUintN(64, displacement));
+    return code.looksLikeFunction(number) ? number : null;
+  };
+
   /** The targets of a table, or null when they are not credible. */
   const targetsOf = (table: JumpTable): Address[] | null => {
     if (table.limit.kind === "exact") {
       const targets = [...readTargets(memory, table, null)];
       return targets.every((to) => to !== null && code.positionOf(to) !== null) ? (targets as Address[]) : null;
     }
-    walk.hasOpenTable = true;
-    if (!dataAfter) return null;
+    const end = dataAfter?.(table.address);
+    walk.openTables.push({ table: table.address, end });
+    if (end === undefined) return null;
     const targets: Address[] = [];
-    for (const to of readTargets(memory, table, dataAfter(table.address))) {
+    for (const to of readTargets(memory, table, end)) {
       if (to === null || !isInside(code.positionOf(to))) break;
       targets.push(to);
     }
@@ -77,6 +91,8 @@ export function walkFunction(start: number, { code, memory, otherEntries, limit,
         }
         reached.set(offset, size);
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
+        const reference = codeReference(instruction);
+        if (reference !== null) walk.codeReferences.push(code.positionOf(reference)!);
         if (flow.kind === "conditionalJump" && flow.to !== null) {
           const taken = values.fork();
           taken.choose(instruction, true);

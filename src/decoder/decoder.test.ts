@@ -44,6 +44,10 @@ test("the instructions of a switch say what they do with the registers", () => {
   expect(load("31c0 8903 64488b042528000000").block(0).map(({ operation, writes, writesMemory }) => [operation.kind, writes, writesMemory])).toEqual([
     ["other", 1, false], ["other", 0, true], ["other", 1, false],
   ]);
+  // mov eax, ds; mov cr0, rax: these registers are not general. mov ecx, 0x2000 is a fixed address.
+  expect(load("8cd8 0f22c0 b900200000").block(0).map(({ operation }) => operation)).toEqual([
+    { kind: "other" }, { kind: "other" }, { kind: "address", to: 1, of: { base: null, index: null, scale: 0, displacement: 0x2000n } },
+  ]);
 });
 
 test("a long block continues where the last part ended", () => {
