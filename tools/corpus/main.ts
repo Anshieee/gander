@@ -5,6 +5,7 @@ import { measureEngine } from "./engine/engine.ts";
 import { reportGaps } from "./census/gaps.ts";
 import { reportSwitches } from "./switches/switches.ts";
 import { reportSpread } from "./spread/spread.ts";
+import { reportStack } from "./stack/stack.ts";
 import { reportTypes } from "./types/types.ts";
 import { writeConstants } from "./census/readConstants.ts";
 
@@ -18,6 +19,8 @@ bun tools/corpus/main.ts types [name]    compare the types that gander deduces w
 bun tools/corpus/main.ts types-update    write those numbers to types.json
 bun tools/corpus/main.ts spread [name]   declare a few functions, count the types that others get, and compare with spread.json
 bun tools/corpus/main.ts spread-update   write those numbers to spread.json
+bun tools/corpus/main.ts stack [name]    compare where the stack is in each instruction with .eh_frame, and with stack.json
+bun tools/corpus/main.ts stack-update    write those numbers to stack.json
 bun tools/corpus/main.ts gaps            the parts of ELF and DWARF that no file of the corpus has
 bun tools/corpus/main.ts constants <elf.h of glibc> <folder BinaryFormat of LLVM>
                                          reads the list of those parts again, for a new version of the headers`;
@@ -34,6 +37,8 @@ switch (command) {
   case "types-update": process.exitCode = await reportTypes(name, true); break;
   case "spread": process.exitCode = await reportSpread(name, false); break;
   case "spread-update": process.exitCode = await reportSpread(name, true); break;
+  case "stack": process.exitCode = await reportStack(name, false); break;
+  case "stack-update": process.exitCode = await reportStack(name, true); break;
   case "gaps": process.exitCode = await reportGaps(); break;
   case "constants": await writeConstants(name!, folder!); break;
   default: console.log(USAGE);

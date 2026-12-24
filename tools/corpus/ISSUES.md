@@ -8,12 +8,12 @@ Take an issue away in the commit that fixes it, and add its file or its log to t
 ### 23. Only declared types go from one function to another
 
 Without debug information and without declarations, only the functions of libc have types, and gander deduces the type of
-418 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
-declarations give 6769 of 36383 pointers their type (19%).
+438 of the 42208 pointers that `types` measures (1%). A person can declare a few functions, and `spread` measures it: 116
+declarations give 8893 of 36383 pointers their type (24%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
-- `spread` counts 91 wrong types and 281 where one record starts with the other. Declaring a function that takes `void *` as
+- `spread` counts 135 wrong types and 409 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
 - Global variables do not take part. They would give less than 1% more.
 - A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
@@ -32,7 +32,8 @@ The section `.gosymtab` of these programs has them, and `strip` keeps it.
 
 gander does not keep which calls lead to each `catch` or destructor, so it knows nothing about the registers there.
 In `rizin/elf/libstdc++.so.6` that is most of the 294 pointers that lost their type when gander stopped following the
-code after `__stack_chk_fail`, which had given wrong types too. The table `.gcc_except_table` says which calls they are.
+code after `__stack_chk_fail`, which had given wrong types too. It does not know `rsp` there either when the rule of
+`.eh_frame` uses `rbp`: 43649 instructions in `stack`. The table `.gcc_except_table` says which calls they are.
 
 ### 21. A value from two paths can have the type of only one
 

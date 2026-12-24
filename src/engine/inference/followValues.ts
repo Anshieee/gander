@@ -5,8 +5,9 @@ import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
 import { type Argument, argumentsOf, CHANGED_BY_CALLS, RESULT } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
-import { readGraph } from "./graph.ts";
+import { inOrderOfRun, readGraph } from "./graph.ts";
 import { createNode, type Node, type Source } from "./node.ts";
+import { stackRuleAt } from "./stackRule.ts";
 import { copyState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
 import { pointedBy, sizeOfTyped } from "./typed.ts";
 
@@ -15,6 +16,9 @@ export interface Step {
   instruction: Instruction;
   /** The registers of its operand in memory. null: it has none. */
   base: Node | null;
+  /** What `rsp` and `rbp` have before it. `offsetOf` says how far they are from `rsp` at the start of the function. */
+  stack: Node;
+  frame: Node;
   /** For a call: each argument, and the instruction that puts it in its register. */
   arguments: readonly (Argument & { value: Node; writtenBy: Address | null })[];
 }
@@ -69,30 +73,36 @@ class Follower {
 
   run(): ValueFlow {
     const blocks = readGraph(this.open.code, this.open.functions, this.entry);
+    const order = inOrderOfRun(blocks, this.entry.address);
+    const places = new Map(order.map((block, place) => [block, place]));
     const after: (State | undefined)[] = [];
-    let changed = new Set(blocks.keys());
-    for (let round = 0; round < MAX_ROUNDS && changed.size > 0; round++) {
-      const next = new Set<number>();
-      blocks.forEach(({ first, before, instructions }, i) => {
-        if (!changed.has(i) && !before.some((block) => next.has(block))) return;
+    let waiting = new Set(order);
+    for (let round = 0; round < MAX_ROUNDS && waiting.size > 0; round++) {
+      const changed = new Set<number>();
+      for (const i of order) {
+        const { first, before, instructions } = blocks[i]!;
+        if (!waiting.has(i) && !before.some((block) => changed.has(block))) continue;
         const states = before.flatMap((block) => after[block] ?? []);
-        if (first === this.entry.address) states.unshift(this.atStart());
+        if (first === this.entry.address) states.unshift(this.atStart(instructions[0]!.instruction));
         const state = states.length === 0 ? this.withoutPast(first) : mergeStates(states, (place, values) => this.join(`${first} ${place}`, values));
         for (const { address, instruction } of instructions) this.apply(state, address, instruction);
-        if (!after[i] || !isSame(after[i], state)) next.add(i);
+        if (!after[i] || !isSame(after[i], state)) changed.add(i);
         after[i] = state;
-      });
-      // The blocks after a jump back were done before what they depend on.
-      changed = new Set([...blocks.keys()].filter((i) => blocks[i]!.before.some((block) => next.has(block) && block >= i)));
+      }
+      // The blocks at the start of a loop were done before what goes back to them.
+      waiting = new Set(order.filter((i, place) => blocks[i]!.before.some((block) => changed.has(block) && places.get(block)! >= place)));
     }
     for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
     const { steps, nodes, stackAddresses, frame, start, read, calls, results } = this;
     return { steps, nodes: [...nodes.values()], stackAddresses, frame, start, read, calls, results };
   }
 
-  private atStart(): State {
-    const state = this.withoutPast(this.entry.address);
-    state.registers[RSP] = this.stackAddress(0);
+  private atStart({ size, writes }: Instruction): State {
+    const { address } = this.entry;
+    // gcc puts a `nop` before a part of a function that starts with the code after an exception, and the true rule comes after it.
+    const isNop = size === 1 && writes === 0;
+    const state = this.withoutPast(address, isNop ? address + 1n : address);
+    if (!this.open.callFrames.at(address)) state.registers[RSP] = this.stackAddress(0);
     this.start = [...state.registers];
     const signature = this.open.signatures.at(this.entry.address);
     for (const { register, name, type } of signature ? argumentsOf(signature) : []) {
@@ -103,12 +113,12 @@ class Follower {
     return state;
   }
 
-  /** The state where nothing is known, such as after an exception. */
-  private withoutPast(at: Address): State {
-    return {
-      registers: Array.from({ length: REGISTERS }, (_, register) => this.node(`${at} start ${register}`)),
-      writtenBy: Array.from({ length: REGISTERS }, () => null), stack: new Map(),
-    };
+  /** The state where nothing comes from other code, such as after an exception. The file still says where the stack is. */
+  private withoutPast(at: Address, ruleAt: bigint = at): State {
+    const registers = Array.from({ length: REGISTERS }, (_, register) => this.node(`${at} start ${register}`));
+    const rule = stackRuleAt(this.open.callFrames, ruleAt);
+    if (rule) registers[rule.register] = this.stackAddress(rule.offset);
+    return { registers, writtenBy: Array.from({ length: REGISTERS }, () => null), stack: new Map() };
   }
 
   private apply(state: State, address: Address, instruction: Instruction): void {
@@ -117,6 +127,7 @@ class Follower {
     const { signature, origin } = this.signatures.get(address) ?? {};
     const step: Step = {
       instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null,
+      stack: state.registers[RSP]!, frame: state.registers[RBP]!,
       arguments: signature ? argumentsOf(signature).map((argument) => ({ ...argument, value: state.registers[argument.register]!, writtenBy: state.writtenBy[argument.register]! })) : [],
     };
     this.steps.set(address, step);
@@ -255,7 +266,9 @@ class Follower {
   /** The value at a place where paths with different ones meet. In a loop, one of them can be this same value. */
   private join(place: string, all: readonly Node[]): Node {
     const node = this.node(place);
-    node.source = { kind: "oneOf", values: new Set(all.filter((other) => other !== node)) };
+    const [only, ...others] = new Set(all.filter((other) => other !== node));
+    if (others.length === 0) return only!;
+    node.source = { kind: "oneOf", values: new Set([only!, ...others]) };
     return node;
   }
 

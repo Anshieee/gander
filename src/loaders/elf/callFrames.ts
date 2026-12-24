@@ -54,7 +54,7 @@ export class CallFrames {
 
   /** null: the file has no rules for the address, or they cannot be read. */
   at(address: bigint): CallFrame | null {
-    const entry = this.entries.findLast(({ start }) => start <= address);
+    const entry = this.entries[this.countUpTo(address) - 1];
     if (!entry) return null;
     try {
       const { size, shared, instructions } = readUnwindRecord(this.file, this.mappings, entry.record, this.shared);
@@ -69,6 +69,18 @@ export class CallFrames {
       if (!(error instanceof BadData)) throw error;
       return null;
     }
+  }
+
+  /** How many entries start at the address or before. */
+  private countUpTo(address: bigint): number {
+    let low = 0;
+    let high = this.entries.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.entries[middle]!.start <= address) low = middle + 1;
+      else high = middle;
+    }
+    return low;
   }
 
   /** Does the instructions until the one for the code after `wanted` bytes. `first`: the rules of the shared record. */

@@ -46,9 +46,10 @@ The user or an agent says a type in C, and gander takes it to the other function
 `followValues.ts` already knows how far `rsp` is from its value at the start of the function, on all paths, and which
 value is in each place of the stack. Only the types use it. The work, in this order:
 
-1. Compare that distance with the rules of `.eh_frame` in the corpus, at each instruction where the frame address depends
-   on `rsp`. This says how often it is wrong or not known.
-2. Say where the distance is lost, such as after `alloca`, and where two paths meet with different ones.
+1. Compare that distance with the rules of `.eh_frame` in the corpus. Done: `bun tools/corpus/main.ts stack`. Of the
+   instructions where the frame address depends on `rsp`, it is right in 1047260, wrong in 893 and not known in 1113.
+2. Say where the distance is lost. Done, and `stack` prints it: in the code after an exception when the rule uses `rbp`
+   (issue 20 of `tools/corpus/ISSUES.md`), after `alloca`, and where two paths meet with different ones.
 3. Give a name to the places of the stack that have no variable in the debug information, such as `var_18`. Look first at
    how IDA, Ghidra and Binary Ninja choose the names and the sizes.
 4. Show the frame of a function as a table, and the distance in the listing, also from the command line.
