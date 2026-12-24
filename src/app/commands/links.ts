@@ -17,7 +17,7 @@ export const linkCommands: Record<string, LinkCommand> = {
     summary: "The function or the data in a library that each import is",
     run: ({ imports }, scope) => imports.map((imported) => {
       const link = scope.link(imported);
-      return { name: imported.name, status: link.kind, address: link.kind === "linked" ? hex(link.target.address) : null, paths: pathsOf(link), libraries: link.kind === "libraryNotFound" ? link.libraries : [] };
+      return { name: imported.name, sourceName: imported.sourceName === imported.name ? null : imported.sourceName, status: link.kind, address: link.kind === "linked" ? hex(link.target.address) : null, paths: pathsOf(link), libraries: link.kind === "libraryNotFound" ? link.libraries : [] };
     }),
   },
 };

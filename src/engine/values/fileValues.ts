@@ -34,7 +34,7 @@ export class FileValues implements ValueSource {
   describePointer(at: Address, isText: boolean): ValueText {
     const { open } = this;
     const imported = open.functions.importInSlot(at);
-    if (imported) return { kind: "import", text: `import ${imported.name}`, to: null };
+    if (imported) return { kind: "import", text: `import ${imported.sourceName}`, to: null };
     const to = address(integerOf(this.read(at, POINTER_SIZE)));
     if (!open.memory.mappingOf(to) || !this.isPointer(at)) return { kind: "number", text: integerText(to), to: null };
     const reference = describeAddress(open, to);

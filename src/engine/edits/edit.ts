@@ -15,7 +15,7 @@ export function rename(open: OpenImage, at: Address, name: string, author: Autho
   const { functions, names, edits } = open;
   const address = functions.realStart(at);
   const imported = functions.importAt(address) ?? functions.importInSlot(address);
-  if (imported) return { problem: `${imported.name} is an import, and its name is the one that the library has` };
+  if (imported) return { problem: `${imported.sourceName} is an import, and its name is the one that the library has` };
   if (CONTROL.test(name)) return { problem: "a name cannot have control characters" };
   if (/^(0x|sub_)[0-9a-f]+$/i.test(name)) return { problem: `${name} is how gander writes an address` };
   const other = names.find(name).find((named) => named !== address);

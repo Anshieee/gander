@@ -1,5 +1,5 @@
 import { address } from "../../shared/index.ts";
-import type { ImageSymbol, SymbolVersion } from "../image/symbol.ts";
+import type { EncodedSymbol, ImageSymbol, SymbolVersion } from "../image/symbol.ts";
 import type { OtherElfSymbol } from "./details.ts";
 import type { ElfFile, StringTable } from "./elfFile.ts";
 
@@ -30,8 +30,8 @@ export const symbolKind = (symbol: ElfSymbol) => KINDS[symbol.type];
 export const isWeak = (symbol: ElfSymbol) => symbol.binding === 2;
 
 /** Separates the names of addresses from the symbols that mean something else. */
-export function describeSymbols(symbols: readonly ElfSymbol[], table: ImageSymbol["table"], versionOf: (symbol: number) => SymbolVersion | null = () => null): { named: ImageSymbol[]; other: OtherElfSymbol[] } {
-  const named: ImageSymbol[] = [];
+export function describeSymbols(symbols: readonly ElfSymbol[], table: ImageSymbol["table"], versionOf: (symbol: number) => SymbolVersion | null = () => null): { named: EncodedSymbol[]; other: OtherElfSymbol[] } {
+  const named: EncodedSymbol[] = [];
   const other: OtherElfSymbol[] = [];
   for (const [index, symbol] of symbols.entries()) {
     if (isUndefined(symbol)) continue;

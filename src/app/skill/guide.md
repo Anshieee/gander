@@ -54,6 +54,8 @@ gander bytes ./a.out 0x4020 64
 
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, and an import has the name of the import.
+Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
+as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
 `routes` tells if data from outside can get to a function, and through which calls:
 
 ```sh

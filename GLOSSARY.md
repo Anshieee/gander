@@ -27,6 +27,11 @@ not decide what is at an address.
 Something the **Image** takes from another library. It has a name or an ordinal.
 _Avoid_: external symbol, undefined symbol
 
+**Source name**:
+The name that the source has for a symbol or an **Import**, such as `Shape::area` for `_ZNK5Shape4areaEv`. It has no
+parameters, so two functions can have the same one. A symbol of C has only one name.
+_Avoid_: demangled name
+
 **Import link**:
 The connection between an **Import** and the function or data in another **Image** of
 the **Project**.

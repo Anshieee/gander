@@ -40,7 +40,7 @@ export function readFrames(process: StoppedProcess, registers: readonly bigint[]
     const module = process.moduleAt(pc);
     if (!module) return null;
     const file = files.of(module);
-    return file?.symbolAt(pc - module.start + file.start)?.name ?? null;
+    return file?.symbolAt(pc - module.start + file.start)?.sourceName ?? null;
   };
   const load = (at: bigint) => {
     const bytes = process.read(at, 8);

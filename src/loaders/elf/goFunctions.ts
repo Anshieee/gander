@@ -1,6 +1,6 @@
 import { type Address, address } from "../../shared/index.ts";
 import { findInFile, type Mapping } from "../image/mapping.ts";
-import type { ImageSymbol } from "../image/symbol.ts";
+import type { EncodedSymbol } from "../image/symbol.ts";
 import { type ElfRelocation, RELATIVE } from "./details.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfSection } from "./sections.ts";
@@ -21,7 +21,7 @@ const HEADER = 72;
 const FIRST_FUNCTION = 160n;
 
 /** The functions that a program of Go needs to write its stacks. `strip` cannot take them away. */
-export function readGoFunctions(file: ElfFile, sections: readonly ElfSection[], mappings: readonly Mapping[], relocations: readonly ElfRelocation[]): ImageSymbol[] {
+export function readGoFunctions(file: ElfFile, sections: readonly ElfSection[], mappings: readonly Mapping[], relocations: readonly ElfRelocation[]): EncodedSymbol[] {
   const section = sections.find(({ name }) => SECTION.test(name));
   if (!section) return [];
   const range = file.clip(section.offset, section.size);
@@ -50,7 +50,7 @@ export function readGoFunctions(file: ElfFile, sections: readonly ElfSection[], 
     return [];
   }
   const isCode = (at: bigint) => mappings.some(({ address: start, size, permissions }) => permissions.execute && at >= start && at < start + size);
-  const functions: ImageSymbol[] = [];
+  const functions: EncodedSymbol[] = [];
   for (let i = 0; i < inside; i++) {
     const at = table + i * 2 * width;
     const start = base + number(at);

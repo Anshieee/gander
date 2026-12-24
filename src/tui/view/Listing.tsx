@@ -100,6 +100,6 @@ function renderSource({ source, comment, reference, target, meaning }: ListingLi
 }
 
 /** The color says that it is an import. */
-const nameOf = (reference: Reference) => (reference.kind === "import" ? reference.import.name : referenceText(reference));
+const nameOf = (reference: Reference) => (reference.kind === "import" ? reference.import.sourceName : referenceText(reference));
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

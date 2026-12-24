@@ -25,7 +25,7 @@ export function describeAddress(open: OpenImage, address: Address): Reference {
 
 export function referenceText(reference: Reference): string {
   switch (reference.kind) {
-    case "import": return `import ${reference.import.name}`;
+    case "import": return `import ${reference.import.sourceName}`;
     case "function": return reference.name;
     case "symbol": return reference.name;
     case "string": return JSON.stringify(reference.text);

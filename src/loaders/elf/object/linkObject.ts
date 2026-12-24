@@ -1,5 +1,5 @@
 import { type Address, address } from "../../../shared/index.ts";
-import type { Import } from "../../image/import.ts";
+import type { EncodedImport } from "../../image/import.ts";
 import type { Pointer } from "../../image/pointer.ts";
 import type { ElfRelocation } from "../details.ts";
 import type { ElfFile } from "../elfFile.ts";
@@ -29,7 +29,7 @@ export interface LinkedObject {
   /** Of the sections in memory. */
   relocations: ElfRelocation[];
   pointers: Pointer[];
-  imports: Import[];
+  imports: EncodedImport[];
 }
 
 /** The relocations of one section, with the place of each one in the section. */

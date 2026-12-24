@@ -41,6 +41,11 @@ names. A jump or a call shows the name of its target in the place of the address
 left joins the instructions of a basic block, and has another color for the selected block.
 These ideas come from loupe.
 
+Symbols of C++ and Rust have the name of the source everywhere, as in `Shape::area` for `_ZNK5Shape4areaEv`. It has no
+parameters, as the names in the debug information. Commands and the omnibox also take the name of the symbol. A part or a
+copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. The types of
+parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
+
 A click on a string, a symbol or an address in data shows its bytes in the centre, in
 hexadecimal and as text, and `escape` goes back to the code. The view shows all the memory
 around them, so padding and unknown bytes are visible. Names and pointers are at the right of

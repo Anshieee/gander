@@ -1,5 +1,5 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
-import type { Import, ImportLibrary } from "../image/import.ts";
+import type { EncodedImport, ImportLibrary } from "../image/import.ts";
 import { type ElfRelocation, RELATIVE } from "./details.ts";
 import type { Pointer } from "../image/pointer.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
@@ -19,7 +19,7 @@ export function describePointers(symbols: readonly ElfSymbol[], relocations: rea
   });
 }
 
-export function describeImports(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], libraryOf: (symbol: number) => ImportLibrary): Import[] {
+export function describeImports(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], libraryOf: (symbol: number) => ImportLibrary): EncodedImport[] {
   const slots = new Map<number, Address[]>();
   for (const { address, type, symbol } of relocations) {
     if (!WRITES_ADDRESS.has(type)) continue;

@@ -1,5 +1,5 @@
 import { type Address, address } from "../../../shared/index.ts";
-import type { Import } from "../../image/import.ts";
+import type { EncodedImport } from "../../image/import.ts";
 import type { Pointer } from "../../image/pointer.ts";
 import { type ElfSection, SectionType } from "../sections.ts";
 import { type Segment, SegmentType } from "../segments.ts";
@@ -60,8 +60,8 @@ export class Externals {
   }
 
   /** `inData`: the places in the data that have the address of a symbol of another file. */
-  imports(uses: ReadonlyMap<number, SymbolUse>, inData: ReadonlyMap<number, readonly Address[]>): Import[] {
-    return this.symbols.flatMap((symbol, index): Import[] => {
+  imports(uses: ReadonlyMap<number, SymbolUse>, inData: ReadonlyMap<number, readonly Address[]>): EncodedImport[] {
+    return this.symbols.flatMap((symbol, index): EncodedImport[] => {
       if (index === 0 || !isUndefined(symbol) || symbol.name === "") return [];
       const slot = this.slots.get(index);
       return [{

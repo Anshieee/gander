@@ -16,7 +16,7 @@ export function markFunction(open: OpenImage, at: Address, mark: Mark | null, au
   const address = open.functions.startOf(open.functions.realStart(at));
   if (address === null) return { problem: `there is no function at 0x${at.toString(16)}` };
   const imported = open.functions.importAt(address);
-  if (imported) return { problem: `${imported.name} is an import, and its code is in another file` };
+  if (imported) return { problem: `${imported.sourceName} is an import, and its code is in another file` };
   return open.edits.add({ ...author, kind: "mark", address, value: mark });
 }
 

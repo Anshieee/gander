@@ -30,8 +30,8 @@ export class Libraries {
       if ("problem" in link) return { kind: "wrongPlace", ...link };
       switch (link.kind) {
         case "linked": return { kind: "found", open: () => project.openLocation(link.target) };
-        case "noAddress": return { kind: "cannotOpen", reason: `${imported.name} is a thread variable of ${basename(link.path)}, and it has no address` };
-        case "exportNotFound": return { kind: "cannotOpen", reason: `No library has ${imported.name}` };
+        case "noAddress": return { kind: "cannotOpen", reason: `${imported.sourceName} is a thread variable of ${basename(link.path)}, and it has no address` };
+        case "exportNotFound": return { kind: "cannotOpen", reason: `No library has ${imported.sourceName}` };
         case "libraryNotFound": case "ambiguous": return link;
       }
     } });

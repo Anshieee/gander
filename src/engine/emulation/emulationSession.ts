@@ -171,7 +171,7 @@ export class EmulationSession implements Run {
       at: at && { path: this.path, address: at },
       stopped: stopText(open, emulation, stop),
       isBad: !isPaused && stop.kind !== "returned",
-      waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.name : null,
+      waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : null,
       ended: stop.kind === "returned",
       result: stop.kind === "returned" ? resultText(open, start, emulation, registers) : null,
       steps, output: "", threads: [],
