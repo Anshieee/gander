@@ -1,6 +1,7 @@
 import type { Instruction } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
+import { neverReturns } from "../discovery/noReturn.ts";
 import { findBlocks } from "../listing/blocks.ts";
 import { readFunction } from "../listing/instructions.ts";
 import type { Code } from "../code/code.ts";
@@ -25,9 +26,10 @@ export function readGraph(code: Code, entry: CodeFunction): GraphBlock[] {
 
   const byAddress = new Map(blocks.map(({ first }, i) => [first, i]));
   const switches = new Map(entry.switches.map(({ from, targets }) => [from, targets]));
+  const lastCalls = new Set(entry.calls.filter(({ to }) => to.kind === "import" && neverReturns(to.import)).map(({ from }) => from));
   blocks.forEach((block, i) => {
     const { address, instruction: { flow, size } } = block.instructions.at(-1)!;
-    const next = flow.kind === "next" || flow.kind === "call" || flow.kind === "conditionalJump" ? [address + BigInt(size)] : [];
+    const next = flow.kind === "next" || (flow.kind === "call" && !lastCalls.has(address)) || flow.kind === "conditionalJump" ? [address + BigInt(size)] : [];
     const jumps = (flow.kind === "jump" || flow.kind === "conditionalJump") && flow.to !== null ? [flow.to] : switches.get(address) ?? [];
     for (const to of new Set([...next, ...jumps])) {
       const target = byAddress.get(to as Address);
