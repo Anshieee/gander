@@ -1,5 +1,7 @@
 # Keep user edits apart from analysis results
 
+[ADR 0017](0017-a-project-is-a-folder.md) will change where the edits of a **Project** are. Here is how it works for a file without one.
+
 Each binary has one SQLite file, named by its SHA-256, in
 `~/.local/share/gander/`. Names, comments, review marks and declarations in C are in it. Analysis results are a cache that a new version of gander may delete and
 compute again. The user's work must survive that. The cache is not in this file:

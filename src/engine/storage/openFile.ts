@@ -4,6 +4,7 @@ import { loadImage } from "../../loaders/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
 import { analysisOf, type OpenImage, openImage, restoreAnalysis } from "../openImage.ts";
 import { readAnalysis, writeAnalysis } from "./analysisFile.ts";
+import { debugFile } from "./debugFile.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
 import { readLibc } from "../signatures/libc.ts";
@@ -32,22 +33,24 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const hashing = hashOf(bytes);
   const loaded = loadImage(bytes);
   if (loaded.kind === "unsupported") return { problem: loaded.reason };
-  const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes);
-  const decoder = await openDecoder();
   const hash = await hashing;
+  // An object file has other bytes after gander links it, and its hash does not say which.
+  const saved = loaded.bytes === bytes ? { alone: debugFile(folders.cache, hash), whole: debugFile(folders.cache, `${hash}.split`) } : null;
+  const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes, saved);
+  const decoder = await openDecoder();
   const image = openImage(decoder, loaded.image, debug, loaded.bytes, {
     edits: openEdits(folders, hash),
     libc: loaded.image.imports.length > 0 ? await readLibc() : null,
   });
   const isLarge = image.code.size >= MIN_CODE;
-  const saved = isLarge ? readAnalysis(folders.cache, hash) : null;
-  if (saved) restoreAnalysis(image, saved);
+  const analysis = isLarge ? readAnalysis(folders.cache, hash) : null;
+  if (analysis) restoreAnalysis(image, analysis);
   if (isLarge) image.codeTexts.restore(() => readTexts(folders.cache, hash));
   return {
     hash, image,
     diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics],
     saveAnalysis: () => keep(async () => {
-      const result = saved || !isLarge ? null : analysisOf(image);
+      const result = analysis || !isLarge ? null : analysisOf(image);
       if (result) await writeAnalysis(folders.cache, hash, result);
     }),
     saveTexts: () => keep(async () => {

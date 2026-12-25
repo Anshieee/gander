@@ -42,6 +42,17 @@ export class Table {
 /** The numbers of fields must match `Output::finish` in reader/src/output.rs, and so must the order. */
 const FIELDS = { functions: 7, ranges: 4, rows: 4, types: 10, children: 7, variables: 8, locations: 8, pieces: 8, calls: 4, arguments: 8, bytes: 0, text: 0, textStarts: 1, problems: 1, splitFiles: 2 };
 
+type TableName = keyof typeof FIELDS;
+/** What the reader wrote in each table. Each one starts at a multiple of 4. */
+export type TableBytes = Readonly<Record<TableName, Uint8Array<ArrayBuffer>>>;
+const TABLE_NAMES = Object.keys(FIELDS) as TableName[];
+
+/** Copies the tables, because the memory of the reader is thrown away. */
+export function copyTables(memory: ArrayBuffer, result: number): TableBytes {
+  const places = new Uint32Array(memory, result, TABLE_NAMES.length * 2);
+  return Object.fromEntries(TABLE_NAMES.map((name, i) => [name, new Uint8Array(memory.slice(places[i * 2]!, places[i * 2]! + places[i * 2 + 1]!))])) as unknown as TableBytes;
+}
+
 export class Tables {
   readonly functions: Table;
   readonly ranges: Table;
@@ -62,15 +73,8 @@ export class Tables {
   private readonly known = new Map<number, string>();
   private readonly decoder = new TextDecoder();
 
-  /** Copies the tables, because the memory of the reader is thrown away. */
-  constructor(memory: ArrayBuffer, result: number) {
-    const names = Object.keys(FIELDS) as (keyof typeof FIELDS)[];
-    const places = new Uint32Array(memory, result, names.length * 2);
-    const copy = (name: keyof typeof FIELDS) => {
-      const at = names.indexOf(name) * 2;
-      return memory.slice(places[at]!, places[at]! + places[at + 1]!);
-    };
-    const table = (name: keyof typeof FIELDS) => new Table(new Uint32Array(copy(name)), FIELDS[name]);
+  constructor(bytes: TableBytes) {
+    const table = (name: TableName) => new Table(new Uint32Array(bytes[name].buffer, bytes[name].byteOffset, bytes[name].length / 4), FIELDS[name]);
     this.functions = table("functions");
     this.ranges = table("ranges");
     this.rows = table("rows");
@@ -81,11 +85,11 @@ export class Tables {
     this.pieces = table("pieces");
     this.calls = table("calls");
     this.arguments = table("arguments");
-    this.bytes = new Uint8Array(copy("bytes"));
+    this.bytes = bytes.bytes;
     this.problems = table("problems");
     this.splitFiles = table("splitFiles");
     this.textStarts = table("textStarts");
-    this.text = new Uint8Array(copy("text"));
+    this.text = bytes.text;
   }
 
   string(index: number): string {

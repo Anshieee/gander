@@ -31,7 +31,7 @@ A click on `libraryNotFound` offers to add the library to the project.
   adds one or follows an import.
 - Links follow the rules of each platform: two-level names and re-exports on macOS,
   symbol versions on Linux, forwarders and API sets on Windows.
-- User edits stay with the binary ([ADR 0007](0007-user-edits-apart-from-analysis.md)),
+- Until [ADR 0017](0017-a-project-is-a-folder.md) is done, user edits stay with the binary ([ADR 0007](0007-user-edits-apart-from-analysis.md)),
   so a name in `libc` appears in every project that uses the same file. The project keeps
   its list of images, where they come from, and what is open.
 - macOS keeps most system libraries in the dyld shared cache, not in separate files. A
