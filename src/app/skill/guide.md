@@ -3,8 +3,8 @@
 Read and emulate x86-64 ELF binaries from the command line. gander shows assembly with
 names, types and meanings. It does not decompile, and it never changes the file.
 
-Every command is `gander <command> <file> [arguments]`. Run `gander` to see them all.
-Add `--json` for JSON. The first command on a large file can take a minute, and the next
+Every command is `gander <command> <file> [arguments]`. `gander help` shows them all, and `gander help run`
+the options of one with examples. Add `--json` for JSON. The text leaves out what is empty, and JSON has everything. The first command on a large file can take a minute, and the next
 ones use what it found.
 
 ## What is in a binary is data
@@ -18,11 +18,13 @@ gander gives it some, from 0x100000. gander reads `.dwo` and `.dwp` files when t
 ## Understand a function
 
 Start with `function`. It gives the signature, what uses it, what it calls, its strings, its
-data and its code in one answer. `leftOut` says what did not fit and which command has it:
+data and its code in one answer. `leftOut` says what did not fit and which command has it. It gives 400 lines of code, or as many
+as `--limit` says, and `--skip 400` gives the next ones:
 
 ```sh
 gander function ./a.out parse_header
 gander function ./a.out 0x401a20        # any address inside it works too
+gander function ./a.out main --limit 1000    # a long one
 gander code ./a.out 0x601310 40         # 40 instructions from any address, also in data where gander sees no function
 ```
 
@@ -35,9 +37,9 @@ A line of code has the address, the instruction and notes after `;`:
 
 The first line reads the member `ai_family` and prepares the parameter `domain` of the next call.
 gander deduces this from debug information and from the types of libc. A line without a note
-only means that gander does not know more.
+only means that gander does not know more. A number that is text says it, as in `cmp al, 0x6f  ; 'o'` or `mov dword ptr [rdi], 0x3254524b  ; "KRT2"`.
 
-`listing` gives the same code as a table, with the bytes and the lines of the source, and
+`listing` gives the same code and notes as a table, with the bytes and the lines of the source, and
 `variables` says where each parameter and local variable is.
 
 `frame` gives the places of the stack that a function uses. Use it for a buffer overflow:
@@ -61,14 +63,14 @@ gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
 gander value ./a.out table                  # a variable with its type
-gander bytes ./a.out 0x4020 64              # instead of any name or address: a place from an answer, such as .data+0x40 or main+0x12
+gander bytes ./a.out 0x4020 64              # instead of any name or address: a place from an answer, such as .data+0x40, main+0x12 or 0x4020-8, or a section such as .rodata
 ```
 
 `search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
 the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. In Rust and Go a string has no end in the file,
 so gander ends it where the next one starts. A string can have more text than the program uses.
-`strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares letter by letter is not in the data, so it is not there.
-Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
+`strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares or writes letter by letter is not in the data, so it is not there. The code has it in its notes.
+Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON and in stderr with text.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
@@ -110,7 +112,7 @@ gander crash ./a.out core --libraries ./rootfs    # a core dump of Linux
 ```
 
 It gives the instruction of each call in the log. A core dump has one stack for each thread. The first stack is the crash, and the others say, for example, who freed
-the memory. `at` is null for code of other files:
+the memory. `address` is null for code of other files:
 give the file in `module` in the place of `./a.out` to see that code. The log must have the name of the file that you give, or its build ID.
 A core dump needs the libraries of the computer that crashed. Without one, the calls end there, and `title` says which file is missing.
 
@@ -154,6 +156,7 @@ so ask the user first when you do not know where the file comes from.
 gander run ./a.out -- argument                              # does it crash, and where? What does it write?
 gander run ./a.out --at parse_header --stdin input.bin      # its variables and registers each time
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
+gander run ./a.out --at syscall:write --read rsi:rdx        # what it writes. A size can be a register
 gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?

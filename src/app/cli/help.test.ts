@@ -1,0 +1,61 @@
+import { expect, test } from "bun:test";
+import { COMMANDS } from "../commands/index.ts";
+import { countOf, readArguments } from "./arguments.ts";
+import { commandHelp, readExamples } from "./help.ts";
+import { COMMON, OPTIONS, SCREEN } from "./options.ts";
+import { suggest } from "./suggest.ts";
+
+/** Such as `gander run ./a.out --if 'rdi>5'    # a comment`, as a shell reads it. */
+const wordsOf = (line: string) => Array.from(line.replace(/\s+#.*$/, "").matchAll(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g), ([word]) => word.replace(/['"]/g, "")).slice(1);
+
+test("each example of the guide is one that gander takes", async () => {
+  const examples = await readExamples();
+  expect(examples.length).toBeGreaterThan(60);
+  for (const line of examples) {
+    const given = readArguments(wordsOf(line));
+    if ("problem" in given) throw new Error(`${line}: ${given.problem}`);
+    const [name, ...rest] = given.words;
+    const command = COMMANDS[name!];
+    if (!command) throw new Error(`${line}: there is no such command`);
+    const { least, most } = countOf(command.args ?? "");
+    expect([line, rest.length - 1 >= least && rest.length - 1 <= most]).toEqual([line, true]);
+    expect([line, [...given.used].filter((option) => ![...(command.options ?? []), ...COMMON].includes(option))]).toEqual([line, []]);
+  }
+});
+
+test("the help of a command has only its options, and examples", async () => {
+  const help = await commandHelp("emulate");
+  expect(help).toStartWith("gander emulate <file> <function> [argument ...]\n");
+  expect(help).toContain("--returns <name>=<number>");
+  expect(help).toContain("  gander emulate ./a.out checksum text:hello 5\n");
+  expect(help).not.toContain("--stdin");
+});
+
+test("each option is for some command", () => {
+  const has = new Set<string>([...COMMON, ...SCREEN, ...Object.values(COMMANDS).flatMap(({ options }) => options ?? [])]);
+  expect(Object.keys(OPTIONS).filter((name) => !has.has(name))).toEqual([]);
+});
+
+test("the text of the arguments says how many there are", () => {
+  expect(countOf("")).toEqual({ least: 0, most: 0 });
+  expect(countOf("<function> [mark] [why ...]")).toEqual({ least: 1, most: Infinity });
+  expect(countOf("[function] <text in C>")).toEqual({ least: 1, most: 2 });
+});
+
+test("a wrong word has the names that are near", () => {
+  expect(suggest("strngs", Object.keys(COMMANDS))).toEqual(["strings"]);
+  expect(suggest("func", Object.keys(COMMANDS))).toEqual(["functions", "function"]);
+  expect(suggest("decompile", Object.keys(COMMANDS))).toEqual([]);
+});
+
+test("a wrong option says what is wrong", () => {
+  const problem = (...texts: string[]) => readArguments(texts);
+  expect(problem("--limt", "3")).toEqual({ problem: "there is no option --limt. Did you mean --limit?" });
+  expect(problem("--limit")).toEqual({ problem: "--limit needs a value: --limit <number>" });
+  expect(problem("--stdin", "--json")).toMatchObject({ problem: expect.stringContaining("--stdin needs a value") });
+  expect(problem("--json=1")).toEqual({ problem: "--json takes no value" });
+  expect(problem("--if", "rdi=1", "--if", "rsi=2")).toEqual({ problem: "--if can only be there once" });
+  expect(problem("emulate", "a.out", "f", "-1")).toMatchObject({ problem: expect.stringContaining("Put -- before negative numbers") });
+  expect(problem("emulate", "a.out", "f", "--", "-1")).toMatchObject({ words: ["emulate", "a.out", "f", "-1"] });
+  expect(problem("--at", "main", "--at", "0x10")).toMatchObject({ values: { at: ["main", "0x10"] } });
+});

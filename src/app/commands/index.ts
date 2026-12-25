@@ -1,0 +1,25 @@
+import { codeCommands } from "./code.ts";
+import type { Command } from "./command.ts";
+import { crashCommands } from "./crash.ts";
+import { dataCommands } from "./data.ts";
+import { declareCommands } from "./declare.ts";
+import { editCommands } from "./edits.ts";
+import { emulateCommands } from "./emulate.ts";
+import { imageCommands } from "./image.ts";
+import { linkCommands } from "./links.ts";
+import { markCommands } from "./marks.ts";
+import { ranCommands } from "./ran.ts";
+import { routeCommands } from "./routes.ts";
+import { runCommands } from "./run.ts";
+import { typeCommands } from "./types.ts";
+
+/** The commands, in the order of the help. */
+export const GROUPS: Record<string, Record<string, Command>> = {
+  "Code and data": { ...codeCommands, ...dataCommands, ...routeCommands, ...crashCommands },
+  "Types and variables": typeCommands,
+  "Run it": { ...runCommands, ...ranCommands, ...emulateCommands },
+  "Write down what you find": { ...editCommands, ...markCommands, ...declareCommands },
+  "The file and its libraries": { ...imageCommands, ...linkCommands },
+};
+
+export const COMMANDS: Record<string, Command> = Object.assign({}, ...Object.values(GROUPS));

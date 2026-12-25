@@ -8,7 +8,8 @@ export const runCommands: Record<string, ProcessCommand> = {
   run: {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
-    args: "[-- arguments]",
+    args: "[-- argument ...]",
+    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "record", "get", "libraries", "debug"],
     run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
@@ -20,7 +21,7 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
-        const isExact = /^0x|\+(0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
+        const isExact = /^0x|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
         if (!isExact && opened.names.find(text).length === 0) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;

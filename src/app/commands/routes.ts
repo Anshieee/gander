@@ -10,7 +10,7 @@ export const routeCommands: Record<string, CodeCommand> = {
     summary: "The calls that connect a function with what reads data from outside, such as recv, or with another function",
     args: "<function> [source]",
     run: (opened, [text, sourceText]) => {
-      const found = findFunctionByText(opened, text);
+      const found = findFunctionByText(opened, text!);
       if ("problem" in found) return found;
       const source = sourceText === undefined ? null : findAddress(opened, sourceText);
       if (source !== null && typeof source === "object") return source;

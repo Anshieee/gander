@@ -55,6 +55,8 @@ test("a place of an answer works as an address", async () => {
   expect(place).toContain("0x1870");
   expect(place).toBe(at!);
   expect(section).toBe(at!);
+  expect((await gander("code", NETWORK, "dial+110-2", "1")).out).toBe((await gander("code", NETWORK, "0x187c", "1")).out);
+  expect((await gander("bytes", NETWORK, ".got.plt", "8")).out).toBe((await gander("bytes", NETWORK, ".got.plt+0", "8")).out);
   expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).function[0].name).toBe("dial");
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
 });
@@ -64,7 +66,29 @@ test("a limit says how many rows are left", async () => {
   expect(all.more).toBe(0);
   const { out } = await gander("functions", NETWORK, "--limit", "3", "--skip", "2", "--json");
   expect(JSON.parse(out)).toMatchObject({ functions: all.functions.slice(2, 5), more: all.functions.length - 5 });
-  expect((await gander("imports", NETWORK, "--limit", "4")).out).toEndWith("(6 more. --skip 4 shows them)\n");
+  expect((await gander("imports", NETWORK, "--limit", "4")).error).toBe("(6 more. --skip 4 shows them)\n");
+  expect((await gander("imports", NETWORK, "--limit", "2.5")).error).toContain("--limit needs a whole number over 0");
+});
+
+test("the code of a function comes in parts, and the rest of the answer only with the first one", async () => {
+  const read = async (...args: string[]) => JSON.parse((await gander("function", NETWORK, "dial", "--json", ...args)).out);
+  const [all, first, next] = await Promise.all([read(), read("--limit", "5"), read("--skip", "5", "--limit", "3")]);
+  expect(first.more).toBe(all.function[0].code.length - 5);
+  expect(first.function[0]).toEqual({ ...all.function[0], code: all.function[0].code.slice(0, 5) });
+  expect(next.function).toEqual([{ address: "0x1810", name: "dial", code: all.function[0].code.slice(5, 8) }]);
+});
+
+test("what a command does not use is an error, and says what to do", async () => {
+  const problem = async (...args: string[]) => (await gander(...args)).error;
+  expect(await Promise.all([
+    problem("functions", NETWORK, "--at", "main"), problem("function", NETWORK, "dial", "5"), problem("function", NETWORK), problem(NETWORK, "function", "dial"),
+    problem("function", "dial", NETWORK), problem("crash", NETWORK, "nothing.txt"), problem("functions", folder), problem("strngs", NETWORK),
+  ])).toEqual([
+    expect.stringContaining("functions has no option --at. It is for run."), expect.stringContaining("5 is too much for function: gander function <file> <function>"),
+    expect.stringContaining("function needs more: gander function <file> <function>"), `the command goes first: gander function ${NETWORK} dial\n`,
+    `there is no file dial. The file goes first: gander function ${NETWORK} dial\n`, "there is no file nothing.txt\n", expect.stringContaining("it is a folder"),
+    "there is no command or file strngs. Did you mean strings?\n",
+  ]);
 });
 
 test("the skill leads to the guide and does not touch the skills of others", async () => {

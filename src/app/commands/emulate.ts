@@ -6,9 +6,10 @@ export const emulateCommands: Record<string, RunCommand> = {
   emulate: {
     needs: "emulator",
     summary: "Run one function in an emulator, away from the system: its result and what it changed",
-    args: "<function> [arguments]",
+    args: "<function> [argument ...]",
+    options: ["set", "returns", "seconds"],
     run: async (opened, [name, ...texts], { seconds, results: resultTexts, settings: settingTexts }) => {
-      const entry = findFunctionByText(opened, name);
+      const entry = findFunctionByText(opened, name!);
       if ("problem" in entry) return entry;
       const given: Argument[] = [];
       for (const text of texts) {
