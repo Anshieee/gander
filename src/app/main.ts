@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 import { existsSync, statSync } from "node:fs";
-import { type Author, LinkScope, loadDeclarations, openFile, type Project, readEdits, spreadDeclarations, userFolders } from "../engine/index.ts";
-import { loadImage } from "../loaders/index.ts";
+import { libraryPlaces, type Project } from "../engine/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
+import { ask } from "./ask.ts";
 import { countOf, readArguments, type Values } from "./cli/arguments.ts";
 import { commandHelp, generalHelp, projectHelp, unknownCommand, usageOf } from "./cli/help.ts";
 import { COMMON, type OptionName, SCREEN } from "./cli/options.ts";
-import type { Command, Problem } from "./commands/command.ts";
+import type { Problem } from "./commands/command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { forTerminal, type Report, type Rows, toList, toText } from "./output.ts";
+import { askProject } from "./project/askProject.ts";
 import { currentProject, fileNamed, PROJECT_ACTIONS } from "./project/projectCommands.ts";
 import { runSkill } from "./skill/skill.ts";
 
@@ -74,7 +75,7 @@ async function main(): Promise<number> {
   if (wrongValue !== null) return wrongValue;
 
   const diagnostics: Diagnostic[] = [];
-  const answer = await ask(command, path, args, values, project, diagnostics);
+  const answer = await (statSync(path).isDirectory() ? askProject : ask)(command, path, args, values, project, diagnostics);
   return "problem" in answer ? fail(`${path}: ${answer.problem}`) : print(answer, values, diagnostics, project, command.needs === "process");
 }
 
@@ -126,51 +127,9 @@ function wrongOption(what: string, used: ReadonlySet<OptionName>, has: readonly 
   return fail(`${what} has no option --${wrong}.${others.length > 0 ? ` It is for ${others.join(", ")}.` : ""} ${what} has ${has.map((name) => `--${name}`).join(", ")}`);
 }
 
-/** Reads what the command needs of the file, and runs it. */
-async function ask(command: Command, path: string, args: readonly string[], values: Values, project: Project | null, diagnostics: Diagnostic[]): Promise<Rows | Report | Problem> {
-  const author: Author = { by: values.agent ? "agent" : "user", reason: values.reason ?? null };
-  const libraries = [...(values.libraries ?? []), ...(project?.libraries ?? [])];
-  const seconds = Number(values.seconds ?? 5);
-  if (statSync(path).isDirectory()) return { problem: "it is a folder, and gander reads one file" };
-  if (command.needs === "edits") {
-    const edits = await readEdits(path, userFolders(), project);
-    if (edits.refusal !== null) diagnostics.push({ part: path, problem: edits.refusal });
-    return command.run(edits, author);
-  }
-  if (command.needs === "image" || command.needs === "libraries") {
-    const result = loadImage(await Bun.file(path).bytes());
-    if (result.kind === "unsupported") return { problem: result.reason };
-    diagnostics.push(...result.image.diagnostics);
-    if (command.needs === "image") return command.run(result.image);
-    const scope = await LinkScope.open(path, libraries);
-    return "problem" in scope ? scope : command.run(result.image, scope);
-  }
-  const file = await openFile(path, userFolders(), project);
-  if ("problem" in file) return { problem: file.problem };
-  for (const _ of file.image.functions.discover());
-  const problem = await file.saveAnalysis();
-  const undeclared = await loadDeclarations(file.image);
-  for (const _ of spreadDeclarations(file.image));
-  const { refusal } = file.image.edits;
-  diagnostics.push(...(refusal === null ? [] : [{ part: path, problem: refusal }]), ...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
-  switch (command.needs) {
-    case "process": return command.run(file.image, args, path, libraries, {
-      at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds, input: values.stdin ?? null, variables: values.env ?? [],
-      serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
-    });
-    case "emulator": return command.run(file.image, args, { seconds, results: values.returns ?? [], settings: values.set ?? [] });
-    case "code": {
-      const answer = await command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
-      const problem = await file.saveTexts();
-      if (problem) diagnostics.push({ part: "cache", problem });
-      return answer;
-    }
-  }
-}
-
 /** `path`: null lets the user choose a file of the project. */
 async function showScreen(path: string | null, values: Values, project: Project | null): Promise<number> {
-  const places = [...(values.libraries ?? []), ...(project?.libraries ?? [])];
+  const places = [...(values.libraries ?? []), ...(project ? libraryPlaces(project) : [])];
   const missing = places.find((place) => !existsSync(place));
   if (missing !== undefined) return fail(`there is no file or folder ${missing}`);
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command. gander help shows them`);

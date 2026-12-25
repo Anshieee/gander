@@ -14,6 +14,7 @@ export function generalHelp(): string {
   return `gander <file>                       read the file on the screen
 gander                              in a project, choose one of its files to read
 gander <command> <file> [arguments] one answer, as text or with --json
+gander <command> <folder> [arguments]  the same about all the files of a project there, such as gander strings . password
 gander help <command>               its options, with examples
 gander project                      the project of this folder: its files, and what you wrote about them. gander help project says more
 gander skill                        print the guide for agents
@@ -44,7 +45,7 @@ export async function commandHelp(name: string): Promise<string> {
   const command = COMMANDS[name]!;
   const examples = (await readExamples()).filter((example) => example.startsWith(`gander ${name} `));
   return [
-    `${usageOf(name, command)}\n\n${command.summary}`,
+    `${usageOf(name, command)}\n\n${command.summary}${command.inProject ? ". With a folder of a project for the file, it is about all the files of the project there" : ""}`,
     `Options:\n${optionLines([...(command.options ?? []), ...COMMON])}`,
     ...(examples.length > 0 ? [`Examples:\n${examples.map((line) => `  ${line}`).join("\n")}`] : []),
   ].join("\n\n");

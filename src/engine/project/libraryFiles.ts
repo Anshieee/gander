@@ -5,15 +5,37 @@ import { resolveInside } from "./resolveInside.ts";
 
 export interface LibraryFile { path: string; image: Image }
 
+/** `content`: the same for copies of one file. */
+type ReadFile = { image: Image; content: string } | { problem: string };
+
+/** Reads files, and remembers them for the next program that uses the same libraries. */
+export class LibraryReader {
+  private readonly known = new Map<string, Promise<ReadFile>>();
+
+  read(path: string): Promise<ReadFile> {
+    const known = this.known.get(path);
+    if (known) return known;
+    const reading = this.load(path);
+    this.known.set(path, reading);
+    return reading;
+  }
+
+  private async load(path: string): Promise<ReadFile> {
+    const bytes = await Bun.file(path).bytes();
+    const loaded = loadImage(bytes);
+    return loaded.kind === "unsupported" ? { problem: loaded.reason } : { image: loaded.image, content: String(Bun.hash(bytes)) };
+  }
+}
+
 /** Every file in a folder, by its name. */
 interface FolderIndex { root: string; byName: ReadonlyMap<string, readonly string[]> }
 
 /** Finds the files of libraries, only where the user says. It never looks in the folders of this computer by itself. */
 export class LibraryFiles {
-  private constructor(private readonly chosen: readonly LibraryFile[], private readonly folders: readonly FolderIndex[]) {}
+  private constructor(private readonly reader: LibraryReader, private readonly chosen: readonly LibraryFile[], private readonly folders: readonly FolderIndex[]) {}
 
   /** `places`: files, and folders to search with all that is in them. The folder of the program is searched too, but not the ones in it. */
-  static async open(program: string, places: readonly string[]): Promise<LibraryFiles | { problem: string }> {
+  static async open(program: string, places: readonly string[], reader: LibraryReader): Promise<LibraryFiles | { problem: string }> {
     const chosen: LibraryFile[] = [];
     const folders = [indexFolder(dirname(program), false)];
     for (const place of places) {
@@ -23,11 +45,11 @@ export class LibraryFiles {
         folders.push(indexFolder(place, true));
         continue;
       }
-      const loaded = loadImage(await Bun.file(place).bytes());
-      if (loaded.kind === "unsupported") return { problem: `${place}: ${loaded.reason}` };
-      chosen.push({ path: place, image: loaded.image });
+      const read = await reader.read(place);
+      if ("problem" in read) return { problem: `${place}: ${read.problem}` };
+      chosen.push({ path: place, image: read.image });
     }
-    return new LibraryFiles(chosen, await Promise.all(folders));
+    return new LibraryFiles(reader, chosen, await Promise.all(folders));
   }
 
   /** The files that can be a library. A file that the user chose goes before those in the folders. */
@@ -38,10 +60,8 @@ export class LibraryFiles {
     const found = new Map<string, LibraryFile>();
     for (const path of new Set(paths)) {
       if (path === null || !(await stat(path)).isFile()) continue;
-      const bytes = await Bun.file(path).bytes();
-      const loaded = loadImage(bytes);
-      const content = String(Bun.hash(bytes)); // copies of one file are the same library
-      if (loaded.kind === "loaded" && !found.has(content)) found.set(content, { path, image: loaded.image });
+      const read = await this.reader.read(path);
+      if (!("problem" in read) && !found.has(read.content)) found.set(read.content, { path, image: read.image });
     }
     return [...found.values()];
   }

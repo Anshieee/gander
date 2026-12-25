@@ -12,6 +12,8 @@ interface Help {
   args?: string;
   /** The ones that only some commands have. Any other one is an error. */
   options?: readonly OptionName[];
+  /** What it does with a folder of a project. "eachFile": the rows of all the files there. "uses": also what goes from one file to another. Without this, it is only about one file. */
+  inProject?: "eachFile" | "uses";
 }
 
 /** A command that only needs what the loader reads, so it is fast on a large file. */

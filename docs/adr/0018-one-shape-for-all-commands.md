@@ -17,6 +17,8 @@ gander comment ./a.out parse+0x12 --remove
 - **A name in plural is a list, and in singular it is about one thing**: `types` and `type`, `comments` and `comment`.
 - **A place is text with one meaning in all commands**: a name, `0x401a20`, `main+0x12` or `.data`. `Names.find` owns it. A number is
   decimal without `0x`.
+- **A folder in the place of the file means all the files of the project there**, and each row says its file: `gander strings . password`. Only commands whose
+  answer is a list have it, and none that writes.
 - **`--limit` and `--skip` are the only way to ask for less or more of an answer.** No command has a count of its own. `bytes` has
   a size, because it says how large the thing is.
 - **`--remove` takes away what the same command writes.** A command never deletes because a word is missing.
@@ -39,6 +41,9 @@ gander comment ./a.out parse+0x12 --remove
 - **Keep the old names next to the new ones**: nobody depends on them yet, and two names for one thing are what we want to avoid.
 - **`gander listing`, a table of a whole function**: `code` from the start of the function is the same.
 - **The same limit in all commands**: `functions | grep parse` would lose rows. See [ADR 0009](0009-agents-are-first-class.md).
+
+- **`--all`, or `gander project uses`, for the questions about a project**: another way to say the same command, and `--all` would leave a command without its
+  first word.
 
 ## Consequences
 

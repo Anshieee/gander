@@ -1,6 +1,6 @@
 import { codePlaceText, describeUse, entryText, type OpenImage, placeText, type Use } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
-import { Item } from "../output.ts";
+import { Item, type Row } from "../output.ts";
 
 /** Such as `0x4020 table`. */
 export const namedItem = (at: Address, name: string) => new Item({ address: hex(at), name }, `${hex(at)} ${name}`);
@@ -10,6 +10,12 @@ export function useItem(opened: OpenImage, use: Use): Item {
   const described = describeUse(opened, use);
   const where = placeText(described);
   return new Item({ how: described.how, where, address: hex(use.from), entry: described.entry && { name: described.entry.name, function: hex(described.entry.function) } }, `${described.how} ${where}${described.entry ? ` (${entryText(opened, described.entry)})` : ""}`);
+}
+
+/** The same with a column for each part. */
+export function useRow(opened: OpenImage, use: Use): Row {
+  const { entry, how, ...place } = describeUse(opened, use);
+  return { address: hex(use.from), how, where: placeText(place), entry: entry && new Item({ name: entry.name, function: hex(entry.function) }, entryText(opened, entry)), to: hex(use.to) };
 }
 
 /** The code that has a text in its instructions, as `compare main+0x12`. It has the same fields as `useItem`. */

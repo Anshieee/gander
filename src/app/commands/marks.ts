@@ -21,7 +21,7 @@ export const markCommands: Record<string, CodeCommand> = {
     },
   },
   marks: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The functions that are reviewed, suspicious or unmarked. Without one, all that have a mark",
     args: "[mark]",
     run: (opened, [filter]) => {

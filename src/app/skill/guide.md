@@ -292,7 +292,14 @@ gander project update                # after a new build: the edits go to the ne
 gander project update httpd ../rootfs-2.0/usr/sbin/httpd    # the new version is another file
 gander project remove libfoo.so      # its edits stay in the project
 gander edits httpd --project ./router    # from another folder
+gander uses . parse_packet           # who uses it in all the files, also through imports. A folder for the file means the ones there
+gander strings . password            # which file has a text
+gander search rootfs/lib parse       # only the files of the project in that folder
 ```
+
+A name that you give to a function of a library is enough for `uses`: it finds the programs that import it by its old name. `of` says which file
+has the function that each program really gets. `gander help <command>` says if a command takes a folder. It does not see a function that a program looks for with
+`dlsym`, so ask `strings` for its name too.
 
 stderr says which project a command used, and JSON has it in `project`. A file that is not in the project can be read and not edited, and the error says how to add it.
 

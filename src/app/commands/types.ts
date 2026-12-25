@@ -8,7 +8,7 @@ import { findFunctionByText } from "./findFunction.ts";
 
 export const typeCommands: Record<string, CodeCommand> = {
   types: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The types with a name, from declarations and from the debug information",
     run: ({ debug, declarations }) => [...(declarations.types ? [declarations.types] : []), debug.types].flatMap((types) => findTypes(types).map((type) => ({ kind: type.kind, size: "size" in type ? sizeText(type.size) : null, name: type.name, source: describeLine(type.declared) }))),
   },

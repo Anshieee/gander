@@ -6,7 +6,7 @@ const permissions = ({ read, write, execute }: Image["mappings"][number]["permis
 
 export const imageCommands: Record<string, ImageCommand> = {
   info: {
-    needs: "image",
+    needs: "image", inProject: "eachFile",
     summary: "What the file is, and what it needs",
     run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => ({ length: 0, report: () => ({
       format: "elf",
@@ -43,14 +43,14 @@ export const imageCommands: Record<string, ImageCommand> = {
     })),
   },
   symbols: {
-    needs: "image",
+    needs: "image", inProject: "eachFile",
     summary: "The names that the file gives to addresses",
     run: ({ symbols }) => symbols.map(({ address, size, kind, binding, table, name, sourceName, version }) => ({
       address: hex(address), size: Number(size), kind, binding, table, version: version?.name ?? null, name, sourceName: sourceName === name ? null : sourceName,
     })),
   },
   imports: {
-    needs: "image",
+    needs: "image", inProject: "eachFile",
     summary: "What the file takes from other libraries",
     run: ({ imports }) => imports.map(({ name, sourceName, kind, optional, from, slots }) => ({
       name, sourceName: sourceName === name ? null : sourceName, kind, optional,

@@ -4,7 +4,7 @@ import type { LinkCommand } from "./command.ts";
 
 export const linkCommands: Record<string, LinkCommand> = {
   libraries: {
-    needs: "libraries",
+    needs: "libraries", inProject: "eachFile",
     options: ["libraries"],
     summary: "The libraries that the system loads with the file, and where they are",
     run: (_, { libraries }) => libraries.slice(1).map((library) => ({ // the first one is the file
@@ -14,7 +14,7 @@ export const linkCommands: Record<string, LinkCommand> = {
     })),
   },
   links: {
-    needs: "libraries",
+    needs: "libraries", inProject: "eachFile",
     options: ["libraries"],
     summary: "The function or the data in a library that each import is",
     run: ({ imports }, scope) => imports.map((imported) => {

@@ -1,6 +1,6 @@
 # A project is a folder with the work of the user
 
-Steps 1 to 4 of the plan are done.
+All the steps of the plan are done.
 
 A **Project** is a folder that the user makes with `gander project new`. It has what the user cannot compute again:
 
@@ -50,6 +50,20 @@ gander project                    the files, and which ones changed or are not t
 
 On the screen, `gander` without a file shows the files of the project, and `@` goes to another one. The place of a library that the user gives stays in the
 project. A file that is not in it says so, and `a` adds it.
+
+## Questions about all the files
+
+A folder in the place of the file means the files of the project there, such as `gander strings . password`. The folder of the project means all of them.
+
+- **`gander uses . parse_packet`** goes from one file to another. It follows each import as the system does, so it says which file has the function that a program
+  gets. A name that the user gave in the library is enough, also when the programs import it by another one.
+- **A library is asked in each program that loads it.** In Debian 12, `bash` has its own `getenv`, so the calls of `libtinfo` go to it in `bash`, and to `libc` in
+  the others. gander shows both.
+- **The files of the project are libraries of each other**, before the places of `--libraries`.
+- gander opens one file at a time, and saves each analysis.
+
+Measured with 42 files of Debian 12 (python, perl, openssl, libcrypto, libz3 and others): `uses . inflate` takes 4 seconds the first time and 1 second after
+that. `memcpy`, which 2,800 places use, takes 18 seconds and then 6. For 10 names, the 352 calls in 40 of the files were the same as those of `objdump`.
 
 ## How `update` finds a function again
 

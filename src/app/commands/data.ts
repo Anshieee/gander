@@ -1,9 +1,9 @@
-import { createDataRow, describeUse, entryText, FileValues, findStrings, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
+import { createDataRow, FileValues, findStrings, findUses, locate, placeOfRow, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
 import { findAddress } from "./findAddress.ts";
-import { codeUseItem, namedItem, uniqueItems, useItem } from "./items.ts";
+import { codeUseItem, namedItem, uniqueItems, useItem, useRow } from "./items.ts";
 
 const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
@@ -11,20 +11,17 @@ const WIDTH = 16;
 
 export const dataCommands: Record<string, CodeCommand> = {
   uses: {
-    needs: "code",
+    needs: "code", inProject: "uses",
     summary: "The code that calls a function or uses data, and the pointers to it",
     args: "<address>",
     run: (opened, [text]) => {
       const at = findAddress(opened, text!);
       if (typeof at === "object") return at;
-      return findUses(opened, locate(opened, at)!).map((use) => {
-        const described = describeUse(opened, use);
-        return { address: hex(use.from), how: described.how, where: placeText(described), entry: described.entry && new Item({ name: described.entry.name, function: hex(described.entry.function) }, entryText(opened, described.entry)), to: hex(use.to) };
-      });
+      return findUses(opened, locate(opened, at)!).map((use) => useRow(opened, use));
     },
   },
   strings: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The strings in the data, and what uses each one. Also the texts that the code compares or writes as numbers, with the address of the code. With a text, only those that have it. Without one, short ones that nothing uses are left out",
     args: "[text]",
     run: (opened, [text = ""]) => {

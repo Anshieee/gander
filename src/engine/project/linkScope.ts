@@ -1,8 +1,8 @@
 import { basename } from "node:path";
-import { type Image, type Import, loadImage, type Module } from "../../loaders/index.ts";
+import { type Image, type Import, type Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { Exports } from "./exports.ts";
-import { LibraryFiles } from "./libraryFiles.ts";
+import { LibraryFiles, LibraryReader } from "./libraryFiles.ts";
 
 /** An address in one of the files of a project. */
 export interface Location { path: string; address: Address }
@@ -35,15 +35,16 @@ export type Library =
 export class LinkScope {
   private constructor(readonly libraries: readonly Library[], private readonly files: LibraryFiles) {}
 
-  /** `places`: the files and folders where the libraries can be. */
-  static async open(program: string, places: readonly string[]): Promise<LinkScope | { problem: string }> {
-    const files = await LibraryFiles.open(program, places);
+  /** `places`: the files and folders where the libraries can be. `reader`: the same one for several programs reads each library once. */
+  static async open(program: string, places: readonly string[], reader = new LibraryReader()): Promise<LinkScope | { problem: string }> {
+    const files = await LibraryFiles.open(program, places, reader);
     if ("problem" in files) return files;
-    const loaded = loadImage(await Bun.file(program).bytes());
-    if (loaded.kind === "unsupported") return { problem: loaded.reason };
-    const libraries: Library[] = [{ kind: "found", name: loaded.image.details.elf.soname ?? "", path: program, buildId: loaded.image.details.elf.buildId, exports: new Exports(loaded.image) }];
+    const read = await reader.read(program);
+    if ("problem" in read) return read;
+    const { elf } = read.image.details;
+    const libraries: Library[] = [{ kind: "found", name: elf.soname ?? "", path: program, buildId: elf.buildId, exports: new Exports(read.image) }];
     const names = new Set(libraries.map(({ name }) => name));
-    const waiting: Image[] = [loaded.image];
+    const waiting: Image[] = [read.image];
     for (const image of waiting) { // each library that is found adds itself at the end
       for (const name of image.details.elf.needed) {
         if (names.has(name)) continue;

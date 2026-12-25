@@ -68,3 +68,36 @@ test("update moves the edits to the new version, and says what to do with the ot
   expect(JSON.parse((await gander("rebuilt", "project", "update", "tool.so", "--json")).out).answer).toMatchObject({ files: [{ path: "tool.so", moved: 0, left: 2 }], left: [{ kind: "name", candidates: [{ address: "0x1310" }] }, { kind: "comment" }] });
   expect((await gander("rebuilt", "project", "update", "nothing")).error).toContain("there is no nothing in the project");
 });
+
+test("with a folder, a command is about all the files of the project there", async () => {
+  await mkdir(join(temporary, "many/lib"), { recursive: true });
+  for (const [from, to] of [["project/app", "app"], ["project/libgreet.so.1", "lib/libgreet.so.1"], ["project/libcount.so", "lib/libcount.so"]] as const) await copyFile(join(FIXTURES, from), join(temporary, "many", to));
+  expect((await gander("many", "strings", ".")).error).toContain("it is a folder that is not in a project");
+  await gander("many", "project", "new");
+  await gander("many", "project", "add", "app", "lib/libgreet.so.1", "lib/libcount.so");
+  const ask = async (...args: string[]) => JSON.parse((await gander("many", ...args, "--json")).out);
+
+  // The files of the project are the libraries of each other. Each import goes to its version of the function.
+  expect((await ask("uses", ".", "greet")).answer).toMatchObject([
+    { file: "app", address: "0x10014bf", how: "call", where: "run+0xf", of: { status: "linked", file: "lib/libgreet.so.1", address: "0x1410" } },
+    { file: "lib/libcount.so", address: "0x1359", how: "call", where: "count+0x9", of: { status: "linked", file: "lib/libgreet.so.1", address: "0x1400" } },
+  ]);
+  await gander("many", "rename", "libgreet.so.1", "0x1410", "say_hello");
+  expect((await ask("uses", ".", "say_hello")).answer).toMatchObject([{ file: "app", where: "run+0xf" }]);
+  expect((await ask("uses", "lib", "say_hello")).answer).toEqual([]);
+  expect((await ask("uses", ".", "missing")).answer).toMatchObject([{ file: "app", of: { status: "libraryNotFound" } }]);
+  expect((await gander("many", "uses", ".", "nothing")).error).toContain("no file has nothing");
+  expect((await gander("many", "uses", ".", "0x1410")).error).toContain("each file has its own ones");
+
+  const all = await ask("functions", ".");
+  expect(all.more).toBe(0);
+  expect(await ask("functions", ".", "--skip", "4", "--limit", "3")).toMatchObject({ answer: all.answer.slice(4, 7), more: all.answer.length - 7 });
+  expect(new Set(all.answer.map(({ file }: { file: string }) => file))).toEqual(new Set(["app", "lib/libgreet.so.1", "lib/libcount.so"]));
+  expect((await ask("info", "lib")).answer).toMatchObject([{ file: "lib/libgreet.so.1", type: "shared" }, { file: "lib/libcount.so" }]);
+  await rm(join(temporary, "many/lib/libcount.so"));
+  expect(await ask("search", ".", "count")).toMatchObject({ answer: [{ file: "app", name: "count" }], diagnostics: [{ part: "lib/libcount.so", problem: expect.stringContaining("it is not there") }] });
+
+  expect((await gander("many", "marks", ".", "wrong")).error).toContain("app: wrong is not a mark");
+  expect((await gander("many", "rename", ".", "greet", "other")).error).toContain("this command is about one file");
+  expect((await gander("", "strings", "many/lib", "--project", "router")).error).toContain("has no files there");
+});

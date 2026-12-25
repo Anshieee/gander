@@ -91,6 +91,9 @@ export function filesNamed({ folder, files }: Project, name: string): readonly P
   return whole.length > 0 ? whole : files.filter(({ path }) => path.endsWith(`/${name}`));
 }
 
+/** Where the libraries of a program of the project can be: its other files, and then the places that the user gave. */
+export const libraryPlaces = ({ files, libraries }: Project): readonly string[] => [...files.map(({ path }) => path).filter((path) => existsSync(path)), ...libraries];
+
 /** Takes a file out of the project. Its edits stay there. */
 export const removeFile = ({ folder }: Project, { path }: ProjectFile) => changeProject(folder, (project) => ({ ...project, files: project.files.filter((file) => file.path !== path) }));
 

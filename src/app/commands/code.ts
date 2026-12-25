@@ -9,7 +9,7 @@ import { functionCommand } from "./function.ts";
 
 export const codeCommands: Record<string, CodeCommand> = {
   functions: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The functions that gander found",
     run: (opened) => {
       const { functions, names, debugFunctions, signatures } = opened;
@@ -39,7 +39,7 @@ export const codeCommands: Record<string, CodeCommand> = {
   function: functionCommand,
   code: codeCommand,
   classes: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The classes of C++ with virtual functions, also without symbols: what they come from, and their functions in order",
     run: ({ classes, names }) => classes.all.map(({ name, bases, table, typeInfo, virtual, imported }) => ({
       name, bases, table: table === null ? null : hex(table), typeInfo: hex(typeInfo),
@@ -47,13 +47,13 @@ export const codeCommands: Record<string, CodeCommand> = {
     })),
   },
   search: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The functions and data whose name has the letters of the text, best first",
     args: "<text>",
     run: (opened, [text]) => search(opened, text!, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind === "code" ? "code" : "data", name })),
   },
   switches: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The jumps through tables, with the target of each case",
     run: (opened) =>
       [...opened.functions].flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({

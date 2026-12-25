@@ -9,13 +9,13 @@ export const editCommands: Record<string, CodeCommand | EditCommand> = {
   rename: editCommand(rename, "name", "Gives a name to a function or data. With --remove, it has the name of the file again"),
   comment: editCommand(comment, "text", "Writes a comment at an instruction or data"),
   comments: {
-    needs: "code",
+    needs: "code", inProject: "eachFile",
     summary: "The comments, or only the ones with the letters of the text",
     args: "[text]",
     run: (opened, [text = ""]) => searchComments(opened, text, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), comment: name })),
   },
   edits: {
-    needs: "edits",
+    needs: "edits", inProject: "eachFile",
     summary: "All the names, comments, marks and declarations that the user and agents gave, also the undone ones",
     run: ({ history }) => history.map(describeEdit),
   },
