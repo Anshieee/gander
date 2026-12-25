@@ -10,14 +10,15 @@ function message(kind: string, id: number, data = "") {
 }
 
 /** What `relay.c` says, and what it is told. */
-function relay() {
+function relay(...wants: Parameters<typeof splitProcesses> extends [unknown, ...infer Rest] ? Rest : never) {
   const told: string[] = [];
   let say: (bytes: Uint8Array) => void = () => {};
+  let end = () => {};
   const all: Connected = {
     output: { text: "" }, ended: Promise.resolve(), interrupt: null,
-    channel: { send: (bytes) => { told.push(Buffer.from(bytes).toString("latin1")); }, listen: (onBytes) => { say = onBytes; }, close: () => {} },
+    channel: { send: (bytes) => { told.push(Buffer.from(bytes).toString("latin1")); }, listen: (onBytes, onEnd) => { say = onBytes; end = onEnd; }, close: () => {} },
   };
-  return { first: splitProcesses(all), told, say: (...parts: Buffer[]) => say(Buffer.concat(parts)) };
+  return { first: splitProcesses(all, ...wants), told, say: (...parts: Buffer[]) => say(Buffer.concat(parts)), end: () => end() };
 }
 
 function listen(connected: Connected) {
@@ -50,4 +51,12 @@ test("a process that nobody wants goes on alone, and a signal that QEMU did not 
   say(message("o", 0, "10"), message("o", 1, "12"), message("e", 0, "9"));
   expect(told).toEqual([message("d", 1, "$D#44").toString("latin1")]);
   expect(heard).toEqual(["$X09#c1", "end"]);
+});
+
+test("the files that the program left come at the end, also an empty one, and one that is not there has nothing", () => {
+  let files: ReadonlyMap<number, Uint8Array> = new Map();
+  const { say, end } = relay(null, (all) => { files = all; });
+  say(message("o", 0, "10"), message("g", 0), message("g", 2), message("g", 2, "one "), message("g", 2, "two"));
+  end();
+  expect([...files].map(([line, bytes]) => [line, Buffer.from(bytes).toString()])).toEqual([[0, ""], [2, "one two"]]);
 });

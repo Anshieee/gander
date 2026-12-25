@@ -4,6 +4,8 @@
  *   out: `o` a new process, with its number in the system   `d` data   `e` it ended the connection. For the first
  *        process, the data is the signal that ended it, or nothing
  *        `f`, `b` and `c` at the end, with GANDER_RECORD: a piece of each file where QEMU writes what the program did
+ *        `g` at the end, for each path in the lines of GANDER_GET: an empty one when the program left that file, and
+ *        then its pieces. The number is the one of the line
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
  * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
@@ -20,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -176,6 +179,22 @@ static void say_record(void)
     say_file(CALLS, head.call_bytes);
 }
 
+static void say_files(char *paths)
+{
+    static char data[MAX_DATA];
+    uint32_t line = 0;
+    for (char *path; (path = strsep(&paths, "\n")); line++) {
+        struct stat about;
+        int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC); /* a pipe would wait for somebody */
+        if (fd < 0) continue;
+        if (fstat(fd, &about) == 0 && S_ISREG(about.st_mode)) {
+            say('g', line, data, 0);
+            for (ssize_t got; (got = read(fd, data, sizeof(data))) > 0;) say('g', line, data, got);
+        }
+        close(fd);
+    }
+}
+
 /* 0: nobody can write to it any more. */
 static int copy_screen(int screen)
 {
@@ -193,6 +212,8 @@ int main(int argc, char **argv)
     if (argc < 3 || bind(listener, (struct sockaddr *)&children, sizeof(children)) < 0 || listen(listener, 128) < 0) return 1;
     setenv("GANDER_PROCESSES", children.sun_path, 1);
     if (getenv("GANDER_RECORD") && !make_record(argv[1])) return 1;
+    char *wanted = getenv("GANDER_GET") ? strdup(getenv("GANDER_GET")) : NULL;
+    unsetenv("GANDER_GET"); /* the program does not see it */
     int program = -1, screen = open_screen(&program);
     if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
@@ -261,5 +282,6 @@ int main(int argc, char **argv)
         }
     }
     say_record();
+    say_files(wanted);
     return 0; /* the system ends all the others of the container */
 }

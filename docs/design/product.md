@@ -53,6 +53,10 @@ copy that the compiler made keeps its ending, as in `Shape::area.cold`, because 
 of the listing of its function, below its name, and not in the list of functions. The types of
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
 
+`strings` finds text in the data, and says which code and which pointers use it. It has a string of C for each place that
+something uses, because the linker puts `open` inside of `reopen`. Rust and Go write one string after another without a zero,
+so gander ends each one where something uses the next.
+
 `main` has its name also without symbols: it is the function that the start of the program gives to `__libc_start_main`. A static program
 does not have that name, so gander knows the call by its other arguments. They come from what the system gives to each program: rdx,
 or the number of arguments at rsp. This works for glibc, uClibc and musl. A program that starts in another way, as with diet libc, has no name for `main`.
@@ -329,7 +333,7 @@ A click on a register or on a value of the stack goes to what it points to: code
 panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as
 `[heap]` and `[stack]`, and a click on a pointer in it goes to the next place. It stays there while the program runs, and the bytes that
 changed since the last stop have another color. `escape` goes back, and from the first place it closes the panel. `alt+m`
-opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
+opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, and a number without `0x` is decimal, as in the options of `run`. While code runs, `h` shows the bytes that
 the code or the variable has in memory, and not those of the file. A variable with a type
 shows the value that it has now, and the title says `in memory now`. A pointer to something outside of the program, such as memory of `malloc`, goes to the panel
 with the memory. The variables of a library have

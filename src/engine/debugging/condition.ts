@@ -1,8 +1,7 @@
 import type { RegisterValues } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
-import { findAddress } from "../run/findAddress.ts";
+import { findAddress, isAddressText } from "../run/findAddress.ts";
 import { integerOf } from "../run/integers.ts";
-import { REGISTERS } from "../run/liveValues.ts";
 
 /** Says if a stop at a breakpoint is one that the user wants. */
 export type Condition = (registers: RegisterValues, read: (at: Address, size: number) => Promise<Uint8Array | null>) => Promise<boolean>;
@@ -12,7 +11,6 @@ const COMPARISONS: Record<string, (a: bigint, b: bigint) => boolean> = {
 };
 
 const EXAMPLES = "It can be rdi=5, edi>0x100, rsp+8:4!=0 or rdi=text:hello";
-const NO_VALUES: RegisterValues = new Map(REGISTERS.map((name) => [name, new Uint8Array(8)]));
 
 /** Reads `rdi=5`, `edi=-1`, `rsp+8:4>0x10` (4 bytes of memory) or `rdi=text:hello` (the text at the pointer). Numbers have no sign when they are compared. */
 export function parseCondition(text: string): Condition | { problem: string } {
@@ -22,7 +20,7 @@ export function parseCondition(text: string): Condition | { problem: string } {
   if (what === undefined || comparison === undefined || right === undefined) return problem;
   const half = /^(?:e(ax|bx|cx|dx|si|di|bp|sp)|r(8|9|1[0-5])d)$/i.exec(what);
   const place = half ? `r${half[1] ?? half[2]}` : what;
-  if (findAddress(place, NO_VALUES) === null) return problem;
+  if (!isAddressText(place)) return problem;
   const size = bytes === undefined ? (half ? 4 : 8) : Number(bytes);
   const valueOf = async (registers: RegisterValues, read: Parameters<Condition>[1]) => {
     const value = BigInt.asUintN(64, findAddress(place, registers)!);

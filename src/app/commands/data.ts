@@ -1,9 +1,11 @@
-import { createDataRow, describeUse, FileValues, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, ValueLines } from "../../engine/index.ts";
+import { createDataRow, describeUse, FileValues, findStrings, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
 import { address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 
 const WIDTH = 16;
+/** Rows that a person can read. `uses` gives all of them. */
+const MAX_USES = 8;
 
 export const dataCommands: Record<string, CodeCommand> = {
   uses: {
@@ -17,6 +19,19 @@ export const dataCommands: Record<string, CodeCommand> = {
         const described = describeUse(opened, use);
         return { from: hex(use.from), how: described.how, where: placeText(described), to: hex(use.to) };
       });
+    },
+  },
+  strings: {
+    needs: "code",
+    summary: "The strings in the data, and what uses each one. With a text, only those that have it. Without one, short ones that nothing uses are left out",
+    args: "[text]",
+    run: (opened, words) => {
+      const found = findStrings(opened, words.join(" "));
+      // There can be a hundred thousand, and most times only some are printed.
+      return { length: found.length, slice: (start, end) => found.slice(start, end).map((string) => {
+        const uses = [...new Set(usesOfString(opened, string).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`))];
+        return { address: hex(string.address), text: string.text, usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
+      }) };
     },
   },
   value: {

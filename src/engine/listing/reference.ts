@@ -41,11 +41,11 @@ export function referenceText(reference: Reference): string {
 const MIN_STRING = 2;
 const MAX_STRING = 4096;
 
-/** Text that a program can read: printable, long enough, and with a zero byte at the end. */
+/** Text that a program can read: printable, long enough, and with a zero byte at the end. The bytes of an address are not text. */
 export function readString({ memory }: OpenImage, at: Address, minimum = MIN_STRING): string | null {
   const data = memory.read(at, MAX_STRING);
   const end = data.indexOf(0);
-  if (end < minimum) return null;
+  if (end < minimum || memory.isWritten(at, end + 1)) return null;
   return decodeText(data.subarray(0, end));
 }
 

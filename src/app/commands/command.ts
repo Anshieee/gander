@@ -26,8 +26,8 @@ export interface RunOptions { seconds: number; results: readonly string[]; setti
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Row[] | Problem> }
 
-/** `at`: where to stop. `condition`: such as `rdi=5`, for those stops. `reads`: such as `rsi:32`. `input`: the file for stdin. `variables`: such as `A=1`, for the environment of the program. `serve` and `send`: such as `80=answer.txt`. `server`: another one than QEMU. `record`: the file for what the program did. */
-export interface ProcessOptions { at: readonly string[]; condition: string | null; reads: readonly string[]; stops: number; seconds: number; input: string | null; variables: readonly string[]; serve: readonly string[]; send: readonly string[]; server: string | null; record: string | null }
+/** `at`: where to stop. `condition`: such as `rdi=5`, for those stops. `reads`: such as `rsi:32`. `input`: the file for stdin. `variables`: such as `A=1`, for the environment of the program. `serve` and `send`: such as `80=answer.txt`. `server`: another one than QEMU. `record`: the file for what the program did. `gets`: such as `/tmp/out=out.bin`, for the files that it writes. */
+export interface ProcessOptions { at: readonly string[]; condition: string | null; reads: readonly string[]; stops: number; seconds: number; input: string | null; variables: readonly string[]; serve: readonly string[]; send: readonly string[]; server: string | null; record: string | null; gets: readonly string[] }
 
 /** A command that runs the whole program. */
 export interface ProcessCommand extends Help { needs: "process"; run(opened: OpenImage, args: readonly string[], path: string, places: readonly string[], options: ProcessOptions): Promise<Row[] | Problem> }

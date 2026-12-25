@@ -52,9 +52,11 @@ test("a pointer is what the system writes", async () => {
   expect((await open("switches.so")).rowAt(0x2780n).pointers as unknown[]).toEqual([[0x2780n, "sub_1730"]]);
 });
 
-test("a value is a pointer to a function only in an image that never moves", async () => {
+test("a value is a pointer to a function or a string only in an image that never moves", async () => {
   const write = (at: number, value: bigint) => (bytes: Uint8Array) => new DataView(bytes.buffer).setBigUint64(at, value, true);
   expect((await open("hello", write(0x780, 0x1001690n))).rowAt(0x1002780n).pointers as unknown[]).toEqual([[0x1002780n, "main"]]);
+  expect((await open("records", write(0x678, 0x1000670n))).rowAt(0x1000678n).pointers as unknown[]).toEqual([[0x1000678n, '"open"']]);
+  expect((await open("records", write(0x678, 0x1000671n))).rowAt(0x1000678n).pointers).toEqual([]); // three letters can be a number
   expect((await open("hello", write(0x784, 0x1001690n))).rowAt(0x1002780n).pointers).toEqual([]);
   expect((await open("types.so", write(0x538, 0x1390n))).rowAt(0x3538n).pointers).toEqual([]);
 });

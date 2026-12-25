@@ -10,6 +10,8 @@ export interface ElfSection { name: string; type: number; flags: bigint; address
 const ENTRY_SIZE = 64;
 export const IN_MEMORY = 2n;
 export const EXECUTABLE = 4n;
+/** Each thread has its own copy. */
+const OF_THREAD = 0x400n;
 
 export function readSections(file: ElfFile, header: ElfHeader): ElfSection[] {
   const { offset, count, entrySize } = header.sections;
@@ -53,7 +55,8 @@ export function describeSections(file: ElfFile, sections: readonly ElfSection[])
     return {
       name: section.name,
       size: section.size,
-      address: section.flags & IN_MEMORY ? address(section.address) : null,
+      // The zeros of the variables of a thread are only in the copies. The section after them has the same address.
+      address: section.flags & IN_MEMORY && (inFile || !(section.flags & OF_THREAD)) ? address(section.address) : null,
       offset: inFile ? fileOffset(section.offset) : null,
       hasCode: (section.flags & EXECUTABLE) !== 0n,
     };

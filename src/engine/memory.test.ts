@@ -30,3 +30,7 @@ test("the loaded bytes have the pointers and the zeros, also when a pointer is o
   expect(memory.readLoaded(address(HIGH + 2n), 4).toHex()).toBe("aaaa8877");
   expect(memory.isZero(address(HIGH + 0x10n), 0x10)).toBe(true);
 });
+
+test("a range has something of the system also when only the end of a pointer is there", () => {
+  expect([[HIGH, 4], [HIGH, 5], [HIGH + 11n, 1], [HIGH + 12n, 4]].map(([at, size]) => memory.isWritten(address(at as bigint), size as number))).toEqual([false, true, true, false]);
+});

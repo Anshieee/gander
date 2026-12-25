@@ -1,19 +1,15 @@
 import { basename, join, resolve } from "node:path";
-import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, writeRecording } from "../../engine/index.ts";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
-
-/** How many bytes `--read` gives without a size. */
-const READ_SIZE = 32;
-const MAX_READ = 4096;
 
 export const runCommands: Record<string, ProcessCommand> = {
   run: {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record }) => {
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       for (const text of at) {
@@ -24,13 +20,14 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
-        if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
+        const isExact = /^0x|\+(0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
+        if (!isExact && opened.names.find(text).length === 0) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
         }
         const found = findAddress(opened, text);
         if (typeof found === "object") return found;
-        if (/^0x/i.test(text)) stopAt.push({ text, address: found, isImport: false });
+        if (isExact) stopAt.push({ text, address: found, isImport: false });
         else if (opened.functions.startOf(found) === null) stopAt.push({ text, address: null, isImport: true }); // only the place of its address, which is not code
         else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
@@ -39,9 +36,9 @@ export const runCommands: Record<string, ProcessCommand> = {
       if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: MemoryQuestion[] = [];
       for (const read of reads) {
-        const [, text, size = READ_SIZE, code] = /^([^:]+)(?::(\d+)(i)?)?$/.exec(read) ?? [];
-        if (text === undefined || Number(size) > MAX_READ) return { problem: `${read} is not something to read. It can be rsi:32 or rsp+0x20:8, with at most ${MAX_READ} bytes, or rip:20i for 20 instructions` };
-        wanted.push({ text, size: Number(size), isCode: code !== undefined });
+        const question = parseMemoryQuestion(read);
+        if ("problem" in question) return question;
+        wanted.push(question);
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
@@ -57,20 +54,44 @@ export const runCommands: Record<string, ProcessCommand> = {
         if (peers.some((peer) => peer.port === Number(port) && peer.kind === kind)) return { problem: `there can only be one --${kind} for the port ${port}` };
         peers.push({ kind, port: Number(port), file });
       }
+      const wantedFiles = new Map<string, string>();
+      for (const text of gets) {
+        const [, from, to] = /^([^=\n]+)=(.+)$/s.exec(text) ?? [];
+        if (from === undefined || to === undefined) return { problem: `${text} is not a file of the program and a file to write, such as /tmp/out=out.bin` };
+        wantedFiles.set(from, to);
+      }
+      if (server !== null && gets.length > 0) return { problem: "only the QEMU of gander can give the files of the program, so --get does not go with --debug" };
       const scope = await LinkScope.open(path, places);
       const findFile = async (module: Parameters<LinkScope["findModule"]>[0]) => {
         const link = "problem" in scope ? null : await scope.findModule(module);
         return link?.kind === "found" ? link.path : null;
       };
       let recorded: Recorded | null = null;
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; } });
+      let left: ReadonlyMap<string, Uint8Array> = new Map();
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
-      if (record !== null) answer.at(-1)!.notes.push(await save(record, recorded, path));
+      if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
+      for (const [from, to] of wantedFiles) {
+        const bytes = left.get(from);
+        answer.at(-1)!.notes.push(bytes === undefined ? `the program left no file ${from}, so gander did not write ${to}` : await orProblem(to, async () => {
+          await Bun.write(to, bytes);
+          return `${to} has the ${bytes.length} bytes of ${from}`;
+        }));
+      }
       return answer.map((stop) => ({ ...stop }));
     },
   },
 };
+
+/** The rest of the answer is still good when gander cannot write a file. */
+async function orProblem(file: string, write: () => Promise<string>): Promise<string> {
+  try {
+    return await write();
+  } catch (error) {
+    return `gander cannot write ${file}: ${(error as Error).message}`;
+  }
+}
 
 /** Writes a recording, and says it. `path`: the program, which can have another name in the container. */
 async function save(record: string, recorded: Recorded | null, path: string): Promise<string> {

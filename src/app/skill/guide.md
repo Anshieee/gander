@@ -56,13 +56,18 @@ The column `stack` of `listing` says how many bytes the function has on the stac
 gander info ./a.out                         # what the file is, its entry and its libraries
 gander functions ./a.out --limit 50         # --skip 50 gives the next ones
 gander search ./a.out parse --limit 20      # names that have these letters, in order
+gander strings ./a.out "not found"         # the strings that have this text, with the code and the tables that use each one
 gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
 gander value ./a.out table                  # a variable with its type
-gander bytes ./a.out 0x4020 64
+gander bytes ./a.out 0x4020 64              # instead of any name or address: a place from an answer, such as .data+0x40 or main+0x12
 ```
 
+`search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
+the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. In Rust and Go a string has no end in the file,
+so gander ends it where the next one starts. A string can have more text than the program uses.
+`strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares letter by letter is not in the data, so it is not there.
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
@@ -155,7 +160,8 @@ gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this fil
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
-gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. The file can have many requests for one connection
+gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
 gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
@@ -167,6 +173,7 @@ A program that reads commands from stdin can leave when the file ends, also befo
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
 and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
+Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rsp+0x10:8` are the same. `--read` gives 32 bytes without a size, and at most 4096.
 Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
 and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `stopped` and `threads` say what each thread waits for: `thread 13 waits for 0x404100, which thread 10 has`. Two threads that wait for each other are a deadlock. `threads` also has one line for each other process. The program can read its own folder and the
 current one, so a relative file in its arguments works, and it can only write in `/tmp`.
@@ -266,5 +273,5 @@ says so.
 ## What gander does not do yet
 
 It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
-It does not read PE or Mach-O, or list strings. Calls through a
+It does not read PE or Mach-O. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.

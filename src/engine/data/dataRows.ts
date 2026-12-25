@@ -4,6 +4,8 @@ import { describeAddress, readString, type Reference } from "../listing/referenc
 import type { OpenImage } from "../openImage.ts";
 
 const POINTER_SIZE = 8;
+/** A number that is the address of this many letters is a pointer. */
+const SURE_STRING = 4;
 
 /** Bytes of memory, for one line of the screen. */
 export interface DataRow {
@@ -75,7 +77,9 @@ function pointerAt(open: OpenImage, at: Address): Reference | null {
   // The system does not write pointers in an image that never moves, so only the value can say it.
   if (!image.fixedAddress || at % 8n !== 0n || memory.isFileTable(at)) return null;
   const to = memory.readPointer(at);
-  return to !== null && (functions.has(to) || names.at(to) !== null) ? describeAddress(open, to) : null;
+  if (to === null) return null;
+  const isText = open.code.isData(to) && readString(open, to, SURE_STRING) !== null;
+  return functions.has(to) || names.at(to) !== null || isText ? describeAddress(open, to) : null;
 }
 
 const startOfRow = (at: bigint, width: number) => at - (at % BigInt(width));

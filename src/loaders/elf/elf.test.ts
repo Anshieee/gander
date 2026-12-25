@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { address } from "../../shared/index.ts";
 import type { Image } from "../image/image.ts";
+import { ElfFile } from "./elfFile.ts";
+import { describePointers } from "./imports.ts";
 import { loadElf } from "./index.ts";
+import { describeSections } from "./sections.ts";
 
 // Built from the source files next to them. The expected values come from llvm-readelf.
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -117,6 +120,18 @@ test("each format of relocations gives the same pointers", async () => {
   const expected = [...Array.from({ length: 72 }, (_, i) => [BigInt(i * 8), i % 2 ? "two" : "one"]), [75n * 8n, "two"]];
   expect(await pointers("relocations-relr.so")).toEqual(expected);
   expect(await pointers("relocations-android.so")).toEqual(expected);
+});
+
+test("a place of the .got is only for the code to reach something, also when nothing outside can replace it", () => {
+  const sections = [{ name: ".data.rel.ro", address: address(0x2000n), size: 16n }, { name: ".got", address: address(0x2010n), size: 16n }];
+  const relocations = [0x2008n, 0x2010n, 0x2018n, 0x2020n].map((at) => ({ address: address(at), type: 8, symbol: 0, addend: 0x1000n }));
+  expect(describePointers([], relocations, sections).map(({ slot }) => slot)).toEqual([false, true, true, false]);
+});
+
+test("the zeros of the variables of a thread have no address, because the next section has the same one", () => {
+  const section = { type: 8, address: 0x2000n, offset: 0n, size: 16n, link: 0, info: 0, alignment: 8n };
+  const sections = describeSections(new ElfFile(hello), [{ ...section, name: ".tbss", flags: 0x403n }, { ...section, name: ".bss", flags: 3n }]);
+  expect(sections.map(({ address }) => address)).toEqual([null, address(0x2000n)]);
 });
 
 test("a static program says which function chooses another one", async () => {
