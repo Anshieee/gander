@@ -2,9 +2,11 @@ import { type Address, address } from "../../shared/index.ts";
 import { decodeText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { locate } from "../session/place.ts";
+import type { CodeText } from "../texts/findCodeTexts.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 
-export interface FoundString { address: Address; text: string }
+/** `code`: it is in the instructions and not in the data, and the address is the one of the first that has a part of it. */
+export interface FoundString { address: Address; text: string; code: CodeText["how"] | null }
 
 /** Shorter ones are most times numbers. */
 const MIN_STRING = 4;
@@ -14,7 +16,7 @@ const MIN_UNUSED = 8;
 const MIN_PLACES = 4;
 
 /**
- * The strings in the data, in order of address. `wanted`: some text that they have, in any case. "" gives all of them, without the short ones that nothing uses.
+ * The strings in the data and the texts in the code, in order of address. `wanted`: some text that they have, in any case. "" gives all of them, without the short ones that nothing uses.
  *
  * A string of C has a zero at the end, and the linker puts `open` inside of `reopen`, so both are strings. Rust and Go have
  * one string after another without zeros, and the length in another place. Each one ends there where something uses the next.
@@ -37,11 +39,13 @@ export function findStrings(open: OpenImage, wanted: string): FoundString[] {
       const starts = [0, ...places];
       for (const [i, place] of starts.entries()) {
         const part = decodeText(bytes.subarray(from + place, isRow ? from + (starts[i + 1] ?? to - from) : to));
-        if (part !== null && part.toLowerCase().includes(search)) found.push({ address: address(at + BigInt(place)), text: part });
+        if (part !== null && part.toLowerCase().includes(search)) found.push({ address: address(at + BigInt(place)), text: part, code: null });
       }
     }
   }
-  return found;
+  const inCode = open.codeTexts.all().filter(({ text, parts }) => (text.length >= MIN_STRING || parts > 1) && text.toLowerCase().includes(search));
+  if (inCode.length === 0) return found;
+  return [...found, ...inCode.map(({ address, text, how }) => ({ address, text, code: how }))].sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
 }
 
 /**

@@ -1,4 +1,4 @@
-import { lettersIn, type ListingLine, type Reference, referenceText } from "../../engine/index.ts";
+import { codeTextsNote, lettersIn, type ListingLine, type Reference, referenceText } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
@@ -69,7 +69,7 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
   const follow = goesTo && (() => workspace.open(goesTo));
   // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
   const address = target === null ? "" : hex(target);
-  const letters = lettersIn(`${text.mnemonic} ${text.operands}`, reference !== null);
+  const letters = [lettersIn(`${text.mnemonic} ${text.operands}`, reference !== null), codeTextsNote(row.texts)].filter(Boolean).join("; ");
   const inOperands = reference !== null && address !== "" && text.operands.endsWith(address);
   return (
     <>

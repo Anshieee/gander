@@ -5,6 +5,7 @@ import type { DiscoveredFunction } from "../discovery/function.ts";
 import { numberIn, numberReference } from "../discovery/numberReference.ts";
 import { describeValues, type Meaning } from "../inference/describeValues.ts";
 import type { OpenImage } from "../openImage.ts";
+import { type CodeText, findCodeTexts } from "../texts/findCodeTexts.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { readFunction } from "./instructions.ts";
 import { describeAddress, type Reference } from "./reference.ts";
@@ -21,6 +22,8 @@ export type ListingRow =
     neverReturns: boolean;
     /** null: the types do not say anything about it. */
     meaning: Meaning | null;
+    /** Those that start in it, when the code compares or writes a text with numbers. */
+    texts: readonly CodeText[];
     /** How many bytes the function has on the stack before it. null: not known, as after `alloca`. */
     depth: number | null;
     /** What the user or an agent wrote about it. */
@@ -38,6 +41,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter(({ to }) => open.functions.neverReturns(to)).map(({ from }) => from) : []);
   let block: Block | undefined;
   const values = entry.kind === "code" ? describeValues(open, entry) : null;
+  const texts = Map.groupBy(entry.kind === "code" ? findCodeTexts(code, entry) : [], (text) => text.address);
   const commentAt = (address: Address) => edits.comments.get(address)?.value ?? null;
 
   return Array.from(readFunction(code, entry), (piece): ListingRow => {
@@ -66,6 +70,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
       source: debug.lines.at(address),
       neverReturns: lastCalls.has(address),
       meaning: values?.meanings.get(address) ?? null,
+      texts: texts.get(address) ?? [],
       depth: values?.depths.get(address) ?? null,
       comment: commentAt(address),
     };

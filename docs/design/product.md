@@ -57,6 +57,11 @@ parameters are in the name of a symbol, so the search looks there only when the 
 something uses, because the linker puts `open` inside of `reopen`. Rust and Go write one string after another without a zero,
 so gander ends each one where something uses the next.
 
+A compiler makes a short text into numbers: `strcmp(s, "GET") == 0` is three comparisons of one byte, and a longer text has eight letters in
+each `movabs`. gander joins them when they are about bytes next to each other in the same thing, and the code goes on only when each one is
+equal. `strings` has them with the address of the first instruction, and the listing says `compares "GET"` there. It does the same for a text
+that the code writes. The parts of a text in vector registers are in the data, so they are strings already.
+
 `main` has its name also without symbols: it is the function that the start of the program gives to `__libc_start_main`. A static program
 does not have that name, so gander knows the call by its other arguments. They come from what the system gives to each program: rdx,
 or the number of arguments at rsp. This works for glibc, uClibc and musl. A program that starts in another way, as with diet libc, has no name for `main`.

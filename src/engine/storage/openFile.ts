@@ -11,6 +11,7 @@ import { readLibc } from "../signatures/libc.ts";
 import { editsOutside, type Folders } from "./folders.ts";
 import { hashOf } from "./hash.ts";
 import { readAllDebugInfo } from "./splitDebugFiles.ts";
+import { readTexts, writeTexts } from "./textsFile.ts";
 
 /** The analysis of less code than this takes less than half a second, so it is not worth a file. */
 const MIN_CODE = 2 ** 20;
@@ -22,6 +23,8 @@ export interface OpenFile {
   diagnostics: readonly Diagnostic[];
   /** Keeps the analysis for the next time, when it ended. Gives the reason when it cannot. */
   saveAnalysis(): Promise<string | null>;
+  /** The same for the texts in the code, when a search had to find them. */
+  saveTexts(): Promise<string | null>;
 }
 
 /** Opens a file with its edits, and with the functions that are known without an analysis, or with all of them when an earlier one is saved. */
@@ -39,22 +42,30 @@ export async function openFile(path: string, folders: Folders, project: Project 
     edits: openEdits(path, hash, folders, project),
     libc: loaded.image.imports.length > 0 ? await readLibc() : null,
   });
-  const analysis = image.code.size < MIN_CODE ? null : readAnalysis(folders.cache, hash);
+  const isLarge = image.code.size >= MIN_CODE;
+  const analysis = isLarge ? readAnalysis(folders.cache, hash) : null;
   if (analysis) restoreAnalysis(image, analysis);
+  if (isLarge) image.codeTexts.restore(() => readTexts(folders.cache, hash));
   return {
     hash, image,
     diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics],
-    async saveAnalysis() {
-      const result = analysis || image.code.size < MIN_CODE ? null : analysisOf(image);
-      if (!result) return null;
-      try {
-        await writeAnalysis(folders.cache, hash, result);
-        return null;
-      } catch (error) {
-        return `the analysis cannot be saved: ${(error as Error).message}`;
-      }
-    },
+    saveAnalysis: () => keep(async () => {
+      const result = analysis || !isLarge ? null : analysisOf(image);
+      if (result) await writeAnalysis(folders.cache, hash, result);
+    }),
+    saveTexts: () => keep(async () => {
+      if (isLarge && image.codeTexts.isNew) await writeTexts(folders.cache, hash, image.codeTexts.all());
+    }),
   };
+}
+
+async function keep(write: () => Promise<void>): Promise<string | null> {
+  try {
+    await write();
+    return null;
+  } catch (error) {
+    return `the analysis cannot be saved: ${(error as Error).message}`;
+  }
 }
 
 /** The edits of a file, without opening it. */

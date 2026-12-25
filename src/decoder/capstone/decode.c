@@ -5,10 +5,11 @@
 #include <string.h>
 
 enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
-enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16 };
-// What gander needs to follow a value into a jump table, or to know its type.
-enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER };
-enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE };
+enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16, ASKS_EQUAL = 32 };
+// What gander needs to follow a value into a jump table, to know its type, or to join the parts of a text.
+enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER,
+  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER };
+enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE, EQUAL, NOT_EQUAL };
 enum { NO_REGISTER = 0xff };
 
 typedef struct {
@@ -23,7 +24,7 @@ typedef struct {
   uint8_t has;
   uint8_t operation;
   uint8_t condition;
-  uint8_t width; // bytes that the instruction uses in memory
+  uint8_t width; // bytes that the instruction uses in memory, or of the register that it compares with a number
   uint8_t to, from, base, index; // general registers, from 0 to 15
   uint8_t scale;
   uint8_t unused[7];
@@ -59,7 +60,16 @@ static enum Condition condition_of(unsigned id) {
     case X86_INS_JBE: return BELOW_OR_EQUAL;
     case X86_INS_JAE: return ABOVE_OR_EQUAL;
     case X86_INS_JA: return ABOVE;
+    case X86_INS_JE: return EQUAL;
+    case X86_INS_JNE: return NOT_EQUAL;
     default: return ANY;
+  }
+}
+
+static bool asks_equal(unsigned id) {
+  switch (id) {
+    case X86_INS_JE: case X86_INS_JNE: case X86_INS_SETE: case X86_INS_SETNE: case X86_INS_CMOVE: case X86_INS_CMOVNE: return true;
+    default: return false;
   }
 }
 
@@ -72,7 +82,7 @@ static bool holds_value(const cs_x86_op *op) {
 static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const cs_x86_op *b) {
   if (in->id == X86_INS_MOV && a->type == X86_OP_MEM) return b->type == X86_OP_IMM || holds_value(b) ? STORE : OTHER;
   switch (in->id) {
-    case X86_INS_MOV: case X86_INS_MOVZX: case X86_INS_MOVSX: case X86_INS_MOVSXD:
+    case X86_INS_MOV: case X86_INS_MOVABS: case X86_INS_MOVZX: case X86_INS_MOVSX: case X86_INS_MOVSXD:
       if (!holds_value(a) || a->size < 4) return OTHER;
       if (b->type == X86_OP_IMM) return ADDRESS;
       return b->type == X86_OP_MEM ? LOAD : holds_value(b) ? COPY : OTHER;
@@ -83,9 +93,18 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
       if (in->id == X86_INS_SUB && holds_value(a) && b->type == X86_OP_IMM) return COMPARE_REGISTER;
       return in->id == X86_INS_ADD && holds_value(a) && a->size == 8 && holds_value(b) ? ADD : OTHER;
     case X86_INS_CMP:
-      if (b->type != X86_OP_IMM) return OTHER;
+      if (b->type != X86_OP_IMM) {
+        if (holds_value(a) && holds_value(b)) return COMPARE_REGISTERS;
+        return holds_value(a) || holds_value(b) ? COMPARE_WITH_MEMORY : OTHER;
+      }
       return a->type == X86_OP_MEM ? COMPARE_MEMORY : holds_value(a) ? COMPARE_REGISTER : OTHER;
     case X86_INS_AND: return holds_value(a) && b->type == X86_OP_IMM ? MASK : OTHER;
+    case X86_INS_XOR:
+      if (!holds_value(a)) return OTHER;
+      return b->type == X86_OP_IMM ? XOR_NUMBER : b->type == X86_OP_MEM ? XOR_MEMORY : holds_value(b) ? XOR_REGISTER : OTHER;
+    case X86_INS_OR:
+      if (!holds_value(a)) return OTHER;
+      return b->type == X86_OP_IMM ? OR_NUMBER : holds_value(b) ? OR_REGISTER : OTHER;
     default: return OTHER;
   }
 }
@@ -122,6 +141,8 @@ static void describe_operands(const cs_insn *in, Record *r) {
     // mov ecx, 0x2000 gives the same value as lea rcx, [0x2000].
     if (r->operation == ADDRESS && b->type == X86_OP_IMM) r->displacement = b->imm;
     if (b->type == X86_OP_REG) r->from = general(b->reg);
+    if (r->operation == COMPARE_WITH_MEMORY && a->type == X86_OP_MEM) r->to = r->from;
+    if (r->operation == COMPARE_REGISTER) r->width = a->size;
     // The compared number has the size of the operand: cmp al, 0xf0 compares with 240.
     if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;
   } else if (x86->op_count == 1 && x86->operands[0].type == X86_OP_REG) {
@@ -163,6 +184,7 @@ static void describe(const cs_insn *in, Record *r) {
   const cs_x86 *x86 = &in->detail->x86;
   r->flow = flow_of(in);
   r->condition = condition_of(in->id);
+  if (asks_equal(in->id)) r->has |= ASKS_EQUAL;
   describe_operands(in, r);
   for (int i = 0; i < x86->op_count; i++) {
     const cs_x86_op *op = &x86->operands[i];

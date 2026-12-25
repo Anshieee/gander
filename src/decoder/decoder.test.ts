@@ -9,7 +9,7 @@ const load = (hex: string) => decoder.load(start, Uint8Array.fromHex(hex.replace
 test("each instruction says where the program goes next", () => {
   // je +2; call +0; jmp rax
   expect(load("7402 e800000000 ffe0 90").block(0).map(({ offset, size, flow }) => ({ offset, size, flow }))).toEqual([
-    { offset: 0, size: 2, flow: { kind: "conditionalJump", to: address(start + 4n), condition: "other" } },
+    { offset: 0, size: 2, flow: { kind: "conditionalJump", to: address(start + 4n), condition: "equal" } },
     { offset: 2, size: 5, flow: { kind: "call", to: address(start + 7n) } },
     { offset: 7, size: 2, flow: { kind: "jump", to: null } },
   ]);
@@ -29,7 +29,7 @@ test("the instructions of a switch say what they do with the registers", () => {
   // cmp sil, 0xf0; ja +0; movzx eax, sil; lea rcx, [rip+0x10]; movsxd rax, dword [rcx+rax*4]; add rax, rcx; jmp rax
   const code = load("4080fef0 7700 400fb6c6 488d0d10000000 48630481 4801c8 ffe0");
   expect(code.block(0).map(({ operation }) => operation)).toEqual([
-    { kind: "compareRegister", register: 6, with: 0xf0n },
+    { kind: "compareRegister", register: 6, with: 0xf0n, width: 1 },
     { kind: "other" },
     { kind: "copy", to: 0, from: 6 },
     { kind: "address", to: 1, of: { base: null, index: null, scale: 1, displacement: start + 0x21n } },
@@ -42,10 +42,10 @@ test("the instructions of a switch say what they do with the registers", () => {
   expect([compare!.writesFlags, jump!.writesFlags]).toEqual([true, false]);
   // xor eax, eax; mov dword [rbx], eax; mov rax, fs:[0x28]
   expect(load("31c0 8903 64488b042528000000").block(0).map(({ operation, writes, writesMemory }) => [operation.kind, writes, writesMemory])).toEqual([
-    ["other", 1, false], ["store", 0, true], ["other", 1, false],
+    ["xorRegister", 1, false], ["store", 0, true], ["other", 1, false],
   ]);
   // sub ecx, 0x1f compares before it changes the register.
-  expect(load("83e91f").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "compareRegister", register: 1, with: 0x1fn }, 2]]);
+  expect(load("83e91f").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "compareRegister", register: 1, with: 0x1fn, width: 4 }, 2]]);
   // cdqe is movsxd rax, eax.
   expect(load("4898").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "copy", to: 0, from: 0 }, 1]]);
   // mov eax, ds; mov cr0, rax: these registers are not general. mov ecx, 0x2000 is a fixed address.
@@ -60,7 +60,7 @@ test("the instructions that move the stack and use memory say how", () => {
   expect(code.block(0).slice(0, 7).map(({ operation, access }) => [operation, access])).toEqual([
     [{ kind: "push", from: 3 }, null],
     [{ kind: "addNumber", register: 4, number: -0x18n, isSubtraction: true }, null],
-    [{ kind: "store", at: { base: 4, index: null, scale: 1, displacement: 8n }, from: 7, width: 4 }, { base: 4, index: null, scale: 1, displacement: 8n, width: 4 }],
+    [{ kind: "store", at: { base: 4, index: null, scale: 1, displacement: 8n }, from: 7, number: null, width: 4 }, { base: 4, index: null, scale: 1, displacement: 8n, width: 4 }],
     [{ kind: "compareMemory", operand: { base: 3, index: 1, scale: 2, displacement: -1n }, with: 3n, width: 1 }, { base: 3, index: 1, scale: 2, displacement: -1n, width: 1 }],
     [{ kind: "address", to: 0, of: { base: 3, index: null, scale: 1, displacement: 8n } }, null],
     [{ kind: "pop", register: 3 }, null],
@@ -74,4 +74,24 @@ test("a long block continues where the last part ended", () => {
   const last = first.at(-1)!;
   expect(last.flow).toEqual({ kind: "next" });
   expect(first.length + code.block(last.offset + last.size).length).toBe(301);
+});
+
+test("the instructions that join the parts of a text say which numbers they use", () => {
+  // movabs rax, "SQLite f"; xor rax, [rdi]; xor ecx, 0x41; or rax, rcx; sete al; xor rax, rcx; or eax, 0x20; cmp [rdi+7], rax; cmp eax, ecx; mov word [rdi], 0x4b4f; jne +0
+  const code = load("48b853514c6974652066 483307 83f141 4809c8 0f94c0 4831c8 83c820 48394707 39c8 66c7074f4b 7500");
+  const at = (displacement: bigint) => ({ base: 7, index: null, scale: 1, displacement });
+  expect(code.block(0).slice(0, 11).map(({ operation, asksEqual }) => (asksEqual ? "asks" : operation))).toEqual([
+    { kind: "address", to: 0, of: { base: null, index: null, scale: 0, displacement: 0x66206574694c5153n } },
+    { kind: "xorMemory", register: 0, operand: at(0n), width: 8 },
+    { kind: "xorNumber", register: 1, with: 0x41n },
+    { kind: "orRegister", register: 0, from: 1 },
+    "asks",
+    { kind: "xorRegister", register: 0, from: 1 },
+    { kind: "orNumber", register: 0, with: 0x20n },
+    { kind: "compareWithMemory", register: 0, operand: at(7n), width: 8 },
+    { kind: "compareRegisters", register: 0, from: 1 },
+    { kind: "store", at: at(0n), from: null, number: 0x4b4fn, width: 2 },
+    "asks",
+  ]);
+  expect(code.block(0)[10]!.flow).toMatchObject({ condition: "notEqual" });
 });

@@ -8,7 +8,8 @@ const HAS_MEMORY = 2;
 const WRITES_MEMORY = 4;
 const WRITES_FLAGS = 8;
 const HAS_ACCESS = 16;
-const CONDITIONS: readonly Condition[] = ["other", "below", "belowOrEqual", "aboveOrEqual", "above"];
+const ASKS_EQUAL = 32;
+const CONDITIONS: readonly Condition[] = ["other", "below", "belowOrEqual", "aboveOrEqual", "above", "equal", "notEqual"];
 const OTHER: Operation = { kind: "other" };
 
 export function readRecord(view: DataView, at: number, base: number): Instruction {
@@ -25,6 +26,7 @@ export function readRecord(view: DataView, at: number, base: number): Instructio
     writes: view.getUint16(at + 36, true),
     writesMemory: (has & WRITES_MEMORY) !== 0,
     writesFlags: (has & WRITES_FLAGS) !== 0,
+    asksEqual: (has & ASKS_EQUAL) !== 0,
   };
 }
 
@@ -76,14 +78,24 @@ function readOperation(view: DataView, at: number): Operation {
     case 2: return { kind: "load", to, from: readOperand(view, at), width: view.getUint8(at + 43) };
     case 3: return { kind: "address", to, of: readOperand(view, at) };
     case 4: return { kind: "add", to, from };
-    case 5: return { kind: "compareRegister", register: to, with: immediate };
+    case 5: return { kind: "compareRegister", register: to, with: immediate, width: view.getUint8(at + 43) };
     case 6: return { kind: "compareMemory", operand: readOperand(view, at), with: immediate, width: view.getUint8(at + 43) };
     case 7: return { kind: "mask", to, with: immediate };
-    case 8: return { kind: "store", at: readOperand(view, at), from: readRegister(view, at + 45), width: view.getUint8(at + 43) };
+    case 8: {
+      const register = readRegister(view, at + 45);
+      return { kind: "store", at: readOperand(view, at), from: register, number: register === null ? immediate : null, width: view.getUint8(at + 43) };
+    }
     case 9: case 13: return { kind: "addNumber", register: to, number: immediate, isSubtraction: operation === 13 };
     case 10: return { kind: "push", from: readRegister(view, at + 45) };
     case 11: return { kind: "pop", register: from };
     case 12: return { kind: "leave" };
+    case 14: return { kind: "compareRegisters", register: to, from };
+    case 15: return { kind: "compareWithMemory", register: to, operand: readOperand(view, at), width: view.getUint8(at + 43) };
+    case 16: return { kind: "xorNumber", register: to, with: immediate };
+    case 17: return { kind: "xorRegister", register: to, from };
+    case 18: return { kind: "xorMemory", register: to, operand: readOperand(view, at), width: view.getUint8(at + 43) };
+    case 19: return { kind: "orNumber", register: to, with: immediate };
+    case 20: return { kind: "orRegister", register: to, from };
     default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
   }
 }

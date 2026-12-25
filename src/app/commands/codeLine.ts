@@ -1,4 +1,4 @@
-import { lettersIn, type ListingRow, type OpenImage, type Reference, referenceText } from "../../engine/index.ts";
+import { codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, referenceText } from "../../engine/index.ts";
 
 /** Where the notes start. A longer instruction moves only its own. */
 const INSTRUCTION_WIDTH = 44;
@@ -22,6 +22,7 @@ export function numberNotes(instruction: string, reference: Reference | null): s
 export function notesOf(row: ListingRow, { names }: OpenImage): string {
   const notes = row.kind !== "instruction" ? [] : [
     ...numberNotes(instructionOf(row), row.reference),
+    codeTextsNote(row.texts),
     row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${names.ofFunction(row.meaning.from)})`}`,
     row.meaning?.argument,
     row.neverReturns && "never returns",

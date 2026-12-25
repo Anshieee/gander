@@ -12,6 +12,12 @@ export function useItem(opened: OpenImage, use: Use): Item {
   return new Item({ how: described.how, where, address: hex(use.from), entry: described.entry && { name: described.entry.name, function: hex(described.entry.function) } }, `${described.how} ${where}${described.entry ? ` (${entryText(opened, described.entry)})` : ""}`);
 }
 
+/** The code that has a text in its instructions, as `compare main+0x12`. It has the same fields as `useItem`. */
+export function codeUseItem(opened: OpenImage, at: Address, how: "compare" | "write"): Item {
+  const where = codePlaceText(opened, at);
+  return new Item({ how, where, address: hex(at), entry: null }, `${how} ${where}`);
+}
+
 /** Such as `main+0x12`, or `main+0x12 (address)` when the code there only takes the address of the next one. */
 export function placeItem(opened: OpenImage, at: Address, isAddress = false): Item {
   const where = codePlaceText(opened, at);
