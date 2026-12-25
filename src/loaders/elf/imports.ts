@@ -2,6 +2,7 @@ import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { EncodedImport, ImportLibrary } from "../image/import.ts";
 import { type ElfRelocation, RELATIVE } from "./details.ts";
 import type { Pointer } from "../image/pointer.ts";
+import type { ElfSection } from "./sections.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
 
 /** The relocations of x86-64 that write the address of a symbol: 64, GLOB_DAT and JUMP_SLOT. */
@@ -10,11 +11,16 @@ const WRITES_ADDRESS = new Set([1, 6, 7]);
 /** The ones for the places that only the code uses: GLOB_DAT and JUMP_SLOT. */
 const WRITES_SLOT = new Set([6, 7]);
 
-export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Pointer[] {
+/** The sections that the linker makes for those places. When nothing outside can replace the symbol, a place there has the same relocation as any other pointer. */
+const SLOTS = new Set([".got", ".got.plt"]);
+
+export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], sections: readonly Pick<ElfSection, "name" | "address" | "size">[]): Pointer[] {
+  const tables = sections.filter(({ name }) => SLOTS.has(name));
+  const isSlot = (at: Address) => tables.some(({ address, size }) => at >= address && at < address + size);
   return relocations.flatMap(({ address: at, type, symbol: index, addend }) => {
     const symbol = symbols[index];
-    if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)), slot: false }];
-    if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)), slot: WRITES_SLOT.has(type) }];
+    if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)), slot: isSlot(at) }];
+    if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)), slot: WRITES_SLOT.has(type) || isSlot(at) }];
     return [];
   });
 }

@@ -22,7 +22,7 @@
 "angr/tests/x86_64/hello_world": {"kind":"analyzed","functions":13,"switches":0,"computedJumps":2,"invalid":0,"hidden":{"real":4,"stripped":{"found":4,"wrong":0},"withoutUnwind":{"found":4,"wrong":0}}},
 "angr/tests/x86_64/inet_ntoa": {"kind":"analyzed","functions":15,"switches":0,"computedJumps":2,"invalid":0,"hidden":{"real":5,"stripped":{"found":5,"wrong":0},"withoutUnwind":{"found":5,"wrong":0}}},
 "angr/tests/x86_64/langdetect_clang_dyn": {"kind":"analyzed","functions":13,"switches":0,"computedJumps":2,"invalid":0,"hidden":{"real":3,"stripped":{"found":3,"wrong":0},"withoutUnwind":{"found":3,"wrong":0}}},
-"angr/tests/x86_64/langdetect_rust": {"kind":"analyzed","functions":1778,"switches":210,"computedJumps":67,"invalid":0,"hidden":{"real":1788,"stripped":{"found":1787,"wrong":0},"withoutUnwind":{"found":1738,"wrong":68}}},
+"angr/tests/x86_64/langdetect_rust": {"kind":"analyzed","functions":1778,"switches":210,"computedJumps":67,"invalid":0,"hidden":{"real":1788,"stripped":{"found":1787,"wrong":0},"withoutUnwind":{"found":1745,"wrong":68}}},
 "angr/tests/x86_64/lighttpd_gcc17.0.0_O2": {"kind":"analyzed","functions":907,"switches":25,"computedJumps":10,"invalid":0,"hidden":{"real":738,"stripped":{"found":738,"wrong":0},"withoutUnwind":{"found":697,"wrong":21}}},
 "angr/tests/x86_64/manysum": {"kind":"analyzed","functions":15,"switches":0,"computedJumps":2,"invalid":0,"hidden":{"real":5,"stripped":{"found":5,"wrong":0},"withoutUnwind":{"found":5,"wrong":0}}},
 "angr/tests/x86_64/minigzip_gcc17.0.0_O2": {"kind":"analyzed","functions":165,"switches":2,"computedJumps":2,"invalid":0,"hidden":{"real":130,"stripped":{"found":130,"wrong":0},"withoutUnwind":{"found":130,"wrong":0}}},

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { address } from "../../shared/index.ts";
 import type { Image } from "../image/image.ts";
+import { describePointers } from "./imports.ts";
 import { loadElf } from "./index.ts";
 
 // Built from the source files next to them. The expected values come from llvm-readelf.
@@ -117,6 +118,12 @@ test("each format of relocations gives the same pointers", async () => {
   const expected = [...Array.from({ length: 72 }, (_, i) => [BigInt(i * 8), i % 2 ? "two" : "one"]), [75n * 8n, "two"]];
   expect(await pointers("relocations-relr.so")).toEqual(expected);
   expect(await pointers("relocations-android.so")).toEqual(expected);
+});
+
+test("a place of the .got is only for the code to reach something, also when nothing outside can replace it", () => {
+  const sections = [{ name: ".data.rel.ro", address: address(0x2000n), size: 16n }, { name: ".got", address: address(0x2010n), size: 16n }];
+  const relocations = [0x2008n, 0x2010n, 0x2018n, 0x2020n].map((at) => ({ address: address(at), type: 8, symbol: 0, addend: 0x1000n }));
+  expect(describePointers([], relocations, sections).map(({ slot }) => slot)).toEqual([false, true, true, false]);
 });
 
 test("a static program says which function chooses another one", async () => {

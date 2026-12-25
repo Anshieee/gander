@@ -78,7 +78,12 @@ export class Memory {
 
   /** There are only zeros, and the system writes nothing there. */
   isZero(at: Address, size: number): boolean {
-    return this.writtenIn(at, size).length === 0 && this.read(at, size).every((byte) => byte === 0);
+    return !this.isWritten(at, size) && this.read(at, size).every((byte) => byte === 0);
+  }
+
+  /** The system writes an address in some of these bytes, of this image or of an import. */
+  isWritten(at: Address, size: number): boolean {
+    return this.writtenIn(at, size).length > 0;
   }
 
   /** The places that the system writes which have some byte in a range. */

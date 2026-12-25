@@ -78,7 +78,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     guardedCode,
     conventions: go.conventions,
-    pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations),
+    pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections),
     debugSections: describeDebugSections(file, elfSections),
     details: { format: "elf", elf: {
       type,
