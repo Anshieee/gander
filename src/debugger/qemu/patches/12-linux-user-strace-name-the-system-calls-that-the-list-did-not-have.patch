@@ -1,0 +1,121 @@
+linux-user/strace: name the system calls that the list did not have
+
+Programs with a new libc call clone3 for each thread, and the trace said "Unknown syscall 435" without its result.
+
+
+diff --git a/linux-user/strace.list b/linux-user/strace.list
+index 0ac094751153b5ec47c44ad5f4fcf4f48c5a12f9..52930b67c1dc6949ac741a16ee548f501a823732 100644
+--- a/linux-user/strace.list
++++ b/linux-user/strace.list
+@@ -1740,3 +1740,111 @@
+ #ifdef TARGET_NR_mount_setattr
+ { TARGET_NR_mount_setattr, "mount_setattr", "%s(%d,%s,%d,%p,%d)", NULL, NULL },
+ #endif
++#ifdef TARGET_NR_open_by_handle_at
++{ TARGET_NR_open_by_handle_at, "open_by_handle_at", "%s(%d,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_kexec_file_load
++{ TARGET_NR_kexec_file_load, "kexec_file_load", "%s(%d,%d,%u,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_preadv2
++{ TARGET_NR_preadv2, "preadv2", "%s(%d,%p,%u,%u,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_pwritev2
++{ TARGET_NR_pwritev2, "pwritev2", "%s(%d,%p,%u,%u,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_pkey_mprotect
++{ TARGET_NR_pkey_mprotect, "pkey_mprotect", "%s(%p,%u,%#x,%d)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_pkey_alloc
++{ TARGET_NR_pkey_alloc, "pkey_alloc", "%s(%#x,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_pkey_free
++{ TARGET_NR_pkey_free, "pkey_free", "%s(%d)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_io_pgetevents
++{ TARGET_NR_io_pgetevents, "io_pgetevents", "%s(%p,%d,%d,%p,%p,%p)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_uretprobe
++{ TARGET_NR_uretprobe, "uretprobe", "%s()", NULL, NULL },
++#endif
++#ifdef TARGET_NR_io_uring_setup
++{ TARGET_NR_io_uring_setup, "io_uring_setup", "%s(%u,%p)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_io_uring_enter
++{ TARGET_NR_io_uring_enter, "io_uring_enter", "%s(%d,%u,%u,%#x,%p,%u)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_io_uring_register
++{ TARGET_NR_io_uring_register, "io_uring_register", "%s(%d,%u,%p,%u)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_open_tree
++{ TARGET_NR_open_tree, "open_tree", "%s(%d,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_clone3
++{ TARGET_NR_clone3, "clone3", "%s(%p,%u)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_process_madvise
++{ TARGET_NR_process_madvise, "process_madvise", "%s(%d,%p,%u,%d,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_epoll_pwait2
++{ TARGET_NR_epoll_pwait2, "epoll_pwait2", "%s(%d,%p,%d,%p,%p,%u)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_quotactl_fd
++{ TARGET_NR_quotactl_fd, "quotactl_fd", "%s(%d,%#x,%d,%p)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_landlock_create_ruleset
++{ TARGET_NR_landlock_create_ruleset, "landlock_create_ruleset", "%s(%p,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_landlock_add_rule
++{ TARGET_NR_landlock_add_rule, "landlock_add_rule", "%s(%d,%d,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_landlock_restrict_self
++{ TARGET_NR_landlock_restrict_self, "landlock_restrict_self", "%s(%d,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_memfd_secret
++{ TARGET_NR_memfd_secret, "memfd_secret", "%s(%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_process_mrelease
++{ TARGET_NR_process_mrelease, "process_mrelease", "%s(%d,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_futex_waitv
++{ TARGET_NR_futex_waitv, "futex_waitv", "%s(%p,%u,%#x,%p,%d)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_set_mempolicy_home_node
++{ TARGET_NR_set_mempolicy_home_node, "set_mempolicy_home_node", "%s(%p,%u,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_cachestat
++{ TARGET_NR_cachestat, "cachestat", "%s(%d,%p,%p,%#x)", NULL, NULL },
++#endif
++#if defined(TARGET_NR_fchmodat2) && defined(TARGET_NR_fchmodat)
++{ TARGET_NR_fchmodat2, "fchmodat2", NULL, print_fchmodat, NULL },
++#endif
++#ifdef TARGET_NR_map_shadow_stack
++{ TARGET_NR_map_shadow_stack, "map_shadow_stack", "%s(%p,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_futex_wake
++{ TARGET_NR_futex_wake, "futex_wake", "%s(%p,%#x,%d,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_futex_wait
++{ TARGET_NR_futex_wait, "futex_wait", "%s(%p,%u,%#x,%#x,%p,%d)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_futex_requeue
++{ TARGET_NR_futex_requeue, "futex_requeue", "%s(%p,%#x,%d,%d)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_statmount
++{ TARGET_NR_statmount, "statmount", "%s(%p,%p,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_listmount
++{ TARGET_NR_listmount, "listmount", "%s(%p,%p,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_lsm_get_self_attr
++{ TARGET_NR_lsm_get_self_attr, "lsm_get_self_attr", "%s(%u,%p,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_lsm_set_self_attr
++{ TARGET_NR_lsm_set_self_attr, "lsm_set_self_attr", "%s(%u,%p,%u,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_lsm_list_modules
++{ TARGET_NR_lsm_list_modules, "lsm_list_modules", "%s(%p,%p,%#x)", NULL, NULL },
++#endif
++#ifdef TARGET_NR_mseal
++{ TARGET_NR_mseal, "mseal", "%s(%p,%u,%#x)", NULL, NULL },
++#endif
