@@ -20,9 +20,8 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
-        const isName = opened.names.find(text).length > 0;
-        const isExact = /^0x/i.test(text) || (!isName && /\+(0x[0-9a-f]+|\d+)$/i.test(text)); // such as `main+0x12`
-        if (!isExact && !isName) {
+        const isExact = /^0x|\+(0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
+        if (!isExact && opened.names.find(text).length === 0) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
         }
@@ -72,16 +71,27 @@ export const runCommands: Record<string, ProcessCommand> = {
       const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
-      if (record !== null) answer.at(-1)!.notes.push(await save(record, recorded, path));
+      if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
       for (const [from, to] of wantedFiles) {
         const bytes = left.get(from);
-        if (bytes) await Bun.write(to, bytes);
-        answer.at(-1)!.notes.push(bytes ? `${to} has the ${bytes.length} bytes of ${from}` : `the program left no file ${from}, so gander did not write ${to}`);
+        answer.at(-1)!.notes.push(bytes === undefined ? `the program left no file ${from}, so gander did not write ${to}` : await orProblem(to, async () => {
+          await Bun.write(to, bytes);
+          return `${to} has the ${bytes.length} bytes of ${from}`;
+        }));
       }
       return answer.map((stop) => ({ ...stop }));
     },
   },
 };
+
+/** The rest of the answer is still good when gander cannot write a file. */
+async function orProblem(file: string, write: () => Promise<string>): Promise<string> {
+  try {
+    return await write();
+  } catch (error) {
+    return `gander cannot write ${file}: ${(error as Error).message}`;
+  }
+}
 
 /** Writes a recording, and says it. `path`: the program, which can have another name in the container. */
 async function save(record: string, recorded: Recorded | null, path: string): Promise<string> {

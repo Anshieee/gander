@@ -23,14 +23,14 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   strings: {
     needs: "code",
-    summary: "The strings in the data, and what uses each one. With a text, only those that have it",
+    summary: "The strings in the data, and what uses each one. With a text, only those that have it. Without one, short ones that nothing uses are left out",
     args: "[text]",
     run: (opened, words) => {
       const found = findStrings(opened, words.join(" "));
       // There can be a hundred thousand, and most times only some are printed.
       return { length: found.length, slice: (start, end) => found.slice(start, end).map((string) => {
         const uses = [...new Set(usesOfString(opened, string).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`))];
-        return { address: hex(string.address), text: JSON.stringify(string.text), usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
+        return { address: hex(string.address), text: string.text, usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
       }) };
     },
   },

@@ -20,8 +20,13 @@ function find(data: string | Uint8Array, used: readonly number[], wanted = "", p
 }
 
 test("a string of C ends at its zero, and can have another one inside", () => {
-  expect(find("\u0001reopen\0abc\0caf\u00e9 \u4e2d\0", [1, 3])).toEqual([[1, "reopen"], [3, "open"], [12, "caf\u00e9 \u4e2d"]]);
+  expect(find("\u0001reopen\0abc\0caf\u00e9 \u4e2d\0", [1, 3, 12])).toEqual([[1, "reopen"], [3, "open"], [12, "caf\u00e9 \u4e2d"]]);
   expect(find("one line\0Another Line\0two\0", [], "LINE")).toEqual([[0, "one line"], [9, "Another Line"]]);
+});
+
+test("a short one that nothing uses is only there for who looks for it", () => {
+  expect(find("B c0\0long enough\0", [])).toEqual([[5, "long enough"]]);
+  expect(find("B c0\0long enough\0", [], "c0")).toEqual([[0, "B c0"]]);
 });
 
 test("the strings of Rust and Go have no zero, and each one ends where the next starts", () => {

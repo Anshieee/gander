@@ -61,7 +61,7 @@ gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
 gander value ./a.out table                  # a variable with its type
-gander bytes ./a.out 0x4020 64              # every address can also be a place of an answer, such as .data+0x40 or main+0x12
+gander bytes ./a.out 0x4020 64              # instead of any name or address: a place from an answer, such as .data+0x40 or main+0x12
 ```
 
 `search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with

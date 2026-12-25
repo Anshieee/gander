@@ -4,6 +4,8 @@ import type { Classes } from "./classes/classes.ts";
 import type { Edits } from "./edits/edits.ts";
 import type { Functions } from "./discovery/functions.ts";
 
+/** Such as `main+0x12`. */
+const PLACE = /^(.+)\+(0x[0-9a-f]+|\d+)$/i;
 const PREFERENCE = { global: 0, weak: 1, local: 2 };
 
 /** The names of addresses, and the addresses of names. */
@@ -18,8 +20,10 @@ export class Names {
   private readonly slots = new Map<string, readonly Address[]>();
   /** Those of the imports, by the name in the file. */
   private readonly sourceNames = new Map<string, string>();
+  private readonly sections: Image["sections"];
 
-  constructor(debug: DebugInfo, { symbols, imports }: Pick<Image, "symbols" | "imports">, private readonly functions: Functions, private readonly edits: Edits, private readonly classes: Classes) {
+  constructor(debug: DebugInfo, { symbols, imports, sections }: Pick<Image, "symbols" | "imports" | "sections">, private readonly functions: Functions, private readonly edits: Edits, private readonly classes: Classes) {
+    this.sections = sections;
     for (const { name, ranges } of debug.functions) if (name !== null) this.add(name, ranges[0]!.start);
     for (const { name, places: [first] } of debug.globals) if (name !== null && first?.place.kind === "address") this.add(name, first.place.address);
     for (const { name, sourceName, address } of [...symbols].sort((a, b) => PREFERENCE[a.binding] - PREFERENCE[b.binding])) {
@@ -67,7 +71,10 @@ export class Names {
     return start === at ? `sub_${at.toString(16)}` : `${this.ofFunction(start)}.cold_${at.toString(16)}`;
   }
 
-  /** The addresses that text such as `main`, `0x401000` or `sub_401000` can mean. */
+  /**
+   * The addresses that text such as `main`, `0x401000` or `sub_401000` can mean, or a place as the answers have it, such as
+   * `main+0x12` or `.data+0x40`. As everywhere, a number without `0x` is decimal.
+   */
   find(text: string): Address[] {
     const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.classes.byName.get(text) ?? (text === "main" && this.unnamedMain !== null ? [this.unnamedMain] : []))];
     const isMeant = ([name]: [string, unknown]) => name === text || this.sourceNames.get(name) === text;
@@ -76,7 +83,11 @@ export class Names {
     if (named.length + stubs.length === 0) stubs = [...this.slots].filter(isMeant).flatMap(([, slots]) => slots.slice(0, 1));
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
     const number = /^(?:0x|sub_|.*\.cold_)([0-9a-f]+)$/i.exec(text);
-    return number ? [address(BigInt(`0x${number[1]}`))] : [];
+    if (number) return [address(BigInt(`0x${number[1]}`))];
+    const [, start, distance] = PLACE.exec(text) ?? [];
+    if (start === undefined) return [];
+    const sections = this.sections.flatMap(({ name, address }) => (name === start && address !== null ? [address] : []));
+    return [...this.find(start), ...sections].map((at) => address(at + BigInt(distance!)));
   }
 
   /** The names of symbols that are not like the ones in the source, such as `_ZNK5Shape4areaEv`. */

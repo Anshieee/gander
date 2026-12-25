@@ -47,7 +47,7 @@ test("data without a name is there too", async () => {
 
 test("a text leads to the code that uses it", async () => {
   const { strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
-  expect(strings).toEqual([{ address: "0x100068c", text: '"%s: %d items\\n"', usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
+  expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
 });
 
 test("a place of an answer works as an address", async () => {
@@ -55,6 +55,7 @@ test("a place of an answer works as an address", async () => {
   expect(place).toContain("0x1870");
   expect(place).toBe(at!);
   expect(section).toBe(at!);
+  expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).function[0].name).toBe("dial");
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
 });
 
