@@ -25,11 +25,15 @@ test("what is not a condition says so", () => {
   for (const text of ["rdi", "rdi=", "=5", "nothing=5", "rdi=hello", "rdi<text:a", "rdi:9=1"]) expect(parseCondition(text)).toEqual({ problem: expect.stringContaining(`${text} is not a condition`) });
 });
 
+test("the size can be a register, as in write(fd, rsi, rdx)", () => {
+  expect(parseMemoryQuestion("rsi:rdx")).toEqual({ text: "rsi", size: "rdx", isCode: false });
+});
+
 test("a number is decimal without 0x, in places and in sizes", async () => {
   const registers = new Map(REGISTERS.map((name) => [name, integerBytes(0x1000n)]));
   expect(["rsp+16", "rsp+0x10", "rsp - 8 + 0x4", "4096"].map((text) => findAddress(text, registers))).toEqual([0x1010n, 0x1010n, 0xffcn, 0x1000n]);
   expect(await holds("rdi+4:1=0x6f")).toBe(true);
-  expect(parseMemoryQuestion("rsp+16:0x58")).toEqual({ text: "rsp+16", size: 88, isCode: false });
+  expect(parseMemoryQuestion("rsp+16:0x58")).toEqual({ text: "rsp+16", size: "0x58", isCode: false });
   for (const text of ["7ffe10", "rsp+1f:8", "nothing:8", "rsp:x", ""]) expect(parseMemoryQuestion(text)).toMatchObject({ problem: expect.stringContaining("is not something to read") });
   expect(parseMemoryQuestion("rsp:4097")).toMatchObject({ problem: expect.stringContaining("is too much") });
 });
