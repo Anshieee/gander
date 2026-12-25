@@ -136,6 +136,12 @@ export class Project {
     else this.active.editor.say(NO_PROJECT);
   }
 
+  /** Shows the edits that have no sure place in the new version of the file. */
+  askUnplaced(): void {
+    if (this.active.unplaced.length > 0) this.active.update({ omnibox: { text: "?" } });
+    else this.active.editor.say("No edit needs a place here. After a new build, a compares it with the version before");
+  }
+
   /** Adds the file on the screen to the project with its edits. When it is there already, takes its new version and the edits that wait for a place. */
   async addActive(): Promise<void> {
     const { active, own } = this;
@@ -158,8 +164,12 @@ export class Project {
     const updated = await own.updateFile(path).finally(() => { this.updating = null; });
     if ("problem" in updated) return this.active.editor.say(`${name}: ${updated.problem}`);
     const { moved, left, diagnostics } = updated;
-    const result = `${name}: ${moved} ${moved === 1 ? "edit" : "edits"} moved${left.length > 0 ? `, ${left.length} without a sure place. gander project update lists them` : ""}`;
+    const result = `${name}: ${moved} ${moved === 1 ? "edit" : "edits"} moved${left.length > 0 ? `, ${left.length} without a sure place, and ? shows them` : ""}`;
     this.openAgain(active, [result, ...diagnostics.map(({ problem }) => problem)].join(". "));
+    const now = this.files.get(path);
+    if (!now) return; // it was closed meanwhile
+    now.unplaced = left;
+    if (left.length > 0 && this.active === now && now.omnibox === null && now.editor.question === null) this.askUnplaced();
   }
 
   /** Opens a file again when its edits could not change, because now they can. The user can be in another file meanwhile. */

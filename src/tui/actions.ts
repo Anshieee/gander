@@ -11,6 +11,7 @@ export interface Action {
 export const ACTIONS: readonly Action[] = [
   { title: "Go to a function, a name or an address", keys: ["ctrl+o", "g"], run: (workspace) => workspace.update({ omnibox: { text: "" } }) },
   { title: "Go to a file of the project", keys: ["@"], run: ({ project }) => project.askFile() },
+  { title: "Show the edits without a sure place in the new version", keys: ["?"], run: ({ project }) => project.askUnplaced() },
   { title: "Add this file to the project, or move the edits to its new version", keys: ["a"], run: ({ project }) => void project.addActive() },
   { title: "Go to the entry point", keys: ["e"], run: (workspace) => workspace.openStart() },
   { title: "Follow the selected row, or open the value in it", keys: ["return"], run: (workspace) => workspace.follow() },

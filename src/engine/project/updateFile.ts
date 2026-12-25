@@ -1,17 +1,25 @@
-import type { Diagnostic } from "../../shared/index.ts";
+import { type Address, type Diagnostic, hex } from "../../shared/index.ts";
 import { loadDeclarations } from "../declarations/declare.ts";
 import { type Edit, EditFile } from "../edits/editFile.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
 import { openFile } from "../storage/openFile.ts";
+import { codePlaceText } from "../uses/describeUse.ts";
 import { type LeftEdit, moveEdits } from "../versions/moveEdits.ts";
 import { addFiles } from "./addFiles.ts";
 import { earlierEdits } from "./earlierEdits.ts";
 import { openVersion } from "./keptVersions.ts";
 import { changeProject, editsOf, NO_OPTIONS, type Project, type ProjectFile, realPath } from "./project.ts";
 
-/** `moved`: how many edits the new version got. `image`: null when there was nothing to move. */
-export interface UpdatedFile { path: string; moved: number; left: readonly LeftEdit[]; image: OpenImage | null; diagnostics: readonly Diagnostic[] }
+/** An edit that needs the user. `where`: a candidate with its name, such as `sub_4b80`. */
+export type UnplacedEdit = Omit<LeftEdit, "candidates"> & { candidates: readonly { address: Address; where: string }[] };
+
+/** The candidates of an edit, as the user reads them. Two functions can have the same name, and then their addresses say which is which. */
+export const candidateTexts = ({ candidates }: UnplacedEdit): readonly string[] =>
+  candidates.map(({ address, where }) => (candidates.filter((other) => other.where === where).length > 1 ? `${where} ${hex(address)}` : where));
+
+/** `moved`: how many edits the new version got. */
+export interface UpdatedFile { path: string; moved: number; left: readonly UnplacedEdit[]; diagnostics: readonly Diagnostic[] }
 
 /**
  * Gives a file of the project the edits of its earlier versions, where the place is sure. What was moved once does not move again.
@@ -52,7 +60,7 @@ export async function updateFile(project: Project, file: ProjectFile, newPath: s
   }
   const undeclared = image && moved > 0 ? await loadDeclarations(image) : null; // keeps what the compiler makes, so that the next command does not need it
   if (undeclared) diagnostics.push({ part: path, ...undeclared });
-  return { path, moved, left, image, diagnostics };
+  return { path, moved, left: left.map((edit) => ({ ...edit, candidates: edit.candidates.map((address) => ({ address, where: codePlaceText(image!, address) })) })), diagnostics };
 }
 
 /** The file at `path` is the new version of another one of the list. */

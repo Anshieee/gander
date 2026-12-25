@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { addFiles, type AddedFile, codePlaceText, countWaiting, filesNamed, fileStates, type FileState, findProject, type LeftEdit, makeProject, NOT_THERE, openProject, type Project, type ProjectOptions, realPath, removeFile, shortPath, type UpdatedFile, updateFile, userFolders } from "../../engine/index.ts";
+import { addFiles, type AddedFile, candidateTexts, countWaiting, filesNamed, fileStates, type FileState, findProject, makeProject, NOT_THERE, openProject, type Project, type ProjectOptions, realPath, removeFile, shortPath, type UnplacedEdit, updateFile, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import type { Values } from "../cli/arguments.ts";
 import type { OptionName } from "../cli/options.ts";
@@ -68,7 +68,7 @@ export const PROJECT_ACTIONS: Record<string, Action> = {
           continue;
         }
         files.push(new Item({ file: short, moved: result.moved, left: result.left.length }, `${short}  ${countText(result.moved)} moved, ${result.left.length} without a sure place`));
-        left.push(...result.left.map((edit) => describeLeft(short, result, edit)));
+        left.push(...result.left.map((edit) => describeLeft(short, edit)));
         diagnostics.push(...result.diagnostics.map(({ problem }) => ({ part: short, problem })));
       }
       return { project, answer: { length: left.length, report: (start, end) => ({ files, left: left.slice(start, end), next: left.length === 0 ? null : NEXT }) } };
@@ -131,11 +131,12 @@ const STATES = {
 
 const NEXT = "give a function or data its old name with gander rename, and update again. The rest of its edits then go with it";
 
-function describeLeft(file: string, { image }: UpdatedFile, { edit, before, why, candidates }: LeftEdit): Item {
-  const places = candidates.map((at) => ({ address: hex(at), where: codePlaceText(image!, at) }));
+function describeLeft(file: string, unplaced: UnplacedEdit): Item {
+  const { edit, before, why, candidates } = unplaced;
+  const places = candidates.map(({ address, where }) => ({ address: hex(address), where }));
   return new Item(
     { file, kind: edit.kind, value: edit.value, by: edit.by, address: hex(edit.address), where: before, why, candidates: places },
-    `${file}  ${edit.kind} ${JSON.stringify(edit.value)}, which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${places.map(({ where }) => where).join(", ")}` : ""}`,
+    `${file}  ${edit.kind} ${JSON.stringify(edit.value)}, which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${candidateTexts(unplaced).join(", ")}` : ""}`,
   );
 }
 
