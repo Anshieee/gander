@@ -84,3 +84,8 @@ __attribute__((visibility("default"))) long run(int fd, struct server *server, l
   long sum = parse_twice(c) + walk(c, fd) + count(server) + other(numbers);
   return sum + first(c) + first(server);
 }
+
+// A record on the stack goes to two functions, and only one of them says what it is.
+APART static long number_of(struct request *request) { return request->number + (request->conn != 0); }
+APART static long second(void *any) { return ((long *)any)[1]; }
+__attribute__((visibility("default"))) long run_request(struct conn *c, long number) { struct request r = {c, number}; return number_of(&r) + second(&r); }
