@@ -38,12 +38,13 @@ export async function readModule(files: readonly Sections[], code: readonly Code
   compiled ??= Bun.file(join(import.meta.dir, "reader/debug-reader.wasm")).arrayBuffer().then((bytes) => WebAssembly.compile(bytes));
   const { memory, allocate, allocate_code, read } = (await WebAssembly.instantiate(await compiled, {})).exports as unknown as Exports;
   // `allocate` can move the memory, so `at` must exist before `memory.buffer` is read.
-  const write = (at: number, bytes: Uint8Array) => new Uint8Array(memory.buffer).set(bytes, at);
+  // JavaScript gets the places after 2 GB as negative numbers.
+  const write = (at: number, bytes: Uint8Array) => new Uint8Array(memory.buffer).set(bytes, at >>> 0);
   for (const [i, sections] of files.entries()) for (const [name, bytes] of sections) write(allocate(i, SECTIONS.indexOf(name), bytes.length), bytes);
   const codeBytes = new Uint8Array(BigUint64Array.from(code.flatMap(({ start, end }) => [start, end])).buffer);
   write(allocate_code(codeBytes.length), codeBytes);
 
-  const result = read(); // it can move the memory too
+  const result = read() >>> 0; // it can move the memory too
   const tables = new Tables(memory.buffer, result);
   const { functions, ranges, rows, problems, splitFiles } = tables;
   const line = (file: number | null, line: number): SourceLine | null => (file === null ? null : { file: tables.string(file), line });

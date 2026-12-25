@@ -77,22 +77,20 @@ impl Variables {
         }
     }
 
-    /// The variables of a function are together, and in the order of the source.
-    pub fn finish(mut self, entities: &Entities, types: &Types, output: &mut Output) {
+    pub fn finish(self, entities: &Entities, types: &Types, first_function: u32, output: &mut Output) {
         let first_block = output.ranges.len() as u32;
         let mut starts = vec![first_block];
         for block in &self.blocks {
             output.ranges.extend(block);
             starts.push(output.ranges.len() as u32);
         }
-        self.all.sort_by_key(|variable| variable.owner.map(|owner| owner.function));
         for Found { at, owner, role, locations, .. } in self.all {
             let name = if owner.is_some() { entities.own_name(at, output) } else { entities.full_name(at, output) };
             let is_result = role == Role::Parameter && entities.origin_of(at).is_some_and(|origin| self.results.contains(&origin));
             let role = if is_result { Role::Result } else { role };
             let (first_range, end) = owner.and_then(|owner| owner.block).map_or((0, 0), |block| (starts[block], starts[block + 1]));
             output.variables.push(Variable {
-                function: owner.map_or(NONE, |owner| owner.function as u32), name, of: types.index_of(entities.type_of(at)), role: role as u32,
+                function: owner.map_or(NONE, |owner| first_function + owner.function as u32), name, of: types.index_of(entities.type_of(at)), role: role as u32,
                 first_location: output.locations.len() as u32, locations: locations.len() as u32, first_range, ranges: end - first_range,
             });
             output.locations.extend(locations);

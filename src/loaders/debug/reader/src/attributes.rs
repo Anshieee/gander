@@ -3,19 +3,15 @@ use gimli::{AttributeValue, DebuggingInformationEntry, DwAt, Dwarf, Unit, UnitOf
 
 pub type Entry<'a> = DebuggingInformationEntry<Reader<'a>>;
 
-/// DWARF 4 can have types in .debug_types. Their places are after all those of .debug_info: gander gives
-/// this module at most this many bytes.
-const TYPES_SECTION: usize = 1 << 31;
-
 /// A unit, and what it needs to be read.
 pub struct Source<'a, 'u> {
     pub dwarf: &'u Dwarf<Reader<'a>>,
     pub unit: &'u Unit<Reader<'a>>,
-    /// How many bytes of .debug_info and of .debug_types the files before this one have.
     pub before: Before,
 }
 
-#[derive(Clone, Copy, Default)]
+/// Where the places of the entries of a file start. DWARF 4 can have types in .debug_types, and they come after .debug_info of all files.
+#[derive(Clone, Copy)]
 pub struct Before { pub info: usize, pub types: usize }
 
 impl<'a> Source<'a, '_> {
@@ -33,7 +29,7 @@ impl<'a> Source<'a, '_> {
     pub fn place(&self, offset: UnitOffset) -> Option<usize> {
         let header = &self.unit.header;
         let in_info = offset.to_debug_info_offset(header).map(|offset| self.before.info + offset.0);
-        in_info.or_else(|| offset.to_debug_types_offset(header).map(|offset| TYPES_SECTION + self.before.types + offset.0))
+        in_info.or_else(|| offset.to_debug_types_offset(header).map(|offset| self.before.types + offset.0))
     }
 
     pub fn link(&self, entry: &Entry, name: DwAt) -> Option<Link> {

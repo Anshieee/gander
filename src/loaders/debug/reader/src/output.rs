@@ -7,7 +7,9 @@ pub const NONE: u32 = u32::MAX;
 pub const NO_SIZE: u64 = u64::MAX;
 
 pub struct Function { pub name: u32, pub file: u32, pub line: u32, pub first_range: u32, pub ranges: u32, pub returns: u32, pub variadic: u32 }
+#[derive(Clone, Copy, PartialEq)]
 pub struct Type { pub kind: u32, pub name: u32, pub size: u64, pub of: u32, pub first_child: u32, pub children: u32, pub extra: u32, pub file: u32, pub line: u32 }
+#[derive(Clone, Copy, PartialEq)]
 pub struct Child { pub name: u32, pub of: u32, pub value: i64, pub bit_offset: u32, pub bit_size: u32, pub kind: u32 }
 pub struct Variable { pub function: u32, pub name: u32, pub of: u32, pub role: u32, pub first_location: u32, pub locations: u32, pub first_range: u32, pub ranges: u32 }
 /// The meaning of the numbers depends on the kind, in places.rs.
@@ -77,6 +79,8 @@ impl Output {
     pub fn finish(mut self) -> *const u32 {
         self.known = HashMap::new();
         self.starts.push(self.text.len() as u32);
+        // The ones without a function first, and then those of each function together, in the order of the source.
+        self.variables.sort_by_key(|variable| variable.function.wrapping_add(1));
         self.calls.sort_by_key(|call| call.returns_to);
         let tables = [
             words(self.functions, |f| [f.name, f.file, f.line, f.first_range, f.ranges, f.returns, f.variadic]),

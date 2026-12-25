@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { address } from "../../shared/index.ts";
 import { loadElf } from "../elf/index.ts";
 import { readDebugInfo } from "./index.ts";
+import type { DebugType, TypeId } from "./types.ts";
 
 // Built from shapes.cpp. The expected values come from llvm-dwarfdump.
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -44,6 +45,27 @@ test("a partial unit does not repeat the lines of the unit that it points to", a
   const { lines } = (await read(await fixture("shared.so")))!;
   expect(lines.count).toBe(7);
   expect([0x1021n, 0x1031n].map((at) => lines.at(address(at)))).toEqual([{ file: "/src/shared.c", line: 5 }, { file: "/src/shared.c", line: 9 }]);
+});
+
+// Built from units.c, which is compiled twice. The compiler of zig does not make links between units.
+test("a type of several units is there once, and two that only look the same stay apart", async () => {
+  const { functions, types } = (await read(await fixture("units.so")))!;
+  const records = [...types.ids].flatMap((id) => { const type = types.get(id); return type.kind === "struct" ? [type.name] : []; });
+  expect(records.sort()).toEqual(["list", "list", "node", "node", "task", "worker"]);
+
+  const target = (id: TypeId | null): DebugType => {
+    const type = types.get(id!);
+    return type.kind === "pointer" ? target(type.of) : type;
+  };
+  const parameter = (name: string) => target(functions.find((entry) => entry.name === name)!.parameters[0]!.type);
+  expect(parameter("start")).toBe(parameter("stop"));
+  // The nodes have the same name, line, and size. Only the type of `value` is different.
+  const value = (name: string) => {
+    const list = parameter(name);
+    const node = list.kind === "struct" ? target(list.members[0]!.type) : null;
+    return node?.kind === "struct" ? types.get(node.members[0]!.type!).kind : null;
+  };
+  expect([value("first_number"), value("first_text")]).toEqual(["number", "pointer"]);
 });
 
 test("damaged debug information gives a result or a problem, and never throws", async () => {

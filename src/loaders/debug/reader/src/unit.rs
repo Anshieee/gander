@@ -4,12 +4,13 @@ use crate::entities::{Entities, Entity};
 use crate::functions::Functions;
 use crate::lines::Files;
 use crate::output::{NONE, Output};
+use crate::shared::Shared;
 use crate::types::{Types, is_type};
 use crate::places::{FrameBase, frame_base};
 use crate::variables::{Owner, Variables};
 use gimli::{AttributeValue, DebugTypeSignature, DwTag, UnitType};
 
-/// What the entries of all units say.
+/// What the entries of one or more units say. Entries of other units cannot point to them after `finish`.
 #[derive(Default)]
 pub struct Contents<'a> {
     entities: Entities<'a>,
@@ -106,13 +107,14 @@ impl<'a> Contents<'a> {
     }
 
     /// Names and types can be in any unit, so they are only known at the end.
-    pub fn finish(mut self, output: &mut Output) {
+    pub fn finish(mut self, shared: &mut Shared, output: &mut Output) {
+        let first_function = output.functions.len() as u32;
         self.entities.sort();
         self.types.keep_whole(&self.entities);
-        self.types.finish(&self.entities, output);
+        self.types.finish(&self.entities, shared, output);
         self.variables.share(&self.functions, &self.entities);
         self.functions.finish(&self.entities, &self.types, output);
-        self.variables.finish(&self.entities, &self.types, output);
+        self.variables.finish(&self.entities, &self.types, first_function, output);
     }
 }
 
