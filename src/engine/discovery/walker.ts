@@ -50,7 +50,7 @@ export class Walker {
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.guardedCode.map(({ landingPad }) => landingPad)));
     this.starts = SortedPositions.from(this.known);
-    this.endless = new Endless(code, memory, stubs);
+    this.endless = new Endless(code, memory, stubs, image.symbols);
     this.parts = new Parts(code, memory, image, stubs, callFrames);
     this.jumps = new Jumps(code, stubs, this.extents, this.parts);
   }

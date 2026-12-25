@@ -1,6 +1,8 @@
+import type { ImageSymbol } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
+import { nameNeverReturns } from "./noReturn.ts";
 import type { StubFinder } from "./stubs.ts";
 import type { Walk } from "./walk.ts";
 
@@ -8,15 +10,20 @@ import type { Walk } from "./walk.ts";
 type Walked = Pick<Walk, "references" | "canReturn"> & { jumps: readonly number[] };
 
 /**
- * The functions that never return, because all their paths end in a call to another one like them, such as `abort`. The
+ * The functions that never return, because all their paths end in a call to another one like them, such as `abort`, or because of their name. The
  * code after a call to one of these is often another function. IDA and Ghidra look for them too.
  */
 export class Endless {
-  private readonly all = new Set<number>();
+  private readonly all: Set<number>;
+  /** The ones whose name says it, whatever their code looks like. */
+  private readonly named: ReadonlySet<number>;
   /** The ones that were here once. They cannot come back, so this always ends. */
   private readonly removed = new Set<number>();
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly stubs: StubFinder) {}
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly stubs: StubFinder, symbols: readonly ImageSymbol[]) {
+    this.named = new Set(symbols.filter(nameNeverReturns).map(({ address }) => code.positionOf(address)).filter((position) => position !== null));
+    this.all = new Set(this.named);
+  }
 
   get sorted(): Int32Array {
     return Int32Array.from(this.all).sort();
@@ -43,7 +50,7 @@ export class Endless {
       size = changed.size;
       for (const [start, { canReturn, jumps }] of walks) {
         const isEndless = !canReturn && jumps.every((to) => this.all.has(to));
-        if (isEndless === this.all.has(start) || this.removed.has(start)) continue;
+        if (isEndless === this.all.has(start) || this.named.has(start) || this.removed.has(start)) continue;
         if (isEndless) this.all.add(start);
         else {
           this.all.delete(start);
