@@ -19,7 +19,7 @@ import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
 import { Process } from "./process.ts";
-import { type MemoryQuestion, readMemory } from "./readMemory.ts";
+import { type MemoryAnswer, type MemoryQuestion, readMemory } from "./readMemory.ts";
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
 import { type InSystem, inSystem } from "./waits.ts";
@@ -124,7 +124,7 @@ export class DebugSession implements Run {
     return this.turns.add(async () => this.places.find(what, await this.process.registers(), this.live)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
   }
 
-  read(question: MemoryQuestion): Promise<string[]> {
+  read(question: MemoryQuestion): Promise<MemoryAnswer> {
     return readMemory(question, this.process, this.live, this.places, this.process.decoder);
   }
 

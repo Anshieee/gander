@@ -20,6 +20,7 @@ export const OPTIONS = {
   headers: { type: "string", multiple: true, short: "I", value: "<folder>", summary: "a folder to search for headers" },
   define: { type: "string", multiple: true, short: "D", value: "<name>=<value>", summary: "a macro that the header needs" },
   agent: { type: "boolean", summary: "the edit is by an agent and not by the user. undo and redo then change those edits" },
+  remove: { type: "boolean", summary: "takes it away" },
   reason: { type: "string", value: "<text>", summary: "why the edit is right" },
   seconds: { type: "string", value: "<number>", summary: "how long it can take. Without it, 5" },
   at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, or a system call such as syscall:connect" },

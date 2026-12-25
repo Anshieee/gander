@@ -6,8 +6,8 @@ import type { CodeCommand, EditCommand, Problem } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 
 export const editCommands: Record<string, CodeCommand | EditCommand> = {
-  rename: editCommand(rename, "[name]", "Gives a name to a function or data. Without one, it has the name of the file again"),
-  comment: editCommand(comment, "[text ...]", "Writes a comment at an instruction or data. Without text, it takes the comment away"),
+  rename: editCommand(rename, "name", "Gives a name to a function or data. With --remove, it has the name of the file again"),
+  comment: editCommand(comment, "text ...", "Writes a comment at an instruction or data"),
   comments: {
     needs: "code",
     summary: "The comments, or only the ones with the letters of the text",
@@ -25,8 +25,9 @@ export const editCommands: Record<string, CodeCommand | EditCommand> = {
 
 function editCommand(change: typeof rename, value: string, summary: string): CodeCommand {
   return {
-    needs: "code", options: AUTHOR, summary, args: `<address> ${value}`,
-    run: (opened, [text, ...words], author) => {
+    needs: "code", options: ["remove", ...AUTHOR], summary, args: `<address> [${value}]`,
+    run: (opened, [text, ...words], author, { remove }) => {
+      if (remove !== (words.length === 0)) return { problem: `write the ${value.split(" ")[0]}, or --remove to take it away, and not both` };
       const at = findAddress(opened, text!);
       if (typeof at === "object") return at;
       const edit = change(opened, at, words.join(" "), author);

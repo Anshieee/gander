@@ -141,7 +141,7 @@ $ gander declare app 0x10016f0 "int parse(struct conn *c)"
 
 After that, the callers of `parse`, and the functions that they give the same pointer to, show `conn->fd` in the place of `[rbx]`.
 What came from another function has a dimmer color, and the title says from which one. When two functions disagree, gander shows no
-type, and says who says what. `undeclare` and `undo` take it back. On the screen, `y` declares the function in the centre. This
+type, and says who says what. `declare --remove` and `undo` take it back. On the screen, `y` declares the function in the centre. This
 needs a compiler of C: `zig cc`, or another clang in `GANDER_CC`.
 
 In C++ the names help too. After `struct Shape` alone, `Shape::grow(Text *)` shows `rdi: Shape *, from its name`, and so do the other

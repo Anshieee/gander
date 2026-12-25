@@ -1,7 +1,11 @@
 import { createDataRow, describeUse, FileValues, findStrings, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
-import { address, hex } from "../../shared/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
+import { Item } from "../output.ts";
 import { findAddress } from "./findAddress.ts";
+import { namedItem, uniqueItems, useItem } from "./items.ts";
+
+const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
 const WIDTH = 16;
 /** Rows that a person can read. `uses` gives all of them. */
@@ -29,7 +33,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       const found = findStrings(opened, words.join(" "));
       // There can be a hundred thousand, and most times only some are printed.
       return { length: found.length, ifEmpty: "A text that the code writes or compares as numbers is only in the notes of function", slice: (start, end) => found.slice(start, end).map((string) => {
-        const uses = [...new Set(usesOfString(opened, string).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`))];
+        const uses = uniqueItems(usesOfString(opened, string).map((use) => useItem(opened, use)));
         return { address: hex(string.address), text: string.text, usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
       }) };
     },
@@ -44,7 +48,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       const variable = opened.variables.at(at);
       if (!variable) return { problem: `the file does not say which type ${text} has` };
       const lines = new ValueLines(new FileValues(opened), variable, [], Infinity);
-      return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments: comments.map(({ at, comment }) => `${hex(at)} ${comment}`) }));
+      return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments: comments.map(commentItem) }));
     },
   },
   bytes: {
@@ -68,9 +72,9 @@ export const dataCommands: Record<string, CodeCommand> = {
           text: Buffer.from(row.bytes).toString("latin1").replace(/[^ -~]/g, "."),
           inFile: row.inFile,
           section: row.section,
-          names: row.names.map(({ at, name }) => `${hex(at)} ${name}`),
-          pointers: row.pointers.map(({ at, reference }) => `${hex(at)} ${referenceText(reference)}`),
-          comments: row.comments.map(({ at, comment }) => `${hex(at)} ${comment}`),
+          names: row.names.map(({ at, name }) => namedItem(at, name)),
+          pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: referenceText(reference) }, `${hex(at)} ${referenceText(reference)}`)),
+          comments: row.comments.map(commentItem),
         };
       });
     },

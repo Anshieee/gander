@@ -3,6 +3,7 @@ import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
+import { describeStop } from "./stop.ts";
 
 export const runCommands: Record<string, ProcessCommand> = {
   run: {
@@ -80,7 +81,7 @@ export const runCommands: Record<string, ProcessCommand> = {
           return `${to} has the ${bytes.length} bytes of ${from}`;
         }));
       }
-      return answer.map((stop) => ({ ...stop }));
+      return answer.map(describeStop);
     },
   },
 };

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { countOf, readArguments } from "./arguments.ts";
 import { commandHelp, readExamples } from "./help.ts";
@@ -14,6 +15,8 @@ test("each example of the guide is one that gander takes", async () => {
   for (const line of examples) {
     const given = readArguments(wordsOf(line));
     if ("problem" in given) throw new Error(`${line}: ${given.problem}`);
+    for (const read of given.values.read ?? []) expect([line, parseMemoryQuestion(read)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
+    if (given.values.if !== undefined) expect([line, typeof parseCondition(given.values.if)]).toEqual([line, "function"]);
     const [name, ...rest] = given.words;
     const command = COMMANDS[name!];
     if (!command) throw new Error(`${line}: there is no such command`);

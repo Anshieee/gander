@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { codePlaceText, findRan, findRecorded, type OpenImage, Ran, type RanFunction, readRecording } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
-import type { Row } from "../output.ts";
+import { Item, type Row } from "../output.ts";
 
 /** How many letters of a call the text has. The arguments can have a whole file. */
 const MAX_CALL = 200;
@@ -46,9 +46,11 @@ function describe({ names }: OpenImage, { function: { address }, blocks }: RanFu
     address: hex(address),
     name: names.ofFunction(address),
     times: blocks.find(({ block }) => block.first === address)?.times[0] ?? 0,
-    blocks: `${blocks.filter(({ times }) => times[0]! > 0).length} of ${blocks.length}`,
+    blocks: partOf(blocks.filter(({ times }) => times[0]! > 0).length, blocks.length),
   };
 }
+
+const partOf = (ran: number, all: number) => new Item({ ran, all }, `${ran} of ${all}`);
 
 /** First the code that ran in only one of them, and then one place of each function that ran another number of times. */
 function compare(opened: OpenImage, all: readonly RanFunction[], paths: readonly string[]): Row[] {

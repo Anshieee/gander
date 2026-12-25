@@ -42,9 +42,9 @@ async function emulate(name: string, texts: readonly string[], { results = {}, s
   const emulation = await start(name, texts, results, settings);
   if ("problem" in emulation) return emulation.problem;
   await emulation.run(seconds);
-  const effects = await describeEmulation(open, open.names.find(name)[0]!, emulation);
+  const { stopped, where, result, changes, overTheEnd } = await describeEmulation(open, open.names.find(name)[0]!, emulation);
   emulation.target.close();
-  return effects.filter(({ what }) => what !== "instructions").map(({ what, value }) => `${what}: ${value}`);
+  return [`stopped: ${stopped}`, ...(where === null ? [] : [`at: ${where}`]), ...(result === null ? [] : [`result: ${result}`]), ...changes.map(({ what, value }) => `${what}: ${value}`), ...overTheEnd.map((text) => `over the end: ${text}`)];
 }
 
 emulatorTest("a function gets its arguments and gives its result", async () => {

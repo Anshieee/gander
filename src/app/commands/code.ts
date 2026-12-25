@@ -1,10 +1,10 @@
-import { codePlaceText, createListing, describeValues, findBlocks, readCode, search } from "../../engine/index.ts";
-import { hex } from "../../shared/index.ts";
-import { instructionOf, notesOf, numberNotes } from "./codeLine.ts";
+import { codePlaceText, describeValues, findBlocks, search } from "../../engine/index.ts";
+import { hex, signedHex } from "../../shared/index.ts";
+import { codeCommand } from "./codeAt.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
-import { findAddress } from "./findAddress.ts";
 import { findFunctionByText } from "./findFunction.ts";
+import { namedItem } from "./items.ts";
 import { functionCommand } from "./function.ts";
 
 export const codeCommands: Record<string, CodeCommand> = {
@@ -31,12 +31,13 @@ export const codeCommands: Record<string, CodeCommand> = {
     }),
   },
   function: functionCommand,
+  code: codeCommand,
   classes: {
     needs: "code",
     summary: "The classes of C++ with virtual functions, also without symbols: what they come from, and their functions in order",
     run: ({ classes, names }) => classes.all.map(({ name, bases, table, typeInfo, virtual, imported }) => ({
       name, bases, table: table === null ? null : hex(table), typeInfo: hex(typeInfo),
-      virtual: virtual.map((at, index) => (at === null ? imported[index] ?? "(none)" : `${hex(at)} ${names.ofFunction(at)}`)),
+      virtual: virtual.map((at, index) => (at === null ? imported[index] ?? "(none)" : namedItem(at, names.ofFunction(at)))),
     })),
   },
   search: {
@@ -81,37 +82,4 @@ export const codeCommands: Record<string, CodeCommand> = {
       return frame.map(({ offset, uses, ...place }) => ({ offset: signedHex(offset), ...place, uses: uses.length }));
     },
   },
-  code: {
-    needs: "code",
-    summary: "The instructions from any address, also where gander found no function. Without a count, 20 of them",
-    args: "<address> [count]",
-    run: (opened, [text, countText = "20"]) => {
-      const at = findAddress(opened, text!);
-      if (typeof at === "object") return at;
-      const count = Number(countText);
-      if (!Number.isInteger(count) || count < 1) return { problem: `${countText} is not a number of instructions` };
-      const rows = readCode(opened, at, count);
-      if (rows.length === 0) return { problem: `the file has no bytes at ${hex(at)}` };
-      return rows.map(({ address, bytes, text, reference }) => ({ address: hex(address), bytes: bytes.toHex(), instruction: text ?? "(not code)", note: text && (numberNotes(text, reference).join("; ") || null) }));
-    },
-  },
-  listing: {
-    needs: "code",
-    summary: "The code of a function as a table, also with the bytes, the size of the stack and the line of the source of each instruction",
-    args: "<function>",
-    run: (opened, args) => {
-      const found = findFunctionByText(opened, args[0]!);
-      if ("problem" in found) return found;
-      return createListing(opened, found).map((row) => ({
-        address: hex(row.address),
-        stack: row.kind === "instruction" && row.depth !== null ? signedHex(row.depth) : null,
-        bytes: row.kind === "instruction" ? row.bytes.toHex() : null,
-        instruction: instructionOf(row),
-        note: notesOf(row, opened) || null,
-        source: describeLine(row.kind === "instruction" ? row.source : null),
-      }));
-    },
-  },
 };
-
-const signedHex = (value: number) => (value < 0 ? `-${hex(BigInt(-value))}` : hex(BigInt(value)));

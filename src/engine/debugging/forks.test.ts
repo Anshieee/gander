@@ -26,7 +26,7 @@ async function run(words: string, stops: number, seconds: number, program = FORK
   const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, systemCalls, condition, reads: [{ text: "rip", size: "2", isCode: true }], stops, seconds }, () => {});
   if ("problem" in found) throw new Error(found.problem);
   const numbers = [...new Set(found.map(({ process }) => process))];
-  return found.map(({ process, stopped, variables, threads, notes, memory }) => ({ code: memory.slice(1).map((line) => line.replace(/^ *0x\w+ +/, "")), process: numbers.indexOf(process), stopped, variables: variables.filter((text) => text.startsWith("number")), threads: threads.length, notes }));
+  return found.map(({ process, stopped, variables, threads, notes, memory }) => ({ code: (memory[0]?.code ?? []).map(({ instruction }) => instruction), process: numbers.indexOf(process), stopped, variables: variables.filter((text) => text.startsWith("number")), threads: threads.length, notes }));
 }
 
 test.skipIf(!hasQemu)("run stops in all the processes that a program makes, and says which one crashed", async () => {

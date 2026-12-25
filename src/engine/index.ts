@@ -44,7 +44,7 @@ export { LibraryStore } from "./debugging/libraryStore.ts";
 export { qemuProgram } from "./debugging/qemuServer.ts";
 export { type Condition, parseCondition } from "./debugging/condition.ts";
 export { systemCallNumber } from "./debugging/systemCalls.ts";
-export { type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
+export { type MemoryAnswer, type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
 export { type ProgramStop, runProgram } from "./debugging/runProgram.ts";
 export { findRan, Ran, type RanFunction } from "./recording/ran.ts";
 export { findRecorded, isRecording, readRecording, writeRecording } from "./recording/recordingFile.ts";

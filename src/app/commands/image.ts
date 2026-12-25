@@ -8,7 +8,7 @@ export const imageCommands: Record<string, ImageCommand> = {
   info: {
     needs: "image",
     summary: "What the file is, and what it needs",
-    run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => ({ length: 1, usual: 1, report: () => ({
+    run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => ({ length: 0, report: () => ({
       format: "elf",
       type: elf.type,
       architecture,

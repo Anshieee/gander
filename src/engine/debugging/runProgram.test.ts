@@ -24,15 +24,15 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   if ("problem" in stops) throw new Error(stops.problem);
   while (!(await Bun.file(log).exists())) await Bun.sleep(20);
   // The first instruction of the function still has old bytes in the place of the argument.
-  expect(stops.map(({ at, variables }) => ({ at, variables }))).toEqual([
-    { at: hex(start), variables: ["number = (not set yet)"] }, { at: hex(ready), variables: ["number = 1"] },
-    { at: hex(start), variables: ["number = (not set yet)"] }, { at: hex(ready), variables: ["number = 2"] },
-    { at: null, variables: [] },
+  expect(stops.map(({ address, variables }) => ({ address, variables }))).toEqual([
+    { address: start, variables: ["number = (not set yet)"] }, { address: ready, variables: ["number = 1"] },
+    { address: start, variables: ["number = (not set yet)"] }, { address: ready, variables: ["number = 2"] },
+    { address: null, variables: [] },
   ]);
   const [first] = stops;
-  expect(first!.calls.slice(0, 2)).toEqual([`twice  ${hex(start)}`, expect.stringMatching(/^_start\+0x/)]);
-  expect(first!.registers).toContain("rdi = 0x1");
-  expect(first!.memory).toEqual([expect.stringMatching(/^rsp = 0x[0-9a-f]+: (?:[0-9a-f]{2} ){4} .{4}$/), "nothing: it is not a register or an address"]);
+  expect(first!.calls.slice(0, 2)).toEqual([{ where: "twice", address: start }, { where: expect.stringMatching(/^_start\+0x/), address: expect.anything() }]);
+  expect(first!.registers).toContainEqual({ label: "rdi", value: "0x1", meaning: null });
+  expect(first!.memory).toMatchObject([{ read: "rsp", bytes: { length: 4 }, problem: null }, { read: "nothing", bytes: null, problem: "it is not a register or an address" }]);
   expect(stops.at(-1)).toMatchObject({ stopped: "it ended with 6", output: expect.arrayContaining(["ready"]), notes: [] });
 });
 
@@ -42,7 +42,7 @@ test("a program goes on after a signal, and one that is gone without a word keep
   if ("problem" in stops) throw new Error(stops.problem);
   expect(stops.map(({ stopped }) => stopped)).toEqual(["SIGUSR1", "SIGTRAP"]);
   const [, trap] = stops;
-  expect(trap!.calls[0]).toBe(trap!.at!); // no function has the code after int3
+  expect(trap!.calls[0]).toEqual({ where: hex(trap!.address!), address: trap!.address }); // no function has the code after int3
   expect(trap!.notes).toEqual(["the connection ended after this stop"]);
 });
 

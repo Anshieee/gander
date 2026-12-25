@@ -50,16 +50,17 @@ async function main(): Promise<number> {
   const answer = await ask(command, path, args, values, diagnostics);
   if ("problem" in answer) return fail(`${path}: ${answer.problem}`);
   const skip = Number(values.skip ?? 0);
-  const end = skip + Number(values.limit ?? ("report" in answer ? answer.usual : Infinity));
+  const end = skip + Number(values.limit ?? answer.usual ?? Infinity);
   const shown = "report" in answer ? [answer.report(skip, end)] : answer.slice(skip, end);
-  const more = Math.max(0, answer.length - end);
+  // One more row says if there are more, when nobody counted them.
+  const more = answer.length !== null ? Math.max(0, answer.length - end) : "slice" in answer && answer.slice(end, end + 1).length > 0 ? null : 0;
   if (values.json) {
-    console.log(JSON.stringify({ [name]: shown, more, diagnostics }, null, 2));
+    console.log(JSON.stringify({ answer: "report" in answer ? shown[0] : shown, more, diagnostics }, null, 2));
     return 0;
   }
   console.log(shown.length === 0 ? `(nothing${"ifEmpty" in answer && answer.ifEmpty && answer.length === 0 ? `. ${answer.ifEmpty}` : ""})` : "report" in answer || command.needs === "process" ? shown.map(toList).join("\n\n") : toText(shown));
   // Not with the answer, because there `gander functions a.out | grep parse` would hide it.
-  if (more > 0) console.error(`(${more} more. --skip ${end} shows them)`);
+  if (more !== 0) console.error(`(${more === null ? "there is" : more} more. --skip ${end} shows ${more === null ? "it" : "them"})`);
   for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   return 0;
 }
@@ -107,7 +108,7 @@ async function ask(command: Command, path: string, args: readonly string[], valu
       serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
     });
     case "emulator": return command.run(file.image, args, { seconds, results: values.returns ?? [], settings: values.set ?? [] });
-    case "code": return command.run(file.image, args, author, { path, libraries, headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
+    case "code": return command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
   }
 }
 
