@@ -1,4 +1,5 @@
 import { type Address, hex } from "../../shared/index.ts";
+import type { NamedEntry } from "../entries/namedEntries.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Use } from "./findUses.ts";
 
@@ -9,22 +10,28 @@ export interface UseText {
   where: string;
   /** How far the use is from the start of `where`. */
   offset: number;
+  /** The record of a table that has the pointer. */
+  entry: NamedEntry | null;
 }
 
 export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
   const { code, functions, image, names, variables } = open;
   if (kind === "pointer") {
+    const entry = open.entries.at(from);
     const variable = variables.at(from);
-    if (variable?.name) return { how: "pointer", where: variable.name, offset: Number(from - variable.address) };
+    if (variable?.name) return { how: "pointer", where: variable.name, offset: Number(from - variable.address), entry };
     const section = image.sections.find(({ address, size }) => address !== null && from >= address && from < address + size);
-    return { how: "pointer", where: names.at(from) ?? section?.name ?? "data", offset: names.at(from) || !section ? 0 : Number(from - section.address!) };
+    return { how: "pointer", where: names.at(from) ?? section?.name ?? "data", offset: names.at(from) || !section ? 0 : Number(from - section.address!), entry };
   }
   const start = functions.partOf(from) ?? from;
   const { flow, writesMemory, operation } = code.block(code.positionOf(from)!)[0]!;
   const how = flow.kind === "call" ? "call" : flow.kind === "jump" || flow.kind === "conditionalJump" ? "jump"
     : operation.kind === "address" ? "address" : writesMemory ? "write" : "read";
-  return { how, where: names.ofFunction(start), offset: Number(from - start) };
+  return { how, where: names.ofFunction(start), offset: Number(from - start), entry: null };
 }
+
+/** Such as `entry "echo"` for the pointer to a function, and `name of sub_414650` for the one to its name. */
+export const entryText = ({ names }: OpenImage, entry: NamedEntry): string => (entry.pointsTo === "function" ? `entry ${JSON.stringify(entry.name)}` : `name of ${names.ofFunction(entry.function)}`);
 
 /** Such as `main+0x12`. */
 export const placeText = ({ where, offset }: Pick<UseText, "where" | "offset">) => (offset === 0 ? where : `${where}+${hex(BigInt(offset))}`);

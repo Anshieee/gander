@@ -57,6 +57,9 @@ void fill(q) { ... }                // q is a conn too, because loop gives one
   line, and the compiler puts several at one place, so the type of the first would go to the second. In 115 packages of Debian, the type that another
   call gave was true for about 60% of the calls in C++ and for 87% in C. It does not help to ask that two callers agree: that brings back 900 right
   members and 100 wrong ones. The rule takes away 9% of the right members of C++ without names, and more than nine of ten wrong ones.
+- **A place on the stack is a part of the largest record that fits.** When one call takes `&vm` and another one `&vm.queues[1]`, `[rsp + 0x48]`
+  is `vm.queues[1].len` and not `queue.len`. The larger record must have the type of the smaller one at that offset. When it does not, the
+  compiler uses the place for two variables, and the closest record gives the name.
 - Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
   middle of 40 random ones, and 0.7 seconds in the worst one.
 

@@ -24,7 +24,7 @@ export function UseList({ workspace, width, height }: { workspace: Workspace; wi
           onClick={() => workspace.open(row.goesTo)}
         >
           <text fg={row.how === "write" ? theme.number : theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1}>{row.how.padEnd(HOW_WIDTH)}</text>
-          <text fg={row.how === "pointer" ? theme.data : theme.text} wrapMode="none" truncate paddingRight={1}>{placeText(row)}</text>
+          <text fg={row.how === "pointer" ? theme.data : theme.text} wrapMode="none" truncate paddingRight={1}>{`${placeText(row)}${row.entryText ? ` ${row.entryText}` : ""}`}</text>
         </Row>
       ))}
     </Panel>

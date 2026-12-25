@@ -4,6 +4,7 @@ import type { Address } from "../shared/index.ts";
 import { Classes } from "./classes/classes.ts";
 import { Code } from "./code/code.ts";
 import { Declarations } from "./declarations/declarations.ts";
+import { NamedEntries } from "./entries/namedEntries.ts";
 import type { AnalysisResult } from "./discovery/result.ts";
 import { Edits } from "./edits/edits.ts";
 import { Functions } from "./discovery/functions.ts";
@@ -26,6 +27,8 @@ export interface OpenImage {
   classes: Classes;
   variables: Variables;
   pointers: PointerIndex;
+  /** The tables of records with a name and a function. */
+  entries: NamedEntries;
   functions: Functions;
   /** What the user and agents wrote. */
   edits: Edits;
@@ -49,13 +52,14 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const readCallFrames = () => (callFrames ??= CallFrames.read(bytes));
   const functions = new Functions(code, memory, image, debug.functions, readCallFrames);
   const pointers = new PointerIndex(image, memory);
+  const entries = new NamedEntries(memory, pointers, functions);
   const classes = new Classes(image, memory, pointers, functions);
   const names = new Names(debug, image, functions, edits, classes);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   const declarations = new Declarations();
   return {
     get callFrames() { return readCallFrames(); },
-    image, debug, declarations, memory, code, functions, names, classes, pointers, edits, debugFunctions, libc,
+    image, debug, declarations, memory, code, functions, names, classes, pointers, entries, edits, debugFunctions, libc,
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
     variables: new Variables(debug, memory, names),
   };

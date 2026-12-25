@@ -17,7 +17,7 @@ import type { OpenImage } from "../openImage.ts";
 import type { ImportLink, ModuleLink } from "../project/linkScope.ts";
 import { findRoutes } from "../routes/findRoutes.ts";
 import { search, searchComments, type SearchResult } from "../search/search.ts";
-import { describeUse } from "../uses/describeUse.ts";
+import { describeUse, entryText } from "../uses/describeUse.ts";
 import { findUses, type Use } from "../uses/findUses.ts";
 import { describeIncoming } from "../spread/describeIncoming.ts";
 import { FileValues } from "../values/fileValues.ts";
@@ -129,7 +129,10 @@ export class Session {
     const first = Math.max(0, uses.findLastIndex(({ from }) => from <= around) - margin);
     return {
       first, total: uses.length,
-      rows: uses.slice(first, first + 2 * margin).map((use) => ({ ...describeUse(this.opened, use), address: use.from, goesTo: this.locate(use.from)! })),
+      rows: uses.slice(first, first + 2 * margin).map((use) => {
+        const described = describeUse(this.opened, use);
+        return { ...described, address: use.from, goesTo: this.locate(use.from)!, entryText: described.entry && entryText(this.opened, described.entry) };
+      }),
     };
   }
 

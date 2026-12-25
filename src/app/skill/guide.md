@@ -66,8 +66,9 @@ gander value ./a.out table                  # a variable with its type
 gander bytes ./a.out 0x4020 64              # instead of any name or address: a place from an answer, such as .data+0x40, main+0x12 or 0x4020-8, or a section such as .rodata
 ```
 
-`search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
-the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. A pointer in `.data.rel.ro` is often part of a longer text or of a table: `gander uses ./a.out .data.rel.ro+0x138` says which code uses it.
+`search` only looks at names, and `strings` only at text. A table of records with a name and a function, such as the commands of a server,
+gives the name of each function: `strings` says `pointer .data+0x2e2f8 (name of sub_414650)`, the column `entry` of `functions` says `echo`, and `usedBy` says `entry "echo"`.
+The name comes from the data and nobody checked it, so read the function before you `rename` it. For any other pointer, `gander bytes` shows what is next to it. A pointer in `.data.rel.ro` is often part of a longer text or of a table: `gander uses ./a.out .data.rel.ro+0x138` says which code uses it.
 In Rust and Go a string has no end in the file,
 so gander ends it where the next one starts. A string can have more text than the program uses.
 To find the functions that many others use, look at the column `uses` of `functions`. `gander uses` has the rows that it counts.

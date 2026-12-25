@@ -3,7 +3,7 @@ import type { OpenImage } from "../openImage.ts";
 import type { ValueFlow } from "./valueFlow.ts";
 import { decideGiven, decideNeeded, type Evidence, pointedRecord } from "./evidence.ts";
 import type { Claim, Node, Provenance } from "./node.ts";
-import { isRecord, nameOfType, type Part, partAt, pointedBy, shapeOfTyped, sizeOfTyped, textOf, type Typed, type Width } from "./typed.ts";
+import { hasTypeAt, isRecord, nameOfType, type Part, partAt, pointedBy, shapeOfTyped, sizeOfTyped, textOf, type Typed, type Width } from "./typed.ts";
 import type { LocalVariables } from "./variables.ts";
 
 /** Each round gives a type to the values that depend on the ones of the round before. Long chains are rare. */
@@ -161,21 +161,28 @@ export function globalPart({ variables, debug: { types } }: OpenImage, at: bigin
 export interface StackPart extends Part { of: Typed; start: number; provenance: Provenance }
 
 /**
- * The part of a record on the stack whose address the code gives to a function, which says what it is.
+ * The part of a record on the stack whose address the code gives to a function, which says what it is. When a call takes
+ * `&vm` and another one `&vm.queues[1]`, it is a part of `vm`.
  * null: also when two calls say different things, because the compiler uses the same place for two variables.
  */
 export function stackPart(claimedPlaces: ReadonlyMap<number, Node>, offset: number, width: Width): StackPart | null {
-  let best = -Infinity;
-  let parts: StackPart[] = [];
-  for (const [start, { claims }] of claimedPlaces) {
-    if (start > offset || start < best) continue;
-    const found = claims.flatMap((claim) => {
-      const of = pointedBy(claim);
-      const part = of && partAt(of, offset - start, width);
-      return part ? { ...part, of, start, provenance: { origin: claim.origin, isFromCaller: false } } : [];
-    });
-    if (found.length > 0) [best, parts] = [start, found];
+  const starts = [...claimedPlaces.keys()].filter((start) => start <= offset).sort((a, b) => b - a);
+  let found: StackPart | null = null;
+  for (const start of starts) {
+    const parts = partsFrom(claimedPlaces.get(start)!, start, offset, width);
+    if (parts.length === 0) continue;
+    // A `client` starts with an `object`, so a call that takes the object says nothing against the client.
+    const whole = parts.find((part) => parts.every(({ of }) => nameOfType(of) === nameOfType(part.of) || hasTypeAt(part.of, 0, nameOfType(of))));
+    if (found === null) {
+      if (!whole) return null;
+      found = whole;
+    } else if (whole && hasTypeAt(whole.of, found.start - start, nameOfType(found.of))) found = whole;
   }
-  const [first] = parts;
-  return first && parts.every(({ of }) => nameOfType(of) === nameOfType(first.of)) ? first : null;
+  return found;
 }
+
+const partsFrom = ({ claims }: Node, start: number, offset: number, width: Width): StackPart[] => claims.flatMap((claim) => {
+  const of = pointedBy(claim);
+  const part = of && partAt(of, offset - start, width);
+  return part ? { ...part, of, start, provenance: { origin: claim.origin, isFromCaller: false } } : [];
+});

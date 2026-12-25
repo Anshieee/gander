@@ -14,7 +14,7 @@ export { FileValues } from "./values/fileValues.ts";
 export { ValueLines } from "./values/valueLines.ts";
 export { findCrash } from "./crash/findCrash.ts";
 export { readStacks } from "./crash/readStacks.ts";
-export { codePlaceText, describeUse, placeText, type UseText } from "./uses/describeUse.ts";
+export { codePlaceText, describeUse, entryText, placeText, type UseText } from "./uses/describeUse.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { findRoutes, type Route, type Routes } from "./routes/findRoutes.ts";
 export type { Step } from "./routes/callers.ts";
