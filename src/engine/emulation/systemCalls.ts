@@ -24,6 +24,8 @@ const TERMINAL_SETTINGS = 0x5401n, TERMINAL_SIZE = 0x5413n;
 const ROWS_AND_COLUMNS = Uint8Array.of(24, 0, 80, 0, 0, 0, 0, 0);
 /** What Linux answers to F_GETFD, F_SETFD, F_GETFL and F_SETFL. The terminal is open to read and to write. */
 const CONTROL = new Map([[1n, 0n], [2n, 0n], [3n, 2n], [4n, 0n]]);
+/** Of what the kernel knows about a signal: the handler, the options, where the handler returns to, and the other signals. */
+const ACTION_SIZE = 32;
 /** `struct stat` has the kind of the file, and who can use it, at the byte 24. */
 const STAT_SIZE = 144, KIND = 24, TERMINAL_KIND = 0o020620n;
 
@@ -87,7 +89,12 @@ const ANSWERS: Record<string, Answer> = {
   close: async (_, file) => (isTerminal(file) ? 0n : null),
   // Each `what` is a question about the file, or a change that nobody sees.
   fcntl: async (_, file, what) => (isTerminal(file) ? CONTROL.get(what) ?? null : null),
-  // No signal comes, so what the program blocks does not matter.
+  // No signal comes, so what the program does with them does not matter.
+  alarm: async () => 0n,
+  rt_sigaction: async ({ memory }, _signal, _action, old) => {
+    if (old !== 0n) await memory.write(old, new Uint8Array(ACTION_SIZE));
+    return 0n;
+  },
   rt_sigprocmask: async ({ memory }, _how, _set, old) => {
     if (old !== 0n) await memory.write(old, integerBytes(0n));
     return 0n;
