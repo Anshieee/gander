@@ -1,12 +1,8 @@
 import { basename, join, resolve } from "node:path";
-import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, writeRecording } from "../../engine/index.ts";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
-
-/** How many bytes `--read` gives without a size. */
-const READ_SIZE = 32;
-const MAX_READ = 4096;
 
 export const runCommands: Record<string, ProcessCommand> = {
   run: {
@@ -39,9 +35,9 @@ export const runCommands: Record<string, ProcessCommand> = {
       if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: MemoryQuestion[] = [];
       for (const read of reads) {
-        const [, text, size = READ_SIZE, code] = /^([^:]+)(?::(\d+)(i)?)?$/.exec(read) ?? [];
-        if (text === undefined || Number(size) > MAX_READ) return { problem: `${read} is not something to read. It can be rsi:32 or rsp+0x20:8, with at most ${MAX_READ} bytes, or rip:20i for 20 instructions` };
-        wanted.push({ text, size: Number(size), isCode: code !== undefined });
+        const question = parseMemoryQuestion(read);
+        if ("problem" in question) return question;
+        wanted.push(question);
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };

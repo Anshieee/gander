@@ -329,7 +329,7 @@ A click on a register or on a value of the stack goes to what it points to: code
 panel with the memory, below the code. The panel has the bytes that the program has now, in the regions of the system such as
 `[heap]` and `[stack]`, and a click on a pointer in it goes to the next place. It stays there while the program runs, and the bytes that
 changed since the last stop have another color. `escape` goes back, and from the first place it closes the panel. `alt+m`
-opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, with numbers in hexadecimal. While code runs, `h` shows the bytes that
+opens it at the top of the stack. `ctrl+o` also takes `0x7ffe10` and `rsp+0x20`, and a number without `0x` is decimal, as in the options of `run`. While code runs, `h` shows the bytes that
 the code or the variable has in memory, and not those of the file. A variable with a type
 shows the value that it has now, and the title says `in memory now`. A pointer to something outside of the program, such as memory of `malloc`, goes to the panel
 with the memory. The variables of a library have

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { REGISTERS } from "../run/liveValues.ts";
 import { integerBytes } from "../run/integers.ts";
+import { findAddress } from "../run/findAddress.ts";
 import { parseCondition } from "./condition.ts";
+import { parseMemoryQuestion } from "./readMemory.ts";
 
 /** rdi points to "hello", and the other registers are zero. */
 async function holds(text: string, rdi = 0x1000n): Promise<boolean> {
@@ -21,4 +23,13 @@ test("a condition compares registers, their lower half, memory and text", async 
 
 test("what is not a condition says so", () => {
   for (const text of ["rdi", "rdi=", "=5", "nothing=5", "rdi=hello", "rdi<text:a", "rdi:9=1"]) expect(parseCondition(text)).toEqual({ problem: expect.stringContaining(`${text} is not a condition`) });
+});
+
+test("a number is decimal without 0x, in places and in sizes", async () => {
+  const registers = new Map(REGISTERS.map((name) => [name, integerBytes(0x1000n)]));
+  expect(["rsp+16", "rsp+0x10", "rsp - 8 + 0x4", "4096"].map((text) => findAddress(text, registers))).toEqual([0x1010n, 0x1010n, 0xffcn, 0x1000n]);
+  expect(await holds("rdi+4:1=0x6f")).toBe(true);
+  expect(parseMemoryQuestion("rsp+16:0x58")).toEqual({ text: "rsp+16", size: 88, isCode: false });
+  for (const text of ["7ffe10", "rsp+1f:8", "nothing:8", "rsp:x", ""]) expect(parseMemoryQuestion(text)).toMatchObject({ problem: expect.stringContaining("is not something to read") });
+  expect(parseMemoryQuestion("rsp:4097")).toMatchObject({ problem: expect.stringContaining("is too much") });
 });
