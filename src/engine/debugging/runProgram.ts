@@ -12,6 +12,7 @@ import { Processes } from "./processes.ts";
 import type { MemoryAnswer, MemoryQuestion } from "./readMemory.ts";
 import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
+import type { WatchQuestion, Write } from "./watches.ts";
 
 /** `address` null: gander does not have its file. */
 export interface StopCall { where: string; address: Address | null }
@@ -30,6 +31,8 @@ export interface ProgramStop {
   registers: Pick<LiveValue, "label" | "value" | "meaning">[];
   /** The answer to each one of `reads`. */
   memory: MemoryAnswer[];
+  /** What the instruction or the system call changed, for a stop at memory of `writes`. */
+  written: Write | null;
   /** The calls of the other threads, when a signal or the time stopped the program. */
   threads: string[];
   /** What the program wrote, in the last stop. */
@@ -43,7 +46,9 @@ export interface RunLimits {
   places: readonly { text: string; address: Address | null; isImport?: boolean }[];
   /** The system calls where to stop, by their numbers. */
   systemCalls?: readonly number[];
-  /** Which stops at `places` and `systemCalls` to give. null: all of them. */
+  /** The memory where a write stops it. */
+  writes?: readonly WatchQuestion[];
+  /** Which stops at `places`, `writes` and `systemCalls` to give. null: all of them. */
   condition: Condition | null;
   /** What to read at each stop. */
   reads: readonly MemoryQuestion[];
@@ -85,13 +90,17 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       // In the library, it also stops for the calls of other libraries. Without one place there, the calls of the program are what is left.
       const at = address !== null && (inLibrary === null || "problem" in inLibrary) ? { path, address } : inLibrary!;
       if ("problem" in at) return at;
-      missing.set(keyOf(at), text);
+      missing.set(keyOf(at), `get to ${text}`);
       places.set(keyOf(at), text);
       await run.setBreakpoint(at, true);
     }
-    const { systemCalls = [] } = limits;
+    const { systemCalls = [], writes = [] } = limits;
+    for (const wanted of writes) {
+      if (!(await run.watch(wanted))) return { problem: `this server cannot stop when something writes ${wanted.size} bytes at ${wanted.name}` };
+      missing.set(writeKey(wanted.name), `write to ${wanted.name}`);
+    }
     if (!(await run.stopAt(systemCalls, limits.condition))) return { problem: "this server cannot stop at system calls" };
-    for (const call of systemCalls) missing.set(callKey(call), `syscall:${systemCallName(call)}`);
+    for (const call of systemCalls) missing.set(callKey(call), `get to syscall:${systemCallName(call)}`);
     timers.push(setTimeout(() => { isLate = true; processes.interrupt(); }, limits.seconds * 1000));
     timers.push(setTimeout(() => silent.resolve("silent"), limits.seconds * 1000 + MAX_SILENCE));
     while (stops.length < limits.stops && end === null) {
@@ -104,7 +113,8 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if ("problem" in found) return found;
       const { view } = found;
       if (view?.at) missing.delete(keyOf(view.at));
-      if (found.view?.at && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? hex(found.view.at.address)}`;
+      if (view && found.stop.written) missing.delete(writeKey(found.stop.written.name));
+      if (found.view?.at && found.stop.written === null && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? hex(found.view.at.address)}`;
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
@@ -138,7 +148,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   else if (end === null) last.notes.push(`gander ended it at stop ${limits.stops}. --stops gives it more`);
   const { skipped, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at`);
-  if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not get to ${text}`);
+  if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
   last.notes.push(...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
@@ -167,9 +177,15 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   const { kind } = run.reason;
   const where = kind === "interrupted" ? inSystemText(await run.inSystem(named.calls)) : null;
   if (where !== null) stop.stopped = `it was stopped, and it ${where}`;
+  if (kind === "writes") {
+    stop.written = await run.finishWrite();
+    if (stop.written) stop.stopped = `${stop.written.call === null ? "it writes" : `the call ${systemCallName(stop.written.call)} of the system wrote`} ${stop.written.name}`;
+  }
   if (view.isBad || kind === "interrupted") stop.threads = await otherThreads(run, view);
   return { view, stop, where };
 }
+
+const writeKey = (name: string) => `write to ${name}`;
 
 const callKey = (call: number) => `system call ${call}`;
 
@@ -210,6 +226,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     variables: variables.map(({ text }) => text.map(({ text }) => text).join("")),
     registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => ({ label, value, meaning })),
     memory: view.ended ? [] : await Promise.all(reads.map((read) => run.read(read))),
+    written: null,
     threads: [],
     output: [],
     notes: [],

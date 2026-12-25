@@ -1,8 +1,7 @@
 import { basename } from "node:path";
 import { ConnectionEnded, numberOf, type QemuProgram, type StopReason } from "../../debugger/index.ts";
-import { readLoadedFile } from "../../loaders/index.ts";
 import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
-import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
+import type { FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { Turns } from "../run/turns.ts";
@@ -16,6 +15,7 @@ import { SharedRun, type ShareQuestions } from "../run/shareRun.ts";
 import type { ValuePage } from "../session/rows.ts";
 import type { ValueQuestion } from "../session/valuePage.ts";
 import type { Condition } from "./condition.ts";
+import { filesOf, findLibraryFunction, keepLibrary } from "./libraries.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
 import { Process } from "./process.ts";
@@ -23,6 +23,7 @@ import { type MemoryAnswer, type MemoryQuestion, readMemory } from "./readMemory
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
 import { type InSystem, inSystem } from "./waits.ts";
+import type { WatchQuestion, Write } from "./watches.ts";
 import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
@@ -37,6 +38,8 @@ export class DebugSession implements Run {
   private caller: Address | null = null;
   /** The breakpoints of libraries that are not in memory yet. */
   private readonly waiting = new Map<string, Location>();
+  /** The memory of `watch`. */
+  private readonly watched: WatchQuestion[] = [];
   private readonly live: LiveMemory;
   private readonly variablesOfCalls: CallVariables;
   private readonly sharedRun: SharedRun;
@@ -87,6 +90,7 @@ export class DebugSession implements Run {
       if (process === null) return null;
       const made = new DebugSession(this.open, this.path, process, this.store, this.places.files);
       for (const [key, at] of this.waiting) made.waiting.set(key, at);
+      made.watched.push(...this.watched);
       return made;
     })));
   }
@@ -147,32 +151,17 @@ export class DebugSession implements Run {
   async getLibrary(name: string): Promise<string | null> {
     const module = this.process.modules.list.slice(1).find(({ path }) => basename(path) === name);
     if (!module || this.running) return null; // gdbserver does not answer while the process runs
-    const known = this.store.find(module);
-    if (known !== null) return known;
-    const bytes = await this.turns.add(() => this.process.target.readFile(module.path)).catch(() => null);
-    // The file on the disk can be newer than the one that the process has.
-    if (!bytes || readLoadedFile(bytes)?.buildId !== module.buildId) return null;
-    const file = await this.store.keep(module, bytes).catch(() => null); // the disk can be full
-    if (file !== null) await this.places.files.loadAgain(module);
-    return file;
+    return keepLibrary(module, this.places.files, this.store, (path) => this.turns.add(() => this.process.target.readFile(path)));
   }
 
   /** The function of a library that the process has now. `library`: such as `libc` or `libc.so.6`. null: the first one that has the name. */
-  async findFunction(name: string, library: string | null): Promise<Location | { problem: string }> {
-    const modules = this.process.modules.list.slice(1).filter(({ path }) => library === null || basename(path) === library || basename(path).startsWith(`${library}.`));
-    for (const module of modules) {
-      if (!this.places.files.of(module)) await this.getLibrary(basename(module.path));
-      const file = this.places.files.of(module);
-      const symbol = file?.functionNamed(name);
-      if (symbol?.kind === "resolver") return { problem: `${basename(module.path)} has many versions of ${name}, and chooses one for the processor. Stop where the program calls it` };
-      if (symbol) return { path: file!.path, address: symbol.address };
-    }
-    return { problem: modules.length === 0 ? (library === null ? `there is no function ${name} in the program, and it has no libraries. The command search finds names, and an address works too` : `the program has no library ${library}`) : `there is no function ${name} in ${modules.map(({ path }) => basename(path)).join(", ")}` };
+  findFunction(name: string, library: string | null): Promise<Location | { problem: string }> {
+    return findLibraryFunction(name, library, this.process.modules.list.slice(1), this.places.files, (name) => this.getLibrary(name));
   }
 
   /** Also stops before these system calls. Those and the breakpoints only stop it when `condition` is true. false: the server cannot. */
   async stopAt(systemCalls: readonly number[], condition: Condition | null): Promise<boolean> {
-    this.process.condition = condition;
+    this.process.wanted.condition = condition;
     return this.process.stopAtCalls(systemCalls);
   }
 
@@ -182,7 +171,7 @@ export class DebugSession implements Run {
 
   /** How many stops at breakpoints the condition did not want. */
   get skipped(): number {
-    return this.process.skipped;
+    return this.process.wanted.skipped;
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {
@@ -195,6 +184,19 @@ export class DebugSession implements Run {
       this.waiting.delete(keyOf(at));
     }
     return found !== null;
+  }
+
+  /** Also stops when something writes there. false: the server cannot, or the process does not have it. */
+  async watch(wanted: WatchQuestion): Promise<boolean> {
+    const { name, at, size } = wanted;
+    const found = typeof at === "bigint" ? at : this.places.toProcess(at);
+    this.watched.push(wanted);
+    return found !== null && this.process.watches.add({ name, at: found, size });
+  }
+
+  /** As `Process.finishWrite`. */
+  finishWrite(): Promise<Write | null> {
+    return this.whenStopped(() => this.process.finishWrite(), null);
   }
 
   interrupt(): void {
@@ -260,6 +262,7 @@ export class DebugSession implements Run {
     await process.modules.refresh();
     await this.places.files.load(process.modules.list);
     await this.putWaiting();
+    for (const wanted of this.watched.splice(0)) await this.watch(wanted);
     return process.stop.reason.kind === "exec"; // a signal can stop it before
   }
 
@@ -292,9 +295,5 @@ export class DebugSession implements Run {
     };
   }
 }
-
-/** The file of the program is the one that is open. */
-const filesOf = (path: string, findFile: FindFile, store: LibraryStore) =>
-  new ModuleFiles(async (module) => (module.path === path ? path : ((await findFile(module)) ?? store.find(module))));
 
 const keyOf = ({ path, address: at }: Location) => `${path} ${at}`;

@@ -165,6 +165,8 @@ gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, al
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
+gander run ./a.out --at write:counter                       # who changes this variable? `written` has the old bytes and the new ones
+gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
 gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. The file can have many requests for one connection

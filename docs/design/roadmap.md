@@ -81,8 +81,6 @@ because QEMU does not look at its connection then. Missing:
 - Say on the screen that the image is being built. Only the command says it.
 - A call that waits, such as `pause`, comes back with `EINTR` when gander stops the program. Linux starts it again, so the program does not see a debugger.
 - What `sendmsg`, `recvmsg` and `readv` move, in `gander syscalls`. They only show addresses, and `read` and `write` show the data.
-- `--at write:0x4c5010:8`, to stop when the program writes there. QEMU has no watchpoints in user mode. A trial that looks at
-  each write of the translated code found the instruction, and Node took 80% more time.
 - `--set` for `run`, to change a register or memory at a stop, as `emulate` has it for a variable.
 - Code that the program unpacks in memory is not in a recording.
 - Mark the code that ran on the screen, from a recording.

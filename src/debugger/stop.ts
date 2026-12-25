@@ -21,6 +21,8 @@ export type StopReason =
   | { kind: "exec"; path: string }
   /** The program asks the system for something, or comes back from it. `call`: the number of what it asks. Only with `Target.stopAtCalls`. */
   | { kind: "entersSystem" | "leavesSystem"; call: number }
+  /** Something writes to the memory of `Target.watchWrites`. `call`: the system call that wrote it. null: an instruction. */
+  | { kind: "writes"; address: Address; call: number | null }
   /** A signal ended the program. */
   | { kind: "killed"; signal: number };
 
@@ -65,6 +67,11 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
   }
   const program = fields.get("exec");
   if (program !== undefined) return { kind: "exec", path: Buffer.from(program, "hex").toString() };
+  const written = fields.get("watch");
+  if (written !== undefined) {
+    const call = fields.get("syscall_return");
+    return { kind: "writes", address: address(BigInt(`0x${written}`)), call: call === undefined ? null : parseInt(call, 16) };
+  }
   for (const [field, kind] of [["syscall_entry", "entersSystem"], ["syscall_return", "leavesSystem"]] as const) {
     const call = fields.get(field);
     if (call !== undefined) return { kind, call: parseInt(call, 16) };

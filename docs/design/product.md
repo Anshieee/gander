@@ -253,7 +253,22 @@ name stops after the first instructions of the function, when it has its argumen
 `--read rip:20i` shows 20 instructions of the memory in the place of the bytes, as `x/20i $rip` of gdb. That is how to read code that the program unpacked.
 A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
 leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
-static program without names. When a signal or the time stops the program, `threads` has the calls of the other
+static program without names.
+
+`--at write:counter` stops at each write to a variable, and `--at write:0x7f3a10:8` at each one to 8 bytes of the process, such as the heap:
+
+```
+stopped  it writes counter
+written  counter = 0x404080: 01 00 00 00 00 00 00 00 -> 02 00 00 00 00 00 00 00
+calls    main+0x75  0x40126a
+```
+
+The first call is the instruction that writes, in any thread or process, also when the bytes stay the same. A write of the system, such as
+the one of `read`, says which call did it. QEMU has no watchpoints in user mode. Ours looks at each write of the translated code only while somebody asks for
+it, and a program with nothing but writes takes twice the time. With `gdbserver` the processor does it: it stops after the write, so the
+address is the next instruction, other threads can write before it stops, and it does not see the writes of the system.
+
+When a signal or the time stops the program, `threads` has the calls of the other
 threads, which shows who waits for whom:
 
 ```
@@ -288,8 +303,8 @@ The recording also has the system calls, and `gander syscalls` lists them as str
 result. A call that never came back has no result. When its 128 MB are full, the list says how many are missing. It does not say which function
 made the call, because that is most times one of libc: `--at syscall:` gives all the callers.
 
-The image has QEMU 10.0.13 with twelve changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
-Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
+The image has QEMU 10.0.13 with fifteen changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. When gander steps one thread, only that one runs, as gdbserver does. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
 The connection stays when a daemon closes all its descriptors. gander can ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own
 `int3`, which gdb keeps, so its function for it runs. `ptrace(PTRACE_TRACEME)` still fails in QEMU, and a program can see the debugger with it.

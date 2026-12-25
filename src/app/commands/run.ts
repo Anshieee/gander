@@ -1,9 +1,10 @@
 import { basename, join, resolve } from "node:path";
-import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, writeRecording } from "../../engine/index.ts";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 import { describeStop } from "./stop.ts";
+import { findWatched } from "./watched.ts";
 
 export const runCommands: Record<string, ProcessCommand> = {
   run: {
@@ -14,12 +15,19 @@ export const runCommands: Record<string, ProcessCommand> = {
     run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
+      const writes: WatchQuestion[] = [];
       for (const text of at) {
         const [, call] = /^syscall:(.+)$/.exec(text) ?? [];
         if (call !== undefined) {
           const number = systemCallNumber(call);
           if (number === null) return { problem: `Linux has no system call ${call}` };
           systemCalls.push(number);
+          continue;
+        }
+        if (text.startsWith("write:")) {
+          const watched = findWatched(opened, path, text);
+          if ("problem" in watched) return watched;
+          writes.push(watched);
           continue;
         }
         const isExact = /^0x|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
@@ -71,7 +79,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       let recorded: Recorded | null = null;
       let left: ReadonlyMap<string, Uint8Array> = new Map();
       const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
-      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
       for (const [from, to] of wantedFiles) {

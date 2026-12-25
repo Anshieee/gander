@@ -1,0 +1,163 @@
+gdbstub: run only the thread that the debugger steps
+
+The other threads ran too, and one of them could stop first. The debugger asks for one thread with vCont;s:THREAD.
+
+
+diff --git a/gdbstub/user.c b/gdbstub/user.c
+index 13474e2fcd6d99efde1edc37c7248f30d41c4468..ee874ebfd78439d52daf465d74b83fb40080db34 100644
+--- a/gdbstub/user.c
++++ b/gdbstub/user.c
+@@ -30,13 +30,60 @@
+ /* A thread that stops talks with the debugger, and the others wait until it goes on. */
+ static int talk_to_gdb(CPUState *cpu, int sig, const char *reason, void *siginfo, int siginfo_len);
+ 
++/*
++ * The only thread that runs, while the debugger steps it. NULL: all of them
++ * run. The turn ends when the thread stops, or when it goes into the system,
++ * where it could wait for another one.
++ */
++static CPUState *turn;
++static pthread_mutex_t turn_lock = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t turn_ended = PTHREAD_COND_INITIALIZER;
++
++bool gdb_is_turn(CPUState *cpu)
++{
++    CPUState *of = qatomic_read(&turn);
++
++    return of == NULL || of == cpu;
++}
++
++void gdb_wait_turn(CPUState *cpu)
++{
++    if (likely(gdb_is_turn(cpu))) {
++        return;
++    }
++    pthread_mutex_lock(&turn_lock);
++    while (!gdb_is_turn(cpu)) {
++        pthread_cond_wait(&turn_ended, &turn_lock);
++    }
++    pthread_mutex_unlock(&turn_lock);
++}
++
++void gdb_end_turn(CPUState *cpu)
++{
++    if (likely(qatomic_read(&turn) != cpu)) {
++        return;
++    }
++    pthread_mutex_lock(&turn_lock);
++    qatomic_set(&turn, NULL);
++    pthread_cond_broadcast(&turn_ended);
++    pthread_mutex_unlock(&turn_lock);
++}
++
+ int gdb_handlesig(CPUState *cpu, int sig, const char *reason, void *siginfo, int siginfo_len)
+ {
+     if (!gdbserver_state.init) {
+         return sig;
+     }
+     current_cpu = cpu; /* at the first instruction nothing has set it */
+-    start_exclusive();
++    for (;;) {
++        gdb_wait_turn(cpu);
++        start_exclusive();
++        if (gdb_is_turn(cpu)) {
++            break;
++        }
++        end_exclusive();
++    }
++    gdb_end_turn(cpu);
+     int answer = talk_to_gdb(cpu, sig, reason, siginfo, siginfo_len);
+     end_exclusive();
+     return answer == -1 ? sig : answer; /* gdb has no number for some signals, and then it gives back the same one */
+@@ -744,16 +791,19 @@ int gdb_continue_partial(char *newstates)
+ {
+     CPUState *cpu;
+     int res = 0;
+-    /*
+-     * This is not exactly accurate, but it's an improvement compared to the
+-     * previous situation, where only one CPU would be single-stepped.
+-     */
++    int resumed = 0;
++
+     CPU_FOREACH(cpu) {
++        resumed += newstates[cpu->cpu_index] != 1;
+         if (newstates[cpu->cpu_index] == 's') {
+             trace_gdbstub_op_stepping(cpu->cpu_index);
+             cpu_single_step(cpu, gdbserver_state.sstep_flags);
+         }
+     }
++    /* Another thread could be in the system, and wait there. */
++    if (resumed == 1 && newstates[current_cpu->cpu_index] == 's') {
++        qatomic_set(&turn, current_cpu);
++    }
+     gdbserver_user_state.running_state = 1;
+     return res;
+ }
+diff --git a/include/gdbstub/user.h b/include/gdbstub/user.h
+index 6702c4676d3bb51bd7fdae4ac9b192f28af84d47..291eb5b1a53b2cb83ef79c5ea3aab1a6082782f9 100644
+--- a/include/gdbstub/user.h
++++ b/include/gdbstub/user.h
+@@ -31,6 +31,15 @@
+  */
+ int gdb_handlesig(CPUState *, int, const char *, void *, int);
+ 
++/*
++ * When the debugger steps one thread, the others have to wait. A thread calls
++ * gdb_wait_turn() before it runs code, and gdb_end_turn() before it goes into
++ * the system.
++ */
++bool gdb_is_turn(CPUState *cpu);
++void gdb_wait_turn(CPUState *cpu);
++void gdb_end_turn(CPUState *cpu);
++
+ /**
+  * gdb_signalled() - inform remote gdb of sig exit
+  * @as: current CPUArchState
+diff --git a/linux-user/i386/cpu_loop.c b/linux-user/i386/cpu_loop.c
+index d96d5553fafc9b251f87bb8a753ab2f5370e7864..5128c821c7613e951b1e82b0aaff39c26d62799f 100644
+--- a/linux-user/i386/cpu_loop.c
++++ b/linux-user/i386/cpu_loop.c
+@@ -19,6 +19,7 @@
+ 
+ #include "qemu/osdep.h"
+ #include "qemu.h"
++#include "gdbstub/user.h"
+ #include "qemu/timer.h"
+ #include "user-internals.h"
+ #include "user/cpu_loop.h"
+@@ -211,7 +212,14 @@ void cpu_loop(CPUX86State *env)
+     abi_ulong ret;
+ 
+     for(;;) {
+-        cpu_exec_start(cs);
++        for (;;) {
++            gdb_wait_turn(cs);
++            cpu_exec_start(cs);
++            if (likely(gdb_is_turn(cs))) {
++                break;
++            }
++            cpu_exec_end(cs);
++        }
+         trapnr = cpu_exec(cs);
+         cpu_exec_end(cs);
+         process_queued_cpu_work(cs);
+@@ -313,6 +321,7 @@ void cpu_loop(CPUX86State *env)
+             force_sig_fault(TARGET_SIGTRAP, TARGET_TRAP_BRKPT, env->eip);
+             break;
+         case EXCP_ATOMIC:
++            gdb_wait_turn(cs);
+             cpu_exec_step_atomic(cs);
+             break;
+         default:
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index c0d115f62fd2372dc15dfa315d3cdb9facc5ac53..37c090f7b61cfbfc0ee9a8388d6e318a966e2792 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -14557,6 +14557,7 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+     }
+ #endif
+ 
++    gdb_end_turn(cpu);
+     record_syscall_start(cpu, num, arg1,
+                          arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+ 

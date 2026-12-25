@@ -14,6 +14,10 @@ export const FORKS = join(FIXTURES, "forks");
 export const SERVICE = join(FIXTURES, "service");
 /** It starts itself again with `exec`, in many ways. It has debug information. */
 export const STARTER = join(FIXTURES, "starter");
+/** It writes to its variables in many ways. It has debug information. */
+export const WRITES = join(FIXTURES, "writes");
+/** It writes to a variable three times, without libc. It has debug information. */
+export const STORES = join(FIXTURES, "stores");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

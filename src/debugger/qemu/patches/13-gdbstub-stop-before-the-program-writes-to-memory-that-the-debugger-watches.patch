@@ -1,0 +1,503 @@
+gdbstub: stop before the program writes to memory that the debugger watches
+
+QEMU has no watchpoints in user mode. While the debugger has one, the translated code calls a function before each write. A system call that wrote there stops the program after it.
+
+
+diff --git a/accel/tcg/cputlb.c b/accel/tcg/cputlb.c
+index fb22048876e3eae308937315a706d58f61dc9c29..b51366bc8aab2ba8854ac657856e0582d4b50018 100644
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -2862,6 +2862,12 @@ static void do_st16_mmu(CPUState *cpu, vaddr addr, Int128 val,
+     }
+ }
+ 
++/* Only user mode makes this call. Here the TLB finds the writes. */
++void HELPER(check_write)(CPUArchState *env, uint64_t addr, uint32_t size)
++{
++    g_assert_not_reached();
++}
++
+ #include "ldst_common.c.inc"
+ 
+ /*
+diff --git a/accel/tcg/meson.build b/accel/tcg/meson.build
+index 38ff227eb039e5bcd3fd1f0718fc2dc240902811..b2ca4059e43321eda927840f2245363b643e7824 100644
+--- a/accel/tcg/meson.build
++++ b/accel/tcg/meson.build
+@@ -11,7 +11,7 @@ tcg_specific_ss.add(files(
+   'translate-all.c',
+   'translator.c',
+ ))
+-tcg_specific_ss.add(when: 'CONFIG_USER_ONLY', if_true: files('user-exec.c'))
++tcg_specific_ss.add(when: 'CONFIG_USER_ONLY', if_true: files('user-exec.c', 'watch-writes.c'))
+ tcg_specific_ss.add(when: 'CONFIG_SYSTEM_ONLY', if_false: files('user-exec-stub.c'))
+ if get_option('plugins')
+   tcg_specific_ss.add(files('plugin-gen.c'))
+diff --git a/accel/tcg/tcg-runtime.h b/accel/tcg/tcg-runtime.h
+index 77d08b64be5f4012bc540965d52dc1074f86f543..da36a6d9f0f9293e48afd89b5b01f920c0fc4de5 100644
+--- a/accel/tcg/tcg-runtime.h
++++ b/accel/tcg/tcg-runtime.h
+@@ -27,6 +27,7 @@ DEF_HELPER_FLAGS_1(ctpop_i64, TCG_CALL_NO_RWG_SE, i64, i64)
+ DEF_HELPER_FLAGS_1(lookup_tb_ptr, TCG_CALL_NO_WG_SE, cptr, env)
+ 
+ DEF_HELPER_FLAGS_1(add_time, TCG_CALL_NO_RWG, void, ptr)
++DEF_HELPER_FLAGS_3(check_write, TCG_CALL_NO_WG, void, env, i64, i32)
+ DEF_HELPER_FLAGS_1(exit_atomic, TCG_CALL_NO_WG, noreturn, env)
+ 
+ #ifndef IN_HELPER_PROTO
+diff --git a/accel/tcg/user-exec.c b/accel/tcg/user-exec.c
+index fbe2398a88ff874dccbf60c24f6fc00b3b38de19..d16a5533f26cde943dc83645d2cc35d2660bf060 100644
+--- a/accel/tcg/user-exec.c
++++ b/accel/tcg/user-exec.c
+@@ -25,6 +25,7 @@
+ #include "qemu/bitops.h"
+ #include "qemu/rcu.h"
+ #include "exec/cpu_ldst.h"
++#include "user/watch-writes.h"
+ #include "user/cpu_loop.h"
+ #include "qemu/main-loop.h"
+ #include "user/page-protection.h"
+@@ -1011,6 +1012,9 @@ static int probe_access_internal(CPUArchState *env, vaddr addr,
+     if (guest_addr_valid_untagged(addr)) {
+         int page_flags = page_get_flags(addr);
+         if (page_flags & acc_flag) {
++            if (unlikely(watching_writes) && access_type == MMU_DATA_STORE && fault_size) {
++                watch_writes_check(env_cpu(env), addr, fault_size, ra);
++            }
+             if (access_type != MMU_INST_FETCH
+                 && cpu_plugin_mem_cbs_enabled(env_cpu(env))) {
+                 return TLB_FORCE_SLOW;
+@@ -1160,6 +1164,11 @@ void *page_get_target_data(target_ulong address)
+ void page_reset_target_data(target_ulong start, target_ulong last) { }
+ #endif /* TARGET_PAGE_DATA_SIZE */
+ 
++void HELPER(check_write)(CPUArchState *env, uint64_t addr, uint32_t size)
++{
++    watch_writes_check(env_cpu(env), addr, size, GETPC());
++}
++
+ /* The system-mode versions of these helpers are in cputlb.c.  */
+ 
+ static void *cpu_mmu_lookup(CPUState *cpu, vaddr addr,
+@@ -1173,6 +1182,9 @@ static void *cpu_mmu_lookup(CPUState *cpu, vaddr addr,
+         cpu_loop_exit_sigbus(cpu, addr, type, ra);
+     }
+ 
++    if (unlikely(watching_writes) && type == MMU_DATA_STORE) {
++        watch_writes_check(cpu, addr, memop_size(mop), ra);
++    }
+     ret = g2h(cpu, addr);
+     set_helper_retaddr(ra);
+     return ret;
+@@ -1541,6 +1553,9 @@ static void *atomic_mmu_lookup(CPUState *cpu, vaddr addr, MemOpIdx oi,
+         cpu_loop_exit_atomic(cpu, retaddr);
+     }
+ 
++    if (unlikely(watching_writes)) {
++        watch_writes_check(cpu, addr, size, retaddr);
++    }
+     ret = g2h(cpu, addr);
+     set_helper_retaddr(retaddr);
+     return ret;
+diff --git a/accel/tcg/watch-writes.c b/accel/tcg/watch-writes.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..17fcf3cc8b208418834796bb38bbe78fe0401317
+--- /dev/null
++++ b/accel/tcg/watch-writes.c
+@@ -0,0 +1,187 @@
++/*
++ * Stops a program of user mode when it writes to some memory.
++ *
++ * System mode finds a write in its TLB, and user mode does not have one. So
++ * the translated code calls watch_writes_check before each write, only while
++ * the debugger watches something.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "qemu/osdep.h"
++#include "cpu.h"
++#include "exec/exec-all.h"
++#include "exec/page-protection.h"
++#include "user/guest-host.h"
++#include "user/page-protection.h"
++#include "user/watch-writes.h"
++
++#define MAX_WATCHED 16
++
++typedef struct { vaddr addr, len; } Watched;
++
++/* They only change while the debugger talks, and then no thread runs. */
++static Watched watched[MAX_WATCHED];
++static int count;
++static unsigned int hits;
++/* How many threads do a write that the debugger knows. */
++static unsigned int writing;
++bool watching_writes;
++
++/* The debugger does not know about the write yet. */
++static __thread bool is_new;
++/*
++ * It knows, so one step of the instruction can do the write. A signal can
++ * end that step before the instruction, and then the next one does it.
++ */
++static __thread bool is_known;
++static __thread vaddr known_pc;
++static __thread bool is_writing;
++static __thread vaddr written;
++
++static int find(vaddr addr, vaddr len)
++{
++    for (int i = 0; i < count; i++) {
++        if (watched[i].addr == addr && watched[i].len == len) {
++            return i;
++        }
++    }
++    return -1;
++}
++
++bool watch_writes_add(vaddr addr, vaddr len)
++{
++    if (find(addr, len) >= 0) {
++        return true; /* after fork, the child has those of its parent */
++    }
++    if (count == MAX_WATCHED || len == 0) {
++        return false;
++    }
++    watched[count++] = (Watched) { addr, len };
++    watching_writes = true;
++    return true;
++}
++
++bool watch_writes_remove(vaddr addr, vaddr len)
++{
++    int i = find(addr, len);
++
++    if (i < 0) {
++        return false;
++    }
++    watched[i] = watched[--count];
++    watching_writes = count > 0;
++    return true;
++}
++
++void watch_writes_remove_all(void)
++{
++    count = 0;
++    watching_writes = false;
++}
++
++void watch_writes_check(CPUState *cpu, vaddr addr, vaddr len, uintptr_t ra)
++{
++    for (int i = 0; i < count; i++) {
++        const Watched *w = &watched[i];
++
++        if (addr < w->addr + w->len && w->addr < addr + len) {
++            qatomic_inc(&hits);
++            if (is_known && cpu->singlestep_enabled) {
++                if (!is_writing) {
++                    is_writing = true;
++                    qatomic_inc(&writing);
++                }
++                return;
++            }
++            is_new = is_known = true;
++            written = MAX(addr, w->addr);
++            cpu->exception_index = EXCP_DEBUG;
++            cpu_loop_exit_restore(cpu, ra);
++        }
++    }
++}
++
++bool watch_writes_take(CPUState *cpu, vaddr *addr)
++{
++    bool taken = is_new;
++    vaddr pc = cpu->cc->get_pc(cpu);
++
++    if (is_writing) {
++        is_writing = false;
++        qatomic_dec(&writing);
++    }
++    is_new = false;
++    is_known = taken || (is_known && pc == known_pc);
++    known_pc = pc;
++    *addr = written;
++    return taken;
++}
++
++void watch_writes_fork(void)
++{
++    writing = 0; /* the other threads are not in the child */
++    is_writing = false;
++}
++
++typedef struct {
++    unsigned int hits;
++    bool alone;
++    int count;
++    struct { Watched at; bool there; uint8_t *bytes; } all[MAX_WATCHED];
++} Before;
++
++static bool is_there(const Watched *w)
++{
++    return page_check_range(w->addr, w->len, PAGE_READ);
++}
++
++void *watch_writes_before_call(CPUState *cpu)
++{
++    if (!watching_writes) {
++        return NULL;
++    }
++    Before *before = g_new0(Before, 1);
++    before->hits = qatomic_read(&hits);
++    before->alone = qatomic_read(&writing) == 0;
++    before->count = count;
++    for (int i = 0; i < count; i++) {
++        before->all[i].at = watched[i];
++        before->all[i].there = is_there(&watched[i]);
++        if (before->all[i].there) {
++            before->all[i].bytes = g_memdup2(g2h(cpu, watched[i].addr), watched[i].len);
++        }
++    }
++    return before;
++}
++
++bool watch_writes_after_call(CPUState *cpu, void *opaque, vaddr *addr)
++{
++    Before *before = opaque;
++    bool found = false;
++
++    if (!before) {
++        return false;
++    }
++    /* When another thread wrote there, the debugger knows it already. */
++    bool alone = before->alone && before->hits == qatomic_read(&hits);
++    for (int i = 0; i < before->count; i++) {
++        const Watched *w = &before->all[i].at;
++
++        if (!before->all[i].there) {
++            continue;
++        }
++        if (alone && !found && is_there(w)) {
++            const uint8_t *now = g2h(cpu, w->addr);
++
++            for (vaddr j = 0; j < w->len && !found; j++) {
++                if (now[j] != before->all[i].bytes[j]) {
++                    found = true;
++                    *addr = w->addr + j;
++                }
++            }
++        }
++        g_free(before->all[i].bytes);
++    }
++    g_free(before);
++    return found;
++}
+diff --git a/gdbstub/user.c b/gdbstub/user.c
+index 99ee926d68d779790cec92d88df51bc35be01977..13474e2fcd6d99efde1edc37c7248f30d41c4468 100644
+--- a/gdbstub/user.c
++++ b/gdbstub/user.c
+@@ -23,6 +23,7 @@
+ #include "gdbstub/enums.h"
+ #include "hw/core/cpu.h"
+ #include "user/signal.h"
++#include "user/watch-writes.h"
+ #include "trace.h"
+ #include "internals.h"
+ 
+@@ -237,6 +238,9 @@ static int talk_to_gdb(CPUState *cpu, int sig, const char *reason, void *siginfo
+     cpu_single_step(cpu, 0);
+     tb_flush(cpu);
+ 
++    vaddr written;
++    g_autofree char *write = watch_writes_take(cpu, &written) ? g_strdup_printf("watch:%" VADDR_PRIx ";", written) : NULL;
++
+     if (sig != 0) {
+         gdb_set_stop_cpu(cpu);
+         if (gdbserver_state.allow_stop_reply) {
+@@ -246,6 +250,8 @@ static int talk_to_gdb(CPUState *cpu, int sig, const char *reason, void *siginfo
+             g_string_append_c(gdbserver_state.str_buf, ';');
+             if (reason) {
+                 g_string_append(gdbserver_state.str_buf, reason);
++            } else if (write) {
++                g_string_append(gdbserver_state.str_buf, write);
+             }
+             gdb_put_strbuf();
+             gdbserver_state.allow_stop_reply = false;
+@@ -811,8 +817,10 @@ int gdb_breakpoint_insert(CPUState *cs, int type, vaddr addr, vaddr len)
+             }
+         }
+         return err;
++    case GDB_WATCHPOINT_WRITE:
++        return watch_writes_add(addr, len) ? 0 : -ENOSPC;
+     default:
+-        /* user-mode doesn't support watchpoints */
++        /* user-mode doesn't support the ones for reads */
+         return -ENOSYS;
+     }
+ }
+@@ -832,8 +840,10 @@ int gdb_breakpoint_remove(CPUState *cs, int type, vaddr addr, vaddr len)
+             }
+         }
+         return err;
++    case GDB_WATCHPOINT_WRITE:
++        return watch_writes_remove(addr, len) ? 0 : -ENOENT;
+     default:
+-        /* user-mode doesn't support watchpoints */
++        /* user-mode doesn't support the ones for reads */
+         return -ENOSYS;
+     }
+ }
+@@ -841,6 +851,7 @@ int gdb_breakpoint_remove(CPUState *cs, int type, vaddr addr, vaddr len)
+ void gdb_breakpoint_remove_all(CPUState *cs)
+ {
+     cpu_breakpoint_remove_all(cs, BP_GDB);
++    watch_writes_remove_all();
+ }
+ 
+ /*
+diff --git a/include/user/watch-writes.h b/include/user/watch-writes.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..30b9ef10be9468617026280630c649ed3f00901b
+--- /dev/null
++++ b/include/user/watch-writes.h
+@@ -0,0 +1,33 @@
++/*
++ * Stops a program of user mode when it writes to some memory.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#ifndef USER_WATCH_WRITES_H
++#define USER_WATCH_WRITES_H
++
++#include "exec/vaddr.h"
++
++/* The code that is translated from now on looks at each write. */
++extern bool watching_writes;
++
++/* false: there are too many. */
++bool watch_writes_add(vaddr addr, vaddr len);
++bool watch_writes_remove(vaddr addr, vaddr len);
++void watch_writes_remove_all(void);
++
++/* Goes to the debugger, before the write, when somebody watches that memory. */
++void watch_writes_check(CPUState *cpu, vaddr addr, vaddr len, uintptr_t ra);
++
++/* The write that stops this thread now. false: it stops for another reason. */
++bool watch_writes_take(CPUState *cpu, vaddr *addr);
++
++/* For the child of a fork. */
++void watch_writes_fork(void);
++
++/* The system also writes. Free what this gives with watch_writes_after_call. */
++void *watch_writes_before_call(CPUState *cpu);
++/* true: the call changed the memory at addr. */
++bool watch_writes_after_call(CPUState *cpu, void *before, vaddr *addr);
++
++#endif
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index 047e21c7185014fde2fb83ed511538003b65984a..c0d115f62fd2372dc15dfa315d3cdb9facc5ac53 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -138,6 +138,7 @@
+ #include "signal-common.h"
+ #include "loader.h"
+ #include "user-mmap.h"
++#include "user/watch-writes.h"
+ #include "user/page-protection.h"
+ #include "user/safe-syscall.h"
+ #include "user/signal.h"
+@@ -6857,6 +6858,7 @@ void clone_fork_end(bool child)
+ {
+     if (child) {
+         pthread_mutex_init(&clone_lock, NULL);
++        watch_writes_fork();
+     } else {
+         pthread_mutex_unlock(&clone_lock);
+     }
+@@ -14569,8 +14571,11 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+         print_syscall(cpu_env, num, arg1, arg2, arg3, arg4, arg5, arg6);
+     }
+ 
++    void *before = watch_writes_before_call(cpu);
+     ret = do_syscall1(cpu_env, num, arg1, arg2, arg3, arg4,
+                       arg5, arg6, arg7, arg8);
++    vaddr written;
++    bool wrote = watch_writes_after_call(cpu, before, &written);
+ 
+     if (unlikely(qemu_loglevel_mask(LOG_STRACE))) {
+         print_syscall_ret(cpu_env, num, ret, arg1, arg2,
+@@ -14581,5 +14586,9 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+         record_strace(cpu_env, call, num, &ret, args);
+     }
+     record_syscall_return(cpu, num, ret);
++    if (wrote && process == getpid()) {
++        g_autofree char *reason = g_strdup_printf("watch:%" VADDR_PRIx ";syscall_return:%x;", written, num);
++        gdb_handlesig(cpu, TARGET_SIGTRAP, reason, NULL, 0);
++    }
+     return ret;
+ }
+diff --git a/tcg/tcg-op-ldst.c b/tcg/tcg-op-ldst.c
+index 335b50f0888b4af61adebe53d05709222d9f4e11..9f21b057bf1118382659aa585987c462e19ab935 100644
+--- a/tcg/tcg-op-ldst.c
++++ b/tcg/tcg-op-ldst.c
+@@ -28,6 +28,9 @@
+ #include "tcg/tcg-op-common.h"
+ #include "tcg/tcg-mo.h"
+ #include "exec/translation-block.h"
++#ifdef CONFIG_USER_ONLY
++#include "user/watch-writes.h"
++#endif
+ #include "exec/plugin-gen.h"
+ #include "tcg-internal.h"
+ #include "tcg-has.h"
+@@ -235,6 +238,26 @@ plugin_gen_mem_callbacks_i128(TCGv_i128 val,
+ #endif
+ }
+ 
++static void gen_check_write(TCGTemp *addr, MemOp memop)
++{
++#ifdef CONFIG_USER_ONLY
++    if (watching_writes) {
++        TCGv_i64 copy;
++
++        if (tcg_ctx->addr_type == TCG_TYPE_I64) {
++            copy = temp_tcgv_i64(addr);
++        } else {
++            copy = tcg_temp_ebb_new_i64();
++            tcg_gen_extu_i32_i64(copy, temp_tcgv_i32(addr));
++        }
++        gen_helper_check_write(tcg_env, copy, tcg_constant_i32(memop_size(memop)));
++        if (tcg_ctx->addr_type != TCG_TYPE_I64) {
++            tcg_temp_free_i64(copy);
++        }
++    }
++#endif
++}
++
+ static void tcg_gen_qemu_ld_i32_int(TCGv_i32 val, TCGTemp *addr,
+                                     TCGArg idx, MemOp memop)
+ {
+@@ -297,6 +320,7 @@ static void tcg_gen_qemu_st_i32_int(TCGv_i32 orig_val, TCGTemp *addr,
+     TCGOpcode opc;
+     TCGTemp *addr_new;
+ 
++    gen_check_write(addr, memop);
+     tcg_gen_req_mo(TCG_MO_LD_ST | TCG_MO_ST_ST);
+     memop = tcg_canonicalize_memop(memop, 0, 1);
+     orig_oi = oi = make_memop_idx(memop, idx);
+@@ -420,6 +444,7 @@ static void tcg_gen_qemu_st_i64_int(TCGv_i64 orig_val, TCGTemp *addr,
+         return;
+     }
+ 
++    gen_check_write(addr, memop);
+     tcg_gen_req_mo(TCG_MO_LD_ST | TCG_MO_ST_ST);
+     memop = tcg_canonicalize_memop(memop, 1, 1);
+     orig_oi = oi = make_memop_idx(memop, idx);
+@@ -676,6 +701,7 @@ static void tcg_gen_qemu_st_i128_int(TCGv_i128 val, TCGTemp *addr,
+     TCGTemp *addr_new;
+ 
+     check_max_alignment(memop_alignment_bits(memop));
++    gen_check_write(addr, memop);
+     tcg_gen_req_mo(TCG_MO_ST_LD | TCG_MO_ST_ST);
+ 
+     /* In serial mode, reduce atomicity. */
