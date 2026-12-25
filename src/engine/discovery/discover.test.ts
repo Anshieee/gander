@@ -147,6 +147,11 @@ test("main is the first argument of __libc_start_main, at any address", () => {
   }, new BigUint64Array(1)).map(({ address }) => address);
   expect(found("__libc_start_main")).toEqual([at(0), at(15)]);
   expect(found("puts")).toEqual([at(0)]); // the number can be anything
+  // 0: mov rdi, [0x2008]; 7: call [0x2000]; 13: int3; 14: int3; 15: ret
+  expect(discover("488b3d01100000 ff15f30f0000 cc cc c3", {
+    imports: [{ name: "__libc_start_main", sourceName: "__libc_start_main", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
+    pointers: [{ at: address(0x2008n), to: at(15), slot: true }],
+  }, new BigUint64Array(2)).map(({ address }) => address)).toEqual([at(0), at(15)]);
 });
 
 test("a jump to a register goes to the address that the function put there", () => {

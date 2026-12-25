@@ -62,10 +62,10 @@ test("i shows how data from outside gets to the function, and a click goes to a 
   await screen.until((text) => title(text).startsWith("sub_1001a60"));
   await screen.type("i");
   const text = await screen.until("From outside to sub_1001a60");
-  expect(text).toContain("fread, called from sub_1001850");
+  expect(text).toContain("fread, called from main");
   expect(text).toContain("sub_1001820+0x14 (takes the address)");
   await screen.type("]");
-  await screen.until((text) => title(text).startsWith("sub_1001850"));
+  await screen.until((text) => title(text).startsWith("main"));
   await screen.type("]]"); // fread is in another file
   await screen.until((text) => title(text).startsWith("sub_1001940"));
   await screen.type("l");

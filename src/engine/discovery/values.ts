@@ -91,6 +91,12 @@ export class PathValues {
     return known.value;
   }
 
+  /** The fixed address in memory that has a value on this path. null: it did not come from one. */
+  addressWith(value: Value): Address | null {
+    for (const place of this.loads.values()) if (place.value === value && place.base === null) return address(place.displacement);
+    return null;
+  }
+
   /** null: the address depends on an index, or on something that the code computed. */
   private placeOf({ base: register, index, displacement }: Operand, width: number): Place | null {
     const base = register === null ? null : this.register(register);

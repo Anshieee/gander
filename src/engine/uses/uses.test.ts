@@ -24,8 +24,8 @@ async function open(name: string, change: (bytes: Uint8Array) => void = () => {}
 
 test("code uses functions and data in different ways", async () => {
   const hello = await open("hello");
-  expect(hello("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31"]);
-  expect(hello("0x10005b8")).toEqual(["10016c6 address sub_1001690+0x36"]);
+  expect(hello("0x1001700")).toEqual(["10016c1 call main+0x31"]);
+  expect(hello("0x10005b8")).toEqual(["10016c6 address main+0x36"]);
   expect((await open("values.so"))("count.calls")).toEqual(["15f4 read count+0x4", "15fd write count+0xd"]);
 });
 
@@ -34,8 +34,8 @@ test("a number is a use of a function that is not aligned, when something else f
     bytes.set(Uint8Array.fromHex("bf011700019090"), 0x6af); // mov edi, 0x1001701
     bytes.set(Uint8Array.fromHex(call), 0x6c1); // call 0x1001701 or 0x1001700
   };
-  expect((await open("hello", change("e83b000000")))("0x1001701")).toEqual(["10016af address sub_1001690+0x1f", "10016c1 call sub_1001690+0x31"]);
-  expect((await open("hello", change("e83a000000")))("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31"]);
+  expect((await open("hello", change("e83b000000")))("0x1001701")).toEqual(["10016af address main+0x1f", "10016c1 call main+0x31"]);
+  expect((await open("hello", change("e83a000000")))("0x1001700")).toEqual(["10016c1 call main+0x31"]);
 });
 
 test("a pointer in the data is a use, also to the middle of a variable", async () => {
@@ -56,15 +56,15 @@ test("a call through a stub is a use of the function behind it", async () => {
 
 test("the value of an aligned pointer counts in an image that never moves, but not in a table of the file", async () => {
   const write = (at: number) => (bytes: Uint8Array) => new DataView(bytes.buffer).setBigUint64(at, 0x1001700n, true);
-  expect((await open("hello", write(0x780)))("0x1001700")).toEqual(["10016c1 call sub_1001690+0x31", "1002780 pointer .tdata"]);
+  expect((await open("hello", write(0x780)))("0x1001700")).toEqual(["10016c1 call main+0x31", "1002780 pointer .tdata"]);
   // The relocations have the places of the imports.
-  expect((await open("hello"))("0x1002920")).toEqual(["10016d4 call sub_1001690+0x44"]);
+  expect((await open("hello"))("0x1002920")).toEqual(["10016d4 call main+0x44"]);
 });
 
 test("a number is an address of data only in an image that never moves", async () => {
   // mov edi, 0x10005b8 in the place of a load of 7 bytes, and nops.
   const hello = await open("hello", (bytes) => bytes.set(Uint8Array.fromHex("bfb80500019090"), 0x6af));
-  expect(hello("0x10005b8")).toEqual(["10016af address sub_1001690+0x1f", "10016c6 address sub_1001690+0x36"]);
+  expect(hello("0x10005b8")).toEqual(["10016af address main+0x1f", "10016c6 address main+0x36"]);
   // mov edi, 0x540, which is the address of a string in an image that can move.
   const values = await open("values.so", (bytes) => bytes.set(Uint8Array.fromHex("bf40050000"), 0x5e0));
   expect(values("0x540")).toEqual((await open("values.so"))("0x540"));
@@ -75,8 +75,8 @@ test("a number is an address of data only in an image that never moves", async (
 
 test("an import is used through its stub and through the place of its address", async () => {
   const hello = await open("hello");
-  expect(hello("fprintf")).toEqual(["10016d4 call sub_1001690+0x44"]);
-  expect(hello("stderr")).toEqual(["10016af read sub_1001690+0x1f"]); // it has no stub
+  expect(hello("fprintf")).toEqual(["10016d4 call main+0x44"]);
+  expect(hello("stderr")).toEqual(["10016af read main+0x1f"]); // it has no stub
 });
 
 test("the jumps inside a function are not uses of it", async () => {
@@ -87,7 +87,7 @@ test("the jumps inside a function are not uses of it", async () => {
 test("a function that calls itself is a use", async () => {
   // The call to 0x1001700 at 0x10016c1 goes to its own function, 0x1001690.
   const uses = await open("hello", (bytes) => new DataView(bytes.buffer).setInt32(0x6c2, 0x1001690 - 0x10016c6, true));
-  expect(uses("0x1001690")).toContain("10016c1 call sub_1001690+0x31");
+  expect(uses("0x1001690")).toContain("10016c1 call main+0x31");
 });
 
 test("an address without uses gives nothing", async () => {
