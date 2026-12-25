@@ -24,13 +24,21 @@ pub fn describe() -> String {
         };
         format!(r#"<reg name="{name}" bitsize="{bits}" type="{kind}"/>"#)
     });
-    let vectors = (0..VECTORS).map(|i| format!(r#"<reg name="xmm{i}" bitsize="128" type="uint128"/>"#));
+    let vectors = (0..2 * VECTORS).map(|i| format!(r#"<reg name="{}" bitsize="128" type="uint128"/>"#, vector_name(i).0));
     let all: String = general.chain(vectors).collect();
     format!(r#"<?xml version="1.0"?><target><architecture>i386:x86-64</architecture><feature name="org.gnu.gdb.i386.core">{all}</feature></target>"#)
 }
 
+/// First the low 16 bytes of each one, and then the high ones. The name for GDB, and the one in the descriptions of Ghidra.
+fn vector_name(number: usize) -> (String, String) {
+    match number.checked_sub(VECTORS) {
+        None => (format!("xmm{number}"), format!("XMM{number}")),
+        Some(high) => (format!("ymm{high}h"), format!("YMM{high}_H")),
+    }
+}
+
 pub fn read_all(cpu: &mut Cpu) -> Vec<Vec<u8>> {
-    (0..REGISTERS.len() + VECTORS).map(|number| read(cpu, number)).collect()
+    (0..REGISTERS.len() + 2 * VECTORS).map(|number| read(cpu, number)).collect()
 }
 
 fn read(cpu: &mut Cpu, number: usize) -> Vec<u8> {
@@ -38,13 +46,13 @@ fn read(cpu: &mut Cpu, number: usize) -> Vec<u8> {
         RIP => cpu.read_pc().to_le_bytes().into(),
         EFLAGS => x86::eflags(cpu).to_le_bytes().into(),
         _ if number < REGISTERS.len() => cpu.read_var::<u64>(find(cpu, REGISTERS[number].1)).to_le_bytes().into(),
-        _ => cpu.read_var::<u128>(find(cpu, &format!("XMM{}", number - REGISTERS.len()))).to_le_bytes().into(),
+        _ => cpu.read_var::<u128>(find(cpu, &vector_name(number - REGISTERS.len()).1)).to_le_bytes().into(),
     }
 }
 
 /// false: there is no such register, or the value has another size.
 pub fn write(cpu: &mut Cpu, number: usize, value: &[u8]) -> bool {
-    if number >= REGISTERS.len() + VECTORS || value.len() != read(cpu, number).len() {
+    if number >= REGISTERS.len() + 2 * VECTORS || value.len() != read(cpu, number).len() {
         return false;
     }
     let mut bytes = [0; 16];
@@ -54,7 +62,7 @@ pub fn write(cpu: &mut Cpu, number: usize, value: &[u8]) -> bool {
         RIP => cpu.write_pc(value as u64),
         EFLAGS => x86::set_eflags(cpu, value as u32),
         _ if number < REGISTERS.len() => cpu.write_var(find(cpu, REGISTERS[number].1), value as u64),
-        _ => cpu.write_var(find(cpu, &format!("XMM{}", number - REGISTERS.len())), value),
+        _ => cpu.write_var(find(cpu, &vector_name(number - REGISTERS.len()).1), value),
     }
     true
 }

@@ -9,3 +9,4 @@ publish = false
 [dependencies]
 icicle-vm = { git = "https://github.com/icicle-emu/icicle-emu", rev = "ee87d6c" }
 pcode = { git = "https://github.com/icicle-emu/icicle-emu", rev = "ee87d6c" }
+rustc_apfloat = "0.2.3"

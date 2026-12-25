@@ -1,8 +1,9 @@
 #
 # x86 FMA instructions
 #
+# The last number says what to negate: 1 is the product, and 2 is what is added.
 macro fmadd(dest, src1, src2, src3) {
-	dest = (src1 f* src2) f+ src3;
+	dest = gander_multiply_add(src1, src2, src3, 0:1);
 }
 macro fmadd132(dest, src1, src2, src3) {
 	fmadd(dest, src1, src3, src2);
@@ -17,7 +18,7 @@ macro fmadd231(dest, src1, src2, src3) {
 }
 
 macro fmsub(dest, src1, src2, src3) {
-	dest = (src1 f* src2) f- src3;
+	dest = gander_multiply_add(src1, src2, src3, 2:1);
 }
 
 macro fmsub132(dest, src1, src2, src3) {
@@ -33,7 +34,7 @@ macro fmsub231(dest, src1, src2, src3) {
 }
 
 macro fnmadd(dest, src1, src2, src3) {
-	dest = f- (src1 f* src2) f+ src3;
+	dest = gander_multiply_add(src1, src2, src3, 1:1);
 }
 
 macro fnmadd132(dest, src1, src2, src3) {
@@ -49,7 +50,7 @@ macro fnmadd231(dest, src1, src2, src3) {
 }
 
 macro fnmsub(dest, src1, src2, src3) {
-	dest = f- (src1 f* src2) f- src3;
+	dest = gander_multiply_add(src1, src2, src3, 3:1);
 }
 
 macro fnmsub132(dest, src1, src2, src3) {

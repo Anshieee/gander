@@ -39,9 +39,13 @@ also been tried. `gdbserver` 15.1 works.
   each question waits for the program to stop.
 - gander does the work of the common functions of libc itself (`src/engine/emulation/libc.ts`). In a static program it also does `malloc`, `calloc`, `realloc` and `free` in the place of the ones of the file, which need a libc that started. `malloc` gives memory
   in its own pages, so going over the end or using memory after `free` stops the function.
-- Icicle does not implement every operation. A missing one stops the emulator, and never gives a wrong
-  result. We add those we need in our own program, through Icicle's public interface, and test them
-  against a real processor. Then we offer them to Icicle. If they are not accepted, nothing changes for
-  us, because we do not depend on a fork.
+- Icicle and the descriptions of Ghidra do not have every operation, and some of the ones they have are wrong:
+  AVX of 32 bytes was missing, and `long double` read only 8 of its 10 bytes. We add and correct them in our own
+  program (`src/emulator/icicle/src/x86`), through Icicle's public interface, and in our copy of the descriptions, where
+  everything that we added starts with `gander_`. `tools/instructions` compares about 2,000 kinds of instructions
+  with a real processor. A missing one stops the emulator. We offer what we can to Icicle. If they do not take it,
+  nothing changes for us, because we do not depend on a fork.
+- `cpuid` describes a processor with SSE4.2 and without AVX, so a program that chooses takes functions of 16 bytes,
+  which run faster here.
 - We ship a Rust program for each system, and the instruction descriptions from Ghidra that Icicle
   needs.

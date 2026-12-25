@@ -5,6 +5,7 @@ mod machine;
 mod packet;
 mod registers;
 mod stop;
+mod x86;
 
 use std::{io::Write, path::PathBuf};
 

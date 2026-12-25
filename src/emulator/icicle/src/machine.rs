@@ -13,6 +13,7 @@ use crate::{
     history::{Change, History},
     registers,
     stop::Stop,
+    x86,
 };
 
 const PAGE: u64 = 0x1000;
@@ -34,7 +35,8 @@ pub struct Machine {
 impl Machine {
     /// `processors`: the folder with the descriptions of Ghidra.
     pub fn new(processors: &Path) -> Self {
-        let vm = icicle_vm::build_with_path(&Config::from_target_triple("x86_64-none"), processors).expect("the descriptions of the processors");
+        let mut vm = icicle_vm::build_with_path(&Config::from_target_triple("x86_64-none"), processors).expect("the descriptions of the processors");
+        x86::add_to(&mut vm);
         Self { vm, history: History::default(), last_stop: Stop::start() }
     }
 

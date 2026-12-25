@@ -759,6 +759,33 @@ attach variables [ bnd1 bnd2 ]       [ BND0 BND1 BND2 BND3 _ _ _ _ ];
 attach variables [ bnd1_lb bnd2_lb ] [ BND0_LB BND1_LB BND2_LB BND3_LB _ _ _ _ ];
 attach variables [ bnd1_ub bnd2_ub ] [ BND0_UB BND1_UB BND2_UB BND3_UB _ _ _ _ ];
 
+# These two are of gander, and what they do is in src/x86.
+# The numbers of 80 bits. What these do is in src/x86/x87.rs.
+define pcodeop gander_x87_abs;
+define pcodeop gander_x87_add;
+define pcodeop gander_x87_compare;
+define pcodeop gander_x87_constant;
+define pcodeop gander_x87_divide;
+define pcodeop gander_x87_from_float;
+define pcodeop gander_x87_from_int;
+define pcodeop gander_x87_kind;
+define pcodeop gander_x87_multiply;
+define pcodeop gander_x87_nearest_remainder;
+define pcodeop gander_x87_nearest_remainder_quotient;
+define pcodeop gander_x87_negate;
+define pcodeop gander_x87_remainder;
+define pcodeop gander_x87_remainder_quotient;
+define pcodeop gander_x87_root;
+define pcodeop gander_x87_round;
+define pcodeop gander_x87_subtract;
+define pcodeop gander_x87_to_float;
+define pcodeop gander_x87_to_int;
+define pcodeop gander_processor;
+define pcodeop gander_truncate;
+define pcodeop gander_multiply_add;
+define pcodeop gander_first_bits;
+define pcodeop psrad;
+define pcodeop gander_stop_division;
 define pcodeop segment;    # Define special pcodeop that calculates the RAM address
                            # given the segment selector and offset as input
 
@@ -2282,17 +2309,19 @@ macro fpopv(val) {
 macro fcom(val) {
     C1 = 0;
     
-    C2 = nan(ST0) || nan(val);
-    C0 = C2 | ( ST0 f< val  ); 
-    C3 = C2 | ( ST0 f== val );
+    local relation:1 = gander_x87_compare(ST0, val);
+    C2 = relation == 8;
+    C0 = C2 | (relation == 1);
+    C3 = C2 | (relation == 2);
 
     FPUStatusWord = (zext(C0)<<8) | (zext(C1)<<9) | (zext(C2)<<10) | (zext(C3)<<14);
 }
 
 macro fcomi(val) {
-    PF = nan(ST0) || nan(val);
-	ZF = PF | ( ST0 f== val );
-	CF = PF | ( ST0 f< val  ); 
+    local relation:1 = gander_x87_compare(ST0, val);
+    PF = relation == 8;
+    ZF = PF | (relation == 2);
+    CF = PF | (relation == 1);
  
     OF = 0;
     AF = 0;
@@ -2624,7 +2653,7 @@ with : lockprefx=0 {
 
     ZF = ( rm16 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( ((rm16 >> bitIndex) & 0x0001) != 0 ) goto <done>;
@@ -2633,6 +2662,7 @@ with : lockprefx=0 {
     
 <done>
     Reg16 = bitIndex;
+<end>
 }                             
 
 #:BSF Reg32,rm32     is vexMode=0 & opsize=1 & byte=0xf; byte=0xbc; rm32 & Reg32 ... & check_Reg32_dest ...      { ZF = rm32 == 0;                 
@@ -2664,7 +2694,7 @@ with : lockprefx=0 {
 
     ZF = ( rm32 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( ((rm32 >> bitIndex) & 0x00000001) != 0 ) goto <done>;
@@ -2674,6 +2704,7 @@ with : lockprefx=0 {
 <done>
     Reg32 = bitIndex;
     build check_Reg32_dest;
+<end>
 }                             
                             
 @ifdef IA64
@@ -2706,7 +2737,7 @@ with : lockprefx=0 {
 
     ZF = ( rm64 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( ((rm64 >> bitIndex) & 0x0000000000000001) != 0 ) goto <done>;
@@ -2715,6 +2746,7 @@ with : lockprefx=0 {
     
 <done>
     Reg64 = bitIndex;
+<end>
 }                             
 @endif
 
@@ -2741,7 +2773,7 @@ with : lockprefx=0 {
 
     ZF = ( rm16 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( (rm16 >> bitIndex) != 0 ) goto <done>;
@@ -2750,6 +2782,7 @@ with : lockprefx=0 {
     
 <done>
     Reg16 = bitIndex;
+<end>
 }                             
 
 #:BSR Reg32,rm32     is vexMode=0 & opsize=1 & byte=0xf; byte=0xbd; rm32 & Reg32 ... & check_Reg32_dest ... { ZF = rm32 == 0;                         
@@ -2781,7 +2814,7 @@ with : lockprefx=0 {
 
     ZF = ( rm32 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( (rm32 >> bitIndex) != 0 ) goto <done>;
@@ -2791,6 +2824,7 @@ with : lockprefx=0 {
 <done>
     Reg32 = bitIndex;
     build check_Reg32_dest;
+<end>
 }                             
 
 
@@ -2824,7 +2858,7 @@ with : lockprefx=0 {
 
     ZF = ( rm64 == 0 );
     
-    if ( ZF == 1 ) goto <done>;
+    if ( ZF == 1 ) goto <end>;
      
 <start>
     if ( (rm64 >> bitIndex) != 0 ) goto <done>;
@@ -2833,6 +2867,7 @@ with : lockprefx=0 {
     
 <done>
     Reg64 = bitIndex;
+<end>
 }                             
 
 @endif
@@ -3132,96 +3167,11 @@ define pcodeop bad_CMPXCHG8B;
 
 # CMPXCHG16B See 'lockable.sinc' for memory destination, lockable variants
 
-define pcodeop cpuid;
-define pcodeop cpuid_basic_info;
-define pcodeop cpuid_Version_info;
-define pcodeop cpuid_cache_tlb_info;
-define pcodeop cpuid_serial_info;
-define pcodeop cpuid_Deterministic_Cache_Parameters_info;
-define pcodeop cpuid_MONITOR_MWAIT_Features_info;
-define pcodeop cpuid_Thermal_Power_Management_info;
-define pcodeop cpuid_Extended_Feature_Enumeration_info;
-define pcodeop cpuid_Direct_Cache_Access_info;
-define pcodeop cpuid_Architectural_Performance_Monitoring_info;
-define pcodeop cpuid_Extended_Topology_info;
-define pcodeop cpuid_Processor_Extended_States_info;
-define pcodeop cpuid_Quality_of_Service_info;
-define pcodeop cpuid_brand_part1_info;
-define pcodeop cpuid_brand_part2_info;
-define pcodeop cpuid_brand_part3_info;
 
-# CPUID is very difficult to implement correctly
-#   The side-effects of the call will show up, but not the correct values
+# What it says is in src/x86/processor.rs.
 
 :CPUID          is vexMode=0 & byte=0xf; byte=0xa2                  {
-    local tmpdata:16;
-    if (EAX == 0) goto <basic_info>;
-    if (EAX == 1) goto <Version_info>;
-    if (EAX == 2) goto <cache_tlb_info>;
-    if (EAX == 3) goto <serial_info>;
-    if (EAX == 0x4) goto <Deterministic_Cache_Parameters_info>;
-    if (EAX == 0x5) goto <MONITOR_MWAIT_Features_info>;
-    if (EAX == 0x6) goto <Thermal_Power_Management_info>;
-    if (EAX == 0x7) goto <Extended_Feature_Enumeration_info>;
-    if (EAX == 0x9) goto <Direct_Cache_Access_info>;
-    if (EAX == 0xa) goto <Architectural_Performance_Monitoring_info>;
-    if (EAX == 0xb) goto <Extended_Topology_info>;
-    if (EAX == 0xd) goto <Processor_Extended_States_info>;
-    if (EAX == 0xf) goto <Quality_of_Service_info>;
-    if (EAX == 0x80000002) goto <brand_part1_info>;
-    if (EAX == 0x80000003) goto <brand_part2_info>;
-    if (EAX == 0x80000004) goto <brand_part3_info>;
-    tmpdata = cpuid(EAX);
-    goto <finish>;
- <basic_info>
-    tmpdata = cpuid_basic_info(EAX);
-    goto <finish>;
- <Version_info>
-    tmpdata = cpuid_Version_info(EAX);
-    goto <finish>;
- <cache_tlb_info>
-    tmpdata = cpuid_cache_tlb_info(EAX);
-    goto <finish>;
- <serial_info>
-    tmpdata = cpuid_serial_info(EAX);
-    goto <finish>;
- <Deterministic_Cache_Parameters_info>
-    tmpdata = cpuid_Deterministic_Cache_Parameters_info(EAX);
-    goto <finish>;    
- <MONITOR_MWAIT_Features_info>
-    tmpdata = cpuid_MONITOR_MWAIT_Features_info(EAX);
-    goto <finish>;    
- <Thermal_Power_Management_info>
-    tmpdata = cpuid_Thermal_Power_Management_info(EAX);
-    goto <finish>;
- <Extended_Feature_Enumeration_info>
-    tmpdata = cpuid_Extended_Feature_Enumeration_info(EAX);
-    goto <finish>;
- <Direct_Cache_Access_info>
-    tmpdata = cpuid_Direct_Cache_Access_info(EAX);
-    goto <finish>;
- <Architectural_Performance_Monitoring_info>
-    tmpdata = cpuid_Architectural_Performance_Monitoring_info(EAX);
-    goto <finish>;
- <Extended_Topology_info>
-    tmpdata = cpuid_Extended_Topology_info(EAX);
-    goto <finish>;
- <Processor_Extended_States_info>
-    tmpdata = cpuid_Processor_Extended_States_info(EAX);
-    goto <finish>;
- <Quality_of_Service_info>
-    tmpdata = cpuid_Quality_of_Service_info(EAX);
-    goto <finish>;
- <brand_part1_info>
-    tmpdata = cpuid_brand_part1_info(EAX);
-    goto <finish>;
- <brand_part2_info>
-    tmpdata = cpuid_brand_part2_info(EAX);
-    goto <finish>;
- <brand_part3_info>
-    tmpdata = cpuid_brand_part3_info(EAX);
-    goto <finish>;  
- <finish>
+    local tmpdata:16 = gander_processor(EAX, ECX);
 @ifdef IA64
     tmpA:4 = tmpdata(0);
     tmpB:4 = tmpdata(4);
@@ -3276,18 +3226,27 @@ define pcodeop cpuid_brand_part3_info;
 
 :DIV rm8        is vexMode=0 & byte=0xf6; rm8 & reg_opcode=6 ...            { rm8ext:2 = zext(rm8);
                                                   local quotient = AX / rm8ext;  # DE exception if quotient doesn't fit in AL
+                                                  if (zext(quotient:1) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   local rem      = AX % rm8ext;
                                                   AL = quotient:1;
                                                   AH = rem:1; }
 :DIV rm16       is vexMode=0 & opsize=0 & byte=0xf7; rm16 & reg_opcode=6 ...    { rm16ext:4 = zext(rm16);
                                                   tmp:4 = (zext(DX) << 16) | zext(AX);   # DE exception if quotient doesn't fit in AX
                                                   local quotient = tmp / rm16ext;
+                                                  if (zext(quotient:2) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   AX = quotient:2;
                                                   local rem = tmp % rm16ext;
                                                   DX = rem:2; }
 :DIV rm32       is vexMode=0 & opsize=1 & byte=0xf7; rm32 & check_EDX_dest ... & check_EAX_dest ... & reg_opcode=6 ...    { rm32ext:8 = zext(rm32);
                                                   tmp:8 = (zext(EDX) << 32) | zext(EAX); # DE exception if quotient doesn't fit in EAX
                                                   local quotient = tmp / rm32ext;
+                                                  if (zext(quotient:4) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   EAX = quotient:4;
                                                   build check_EAX_dest;
                                                   local rem = tmp % rm32ext;
@@ -3297,6 +3256,9 @@ define pcodeop cpuid_brand_part3_info;
 :DIV rm64       is $(LONGMODE_ON) & vexMode=0 & opsize=2 & byte=0xf7; rm64 & reg_opcode=6 ...    { rm64ext:16 = zext(rm64);
                                                   tmp:16 = (zext(RDX) << 64) | zext(RAX); # DE exception if quotient doesn't fit in RAX
                                                   local quotient = tmp / rm64ext;
+                                                  if (zext(quotient:8) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   RAX = quotient:8;
                                                   local rem = tmp % rm64ext;
                                                   RDX = rem:8; }                                                  
@@ -3604,18 +3566,27 @@ define pcodeop ibhf;
 
 :IDIV rm8       is vexMode=0 & byte=0xf6;  rm8 & reg_opcode=7 ...           { rm8ext:2 = sext(rm8);
                                                   local quotient = AX s/ rm8ext;  # DE exception if quotient doesn't fit in AL
+                                                  if (sext(quotient:1) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   local rem = AX s% rm8ext;
                                                   AL = quotient:1;
                                                   AH = rem:1; }
 :IDIV rm16      is vexMode=0 & opsize=0 & byte=0xf7; rm16 & reg_opcode=7 ...    { rm16ext:4 = sext(rm16);
                                                   tmp:4 = (zext(DX) << 16) | zext(AX);   # DE exception if quotient doesn't fit in AX
                                                   local quotient = tmp s/ rm16ext;
+                                                  if (sext(quotient:2) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   AX = quotient:2;
                                                   local rem = tmp s% rm16ext;
                                                   DX = rem:2; }
 :IDIV rm32      is vexMode=0 & opsize=1 & byte=0xf7; rm32 & check_EAX_dest ... & check_EDX_dest ... & reg_opcode=7 ...    { rm32ext:8 = sext(rm32);
                                                   tmp:8 = (zext(EDX) << 32) | zext(EAX); # DE exception if quotient doesn't fit in EAX
                                                   local quotient = tmp s/ rm32ext;
+                                                  if (sext(quotient:4) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   EAX = quotient:4;
                                                   build check_EAX_dest;
                                                   local rem = tmp s% rm32ext;
@@ -3625,6 +3596,9 @@ define pcodeop ibhf;
 :IDIV rm64      is $(LONGMODE_ON) & vexMode=0 & opsize=2 & byte=0xf7; rm64 & reg_opcode=7 ...    { rm64ext:16 = sext(rm64);
                                                   tmp:16 = (zext(RDX) << 64) | zext(RAX); # DE exception if quotient doesn't fit in RAX
                                                   local quotient = tmp s/ rm64ext;
+                                                  if (sext(quotient:8) == quotient) goto <fits>;
+                                                  gander_stop_division();
+                                                  <fits>
                                                   RAX = quotient:8;
                                                   local rem = tmp s% rm64ext;
                                                   RDX = rem:8; }
@@ -5341,57 +5315,61 @@ define pcodeop f2xm1;
 :FABS           is vexMode=0 & byte=0xD9; byte=0xE1 
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = abs(ST0); 
+    ST0 = gander_x87_abs(ST0); 
 }
     
 :FADD m32fp      is vexMode=0 & byte=0xD8; reg_opcode=0 ... & m32fp 
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f+ float2float(m32fp); 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_add(ST0, value, FPUControlWord); 
 }
  
 :FADD m64fp      is vexMode=0 & byte=0xDC; reg_opcode=0 ... & m64fp            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f+ float2float(m64fp); 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_add(ST0, value, FPUControlWord); 
 } 
 
 :FADD ST0, freg     is vexMode=0 & byte=0xD8; frow=12 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f+ freg; 
+    ST0 = gander_x87_add(ST0, freg, FPUControlWord); 
 }
              
 :FADD freg, ST0     is vexMode=0 & byte=0xDC; frow=12 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = freg f+ ST0; 
+    freg = gander_x87_add(freg, ST0, FPUControlWord); 
 }        
 
 :FADDP              is vexMode=0 & byte=0xDE; byte=0xC1                 
 { 
     FPUInstructionPointer = inst_start;
-    ST1 = ST0 f+ ST1; 
+    ST1 = gander_x87_add(ST0, ST1, FPUControlWord); 
     fpop(); 
 }      
 
 :FADDP freg, ST0    is vexMode=0 & byte=0xDE; frow=12 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = ST0 f+ freg; 
+    freg = gander_x87_add(ST0, freg, FPUControlWord); 
     fpop();
 }    
 
 :FIADD m32     is vexMode=0 & byte=0xDA; reg_opcode=0 ... & m32            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f+ int2float(m32); 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_add(ST0, value, FPUControlWord); 
 }   
 
 :FIADD m16     is vexMode=0 & byte=0xDE; reg_opcode=0 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f+ int2float(m16); 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_add(ST0, value, FPUControlWord); 
 }   
 
 define pcodeop from_bcd;
@@ -5413,7 +5391,7 @@ define pcodeop to_bcd;
 :FCHS           is vexMode=0 & byte=0xD9; byte=0xE0                 
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = f- ST0; 
+    ST0 = gander_x87_negate(ST0); 
 }
 
 :FCLEX          is vexMode=0 & byte=0x9B; byte=0xDB; byte=0xE2      
@@ -5486,14 +5464,14 @@ define pcodeop to_bcd;
 :FCOM m32fp       is vexMode=0 & byte=0xD8; reg_opcode=2 ... & m32fp            
 {
     FPUInstructionPointer = inst_start; 
-    local tmp=float2float(m32fp); 
+    local tmp:10 = gander_x87_from_float(m32fp); 
     fcom(tmp); 
 }         
 
 :FCOM m64fp       is vexMode=0 & byte=0xDC; reg_opcode=2 ... & m64fp            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp=float2float(m64fp); 
+    local tmp:10 = gander_x87_from_float(m64fp); 
     fcom(tmp); 
 }         
 
@@ -5512,7 +5490,7 @@ define pcodeop to_bcd;
 :FCOMP m32fp      is vexMode=0 & byte=0xD8; reg_opcode=3 ... & m32fp            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp=float2float(m32fp); 
+    local tmp:10 = gander_x87_from_float(m32fp); 
     fcom(tmp); 
     fpop(); 
 }     
@@ -5520,7 +5498,7 @@ define pcodeop to_bcd;
 :FCOMP m64fp      is vexMode=0 & byte=0xDC; reg_opcode=3 ... & m64fp            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp=float2float(m64fp); 
+    local tmp:10 = gander_x87_from_float(m64fp); 
     fcom(tmp); 
     fpop(); 
 }     
@@ -5597,135 +5575,141 @@ define pcodeop fcos;
 :FDIV m32fp      is vexMode=0 & byte=0xD8; reg_opcode=6 ... & m32fp            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f/ float2float(m32fp); 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_divide(ST0, value, FPUControlWord); 
 }    
 
 :FDIV m64fp      is vexMode=0 & byte=0xDC; reg_opcode=6 ... & m64fp            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f/ float2float(m64fp); 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_divide(ST0, value, FPUControlWord); 
 }    
 
 :FDIV ST0,freg      is vexMode=0 & byte=0xD8; frow=15 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f/ freg; 
+    ST0 = gander_x87_divide(ST0, freg, FPUControlWord); 
 }            
 
 :FDIV freg,ST0      is vexMode=0 & byte=0xDC; frow=15 & fpage=1 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = freg f/ ST0; 
+    freg = gander_x87_divide(freg, ST0, FPUControlWord); 
 }           
 
 :FDIVP freg,ST0     is vexMode=0 & byte=0xDE; frow=15 & fpage=1 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = freg f/ ST0;
+    freg = gander_x87_divide(freg, ST0, FPUControlWord);
     fpop();
 }       
 
 :FDIVP              is vexMode=0 & byte=0xDE; byte=0xF9                 
 { 
     FPUInstructionPointer = inst_start;
-    ST1 = ST1 f/ ST0; 
+    ST1 = gander_x87_divide(ST1, ST0, FPUControlWord); 
     fpop();
 }         
 
 :FIDIV m32     is vexMode=0 & byte=0xDA; reg_opcode=6 ... & m32            
 { 
     FPUInstructionPointer = inst_start; 
-    ST0 = ST0 f/ int2float(m32); 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_divide(ST0, value, FPUControlWord); 
 }      
 
 :FIDIV m16     is vexMode=0 & byte=0xDE; reg_opcode=6 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f/ int2float(m16); 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_divide(ST0, value, FPUControlWord); 
 }      
                                                               
 :FDIVR m32fp     is vexMode=0 & byte=0xD8; reg_opcode=7 ... & m32fp 
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = float2float(m32fp) f/ ST0; 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_divide(value, ST0, FPUControlWord); 
 }    
 
 :FDIVR m64fp     is vexMode=0 & byte=0xDC; reg_opcode=7 ... & m64fp            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = float2float(m64fp) f/ ST0; 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_divide(value, ST0, FPUControlWord); 
 }    
 
 :FDIVR ST0,freg     is vexMode=0 & byte=0xD8; frow=15 & fpage=1 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = freg f/ ST0; 
+    ST0 = gander_x87_divide(freg, ST0, FPUControlWord); 
 }            
 
 :FDIVR freg,ST0     is vexMode=0 & byte=0xDC; frow=15 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = ST0 f/ freg; 
+    freg = gander_x87_divide(ST0, freg, FPUControlWord); 
 }           
 
 :FDIVRP freg,ST0    is vexMode=0 & byte=0xDE; frow=15 & fpage=0 & freg & ST0        
 { 
     FPUInstructionPointer = inst_start;
-    freg = ST0 f/ freg; 
+    freg = gander_x87_divide(ST0, freg, FPUControlWord); 
     fpop();
 }       
 
 :FDIVRP             is vexMode=0 & byte=0xDE; byte=0xF1                 
 { 
     FPUInstructionPointer = inst_start;
-    ST1 = ST0 f/ ST1; 
+    ST1 = gander_x87_divide(ST0, ST1, FPUControlWord); 
     fpop();
 }         
 
 :FIDIVR m32    is vexMode=0 & byte=0xDA; reg_opcode=7 ... & m32 
 {
     FPUInstructionPointer = inst_start;
-    ST0 = int2float(m32) f/ ST0; 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_divide(value, ST0, FPUControlWord); 
 }      
 
 :FIDIVR m16    is vexMode=0 & byte=0xDE; reg_opcode=7 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = int2float(m16) f/ ST0; 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_divide(value, ST0, FPUControlWord); 
 }      
 
 define pcodeop ffree;
 :FFREE freg         is vexMode=0 & byte=0xDD; frow=12 & fpage=0 & freg          
 { 
     FPUInstructionPointer = inst_start;
-    FPUTagWord = ffree(freg);   # Set freg to invalid value
 }
 
 :FFREEP freg        is vexMode=0 & byte=0xDF; frow=12 & fpage=0 & freg          
 { 
     FPUInstructionPointer = inst_start;
-    FPUTagWord = ffree(freg); 
     fpop();   # FFREE and pop
 }
                                                                   
 :FICOM m16     is vexMode=0 & byte=0xDE; reg_opcode=2 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp = int2float(m16); 
+    local tmp:10 = gander_x87_from_int(m16); 
     fcom(tmp); 
 }          
 
 :FICOM m32     is vexMode=0 & byte=0xDA; reg_opcode=2 ... & m32            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp = int2float(m32); 
+    local tmp:10 = gander_x87_from_int(m32); 
     fcom(tmp);
 }          
 
 :FICOMP m16    is vexMode=0 & byte=0xDE; (mod != 0b11 & reg_opcode=3) ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    local tmp = int2float(m16); 
+    local tmp:10 = gander_x87_from_int(m16); 
     fcom(tmp); 
     fpop(); 
 }  
@@ -5733,7 +5717,7 @@ define pcodeop ffree;
 :FICOMP m32    is vexMode=0 & byte=0xDA; reg_opcode=3 ... & m32       
 {
     FPUInstructionPointer = inst_start;
-    local tmp = int2float(m32); 
+    local tmp:10 = gander_x87_from_int(m32); 
     fcom(tmp); 
     fpop(); 
 }  
@@ -5741,21 +5725,21 @@ define pcodeop ffree;
 :FILD m16      is vexMode=0 & byte=0xDF; reg_opcode=0 ... & m16           
 { 
     FPUInstructionPointer = inst_start;
-    fdec(); ST0 = int2float(m16); 
+    fdec(); ST0 = gander_x87_from_int(m16); 
 }         
 
 :FILD m32      is vexMode=0 & byte=0xDB; reg_opcode=0 ... & m32
 { 
     FPUInstructionPointer = inst_start;
     fdec(); 
-    ST0 = int2float(m32); 
+    ST0 = gander_x87_from_int(m32); 
 }         
 
 :FILD m64      is vexMode=0 & byte=0xDF; reg_opcode=5 ... & m64
 { 
     FPUInstructionPointer = inst_start;
     fdec(); 
-    ST0 = int2float(m64); 
+    ST0 = gander_x87_from_int(m64); 
 }         
                                                                   
 :FINCSTP            is vexMode=0 & byte=0xD9; byte=0xF7                 
@@ -5795,59 +5779,59 @@ define pcodeop ffree;
 :FIST m16       is vexMode=0 & byte=0xDF; (mod != 0b11 & reg_opcode=2) ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    tmp:10 = round(ST0);
-    m16 = trunc(tmp); 
+    tmp:10 = gander_x87_round(ST0, FPUControlWord);
+    m16 = gander_x87_to_int(tmp); 
 }                    
 
 :FIST m32       is vexMode=0 & byte=0xDB; (mod != 0b11 & reg_opcode=2) ... & m32            
 { 
     FPUInstructionPointer = inst_start;
-    tmp:10 = round(ST0); 
-    m32 = trunc(tmp); 
+    tmp:10 = gander_x87_round(ST0, FPUControlWord); 
+    m32 = gander_x87_to_int(tmp); 
 }            
 
 :FISTP m16      is vexMode=0 & byte=0xDF; reg_opcode=3 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    tmp:10 = round(ST0); 
+    tmp:10 = gander_x87_round(ST0, FPUControlWord); 
     fpop(); 
-    m16 = trunc(tmp); 
+    m16 = gander_x87_to_int(tmp); 
 }                
 
 :FISTP m32      is vexMode=0 & byte=0xDB; reg_opcode=3 ... & m32
 { 
     FPUInstructionPointer = inst_start;
-    tmp:10 = round(ST0);
+    tmp:10 = gander_x87_round(ST0, FPUControlWord);
     fpop();
-    m32 = trunc(tmp); 
+    m32 = gander_x87_to_int(tmp); 
 }                
 
 :FISTP m64      is vexMode=0 & byte=0xDF; reg_opcode=7 ... & m64  
 {
     FPUInstructionPointer = inst_start;
-    tmp:10 = round(ST0); 
+    tmp:10 = gander_x87_round(ST0, FPUControlWord); 
     fpop(); 
-    m64 = trunc(tmp); 
+    m64 = gander_x87_to_int(tmp); 
 }                
 
 :FISTTP m16     is vexMode=0 & byte=0xDF; reg_opcode=1 ... & m16 
 { 
     FPUInstructionPointer = inst_start;
-    m16 = trunc(ST0); 
+    m16 = gander_x87_to_int(ST0); 
     fpop();
 }                 
 
 :FISTTP m32     is vexMode=0 & byte=0xDB; reg_opcode=1 ... & m32 
 { 
     FPUInstructionPointer = inst_start;
-    m32 = trunc(ST0); 
+    m32 = gander_x87_to_int(ST0); 
     fpop(); 
 }
                  
 :FISTTP m64     is vexMode=0 & byte=0xDD; reg_opcode=1 ... & m64
 { 
     FPUInstructionPointer = inst_start;
-    m64 = trunc(ST0); 
+    m64 = gander_x87_to_int(ST0); 
     fpop(); 
 }                 
                                                                       
@@ -5855,14 +5839,14 @@ define pcodeop ffree;
 { 
     FPUInstructionPointer = inst_start;
     fdec();
-    ST0 = float2float(m32fp); 
+    ST0 = gander_x87_from_float(m32fp); 
 }           
 
 :FLD m64fp        is vexMode=0 & byte=0xDD; reg_opcode=0 ... & m64fp
 {
     FPUInstructionPointer = inst_start;
     fdec(); 
-    ST0 = float2float(m64fp);
+    ST0 = gander_x87_from_float(m64fp);
 }            
 
 :FLD m80fp        is vexMode=0 & byte=0xDB; reg_opcode=5 ... & m80fp
@@ -5878,55 +5862,50 @@ define pcodeop ffree;
 { 
     FPUInstructionPointer = inst_start;
     one:4 = 1; 
-    tmp:10 = int2float(one); 
+    local tmp:10 = gander_x87_from_int(one); 
     fpushv(tmp); 
 }  
 
 :FLDL2T		is vexMode=0 & byte=0xD9; byte=0xE9
-{ 
+{
     FPUInstructionPointer = inst_start;
-    src:8 = 0x400a934f0979a371; 
-    tmp:10 = float2float(src); 
-    fpushv(tmp); 
+    local tmp:10 = gander_x87_constant(0:1);
+    fpushv(tmp);
 }
 
 :FLDL2E		is vexMode=0 & byte=0xD9; byte=0xEA			
-{ 
+{
     FPUInstructionPointer = inst_start;
-    src:8 = 0x3ff71547652b82fe;
-    tmp:10 = float2float(src); 
-    fpushv(tmp); 
+    local tmp:10 = gander_x87_constant(1:1);
+    fpushv(tmp);
 }
 
 :FLDPI		is vexMode=0 & byte=0xD9; byte=0xEB			
 {
     FPUInstructionPointer = inst_start;
-    src:8 = 0x400921fb54442d18; 
-    tmp:10 = float2float(src); 
+    local tmp:10 = gander_x87_constant(2:1);
     fpushv(tmp);
 }
 
 :FLDLG2		is vexMode=0 & byte=0xD9; byte=0xEC			
-{ 
+{
     FPUInstructionPointer = inst_start;
-    src:8 = 0x3fd34413509f79ff; 
-    tmp:10 = float2float(src); 
-    fpushv(tmp); 
+    local tmp:10 = gander_x87_constant(3:1);
+    fpushv(tmp);
 }
 
 :FLDLN2		is vexMode=0 & byte=0xD9; byte=0xED			
-{ 
+{
     FPUInstructionPointer = inst_start;
-    src:8 = 0x3fe62e42fefa39ef;
-    tmp:10 = float2float(src); 
-    fpushv(tmp); 
+    local tmp:10 = gander_x87_constant(4:1);
+    fpushv(tmp);
 }
 
 :FLDZ		is vexMode=0 & byte=0xD9; byte=0xEE			
 { 
     FPUInstructionPointer = inst_start;
     zero:4 = 0;
-    tmp:10 = int2float(zero); 
+    local tmp:10 = gander_x87_from_int(zero); 
     fpushv(tmp); 
 }
 
@@ -5949,51 +5928,55 @@ define pcodeop fldenv;
 :FMUL m32fp       is vexMode=0 & byte=0xD8; reg_opcode=1 ... & m32fp
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f* float2float(m32fp); 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_multiply(ST0, value, FPUControlWord); 
 }  
 
 :FMUL m64fp       is vexMode=0 & byte=0xDC; reg_opcode=1 ... & m64fp            
 { 
-    ST0 = ST0 f* float2float(m64fp); 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_multiply(ST0, value, FPUControlWord); 
     FPUInstructionPointer = inst_start;
 }  
 
 :FMUL freg      is vexMode=0 & byte=0xD8; frow=12 & fpage=1 & freg          
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f* freg; 
+    ST0 = gander_x87_multiply(ST0, freg, FPUControlWord); 
 }          
 
 :FMUL freg      is vexMode=0 & byte=0xDC; frow=12 & fpage=1 & freg          
 { 
     FPUInstructionPointer = inst_start;
-    freg = freg f* ST0; 
+    freg = gander_x87_multiply(freg, ST0, FPUControlWord); 
 }         
 
 :FMULP freg     is vexMode=0 & byte=0xDE; frow=12 & fpage=1 & freg          
 { 
     FPUInstructionPointer = inst_start;
-    freg = ST0 f* freg; 
+    freg = gander_x87_multiply(ST0, freg, FPUControlWord); 
     fpop(); 
 }     
 
 :FMULP          is vexMode=0 & byte=0xDE; byte=0xC9                         
 { 
     FPUInstructionPointer = inst_start;
-    ST1 = ST0 f* ST1; 
+    ST1 = gander_x87_multiply(ST0, ST1, FPUControlWord); 
     fpop(); 
 }       
 
 :FIMUL m32      is vexMode=0 & byte=0xDA; reg_opcode=1 ... & m32            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f* int2float(m32); 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_multiply(ST0, value, FPUControlWord); 
 }    
 
 :FIMUL m16      is vexMode=0 & byte=0xDE; reg_opcode=1 ... & m16            
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f* int2float(m16); 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_multiply(ST0, value, FPUControlWord); 
 }    
 
 :FNOP           is vexMode=0 & byte=0xD9; byte=0xD0                 
@@ -6012,19 +5995,21 @@ define pcodeop fpatan;
 :FPREM          is vexMode=0 & byte=0xD9; byte=0xF8
 {
     FPUInstructionPointer = inst_start;
-    local tmp = ST0 f/ ST1;
-    tmp = trunc(tmp);
-    tmp = tmp f* ST1;
-    ST0 = ST0 f- tmp;
+    # The low bits of the quotient go to C0, C3 and C1. It is always complete, so C2 is zero.
+    local quotient:1 = gander_x87_remainder_quotient(ST0, ST1);
+    ST0 = gander_x87_remainder(ST0, ST1);
+    C0 = (quotient >> 2) & 1; C3 = (quotient >> 1) & 1; C1 = quotient & 1; C2 = 0;
+    FPUStatusWord = (zext(C0)<<8) | (zext(C1)<<9) | (zext(C2)<<10) | (zext(C3)<<14);
 }
 
 :FPREM1         is vexMode=0 & byte=0xD9; byte=0xF5
 {
     FPUInstructionPointer = inst_start;
-    local tmp = ST0 f/ ST1;
-    tmp = round(tmp);
-    tmp = tmp f* ST1;
-    ST0 = ST0 f- tmp;
+    # The low bits of the quotient go to C0, C3 and C1. It is always complete, so C2 is zero.
+    local quotient:1 = gander_x87_nearest_remainder_quotient(ST0, ST1);
+    ST0 = gander_x87_nearest_remainder(ST0, ST1);
+    C0 = (quotient >> 2) & 1; C3 = (quotient >> 1) & 1; C1 = quotient & 1; C2 = 0;
+    FPUStatusWord = (zext(C0)<<8) | (zext(C1)<<9) | (zext(C2)<<10) | (zext(C3)<<14);
 }
 
 define pcodeop fptan;
@@ -6033,14 +6018,14 @@ define pcodeop fptan;
     FPUInstructionPointer = inst_start;
     ST0 = fptan(ST0); 
     one:4 = 1;
-    tmp:10 = int2float(one);
+    local tmp:10 = gander_x87_from_int(one);
     fpushv(tmp); 
 }
 
 :FRNDINT        is vexMode=0 & byte=0xD9; byte=0xFC                 
 { 
     FPUInstructionPointer = inst_start;
-    local tmp = round(ST0);
+    local tmp:10 = gander_x87_round(ST0, FPUControlWord);
     ST0 = tmp; 
 }
 
@@ -6140,19 +6125,19 @@ define pcodeop fsin;
 :FSQRT          is vexMode=0 & byte=0xD9; byte=0xFA                 
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = sqrt(ST0); 
+    ST0 = gander_x87_root(ST0, FPUControlWord); 
 }
 
 :FST m32fp   is vexMode=0 & byte=0xD9; (mod != 0b11 & reg_opcode=2) ... & m32fp            
 { 
     FPUInstructionPointer = inst_start;
-    m32fp = float2float(ST0); 
+    m32fp = gander_x87_to_float(ST0, FPUControlWord); 
 }     
 
 :FST m64fp   is vexMode=0 & byte=0xDD; reg_opcode=2 ... & m64fp 
 { 
     FPUInstructionPointer = inst_start;
-    m64fp = float2float(ST0); 
+    m64fp = gander_x87_to_float(ST0, FPUControlWord); 
 }     
 
 :FST freg       is vexMode=0 & byte=0xDD; frow=13 & fpage=0 & freg          
@@ -6164,14 +6149,14 @@ define pcodeop fsin;
 :FSTP m32fp  is vexMode=0 & byte=0xD9; (mod != 0b11 & reg_opcode=3) ... & m32fp 
 {
     FPUInstructionPointer = inst_start;
-    m32fp = float2float(ST0); 
+    m32fp = gander_x87_to_float(ST0, FPUControlWord); 
     fpop();
 } 
 
 :FSTP m64fp  is vexMode=0 & byte=0xDD; reg_opcode=3 ... & m64fp 
 { 
     FPUInstructionPointer = inst_start;
-    m64fp = float2float(ST0); 
+    m64fp = gander_x87_to_float(ST0, FPUControlWord); 
     fpop();
 } 
 
@@ -6240,106 +6225,114 @@ define pcodeop fsin;
 :FSUB m32fp  is vexMode=0 & byte=0xD8; reg_opcode=4 ... & m32fp  
 {
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f- float2float(m32fp); 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_subtract(ST0, value, FPUControlWord); 
 }          
 
 :FSUB m64fp  is vexMode=0 & byte=0xDC; reg_opcode=4 ... & m64fp            
 {
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f- float2float(m64fp); 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_subtract(ST0, value, FPUControlWord); 
 }          
 
 :FSUB ST0,freg  is vexMode=0 & byte=0xD8; frow=14 & fpage=0 & freg & ST0   
 {
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f- freg; 
+    ST0 = gander_x87_subtract(ST0, freg, FPUControlWord); 
 }                  
 
 :FSUB freg,ST0  is vexMode=0 & byte=0xDC; frow=14 & fpage=1 & freg & ST0 
 { 
     FPUInstructionPointer = inst_start;
-    freg = freg f- ST0; 
+    freg = gander_x87_subtract(freg, ST0, FPUControlWord); 
 }                 
 
 :FSUBP          is vexMode=0 & byte=0xDE; byte=0xE9
 {
     FPUInstructionPointer = inst_start;
-    ST1 = ST1 f- ST0; 
+    ST1 = gander_x87_subtract(ST1, ST0, FPUControlWord); 
     fpop(); 
 }               
 
 :FSUBP freg,ST0 is vexMode=0 & byte=0xDE; frow=14 & fpage=1 & freg & ST0
 {
     FPUInstructionPointer = inst_start;
-    freg = freg f- ST0; 
+    freg = gander_x87_subtract(freg, ST0, FPUControlWord); 
     fpop(); 
 }             
 
 :FISUB m32 is vexMode=0 & byte=0xDA; (mod != 0b11 & reg_opcode=4) ... & m32 
 {
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f- int2float(m32); 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_subtract(ST0, value, FPUControlWord); 
 }            
 
 :FISUB m16 is vexMode=0 & byte=0xDE; reg_opcode=4 ... & m16 
 {
     FPUInstructionPointer = inst_start;
-    ST0 = ST0 f- int2float(m16); 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_subtract(ST0, value, FPUControlWord); 
 }            
                                                                     
 :FSUBR m32fp  is vexMode=0 & byte=0xD8; reg_opcode=5 ... & m32fp   
 {
     FPUInstructionPointer = inst_start;
-    ST0 = float2float(m32fp) f- ST0; 
+    local value:10 = gander_x87_from_float(m32fp);
+    ST0 = gander_x87_subtract(value, ST0, FPUControlWord); 
 }          
 
 :FSUBR m64fp  is vexMode=0 & byte=0xDC; reg_opcode=5 ... & m64fp 
 {
     FPUInstructionPointer = inst_start;
-    ST0 = float2float(m64fp) f- ST0; 
+    local value:10 = gander_x87_from_float(m64fp);
+    ST0 = gander_x87_subtract(value, ST0, FPUControlWord); 
 }          
 
 :FSUBR ST0,freg  is vexMode=0 & byte=0xD8; frow=14 & fpage=1 & freg & ST0 
 {
     FPUInstructionPointer = inst_start;
-    ST0 = freg f- ST0; 
+    ST0 = gander_x87_subtract(freg, ST0, FPUControlWord); 
 }                  
 
 :FSUBR freg,ST0  is vexMode=0 & byte=0xDC; frow=14 & fpage=0 & freg & ST0
 { 
     FPUInstructionPointer = inst_start;
-    freg = ST0 f- freg; 
+    freg = gander_x87_subtract(ST0, freg, FPUControlWord); 
 }                 
 
 :FSUBRP          is vexMode=0 & byte=0xDE; byte=0xE1 
 {
     FPUInstructionPointer = inst_start;
-    ST1 = ST0 f- ST1; fpop(); 
+    ST1 = gander_x87_subtract(ST0, ST1, FPUControlWord); fpop(); 
 }               
 
 :FSUBRP freg,ST0 is vexMode=0 & byte=0xDE; frow=14 & fpage=0 & freg & ST0 
 {
     FPUInstructionPointer = inst_start;
-    freg = ST0 f- freg; fpop(); 
+    freg = gander_x87_subtract(ST0, freg, FPUControlWord); fpop(); 
 }             
 
 :FISUBR m32 is vexMode=0 & byte=0xDA; reg_opcode=5 ... & m32  
 {
     FPUInstructionPointer = inst_start;
-    ST0 = int2float(m32) f- ST0; 
+    local value:10 = gander_x87_from_int(m32);
+    ST0 = gander_x87_subtract(value, ST0, FPUControlWord); 
 }            
 
 :FISUBR m16 is vexMode=0 & byte=0xDE; reg_opcode=5 ... & m16           
 { 
     FPUInstructionPointer = inst_start;
-    ST0 = int2float(m16) f- ST0; 
+    local value:10 = gander_x87_from_int(m16);
+    ST0 = gander_x87_subtract(value, ST0, FPUControlWord); 
 }            
                                                                     
 :FTST           is vexMode=0 & byte=0xD9; byte=0xE4                 
 { 
     FPUInstructionPointer = inst_start;
     zero:4 = 0;
-    tmp:10 = int2float(zero);
+    local tmp:10 = gander_x87_from_int(zero);
     fcom(tmp); 
 }    
                                                                     
@@ -6378,24 +6371,9 @@ define pcodeop fsin;
                                                                     
 :FXAM           is vexMode=0 & byte=0xD9; byte=0xE5
 {
-  FPUInstructionPointer = inst_start;
-  # this is not an exact implementation, but gets the sign and zero tests right
-  izero:4 = 0;
-  fzero:10 = int2float(izero);
-  
-  # did not know how test for infinity or empty
-  C0 = nan(ST0);
-  
-  # sign of ST0
-  C1 = ( ST0 f< fzero );
-
-  # assume normal if not zero 
-  C2 = ( ST0 f!= fzero );
-
-  # equal to zero  
-  C3 = ( ST0 f== fzero );
-  
-  FPUStatusWord = (zext(C0)<<8) | (zext(C1)<<9) | (zext(C2)<<10) | (zext(C3)<<14);
+    FPUInstructionPointer = inst_start;
+    FPUStatusWord = gander_x87_kind(ST0);
+    C0 = (FPUStatusWord & 0x100) != 0; C1 = (FPUStatusWord & 0x200) != 0; C2 = (FPUStatusWord & 0x400) != 0; C3 = (FPUStatusWord & 0x4000) != 0;
 }
                                                                     
 :FXCH freg      is vexMode=0 & byte=0xD9; frow=12 & fpage=1 & freg  
@@ -6472,16 +6450,17 @@ define pcodeop log2;
 {
     FPUInstructionPointer = inst_start;
     local log2st0:10 = log2(ST0);
-    ST1 = ST1 f* log2st0;
+    ST1 = gander_x87_multiply(ST1, log2st0, FPUControlWord);
     fpop();
 }
 :FYL2XP1        is vexMode=0 & byte=0xD9; byte=0xF9
 {
     FPUInstructionPointer = inst_start;
     one:4 = 1;
-    tmp:10 = int2float(one);
-    log2st0:10 = log2(ST0 f+ tmp);
-    ST1 = ST1 f* log2st0;
+    local tmp:10 = gander_x87_from_int(one);
+    local plus:10 = gander_x87_add(ST0, tmp, FPUControlWord);
+    log2st0:10 = log2(plus);
+    ST1 = gander_x87_multiply(ST1, log2st0, FPUControlWord);
     fpop(); 
 }
 
@@ -7004,16 +6983,16 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 :CVTPD2DQ     XmmReg, m128      is vexMode=0 &  $(PRE_F2) & byte=0x0F; byte=0xE6; m128 & XmmReg ...
 {
     local m:16 = m128;
-    XmmReg[0,32] = trunc( m[0,64] );
-    XmmReg[32,32] = trunc( m[64,64] );
+    XmmReg[0,32] = gander_truncate( m[0,64] );
+    XmmReg[32,32] = gander_truncate( m[64,64] );
     XmmReg[64,32] = 0;
     XmmReg[96,32] = 0;
 }
 
 :CVTPD2DQ     XmmReg1, XmmReg2  is vexMode=0 &  $(PRE_F2) & byte=0x0F; byte=0xE6; xmmmod=3 & XmmReg1 & XmmReg2
 {
-    XmmReg1[0,32] = trunc( XmmReg2[0,64] );
-    XmmReg1[32,32] = trunc( XmmReg2[64,64] );
+    XmmReg1[0,32] = gander_truncate( XmmReg2[0,64] );
+    XmmReg1[32,32] = gander_truncate( XmmReg2[64,64] );
     XmmReg1[64,32] = 0;
     XmmReg1[96,32] = 0;
 }
@@ -7021,14 +7000,14 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 :CVTPD2PI     mmxreg, m128        is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x2D; mmxreg ... & m128
 {
     local m:16 = m128;
-    mmxreg[0,32] = trunc( m[0,64] );
-    mmxreg[32,32] = trunc( m[64,64] );
+    mmxreg[0,32] = gander_truncate( m[0,64] );
+    mmxreg[32,32] = gander_truncate( m[64,64] );
 }
 
 :CVTPD2PI     mmxreg1, XmmReg2    is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x2D; xmmmod=3 & mmxreg1 & XmmReg2
 {
-    mmxreg1[0,32] = trunc( XmmReg2[0,64] );
-    mmxreg1[32,32] = trunc( XmmReg2[64,64] );
+    mmxreg1[0,32] = gander_truncate( XmmReg2[0,64] );
+    mmxreg1[32,32] = gander_truncate( XmmReg2[64,64] );
 }
 
 :CVTPD2PS     XmmReg, m128      is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x5A; m128 & XmmReg ...
@@ -7077,18 +7056,18 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 :CVTPS2DQ      XmmReg, m128        is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x5B; m128 & XmmReg ...
 {
     local m:16 = m128;
-    XmmReg[0,32] = trunc( m[0,32] );
-    XmmReg[32,32] = trunc( m[32,32] );
-    XmmReg[64,32] = trunc( m[64,32] );
-    XmmReg[96,32] = trunc( m[96,32] );
+    XmmReg[0,32] = gander_truncate( m[0,32] );
+    XmmReg[32,32] = gander_truncate( m[32,32] );
+    XmmReg[64,32] = gander_truncate( m[64,32] );
+    XmmReg[96,32] = gander_truncate( m[96,32] );
 }
 
 :CVTPS2DQ      XmmReg1, XmmReg2    is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x5B; xmmmod=3 & XmmReg1 & XmmReg2
 {
-    XmmReg1[0,32] = trunc( XmmReg2[0,32] );
-    XmmReg1[32,32] = trunc( XmmReg2[32,32] );
-    XmmReg1[64,32] = trunc( XmmReg2[64,32] );
-    XmmReg1[96,32] = trunc( XmmReg2[96,32] );
+    XmmReg1[0,32] = gander_truncate( XmmReg2[0,32] );
+    XmmReg1[32,32] = gander_truncate( XmmReg2[32,32] );
+    XmmReg1[64,32] = gander_truncate( XmmReg2[64,32] );
+    XmmReg1[96,32] = gander_truncate( XmmReg2[96,32] );
 }
 
 :CVTPS2PD     XmmReg, m64       is vexMode=0 &  mandover=0 & byte=0x0F; byte=0x5A; m64 & XmmReg ...
@@ -7122,25 +7101,25 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 
 :CVTSD2SI     Reg32, m64    is vexMode=0 & $(PRE_F2) & byte=0x0F; byte=0x2D; (Reg32 & check_Reg32_dest) ... & m64
 {
-  Reg32 = trunc(round(m64));
+  Reg32 = gander_truncate(round(m64));
   build check_Reg32_dest;
 }
 
 :CVTSD2SI     Reg32, XmmReg2 is vexMode=0 & $(PRE_F2) & byte=0x0F; byte=0x2D; xmmmod=3 & Reg32 & check_Reg32_dest & XmmReg2
 {
-  Reg32 = trunc(round(XmmReg2[0,64]));
+  Reg32 = gander_truncate(round(XmmReg2[0,64]));
   build check_Reg32_dest;
 }
 
 @ifdef IA64
 :CVTSD2SI     Reg64, m64    is $(LONGMODE_ON) & vexMode=0 & opsize=2 & $(PRE_F2) & byte=0x0F; byte=0x2D; Reg64 ... & m64
 {
-  Reg64 = trunc(round(m64));
+  Reg64 = gander_truncate(round(m64));
 }
 
 :CVTSD2SI     Reg64, XmmReg2 is vexMode=0 & opsize=2 & $(PRE_F2) & byte=0x0F; byte=0x2D; xmmmod=3 & Reg64 & XmmReg2
 {
-  Reg64 = trunc(round(XmmReg2[0,64]));
+  Reg64 = gander_truncate(round(XmmReg2[0,64]));
 }
 @endif
 
@@ -7190,56 +7169,56 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 
 :CVTSS2SI     Reg32, m32    is vexMode=0 & $(PRE_F3) & byte=0x0F; byte=0x2D; (Reg32 & check_Reg32_dest) ... & m32
 {
-  Reg32 = trunc(round(m32));
+  Reg32 = gander_truncate(round(m32));
   build check_Reg32_dest;
 }
 
 :CVTSS2SI     Reg32, XmmReg2 is vexMode=0 & $(PRE_F3) & byte=0x0F; byte=0x2D; xmmmod=3 & Reg32 & check_Reg32_dest & XmmReg2
 {
-  Reg32 = trunc(round(XmmReg2[0,32]));
+  Reg32 = gander_truncate(round(XmmReg2[0,32]));
   build check_Reg32_dest;
 }
 
 @ifdef IA64
 :CVTSS2SI     Reg64, m32    is $(LONGMODE_ON) & vexMode=0 & opsize=2 & $(PRE_F3) & byte=0x0F; byte=0x2D; Reg64 ... & m32
 {
-  Reg64 = trunc(round(m32));
+  Reg64 = gander_truncate(round(m32));
 }
 
 :CVTSS2SI     Reg64, XmmReg2 is vexMode=0 & opsize=2 & $(PRE_F3) & byte=0x0F; byte=0x2D; xmmmod=3 & Reg64 & XmmReg2
 {
-  Reg64 = trunc(round(XmmReg2[0,32]));
+  Reg64 = gander_truncate(round(XmmReg2[0,32]));
 }
 @endif
                 
 :CVTTPD2PI    mmxreg, m128        is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x2C; mmxreg ... & m128
 {
   local m:16 = m128;
-  mmxreg[0,32] = trunc(m[0,64]);
-  mmxreg[32,32] = trunc(m[64,64]);
+  mmxreg[0,32] = gander_truncate(m[0,64]);
+  mmxreg[32,32] = gander_truncate(m[64,64]);
   FPUTagWord = 0x0000;         
 }
 
 :CVTTPD2PI    mmxreg1, XmmReg2    is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x2C; xmmmod=3 & mmxreg1 & XmmReg2
 {
-  mmxreg1[0,32] = trunc(XmmReg2[0,64]);
-  mmxreg1[32,32] = trunc(XmmReg2[64,64]);
+  mmxreg1[0,32] = gander_truncate(XmmReg2[0,64]);
+  mmxreg1[32,32] = gander_truncate(XmmReg2[64,64]);
   FPUTagWord = 0x0000;         
 }
 
 :CVTTPD2DQ    XmmReg, m128        is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0xE6; m128 & XmmReg ...
 {
   local m:16 = m128;
-  XmmReg[0,32] = trunc(m[0,64]);
-  XmmReg[32,32] = trunc(m[64,64]);
+  XmmReg[0,32] = gander_truncate(m[0,64]);
+  XmmReg[32,32] = gander_truncate(m[64,64]);
   XmmReg[64,32] = 0;
   XmmReg[96,32] = 0;
 }
 
 :CVTTPD2DQ    XmmReg1, XmmReg2    is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0xE6; xmmmod=3 & XmmReg1 & XmmReg2
 {
-  XmmReg1[0,32] = trunc(XmmReg2[0,64]);
-  XmmReg1[32,32] = trunc(XmmReg2[64,64]);
+  XmmReg1[0,32] = gander_truncate(XmmReg2[0,64]);
+  XmmReg1[32,32] = gander_truncate(XmmReg2[64,64]);
   XmmReg1[64,32] = 0;
   XmmReg1[96,32] = 0;
 }
@@ -7247,80 +7226,80 @@ CMPSS_OPERAND: ", "^imm8 is imm8   { }
 :CVTTPS2DQ    XmmReg, m128        is vexMode=0 &  $(PRE_F3) & byte=0x0F; byte=0x5B; m128 & XmmReg ...
 {
   local m:16 = m128;
-  XmmReg[0,32] = trunc(m[0,32]);
-  XmmReg[32,32] = trunc(m[32,32]);
-  XmmReg[64,32] = trunc(m[64,32]);
-  XmmReg[96,32] = trunc(m[96,32]);
+  XmmReg[0,32] = gander_truncate(m[0,32]);
+  XmmReg[32,32] = gander_truncate(m[32,32]);
+  XmmReg[64,32] = gander_truncate(m[64,32]);
+  XmmReg[96,32] = gander_truncate(m[96,32]);
 }
 
 :CVTTPS2DQ    XmmReg1, XmmReg2    is vexMode=0 &  $(PRE_F3) & byte=0x0F; byte=0x5B; xmmmod=3 & XmmReg1 & XmmReg2
 {
-  XmmReg1[0,32] = trunc(XmmReg2[0,32]);
-  XmmReg1[32,32] = trunc(XmmReg2[32,32]);
-  XmmReg1[64,32] = trunc(XmmReg2[64,32]);
-  XmmReg1[96,32] = trunc(XmmReg2[96,32]);
+  XmmReg1[0,32] = gander_truncate(XmmReg2[0,32]);
+  XmmReg1[32,32] = gander_truncate(XmmReg2[32,32]);
+  XmmReg1[64,32] = gander_truncate(XmmReg2[64,32]);
+  XmmReg1[96,32] = gander_truncate(XmmReg2[96,32]);
 }
 
 :CVTTPS2PI    mmxreg, m64         is vexMode=0 &  mandover=0 & byte=0x0F; byte=0x2C; mmxreg ... & m64
 {
   local m:8 = m64;
-  mmxreg[0,32] = trunc(m[0,32]);
-  mmxreg[32,32] = trunc(m[32,32]);
+  mmxreg[0,32] = gander_truncate(m[0,32]);
+  mmxreg[32,32] = gander_truncate(m[32,32]);
   FPUTagWord = 0x0000;         
 }
 
 :CVTTPS2PI    mmxreg1, XmmReg2    is vexMode=0 &  mandover=0 & byte=0x0F; byte=0x2C; xmmmod=3 & mmxreg1 & XmmReg2
 {
-  mmxreg1[0,32] = trunc(XmmReg2[0,32]);
-  mmxreg1[32,32] = trunc(XmmReg2[32,32]);
+  mmxreg1[0,32] = gander_truncate(XmmReg2[0,32]);
+  mmxreg1[32,32] = gander_truncate(XmmReg2[32,32]);
   FPUTagWord = 0x0000;         
 }
 
 :CVTTSD2SI    Reg32, m64  is vexMode=0 & $(PRE_F2) & byte=0x0F; byte=0x2C; (Reg32 & check_Reg32_dest) ... & m64
 {
-  Reg32 = trunc(m64);
+  Reg32 = gander_truncate(m64);
   build check_Reg32_dest;
 }
 
 :CVTTSD2SI    Reg32, XmmReg2  is vexMode=0 & $(PRE_F2) & byte=0x0F; byte=0x2C; xmmmod=3 & Reg32 & check_Reg32_dest & XmmReg2
 {
-  Reg32 = trunc(XmmReg2[0,64]);
+  Reg32 = gander_truncate(XmmReg2[0,64]);
   build check_Reg32_dest;
 }
 
 @ifdef IA64
 :CVTTSD2SI    Reg64, m64  is $(LONGMODE_ON) & vexMode=0 & opsize=2 & $(PRE_F2) & byte=0x0F; byte=0x2C; Reg64 ... & m64
 {
-  Reg64 = trunc(m64);
+  Reg64 = gander_truncate(m64);
 }
 
 :CVTTSD2SI    Reg64, XmmReg2  is vexMode=0 & opsize=2 & $(PRE_F2) & byte=0x0F; byte=0x2C; xmmmod=3 & Reg64 & XmmReg2
 {
-  Reg64 = trunc(XmmReg2[0,64]);
+  Reg64 = gander_truncate(XmmReg2[0,64]);
 }
 @endif
                 
 :CVTTSS2SI    Reg32, m32  is vexMode=0 & $(PRE_F3) & byte=0x0F; byte=0x2C; (Reg32 & check_Reg32_dest) ... & m32
 {
-  Reg32 = trunc(m32);
+  Reg32 = gander_truncate(m32);
   build check_Reg32_dest;
 }
 
 :CVTTSS2SI    Reg32, XmmReg2  is vexMode=0 & $(PRE_F3) & byte=0x0F; byte=0x2C; xmmmod=3 & Reg32 & check_Reg32_dest & XmmReg2
 {
-  Reg32 = trunc(XmmReg2[0,32]);
+  Reg32 = gander_truncate(XmmReg2[0,32]);
   build check_Reg32_dest;
 }
 
 @ifdef IA64
 :CVTTSS2SI    Reg64, m32  is $(LONGMODE_ON) & vexMode=0 & opsize=2 & $(PRE_F3) & byte=0x0F; byte=0x2C; Reg64 ... & m32
 {
-  Reg64 = trunc(m32);
+  Reg64 = gander_truncate(m32);
 }
 
 :CVTTSS2SI    Reg64, XmmReg2  is vexMode=0 & opsize=2 & $(PRE_F3) & byte=0x0F; byte=0x2C; xmmmod=3 & Reg64 & XmmReg2
 {
-  Reg64 = trunc(XmmReg2[0,32]);
+  Reg64 = gander_truncate(XmmReg2[0,32]);
 }
 @endif
 
@@ -9229,23 +9208,12 @@ define pcodeop psraw;
                     
 :PSRAD          XmmReg, m128      is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0xE2; m128 & XmmReg ...
 {
-# a count greater than 31 just clears all the bits
-    local m:16 = m128;
-    local count:4 = m[0,32];
-    XmmReg[0,32] = XmmReg[0,32] s>> count;
-    XmmReg[32,32] = XmmReg[32,32] s>> count;
-    XmmReg[64,32] = XmmReg[64,32] s>> count;
-    XmmReg[96,32] = XmmReg[96,32] s>> count;
+    XmmReg = psrad(XmmReg, m128);
 }
 
 :PSRAD          XmmReg1, XmmReg2  is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0xE2; xmmmod = 3 & XmmReg1 & XmmReg2
 {
-# a count greater than 31 just clears all the bits
-    local count:4 = XmmReg2[0,32];
-    XmmReg1[0,32] = XmmReg1[0,32] s>> count;
-    XmmReg1[32,32] = XmmReg1[32,32] s>> count;
-    XmmReg1[64,32] = XmmReg1[64,32] s>> count;
-    XmmReg1[96,32] = XmmReg1[96,32] s>> count;
+    XmmReg1 = psrad(XmmReg1, XmmReg2);
 }
 
 :PSRAD          XmmReg2, imm8     is vexMode=0 &  $(PRE_66) & byte=0x0F; byte=0x72; mod = 0b11 & reg_opcode=4 & XmmReg2; imm8
@@ -10556,29 +10524,37 @@ define pcodeop crc32;
 :CRC32 Reg64, rm64 is $(LONGMODE_ON) & vexMode=0 & opsize=2 & $(PRE_F2) & $(REX_W) & byte=0x0F; byte=0x38; byte=0xF1; Reg64 ... & rm64 { Reg64 = crc32(Reg64, rm64); }
 @endif
 
+# These two are of gander, and what they do is in src/x86. The real instructions also change the flags.
+define pcodeop gander_text_flags;
+define pcodeop gander_text_flags_with_lengths;
+macro gander_text_flags_to(bits) {
+    local flags:1 = bits;
+    CF = flags & 1; ZF = (flags >> 1) & 1; SF = (flags >> 2) & 1; OF = (flags >> 3) & 1; AF = 0; PF = 0;
+}
+
 define pcodeop pcmpestri;
-:PCMPESTRI XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpestri(XmmReg, m128, imm8:8, EAX, EDX); build check_ECX_dest; }
-:PCMPESTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpestri(XmmReg1, XmmReg2, imm8:8, EAX, EDX); build check_ECX_dest; }
+:PCMPESTRI XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpestri(XmmReg, m128, imm8:8, EAX, EDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg, m128, imm8:8, EAX, EDX)); build check_ECX_dest; }
+:PCMPESTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpestri(XmmReg1, XmmReg2, imm8:8, EAX, EDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg1, XmmReg2, imm8:8, EAX, EDX)); build check_ECX_dest; }
 @ifdef IA64
-:PCMPESTRI XmmReg, m128, imm8     is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpestri(XmmReg, m128, imm8:8, RAX, RDX); build check_ECX_dest; }
-:PCMPESTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpestri(XmmReg1, XmmReg2, imm8:8, RAX, RDX); build check_ECX_dest; }
+:PCMPESTRI XmmReg, m128, imm8     is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpestri(XmmReg, m128, imm8:8, RAX, RDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg, m128, imm8:8, RAX, RDX)); build check_ECX_dest; }
+:PCMPESTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x61 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpestri(XmmReg1, XmmReg2, imm8:8, RAX, RDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg1, XmmReg2, imm8:8, RAX, RDX)); build check_ECX_dest; }
 @endif
 
 define pcodeop pcmpestrm;
-:PCMPESTRM XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; XmmReg ... & m128; imm8 { XMM0 = pcmpestrm(XmmReg, m128, imm8:8, EAX, EDX); }
-:PCMPESTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpestrm(XmmReg1, XmmReg2, imm8:8, EAX, EDX); }
+:PCMPESTRM XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; XmmReg ... & m128; imm8 { XMM0 = pcmpestrm(XmmReg, m128, imm8:8, EAX, EDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg, m128, imm8:8, EAX, EDX)); }
+:PCMPESTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpestrm(XmmReg1, XmmReg2, imm8:8, EAX, EDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg1, XmmReg2, imm8:8, EAX, EDX)); }
 @ifdef IA64
-:PCMPESTRM XmmReg, m128, imm8     is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; XmmReg ... & m128; imm8 { XMM0 = pcmpestrm(XmmReg, m128, imm8:8, RAX, RDX); }
-:PCMPESTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpestrm(XmmReg1, XmmReg2, imm8:8, RAX, RDX); }
+:PCMPESTRM XmmReg, m128, imm8     is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; XmmReg ... & m128; imm8 { XMM0 = pcmpestrm(XmmReg, m128, imm8:8, RAX, RDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg, m128, imm8:8, RAX, RDX)); }
+:PCMPESTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(REX_W) & opsize=2 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x60; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpestrm(XmmReg1, XmmReg2, imm8:8, RAX, RDX); gander_text_flags_to(gander_text_flags_with_lengths(XmmReg1, XmmReg2, imm8:8, RAX, RDX)); }
 @endif
 
 define pcodeop pcmpistri;
-:PCMPISTRI XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x63 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpistri(XmmReg, m128, imm8:8); build check_ECX_dest; }
-:PCMPISTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x63 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpistri(XmmReg1, XmmReg2, imm8:8); build check_ECX_dest;}
+:PCMPISTRI XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x63 & check_ECX_dest; XmmReg ... & m128; imm8 { ECX = pcmpistri(XmmReg, m128, imm8:8); gander_text_flags_to(gander_text_flags(XmmReg, m128, imm8:8)); build check_ECX_dest; }
+:PCMPISTRI XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x63 & check_ECX_dest; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { ECX = pcmpistri(XmmReg1, XmmReg2, imm8:8); gander_text_flags_to(gander_text_flags(XmmReg1, XmmReg2, imm8:8)); build check_ECX_dest;}
 
 define pcodeop pcmpistrm;
-:PCMPISTRM XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x62; XmmReg ... & m128; imm8 { XMM0 = pcmpistrm(XmmReg, m128, imm8:8); }
-:PCMPISTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x62; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpistrm(XmmReg1, XmmReg2, imm8:8); }
+:PCMPISTRM XmmReg, m128, imm8     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x62; XmmReg ... & m128; imm8 { XMM0 = pcmpistrm(XmmReg, m128, imm8:8); gander_text_flags_to(gander_text_flags(XmmReg, m128, imm8:8)); }
+:PCMPISTRM XmmReg1, XmmReg2, imm8 is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x3A; byte=0x62; xmmmod=3 & XmmReg1 & XmmReg2; imm8 { XMM0 = pcmpistrm(XmmReg1, XmmReg2, imm8:8); gander_text_flags_to(gander_text_flags(XmmReg1, XmmReg2, imm8:8)); }
 
 :PCMPGTQ XmmReg1, XmmReg2_m128     is vexMode=0 & $(PRE_66) & byte=0x0F; byte=0x38; byte=0x37; XmmReg1 ... & XmmReg2_m128 
 { 
