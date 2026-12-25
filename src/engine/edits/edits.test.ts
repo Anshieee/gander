@@ -101,20 +101,20 @@ test("an edit that would confuse the user is refused, and nothing is written", a
 
 test("two ganders with the same file see what the other one does", () => {
   const path = join(folder, "shared.db");
-  const [one, two] = [new Edits(new EditFile(path)), new Edits(new EditFile(path))];
+  const [one, two] = [new Edits(new EditFile(path, "")), new Edits(new EditFile(path, ""))];
   const high = address(0xffffffff81000000n); // the kernel is there, and SQLite has no unsigned numbers
   one.add({ ...USER, kind: "name", address: high, value: "start_kernel" });
   expect(two.refresh()).toBe(true);
   expect(two.names.get(high)!.value).toBe("start_kernel");
   expect(two.refresh()).toBe(false);
   one.add({ ...USER, kind: "name", address: high, value: "newer" });
-  expect(two.undo("user")!.value).toBe("newer"); // it did not call refresh
+  expect(two.undo("user")).toMatchObject({ value: "newer" }); // it did not call refresh
 });
 
 test("a file of a newer gander is not touched", () => {
   const path = join(folder, "newer.db");
   new Database(path).run("PRAGMA user_version = 99");
-  expect(() => new Edits(new EditFile(path))).toThrow("a newer gander wrote");
+  expect(() => new Edits(new EditFile(path, ""))).toThrow("a newer gander wrote");
 });
 
 test("a mark is of the whole function, says why, and an agent does not replace the one of the user", async () => {
@@ -146,9 +146,9 @@ test("a mark that a part of a function had before is the one of the function", a
 
 test("a file of the first version gets marks too", () => {
   const path = join(folder, "old.db");
-  new Edits(new EditFile(path)).add({ ...USER, kind: "name", address: TWICE, value: "old" });
-  new Database(path).run("ALTER TABLE edit DROP COLUMN name; DROP TABLE compiled; PRAGMA user_version = 1");
-  const edits = new Edits(new EditFile(path));
+  new Edits(new EditFile(path, "a")).add({ ...USER, kind: "name", address: TWICE, value: "old" });
+  new Database(path).run("ALTER TABLE edit DROP COLUMN name; ALTER TABLE edit DROP COLUMN image; DROP TABLE compiled; PRAGMA user_version = 1");
+  const edits = new Edits(new EditFile(path, "a"));
   expect(edits.names.get(TWICE)!.value).toBe("old");
-  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 4 });
 });

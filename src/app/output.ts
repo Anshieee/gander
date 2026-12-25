@@ -43,6 +43,9 @@ export function toText(rows: readonly Row[]): string {
   return [header, ...cells].map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd()).join("\n");
 }
 
+/** What a file says can have letters that move the cursor or change the terminal. */
+export const forTerminal = (text: string) => text.replace(/[^\P{Cc}\n\t]/gu, (letter) => `\\x${letter.charCodeAt(0).toString(16).padStart(2, "0")}`);
+
 const MAX_LINES = 40;
 
 /** One row reads better from top to bottom. What is empty is not there. */

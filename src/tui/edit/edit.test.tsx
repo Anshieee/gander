@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { makeProject } from "../../engine/index.ts";
 import { openScreen } from "../testScreen.tsx";
 
 let screen: Awaited<ReturnType<typeof openScreen>>;
@@ -163,3 +166,20 @@ test.skipIf(!Bun.which("zig"))("n names the member of a declared struct that the
   await screen.typeAndEnter(`${clear}speed`);
   await screen.until((text) => text.includes("device->speed") && text.includes("device->_0"));
 }, 20_000);
+
+test("in a project, a file that is not one of its files says how to add it, and nothing changes", async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), "gander-")));
+  const own = makeProject(folder, { libraries: [], headers: [], macros: [] });
+  if ("problem" in own) throw new Error(own.problem);
+  screen = await openScreen("values.so", { width: 200, height: 20 }, null, { own });
+  await screen.until((text) => text.includes("2 functions") && title(text).startsWith("int twice"));
+  await screen.type("n");
+  await screen.until("Name of 0x15e0");
+  await screen.typeAndEnter(`${clear}double_it`);
+  await screen.until("it is not in the project");
+  await screen.escape();
+  await screen.control("z");
+  await screen.until("it is not in the project");
+  expect((await screen.edits()).history).toEqual([]);
+  await rm(folder, { recursive: true });
+});

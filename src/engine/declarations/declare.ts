@@ -7,6 +7,7 @@ import type { Author } from "../edits/edit.ts";
 import type { Edit, NewEdit } from "../edits/editFile.ts";
 import type { Edits } from "../edits/edits.ts";
 import type { OpenImage } from "../openImage.ts";
+import { pathFrom } from "../project/pathFrom.ts";
 import { type HeaderOptions, includeText, objectKey } from "./compiler.ts";
 import { type DeclaredFunction, NOTHING } from "./declarations.ts";
 import { compileWithHeaders, headerFunctionIn } from "./headers.ts";
@@ -21,7 +22,7 @@ export interface Problem { problem: string }
  */
 export async function declare(open: OpenImage, text: string, at: Address | null, author: Author): Promise<readonly Edit[] | Problem> {
   const { edits, functions, names } = open;
-  const found = await readText(text, textOf(edits).types);
+  const found = await readText(text, textOf(edits).types, edits.root);
   if ("problem" in found) return found;
   if (found.length === 0) return { problem: "the text declares nothing" };
   const prototypes = found.filter(({ kind }) => kind === "prototype");
@@ -51,10 +52,11 @@ export async function declare(open: OpenImage, text: string, at: Address | null,
  * in one of the folders or in libc.
  */
 export async function include(open: OpenImage, header: string, { folders, macros }: HeaderOptions, author: Author): Promise<readonly Edit[] | Problem> {
-  const all = folders.map((folder) => resolve(folder));
+  const { root } = open.edits;
+  const all = folders.map((folder) => pathFrom(root, resolve(folder)));
   if ([...all, ...macros].some((option) => /["\n]/.test(option))) return { problem: "a folder or a macro cannot have quotes" };
   const path = resolve(header);
-  return declare(open, existsSync(path) ? includeText(`"${path}"`, { folders: [...all, dirname(path)], macros }) : includeText(`<${header}>`, { folders: all, macros }), null, author);
+  return declare(open, existsSync(path) ? includeText(`"${pathFrom(root, path)}"`, { folders: [...new Set([...all, pathFrom(root, dirname(path))])], macros }) : includeText(`<${header}>`, { folders: all, macros }), null, author);
 }
 
 /** Takes away the declaration of a function, or of a type by its name, such as `struct conn`, or a header. */
@@ -65,7 +67,7 @@ export async function undeclare(open: OpenImage, what: Address | string, author:
     const known = prototypes.get(functions.at(start)?.address ?? start);
     return known ? change(open, [{ ...author, kind: "prototype", address: known.address, name: known.name, value: null }]) : { problem: `nobody declared the function at 0x${what.toString(16)}` };
   }
-  const known = [...open.edits.types.keys()].find((name) => name === what || name.split(", ").includes(what) || name === `#include <${what}>` || name === `#include "${resolve(what)}"`);
+  const known = [...open.edits.types.keys()].find((name) => name === what || name.split(", ").includes(what) || name === `#include <${what}>` || name === `#include "${pathFrom(open.edits.root, resolve(what))}"`);
   return known === undefined ? { problem: `nobody declared ${what}` } : change(open, [{ ...author, kind: "type", name: known, value: null }]);
 }
 
@@ -138,7 +140,7 @@ async function compileText(edits: Edits, text: DeclaredText): Promise<DebugInfo 
   const source = writeSource(text);
   const key = await objectKey(source);
   const known = edits.compiled(key);
-  const object = known ?? (await compileWithHeaders(source));
+  const object = known ?? (await compileWithHeaders(source, edits.root));
   if ("problem" in object) return object;
   const loaded = loadImage(object);
   if (loaded.kind === "unsupported") return { problem: `gander cannot read what the compiler made: ${loaded.reason}` };

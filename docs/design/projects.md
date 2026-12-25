@@ -3,6 +3,11 @@
 [ADR 0008](../adr/0008-projects-with-many-images.md) has the reasons for the model. This page says what gander does now.
 [ADR 0017](../adr/0017-a-project-is-a-folder.md) says what a project will be, and in which steps.
 
+- **With a project.** `gander project new` makes a folder a project, and `gander project add` gives it files. The commands and the screen
+  then use its edits and its libraries, and know its files by name. The screen does not show the list of files yet, and does not add the libraries that the user opens.
+
+Without one, and on the screen:
+
 - **Opening.** `gander ./a.out` opens a temporary project. It is saved when the user
   opens a library or says where the libraries are, and `gander ./a.out` opens it again. A
   project has no name of its own yet.

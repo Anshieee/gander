@@ -14,3 +14,6 @@ export const userFolders = (): Folders => ({
   data: join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "gander"),
   cache: join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "gander"),
 });
+
+/** The edits of a file that is in no project. `hash`: the one of the file. */
+export const editsOutside = ({ data }: Folders, hash: string) => join(data, `${hash}.db`);

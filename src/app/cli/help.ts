@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Command } from "../commands/command.ts";
 import { COMMANDS, GROUPS } from "../commands/index.ts";
+import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
 import { COMMON, type Option, type OptionName, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
 
@@ -13,6 +14,7 @@ export function generalHelp(): string {
   return `gander <file>                       read the file on the screen
 gander <command> <file> [arguments] one answer, as text or with --json
 gander help <command>               its options, with examples
+gander project                      the project of this folder: its files, and what you wrote about them. gander help project says more
 gander skill                        print the guide for agents
 gander skill setup [folder]         put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
 
@@ -23,6 +25,17 @@ ${optionLines(COMMON)}
 
 Options of the screen:
 ${optionLines(SCREEN.filter((name) => !COMMON.includes(name)))}`;
+}
+
+/** What to do with projects. */
+export async function projectHelp(): Promise<string> {
+  const actions = Object.values(PROJECT_ACTIONS);
+  const width = Math.max(...actions.map(({ usage }) => usage.length)) + 2;
+  return [
+    actions.map(({ usage, summary }) => `${usage.padEnd(width)}${summary}`).join("\n"),
+    `Options:\n${optionLines([...new Set(actions.flatMap(({ options }) => options)), ...COMMON])}`,
+    `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander project")).map((line) => `  ${line}`).join("\n")}`,
+  ].join("\n\n");
 }
 
 /** One command, with its options and what the guide does with it. */

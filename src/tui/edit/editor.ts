@@ -108,7 +108,8 @@ export class Editor {
     this.workspace.update({});
   }
 
-  private sayEdit(edit: Edit | null, done: string, nothing: string): void {
+  private sayEdit(edit: Edit | { problem: string } | null, done: string, nothing: string): void {
+    if (edit && "problem" in edit) return this.say(edit.problem);
     this.workspace.reload();
     this.say(edit ? `${done}: ${edit.kind} ${edit.kind === "type" ? edit.name : `of ${hex(edit.address)}`}, ${edit.value ?? "taken away"}` : nothing);
   }
