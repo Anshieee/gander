@@ -2,6 +2,7 @@ import type { Image } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { SlotTarget, Stub } from "./function.ts";
+import type { Piece } from "./gaps.ts";
 
 /** endbr64: a mark for indirect jumps that does nothing here. */
 const ENDBR64 = "f30f1efa";
@@ -52,6 +53,17 @@ export class StubFinder {
   startsStub(at: Address): boolean {
     const position = this.code.positionOf(at);
     return position !== null && JUMP.test(this.code.bytes(position, 9).toHex()) && this.stubAt(position) !== null;
+  }
+
+  /** The stubs in a piece of code that nothing uses. They have no padding between them, and the end of a function can also be such a jump, so only what a table has is sure. */
+  unusedIn({ start, end }: Piece): number[] {
+    const found: number[] = [];
+    for (let at = start; at < end; at++) {
+      if (!this.code.isAligned(at) || !JUMP.test(this.code.bytes(at, 9).toHex())) continue;
+      const stub = this.stubAt(at);
+      if (stub && (this.code.bytes(at, 4).toHex() === ENDBR64 || this.isLazyPart(at + stub.size))) found.push(at);
+    }
+    return found;
   }
 
   /** The stubs of imports found so far, by the name of the import. */

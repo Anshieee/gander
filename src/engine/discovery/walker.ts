@@ -157,6 +157,7 @@ export class Walker {
     const entries = SortedPositions.from(this.entries);
     const found: number[] = [];
     for (const gap of findGaps(reached, this.code.places())) {
+      found.push(...this.stubs.unusedIn(gap));
       found.push(...functionsIn(gap, this.code, isPacked, (position) => {
         if (this.extents.hasInside(position) || this.stubs.isLazyPart(position)) return null;
         const walk = this.walk(position, entries);

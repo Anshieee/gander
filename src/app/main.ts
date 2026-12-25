@@ -114,7 +114,7 @@ async function main(): Promise<number> {
   if (values.json) {
     console.log(JSON.stringify({ [name!]: shown, more, diagnostics }, null, 2));
   } else {
-    console.log(name === "run" ? shown.map(toList).join("\n\n") : shown.length === 1 && (name === "info" || name === "function") ? toList(shown[0]!) : toText(shown));
+    console.log(shown.length === 0 ? "(nothing)" : name === "run" ? shown.map(toList).join("\n\n") : shown.length === 1 && (name === "info" || name === "function") ? toList(shown[0]!) : toText(shown));
     if (more > 0) console.log(`(${more} more. --skip ${skip + shown.length} shows them)`);
     for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);
   }

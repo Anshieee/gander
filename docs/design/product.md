@@ -278,7 +278,7 @@ The recording also has the system calls, and `gander syscalls` lists them as str
 result. A call that never came back has no result. When its 128 MB are full, the list says how many are missing. It does not say which function
 made the call, because that is most times one of libc: `--at syscall:` gives all the callers.
 
-The image has QEMU 10.0.13 with eleven changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+The image has QEMU 10.0.13 with twelve changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
 Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
 The connection stays when a daemon closes all its descriptors. gander can ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own
