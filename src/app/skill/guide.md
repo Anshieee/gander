@@ -169,7 +169,7 @@ gander run ./a.out --at write:counter                       # who changes this v
 gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
-gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. The file can have many requests for one connection
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. It ends soon after the answer. The file can have many requests for one connection
 gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image

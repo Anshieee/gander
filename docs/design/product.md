@@ -281,6 +281,8 @@ glibc. Another call has its name, as in `it is in the call read of the system`.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
 `--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
+A server never ends, so `run` ends it when it gave its answer, or closed the connection, and then waits for half a second without work.
+One that takes long to answer still has all of `--seconds`.
 
 A program can make other processes, as most servers do. `gander run` stops in all of them, and `process` says in which one. A
 debugger has to choose between the program and its child (`follow-fork-mode` of gdb), and QEMU has the same limit. In the image, each

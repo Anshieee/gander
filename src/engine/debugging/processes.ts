@@ -30,6 +30,11 @@ export class Processes<Stop> {
     return next;
   }
 
+  /** false: one of them stopped, and nobody asked for it yet. */
+  get areRunning(): boolean {
+    return this.coming === 0 && this.ready.length === 0 && [...this.alive.values()].every((stop) => stop !== null);
+  }
+
   ended(process: DebugSession): void {
     this.alive.delete(process);
   }

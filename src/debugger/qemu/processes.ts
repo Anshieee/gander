@@ -14,9 +14,9 @@ interface Line { connected: Connected; receive: (bytes: Uint8Array) => void; end
 /**
  * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
  * and its `onFork` gets the others. `record`: gets what all of them did, before the end of the connection. `take`: gets the files that they left, with the
- * number of the line in GANDER_GET.
+ * number of the line in GANDER_GET. `onWait`: as in `QemuProgram`.
  */
-export function splitProcesses(all: Connected, record: ((recorded: Recorded) => void) | null = null, take: ((files: ReadonlyMap<number, Uint8Array>) => void) | null = null): Connected {
+export function splitProcesses(all: Connected, record: ((recorded: Recorded) => void) | null = null, take: ((files: ReadonlyMap<number, Uint8Array>) => void) | null = null, onWait: (() => void) | null = null): Connected {
   const lines: Line[] = [];
   const recorded = { f: [] as Uint8Array[], b: [] as Uint8Array[], c: [] as Uint8Array[] };
   const files = new Map<number, Uint8Array[]>();
@@ -79,6 +79,8 @@ export function splitProcesses(all: Connected, record: ((recorded: Recorded) => 
         lines[id]?.end();
       } else if (kind === "f" || kind === "b" || kind === "c") {
         recorded[kind].push(data);
+      } else if (kind === "w") {
+        onWait?.();
       } else if (kind === "g") {
         const parts = files.get(id);
         if (parts) parts.push(data);

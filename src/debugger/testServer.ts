@@ -18,6 +18,8 @@ export const STARTER = join(FIXTURES, "starter");
 export const WRITES = join(FIXTURES, "writes");
 /** It writes to a variable three times, without libc. It has debug information. */
 export const STORES = join(FIXTURES, "stores");
+/** It answers at the port 8080, and never ends. It has debug information. */
+export const SERVER = join(FIXTURES, "server");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

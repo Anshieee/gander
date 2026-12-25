@@ -30,6 +30,8 @@ export interface QemuProgram {
   record: ((recorded: Recorded) => void) | null;
   /** The files that the program writes and somebody wants, by their paths there. `give` gets those that it left, when all ended. null: none. */
   results: { paths: readonly string[]; give: (files: ReadonlyMap<string, Uint8Array>) => void } | null;
+  /** Hears each half a second that the program waits for something after it answered to every `send`. */
+  onWait?: () => void;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";
@@ -44,7 +46,7 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, variables, peers, loader, system, temporary, record, results }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, peers, loader, system, temporary, record, results, onWait }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
@@ -61,7 +63,7 @@ export async function startQemu({ path, words, input, variables, peers, loader, 
   const clean = () => rmSync(given, { recursive: true, force: true });
   process.once("exit", clean); // gander can end before the container
   started.ended.then(() => { process.off("exit", clean); clean(); });
-  return splitProcesses(started, record, results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))));
+  return splitProcesses(started, record, results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))), onWait);
 }
 
 /**
