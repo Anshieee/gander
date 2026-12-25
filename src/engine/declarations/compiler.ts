@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { hashOf } from "../storage/hash.ts";
 
 /** What `zig cc` has and a plain clang does not is the headers of libc for Linux. */
@@ -48,10 +48,10 @@ export function includeText(header: string, { folders, macros }: HeaderOptions):
 const SOURCE = "declarations.c";
 const OBJECT = "declarations.o";
 
-/** The declarations of a source, which has a name for each part in `#line`. With errors, they are the ones that clang could read. */
-export async function readSyntax(source: string): Promise<{ nodes: readonly SyntaxNode[]; errors: string } | { problem: string }> {
+/** The declarations of a source, which has a name for each part in `#line`. With errors, they are the ones that clang could read. `root`: where the paths of its headers start. */
+export async function readSyntax(source: string, root: string | null): Promise<{ nodes: readonly SyntaxNode[]; errors: string } | { problem: string }> {
   return inFolder(source, async (folder) => {
-    const read = await run(folder, [...headerFlags(source), "-fsyntax-only", "-Xclang", "-ast-dump=json", SOURCE]);
+    const read = await run(folder, [...headerFlags(source, root), "-fsyntax-only", "-Xclang", "-ast-dump=json", SOURCE]);
     if ("problem" in read) return read;
     // zig also expects an object file, and says that it is missing. That is the only error without the name of a part.
     const errors = read.errors.split("\n").filter((line) => !line.startsWith(`${SOURCE}:`)).join("\n");
@@ -63,18 +63,18 @@ export async function readSyntax(source: string): Promise<{ nodes: readonly Synt
 export const objectKey = (source: string): Promise<string> => hashOf(new TextEncoder().encode([...FLAGS, ...COMPILE, source].join("\n")));
 
 /** Compiles a source to an object file with debug information. */
-export async function compile(source: string): Promise<Uint8Array<ArrayBuffer> | { problem: string }> {
+export async function compile(source: string, root: string | null): Promise<Uint8Array<ArrayBuffer> | { problem: string }> {
   return inFolder(source, async (folder) => {
-    const made = await run(folder, [...headerFlags(source), ...COMPILE, SOURCE, "-o", OBJECT]);
+    const made = await run(folder, [...headerFlags(source, root), ...COMPILE, SOURCE, "-o", OBJECT]);
     if ("problem" in made) return made;
     return made.errors === "" ? Bun.file(join(folder, OBJECT)).bytes() : { problem: made.errors };
   });
 }
 
 /** The options of all the headers of a source. The folders go after the ones of libc, because they can have another libc, as `/usr/include` does. */
-function headerFlags(source: string): string[] {
+function headerFlags(source: string, root: string | null): string[] {
   const options = Array.from(source.matchAll(/^#include .*$/gm)).flatMap(([line]) => [...line.matchAll(OPTION)]);
-  return options.flatMap(([, kind, value]) => (kind === "I" ? ["-idirafter", value!] : ["-D", value!]));
+  return [...(root === null ? [] : ["-iquote", root]), ...options.flatMap(([, kind, value]) => (kind === "I" ? ["-idirafter", resolve(root ?? "/", value!)] : ["-D", value!]))];
 }
 
 async function inFolder<T>(source: string, work: (folder: string) => Promise<T>): Promise<T> {

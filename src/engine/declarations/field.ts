@@ -81,7 +81,7 @@ function write(open: OpenImage, record: string, name: string, value: string, oth
 /** The members of a record, with their places in the text of its declaration. `end`: the last bracket. */
 async function readFields({ edits, declarations }: OpenImage, record: string, name: string, { members }: RecordType): Promise<{ fields: Field[]; end: number } | Problem> {
   const source = writeTypes(textOf(edits).types);
-  const read = await readSyntax(source);
+  const read = await readSyntax(source, edits.root);
   if ("problem" in read) return read;
   const mark = `#line 1 "${name}"\n`;
   const start = Buffer.from(source).indexOf(mark) + Buffer.byteLength(mark);
@@ -103,7 +103,7 @@ async function readFields({ edits, declarations }: OpenImage, record: string, na
 
 /** The compiler knows the size of any member, such as `struct server *owner` or `char name[16]`. */
 async function sizeOfMember({ edits }: OpenImage, text: string): Promise<number | Problem> {
-  const read = await readSyntax(`${writeTypes(textOf(edits).types)}\n#line 1 "member"\nenum { ${PROBE} = sizeof(struct { ${text}; }) };`);
+  const read = await readSyntax(`${writeTypes(textOf(edits).types)}\n#line 1 "member"\nenum { ${PROBE} = sizeof(struct { ${text}; }) };`, edits.root);
   if ("problem" in read) return read;
   if (read.errors !== "") return { problem: read.errors };
   const valueIn = ({ value, inner = [] }: SyntaxNode): string | undefined => value ?? inner.map(valueIn).find((each) => each !== undefined);

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { toList, toText } from "./output.ts";
+import { forTerminal, toList, toText } from "./output.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -171,4 +171,8 @@ test("two recordings show only what is not the same", async () => {
     { difference: "other number of times", where: "put", first: 7, second: 2 },
   ]);
   expect((await gander("ran", NETWORK, good)).error).toContain("has no code of this file. It has a");
+});
+
+test("the letters that control a terminal are not printed", () => {
+  expect(forTerminal("a\x1b[2J\tb\n\x9bc")).toBe("a\\x1b[2J\tb\n\\x9bc");
 });

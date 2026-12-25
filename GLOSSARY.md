@@ -7,7 +7,7 @@ the words its code, docs and messages use.
 
 **Project**:
 A set of **Images** that the user works on together, such as a program and its
-libraries.
+libraries. The user makes it with `gander project new`, and it is a folder with their work.
 _Avoid_: workspace, session
 
 **Image**:

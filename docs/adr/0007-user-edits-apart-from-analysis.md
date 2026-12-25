@@ -1,6 +1,7 @@
 # Keep user edits apart from analysis results
 
-[ADR 0017](0017-a-project-is-a-folder.md) will change where the edits of a **Project** are. Here is how it works for a file without one.
+A **Project** has the edits of all its files in one `edits.db` ([ADR 0017](0017-a-project-is-a-folder.md)). Each row has the hash of its file. The rest
+of this page is for both. The path is the one of a file without a project.
 
 Each binary has one SQLite file, named by its SHA-256, in
 `~/.local/share/gander/`. Names, comments, review marks and declarations in C are in it. Analysis results are a cache that a new version of gander may delete and

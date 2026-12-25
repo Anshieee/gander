@@ -44,9 +44,9 @@ self.onmessage = async ({ data }: MessageEvent<Start>) => {
   await opened.saveAnalysis(); // without it, the next time only takes longer
 };
 
-async function open({ path, folders }: Start): Promise<OpenFile | { problem: string }> {
+async function open({ path, folders, project }: Start): Promise<OpenFile | { problem: string }> {
   try {
-    return await openFile(path, folders);
+    return await openFile(path, folders, project);
   } catch (error) {
     // The file cannot be read. Anything else is a bug and keeps its trace.
     if (!(error instanceof Error && "code" in error)) throw error;

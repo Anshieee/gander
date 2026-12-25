@@ -1,6 +1,6 @@
 # A project is a folder with the work of the user
 
-Only step 1 of the plan is done.
+Steps 1 and 2 of the plan are done.
 
 A **Project** is a folder that the user makes with `gander project new`. It has what the user cannot compute again:
 
@@ -30,8 +30,10 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 - **Edits are only for this project.** A name in `libc` does not appear in the others. `project add` copies the edits that the file had, and the old ones stay.
 - **A file outside of the project can be read, and not edited.** The error says how to add it, so an agent does not fill the project in silence.
 - **A file that changed keeps its old edits.** `gander project update` takes them to the new one only where it is sure: the same symbol, or the same code. It lists
-  the others with their candidates.
-- **It remembers** `--libraries`, `-I` and `-D`, when they are in `project new` or `project add`.
+  the others with their candidates. Before that command exists, `project add` takes the new version without the edits. `gander.json` has the hashes of the
+  earlier versions, and `edits.db` has their edits.
+- **It remembers** `--libraries`, `-I` and `-D`, when they are in `project new` or `project add`. A command adds its own ones to them.
+- **A header inside the folder has a relative path**, also in the edits. So the declarations work after the folder moves, and without the compiler.
 - **It never has something to run.** A project can come from another person, so `gander.json` and `edits.db` are input that can be damaged or hostile.
 - One person and their agents write in it, with the rules of [ADR 0007](0007-user-edits-apart-from-analysis.md).
 

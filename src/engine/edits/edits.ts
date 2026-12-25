@@ -11,8 +11,11 @@ export class Edits {
   private all: Edit[] = [];
   private readonly objects = new Map<string, Uint8Array<ArrayBuffer>>();
 
-  /** null: it keeps them only in memory. */
-  constructor(private readonly file: EditFile | null = null) {
+  /**
+   * `file`: null keeps them only in memory. `root`: the folder of the project, where the paths of headers start. `refusal`: why
+   * nobody can change them here.
+   */
+  constructor(private readonly file: EditFile | null = null, readonly root: string | null = null, readonly refusal: string | null = null) {
     this.refresh();
   }
 
@@ -60,6 +63,7 @@ export class Edits {
 
   /** All of them, or none when there is a problem. The ones that change nothing are left out, and it is a problem when all do. */
   addAll(edits: readonly NewEdit[]): readonly Edit[] | { problem: string } {
+    if (this.refusal !== null) return { problem: this.refusal };
     return this.write(() => {
       const problems = edits.map((edit) => this.problemWith(edit));
       const refused = problems.find((problem) => problem?.kind === "refused") ?? (problems.includes(null) ? null : problems[0]);
@@ -84,12 +88,14 @@ export class Edits {
   }
 
   /** Undoes the last edit of the user or of the agents. null: there is none. */
-  undo(by: Editor): Edit | null {
+  undo(by: Editor): Edit | { problem: string } | null {
+    if (this.refusal !== null) return { problem: this.refusal };
     return this.write(() => this.setUndone(this.all.findLast((edit) => edit.by === by && !edit.undone), true));
   }
 
   /** Does the last undone edit again. null: there is none, or there is a newer edit. */
-  redo(by: Editor): Edit | null {
+  redo(by: Editor): Edit | { problem: string } | null {
+    if (this.refusal !== null) return { problem: this.refusal };
     return this.write(() => {
       const last = this.all.findLastIndex((edit) => edit.by === by && !edit.undone);
       return this.setUndone(this.all.find((edit, i) => i > last && edit.by === by), false);

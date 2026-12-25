@@ -201,11 +201,11 @@ export class Session {
   }
 
   /** Undoes the last edit of the user or of the agents. null: there is none. */
-  undo(by: Editor): Edit | null {
+  undo(by: Editor): Edit | { problem: string } | null {
     return this.edited(this.opened.edits.undo(by));
   }
 
-  redo(by: Editor): Edit | null {
+  redo(by: Editor): Edit | { problem: string } | null {
     return this.edited(this.opened.edits.redo(by));
   }
 

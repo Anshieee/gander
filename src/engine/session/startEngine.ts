@@ -1,8 +1,9 @@
+import type { Project } from "../project/project.ts";
 import type { Folders } from "../storage/folders.ts";
 import type { Engine, EngineEvent, Start, Topic, WorkerMessage } from "./protocol.ts";
 
 /** Opens a file in another thread. A bug there goes to `onCrash`. */
-export function startEngine(path: string, folders: Folders, onEvent: (event: EngineEvent) => void, onCrash: (message: string) => void): Engine {
+export function startEngine(path: string, folders: Folders, project: Project | null, onEvent: (event: EngineEvent) => void, onCrash: (message: string) => void): Engine {
   const worker = new Worker(new URL("./worker.ts", import.meta.url));
   const waiting = new Map<number, (answer: never) => void>();
   let lastId = 0;
@@ -13,7 +14,7 @@ export function startEngine(path: string, folders: Folders, onEvent: (event: Eng
     waiting.delete(data.id);
   };
   worker.onerror = ({ message }) => onCrash(message);
-  worker.postMessage({ path, folders } satisfies Start);
+  worker.postMessage({ path, folders, project } satisfies Start);
 
   const ask = (topic: Topic) => (...ask: unknown[]) =>
     new Promise<never>((resolve) => {

@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { Database, SQLiteError } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { type Address, address } from "../../shared/index.ts";
@@ -35,8 +35,8 @@ export type AddressEdit = Extract<Edit, { address: Address }>;
 export type PrototypeEdit = Extract<Edit, { kind: "prototype" }>;
 export type TypeEdit = Extract<Edit, { kind: "type" }>;
 
-/** The version 1 had no marks, and the version 2 no declarations. They cannot read them. */
-const VERSION = 3;
+/** The version 1 had no marks, the version 2 no declarations, and the version 3 only one image. They cannot read the newer ones. */
+const VERSION = 4;
 
 /** Nothing here is ever deleted. The last row of a subject that is not undone is the one that counts. */
 const DECLARATIONS = `
@@ -46,6 +46,7 @@ CREATE TABLE compiled ( -- the declarations as the compiler describes them, so t
   object   BLOB NOT NULL
 ) STRICT;
 `;
+const IMAGE = "ALTER TABLE edit ADD COLUMN image TEXT NOT NULL DEFAULT ''; -- the SHA-256 of its file\n";
 const SCHEMA = `
 CREATE TABLE edit (
   id       INTEGER PRIMARY KEY,
@@ -58,10 +59,18 @@ CREATE TABLE edit (
   undone   INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 ${DECLARATIONS}
+${IMAGE}
 PRAGMA user_version = ${VERSION};
 `;
 
 interface Row { id: bigint; time: bigint; editor: Editor; reason: string | null; kind: Edit["kind"]; address: bigint; name: string | null; value: string | null; undone: bigint }
+
+const isText = (value: unknown) => value === null || typeof value === "string";
+
+/** A project can come from another person, so its file can have anything. */
+const isRow = ({ id, time, editor, reason, kind, address: at, name, value, undone }: Row) =>
+  [id, time, at, undone].every((number) => typeof number === "bigint") && ["user", "agent"].includes(editor) && [reason, name, value].every(isText)
+  && (["name", "comment", "mark"].includes(kind) || (["prototype", "type"].includes(kind) && name !== null));
 
 function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, undone }: Row): Edit {
   const edit = { id: Number(id), time: Number(time), by, reason, value, undone: undone === 1n };
@@ -73,12 +82,13 @@ function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, 
   }
 }
 
-/** The edits of one image on disk. Several ganders can use the same file at the same time. */
+/** The edits of one image on disk. The file of a project has those of many. Several ganders can use the same file at the same time. */
 export class EditFile {
   private opened: Database | null = null;
   private lastVersion: bigint | null = null;
 
-  constructor(private readonly path: string) {}
+  /** `image`: the hash of its file. */
+  constructor(private readonly path: string, private readonly image: string) {}
 
   /** Does all the writing together, and makes the file when there is none. */
   write<T>(work: () => T): T {
@@ -98,13 +108,28 @@ export class EditFile {
 
   /** In the order in which they were made. */
   all(): Edit[] {
-    return this.opened ? this.opened.query<Row, []>("SELECT * FROM edit ORDER BY id").all().map(toEdit) : [];
+    const rows = this.opened ? this.opened.query<Row, [string]>("SELECT * FROM edit WHERE image = ? ORDER BY id").all(this.image) : [];
+    if (!rows.every(isRow)) throw Object.assign(new Error(`${this.path} is damaged: it has something that is not an edit`), { code: "DAMAGED" });
+    return rows.map(toEdit);
   }
 
-  add(edit: NewEdit): Edit {
+  /** How many edits count for each image, by its hash. */
+  counts(): ReadonlyMap<string, number> {
+    if (!this.opened && !existsSync(this.path)) return new Map();
+    return new Map(this.open().query<{ image: string; edits: bigint }, []>("SELECT image, count(*) AS edits FROM edit WHERE undone = 0 GROUP BY image").all().map(({ image, edits }) => [image, Number(edits)]));
+  }
+
+  /** Copies the edits of the image from another file, also the undone ones, with what the compiler made. It goes inside `write`. */
+  copyFrom(other: EditFile): void {
+    if (!other.hasNews()) return;
+    for (const edit of other.all()) this.add(edit, edit.time, edit.undone);
+    for (const { key, object } of other.open().query<{ key: string; object: Uint8Array }, []>("SELECT * FROM compiled").all()) this.keepCompiled(key, object);
+  }
+
+  add(edit: NewEdit, time = Date.now(), undone = false): Edit {
     const at = edit.kind === "type" ? 0n : BigInt.asIntN(64, edit.address);
-    return toEdit(this.open().query<Row, (string | bigint | null)[]>("INSERT INTO edit (time, editor, reason, kind, address, name, value) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *")
-      .get(BigInt(Date.now()), edit.by, edit.reason, edit.kind, at, "name" in edit ? edit.name : null, edit.value)!);
+    return toEdit(this.open().query<Row, (string | bigint | null)[]>("INSERT INTO edit (time, editor, reason, kind, address, name, value, image, undone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *")
+      .get(BigInt(time), edit.by, edit.reason, edit.kind, at, "name" in edit ? edit.name : null, edit.value, this.image, undone ? 1n : 0n)!);
   }
 
   /** The object file that the compiler made from the declarations, by its key. */
@@ -126,6 +151,12 @@ export class EditFile {
     const database = new Database(this.path, { create: true, readwrite: true, safeIntegers: true });
     // One file that can be copied, and that is on the disk when a command ends.
     database.run("PRAGMA busy_timeout = 5000");
+    try {
+      database.run("PRAGMA schema_version"); // the first one that reads the file
+    } catch (error) {
+      if (error instanceof SQLiteError) error.message = `${this.path}: ${error.message}`;
+      throw error;
+    }
     database.run("PRAGMA synchronous = FULL");
     database.run("PRAGMA fullfsync = ON");
     const versionOf = () => Number(database.query<{ user_version: bigint }, []>("PRAGMA user_version").get()!.user_version);
@@ -135,7 +166,15 @@ export class EditFile {
       database.close();
       throw Object.assign(new Error(`a newer gander wrote ${this.path}`), { code: "NEWER_VERSION" });
     }
-    if (version < VERSION) database.transaction(() => void (versionOf() < VERSION && database.run(`${DECLARATIONS} PRAGMA user_version = ${VERSION};`))).immediate();
+    if (version < VERSION) database.transaction(() => {
+      const now = versionOf(); // another gander can do it first
+      if (now < 3) database.run(DECLARATIONS);
+      if (now < 4) {
+        database.run(IMAGE);
+        database.run("UPDATE edit SET image = ?", [this.image]);
+      }
+      database.run(`PRAGMA user_version = ${VERSION}`);
+    }).immediate();
     return (this.opened = database);
   }
 }

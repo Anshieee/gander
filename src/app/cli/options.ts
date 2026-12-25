@@ -14,11 +14,13 @@ export const OPTIONS = {
   json: { type: "boolean", summary: "prints JSON" },
   limit: { type: "string", value: "<number>", summary: "how many rows to print at most, or lines of code in function. The answer says how many are left" },
   skip: { type: "string", value: "<number>", summary: "how many of them to leave out at the start" },
+  project: { type: "string", value: "<folder>", summary: "the project to use. Without it, the one of the current folder or of one above" },
   libraries: { type: "string", multiple: true, value: "<path>", summary: "a folder to search for libraries, such as the root of a firmware image, or one library" },
   crash: { type: "string", value: "<log>", summary: "reads the file next to a crash log" },
   debug: { type: "string", value: "<server>", summary: "runs the program there: qemu, host:port, or a command such as \"ssh box gdbserver - ./a.out\"" },
   headers: { type: "string", multiple: true, short: "I", value: "<folder>", summary: "a folder to search for headers" },
   define: { type: "string", multiple: true, short: "D", value: "<name>=<value>", summary: "a macro that the header needs" },
+  copy: { type: "boolean", summary: "puts a copy of each file in the folder files of the project" },
   agent: { type: "boolean", summary: "the edit is by an agent and not by the user. undo and redo then change those edits" },
   remove: { type: "boolean", summary: "takes it away" },
   reason: { type: "string", value: "<text>", summary: "why the edit is right" },
@@ -40,8 +42,8 @@ export const OPTIONS = {
 export type OptionName = keyof typeof OPTIONS;
 
 /** What every command has. */
-export const COMMON: readonly OptionName[] = ["json", "limit", "skip", "help"];
+export const COMMON: readonly OptionName[] = ["json", "limit", "skip", "project", "help"];
 /** What the screen has, which opens without a command. */
-export const SCREEN: readonly OptionName[] = ["crash", "debug", "libraries", "help"];
+export const SCREEN: readonly OptionName[] = ["crash", "debug", "libraries", "project", "help"];
 /** What a command that writes something has. */
 export const AUTHOR: readonly OptionName[] = ["agent", "reason"];

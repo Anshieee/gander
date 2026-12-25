@@ -1,5 +1,6 @@
 import type { Diagnostic } from "../../shared/index.ts";
 import type { Folders } from "../storage/folders.ts";
+import type { Project } from "../project/project.ts";
 import type { ShareQuestion } from "../run/shareRun.ts";
 import type { Place } from "./place.ts";
 import type { Running } from "./running.ts";
@@ -16,7 +17,7 @@ type Answers = Pick<Session, FileTopic> & Pick<Running, RunTopic>;
 export type Engine = { [T in Topic]: (...ask: Parameters<Answers[T]>) => Promise<Awaited<ReturnType<Answers[T]>>> } & { stop(): void };
 
 /** The first message to the engine. */
-export interface Start { path: string; folders: Folders }
+export interface Start { path: string; folders: Folders; project: Project | null }
 
 export interface Question { id: number; topic: Topic; ask: unknown[] }
 

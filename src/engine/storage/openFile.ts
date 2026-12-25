@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage } from "../../loaders/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
@@ -7,8 +6,9 @@ import { readAnalysis, writeAnalysis } from "./analysisFile.ts";
 import { debugFile } from "./debugFile.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
+import { editsOf, type Project, whyOutside } from "../project/project.ts";
 import { readLibc } from "../signatures/libc.ts";
-import type { Folders } from "./folders.ts";
+import { editsOutside, type Folders } from "./folders.ts";
 import { hashOf } from "./hash.ts";
 import { readAllDebugInfo } from "./splitDebugFiles.ts";
 import { readTexts, writeTexts } from "./textsFile.ts";
@@ -27,8 +27,8 @@ export interface OpenFile {
   saveTexts(): Promise<string | null>;
 }
 
-/** Opens a file with the functions that are known without an analysis, or with all of them when an earlier one is saved. */
-export async function openFile(path: string, folders: Folders): Promise<OpenFile | { problem: string }> {
+/** Opens a file with its edits, and with the functions that are known without an analysis, or with all of them when an earlier one is saved. */
+export async function openFile(path: string, folders: Folders, project: Project | null = null): Promise<OpenFile | { problem: string }> {
   const bytes = await Bun.file(path).bytes();
   const hashing = hashOf(bytes);
   const loaded = loadImage(bytes);
@@ -39,7 +39,7 @@ export async function openFile(path: string, folders: Folders): Promise<OpenFile
   const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes, saved);
   const decoder = await openDecoder();
   const image = openImage(decoder, loaded.image, debug, loaded.bytes, {
-    edits: openEdits(folders, hash),
+    edits: openEdits(path, hash, folders, project),
     libc: loaded.image.imports.length > 0 ? await readLibc() : null,
   });
   const isLarge = image.code.size >= MIN_CODE;
@@ -69,6 +69,10 @@ async function keep(write: () => Promise<void>): Promise<string | null> {
 }
 
 /** The edits of a file, without opening it. */
-export const readEdits = async (path: string, folders: Folders) => openEdits(folders, await hashOf(await Bun.file(path).bytes()));
+export const readEdits = async (path: string, folders: Folders, project: Project | null = null) => openEdits(path, await hashOf(await Bun.file(path).bytes()), folders, project);
 
-const openEdits = (folders: Folders, hash: string) => new Edits(new EditFile(join(folders.data, `${hash}.db`)));
+/** A project has the edits of its files. Another file has its own, which cannot change from a project. */
+function openEdits(path: string, hash: string, folders: Folders, project: Project | null): Edits {
+  if (project?.files.some((file) => file.hash === hash)) return new Edits(new EditFile(editsOf(project.folder), hash), project.folder);
+  return new Edits(new EditFile(editsOutside(folders, hash), hash), null, project && whyOutside(project, path));
+}

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
 import { COMMANDS } from "../commands/index.ts";
+import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
 import { countOf, readArguments } from "./arguments.ts";
 import { commandHelp, readExamples } from "./help.ts";
 import { COMMON, OPTIONS, SCREEN } from "./options.ts";
@@ -18,6 +19,11 @@ test("each example of the guide is one that gander takes", async () => {
     for (const read of given.values.read ?? []) expect([line, parseMemoryQuestion(read)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
     if (given.values.if !== undefined) expect([line, typeof parseCondition(given.values.if)]).toEqual([line, "function"]);
     const [name, ...rest] = given.words;
+    if (name === "project") {
+      const action = PROJECT_ACTIONS[rest[0] ?? ""];
+      expect([line, [...given.used].filter((option) => !action || ![...action.options, ...COMMON].includes(option))]).toEqual([line, []]);
+      continue;
+    }
     const command = COMMANDS[name!];
     if (!command) throw new Error(`${line}: there is no such command`);
     const { least, most } = countOf(command.args ?? "");
@@ -35,7 +41,7 @@ test("the help of a command has only its options, and examples", async () => {
 });
 
 test("each option is for some command", () => {
-  const has = new Set<string>([...COMMON, ...SCREEN, ...Object.values(COMMANDS).flatMap(({ options }) => options ?? [])]);
+  const has = new Set<string>([...COMMON, ...SCREEN, ...[...Object.values(COMMANDS), ...Object.values(PROJECT_ACTIONS)].flatMap(({ options }) => options ?? [])]);
   expect(Object.keys(OPTIONS).filter((name) => !has.has(name))).toEqual([]);
 });
 

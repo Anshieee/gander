@@ -37,7 +37,7 @@ function editCommand(change: typeof rename, what: string, summary: string): Code
 }
 
 /** The user and the agents each have their own edits to undo. */
-const rowOf = (edit: Edit | null, action: string, by: Author["by"]): Row[] | Problem => (edit ? [describeEdit(edit)] : { problem: by === "user" ? `the user has nothing to ${action}. --agent is for the edits of agents` : `agents have nothing to ${action}` });
+const rowOf = (edit: Edit | Problem | null, action: string, by: Author["by"]): Row[] | Problem => (edit ? "problem" in edit ? edit : [describeEdit(edit)] : { problem: by === "user" ? `the user has nothing to ${action}. --agent is for the edits of agents` : `agents have nothing to ${action}` });
 
 export const describeEdit = (edit: Edit): Row => ({
   address: edit.kind === "type" ? null : hex(edit.address), kind: edit.kind, value: edit.value ?? (edit.kind === "type" ? `${edit.name}: taken away` : null),
