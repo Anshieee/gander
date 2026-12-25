@@ -4,10 +4,11 @@ import { libraryPlaces, NOT_THERE, type Project, shortPath } from "../engine/ind
 import type { Diagnostic } from "../shared/index.ts";
 import { ask } from "./ask.ts";
 import { countOf, readArguments, type Values } from "./cli/arguments.ts";
-import { commandHelp, generalHelp, projectHelp, unknownCommand, usageOf } from "./cli/help.ts";
+import { commandHelp, generalHelp, learnHelp, projectHelp, unknownCommand, usageOf } from "./cli/help.ts";
 import { COMMON, type OptionName, SCREEN } from "./cli/options.ts";
 import type { Problem } from "./commands/command.ts";
 import { COMMANDS } from "./commands/index.ts";
+import { learn, LEARN } from "./learn/learn.ts";
 import { forTerminal, type Report, type Rows, toList, toText } from "./output.ts";
 import { askProject } from "./project/askProject.ts";
 import { actionUsage, currentProject, fileNamed, PROJECT_ACTIONS } from "./project/projectCommands.ts";
@@ -25,9 +26,13 @@ async function main(): Promise<number> {
     if (project) return wrongOption("the screen", used, SCREEN) ?? showScreen(null, values, project);
   }
   if (name === undefined || name === "help" || values.help) {
-    const about = name === "help" ? word ?? "" : command || name === "project" ? name ?? "" : "";
+    const about = name === "help" ? word ?? "" : command || name === "project" || name === "learn" ? name ?? "" : "";
     if (about === "project") {
       console.log(await projectHelp());
+      return 0;
+    }
+    if (about === "learn") {
+      console.log(await learnHelp());
       return 0;
     }
     if (about && !Object.hasOwn(COMMANDS, about)) return fail(unknownCommand(about));
@@ -39,6 +44,12 @@ async function main(): Promise<number> {
     if (typeof answer === "object") return fail(answer.problem);
     console.log(answer);
     return 0;
+  }
+  if (name === "learn") {
+    const wrong = wrongOption(name, used, [...LEARN.options, ...COMMON]) ?? wrongNumber(values);
+    if (wrong !== null) return wrong;
+    const answer = await learn(word === undefined ? [] : [word, ...args], values);
+    return "problem" in answer ? fail(answer.problem) : print(answer, values, [], null, false);
   }
   if (name === "project") {
     const action = Object.hasOwn(PROJECT_ACTIONS, word ?? "") ? PROJECT_ACTIONS[word ?? ""]! : null;

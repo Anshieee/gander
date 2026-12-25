@@ -94,6 +94,11 @@ A function that comes from libc shows its signature, also in a program without d
 `gander type <file> sockaddr_in` shows the types of libc. The program must take the function from libc: one with
 the same name in another library has other types. [How they are made](../../tools/libc-types/README.md).
 
+A static program has the code of its libraries inside. Without symbols, gander compares its functions with the ones of the libraries that it knows, and
+gives them their names, and the signature when they are of libc. What a known function uses gets its name too, such as `stdout`. `gander inside` lists the libraries, `gander functions --own` the
+functions of none, and `gander learn libfoo.a` teaches one more. The names of the file and of the user always come first
+([ADR 0019](../adr/0019-know-libraries-by-their-code.md)).
+
 The listing says what an instruction means when the types say it. gander follows each value of a function through
 the registers and the stack, from what is known: the variables of the debug information, and the parameters and
 results of the functions that it calls. So a program without debug information shows the structs of libc:

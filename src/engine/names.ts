@@ -3,6 +3,8 @@ import { type Address, address } from "../shared/index.ts";
 import type { Classes } from "./classes/classes.ts";
 import type { Edits } from "./edits/edits.ts";
 import type { Functions } from "./discovery/functions.ts";
+import type { KnownParts } from "./known/knownParts.ts";
+import { compareNames } from "./orderNames.ts";
 
 /** Such as `main+0x12`, or `0x4020-8`. */
 const PLACE = /^(.+)([+-])(0x[0-9a-f]+|\d+)$/i;
@@ -22,10 +24,11 @@ export class Names {
   private readonly sourceNames = new Map<string, string>();
   private readonly sections: Image["sections"];
 
-  constructor(debug: DebugInfo, { symbols, imports, sections }: Pick<Image, "symbols" | "imports" | "sections">, private readonly functions: Functions, private readonly edits: Edits, private readonly classes: Classes) {
+  constructor(debug: DebugInfo, { symbols, imports, sections }: Pick<Image, "symbols" | "imports" | "sections">, private readonly functions: Functions, private readonly edits: Edits, private readonly known: KnownParts, private readonly classes: Classes) {
     this.sections = sections;
     for (const { name, ranges } of debug.functions) if (name !== null) this.add(name, ranges[0]!.start);
     for (const { name, places: [first] } of debug.globals) if (name !== null && first?.place.kind === "address") this.add(name, first.place.address);
+    for (const [address, same] of Map.groupBy(symbols, ({ address }) => address)) if (!this.byAddress.has(address)) this.byAddress.set(address, same.reduce((a, b) => (compareNames(a, b) <= 0 ? a : b)).sourceName);
     for (const { name, sourceName, address } of [...symbols].sort((a, b) => PREFERENCE[a.binding] - PREFERENCE[b.binding])) {
       this.add(sourceName, address);
       if (name !== sourceName) addTo(this.byEncodedName, name, address);
@@ -39,12 +42,12 @@ export class Names {
 
   /**
    * The name of an address. The one that the user or an agent gave comes first, then the name in the source,
-   * as in `Shape::area`, then the one of a global symbol, and then the one that a class gives, as in
-   * `Shape::virtual_2`. `main` has its name also without symbols. A stub has the name of what it jumps to.
+   * as in `Shape::area`, then the one of a global symbol, then the one in a library that has the same code, and then
+   * the one that a class gives, as in `Shape::virtual_2`. `main` has its name also without symbols. A stub has the name of what it jumps to.
    */
   at(at: Address): string | null {
     const real = this.functions.realStart(at);
-    return this.given(real) ?? this.byAddress.get(real) ?? (this.functions.importAt(at) ?? this.functions.importInSlot(at))?.sourceName ?? this.classes.nameAt(real) ?? (this.unnamedMain === real ? "main" : null);
+    return this.given(real) ?? this.byAddress.get(real) ?? (this.functions.importAt(at) ?? this.functions.importInSlot(at))?.sourceName ?? this.known.at(real)?.name ?? this.classes.nameAt(real) ?? (this.unnamedMain === real ? "main" : null);
   }
 
   /** `main`, when nothing else has that name. */
@@ -76,7 +79,7 @@ export class Names {
    * `main+0x12` or `.data+0x40`. A section is where it starts. As everywhere, a number without `0x` is decimal.
    */
   find(text: string): Address[] {
-    const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.classes.byName.get(text) ?? (text === "main" && this.unnamedMain !== null ? [this.unnamedMain] : []))];
+    const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.known.byName.get(text) ?? this.classes.byName.get(text) ?? (text === "main" && this.unnamedMain !== null ? [this.unnamedMain] : []))];
     const isMeant = ([name]: [string, unknown]) => name === text || this.sourceNames.get(name) === text;
     let stubs = [...this.functions.stubs()].filter(isMeant).flatMap(([, addresses]) => addresses);
     // The code can call an import without a stub, and then only the place of its address is known.
@@ -102,8 +105,9 @@ export class Names {
   *all(): Generator<[name: string, addresses: readonly Address[]], void> {
     for (const { value, address } of this.edits.names.values()) yield [value!, [address]];
     yield* this.byName;
+    for (const [at, { name }] of this.known.all) if (!this.byAddress.has(at)) yield [name, [at]];
     for (const [name, addresses] of this.classes.byName) {
-      const unnamed = addresses.filter((at) => !this.byAddress.has(at));
+      const unnamed = addresses.filter((at) => !this.byAddress.has(at) && this.known.at(at) === null);
       if (unnamed.length > 0) yield [name, unnamed];
     }
     if (this.unnamedMain !== null) yield ["main", [this.unnamedMain]];

@@ -22,6 +22,8 @@ export const OPTIONS = {
   define: { type: "string", multiple: true, short: "D", value: "<name>=<value>", summary: "a macro that the header needs" },
   copy: { type: "boolean", summary: "puts a copy of each file in the folder files of the project" },
   agent: { type: "boolean", summary: "the edit is by an agent and not by the user. undo and redo then change those edits" },
+  own: { type: "boolean", summary: "only the functions that do not come from a library that gander knows" },
+  name: { type: "string", value: "<text>", summary: "how to call the library. All the files are then one library. Without it, the name of the file" },
   remove: { type: "boolean", summary: "takes it away" },
   reason: { type: "string", value: "<text>", summary: "why the edit is right" },
   seconds: { type: "string", value: "<number>", summary: "how long it can take. Without it, 5" },

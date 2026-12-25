@@ -7,9 +7,11 @@ import { debugFile } from "./debugFile.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
 import { editsOf, type Project, whyOutside } from "../project/project.ts";
+import { learnedFolder, BASE, Shelf } from "../known/shelf.ts";
 import { readLibc } from "../signatures/libc.ts";
 import { editsOutside, type Folders } from "./folders.ts";
 import { hashOf } from "./hash.ts";
+import { readKnown, writeKnown } from "./knownFile.ts";
 import { readAllDebugInfo } from "./splitDebugFiles.ts";
 import { readTexts, writeTexts } from "./textsFile.ts";
 
@@ -38,26 +40,35 @@ export async function openFile(path: string, folders: Folders, project: Project 
   const saved = loaded.bytes === bytes ? { alone: debugFile(folders.cache, hash), whole: debugFile(folders.cache, `${hash}.split`) } : null;
   const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes, saved);
   const decoder = await openDecoder();
+  const shelves = openShelves(folders);
   const image = openImage(decoder, loaded.image, debug, loaded.bytes, {
     edits: openEdits(path, hash, folders, project),
-    libc: loaded.image.imports.length > 0 ? await readLibc() : null,
+    libc: await readLibc(),
+    shelves,
   });
   const isLarge = image.code.size >= MIN_CODE;
   const analysis = isLarge ? readAnalysis(folders.cache, hash) : null;
   if (analysis) restoreAnalysis(image, analysis);
   if (isLarge) image.codeTexts.restore(() => readTexts(folders.cache, hash));
+  if (isLarge) image.known.restore(() => readKnown(folders.cache, hash, shelves));
   return {
     hash, image,
     diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics],
     saveAnalysis: () => keep(async () => {
       const result = analysis || !isLarge ? null : analysisOf(image);
       if (result) await writeAnalysis(folders.cache, hash, result);
+      if (!isLarge) return;
+      const known = image.known.all;
+      if (image.known.isNew) await writeKnown(folders.cache, hash, shelves, known);
     }),
     saveTexts: () => keep(async () => {
       if (isLarge && image.codeTexts.isNew) await writeTexts(folders.cache, hash, image.codeTexts.all());
     }),
   };
 }
+
+/** The libraries that come with gander, and the ones that the user taught it. */
+const openShelves = (folders: Folders) => [BASE, learnedFolder(folders)].flatMap((folder) => Shelf.open(folder) ?? []);
 
 async function keep(write: () => Promise<void>): Promise<string | null> {
   try {

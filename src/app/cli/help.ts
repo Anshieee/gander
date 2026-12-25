@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Command } from "../commands/command.ts";
 import { COMMANDS, GROUPS } from "../commands/index.ts";
+import { LEARN } from "../learn/learn.ts";
 import { actionUsage, PROJECT_ACTIONS } from "../project/projectCommands.ts";
 import { COMMON, type Option, type OptionName, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
@@ -17,6 +18,7 @@ gander <command> <file> [arguments] one answer, as text or with --json
 gander <command> <folder> [arguments]  the same about all the files of a project there, such as gander strings . password
 gander help <command>               its options, with examples
 gander project                      the project of this folder: its files, and what you wrote about them. gander help project says more
+gander learn [libfoo.a ...]          learn the functions of a library, to name them in programs without symbols. gander help learn says more
 gander skill                        print the guide for agents
 gander skill setup [folder]         put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
 
@@ -38,6 +40,13 @@ export async function projectHelp(): Promise<string> {
     actions.map(({ summary }, i) => `${usages[i]!.padEnd(width)}${summary}`).join("\n"),
     `Options:\n${optionLines([...new Set(actions.flatMap(({ options }) => options)), ...COMMON])}`,
     `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander project")).map((line) => `  ${line}`).join("\n")}`,
+  ].join("\n\n");
+}
+
+export async function learnHelp(): Promise<string> {
+  return [
+    `${LEARN.usage}\n\n${LEARN.summary}`, `Options:\n${optionLines([...LEARN.options, ...COMMON])}`,
+    `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander learn")).map((line) => `  ${line}`).join("\n")}`,
   ].join("\n\n");
 }
 

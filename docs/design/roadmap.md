@@ -27,8 +27,7 @@ features. See [Workflows for security research](research-workflows.md).
 Before Windows came the [declared types](#declared-types), and then the [stack frame](#stack-frame). Both are done.
 
 Later: corrections by hand (a function never returns, a function starts here or does not, and the targets of a jump),
-recovery of structs, recognition of library functions
-in static binaries, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, Objective-C and Swift.
+recovery of structs, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, Objective-C and Swift.
 
 Classes of C++ are done for what the compiler writes for `dynamic_cast` and exceptions. Missing: which class an object in a register
 is, so that a call through its table has a target, and the names of virtual functions from a base class in another library.

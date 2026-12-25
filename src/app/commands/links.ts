@@ -7,11 +7,11 @@ export const linkCommands: Record<string, LinkCommand> = {
     needs: "libraries", inProject: "eachFile",
     options: ["libraries"],
     summary: "The libraries that the system loads with the file, and where they are",
-    run: (_, { libraries }, short) => libraries.slice(1).map((library) => ({ // the first one is the file
+    run: (_, { libraries }, short) => Object.assign(libraries.slice(1).map((library) => ({ // the first one is the file
       library: library.name,
       status: library.kind,
       paths: (library.kind === "found" ? [library.path] : library.kind === "ambiguous" ? library.candidates : []).map(short),
-    })),
+    })), { ifEmpty: "The file needs no other one. gander inside shows the libraries that are in it" }),
   },
   links: {
     needs: "libraries", inProject: "eachFile",

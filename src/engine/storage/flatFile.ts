@@ -16,9 +16,12 @@ const align = (size: number) => Math.ceil(size / ALIGNMENT) * ALIGNMENT;
 
 /** null: there is no whole file of this version. */
 export function readFlatFile<Name extends string>(path: string, version: Header["version"]): Record<Name, Uint8Array<ArrayBuffer>> | null {
-  if (!existsSync(path)) return null;
   // The system reads only the pages that something uses, so a file of any size opens at once.
-  const bytes = Bun.mmap(path, { shared: false });
+  return existsSync(path) ? unpackArrays(Bun.mmap(path, { shared: false }), version) : null;
+}
+
+/** The arrays in what `packArrays` made, in the same memory. null: it is not complete, or of another version. */
+export function unpackArrays<Name extends string>(bytes: Uint8Array<ArrayBuffer>, version: Header["version"]): Record<Name, Uint8Array<ArrayBuffer>> | null {
   if (bytes.length < PREFIX_SIZE || new TextDecoder().decode(bytes.subarray(0, MAGIC.length)) !== MAGIC) return null;
   const prefix = new DataView(bytes.buffer, bytes.byteOffset, PREFIX_SIZE);
   if (prefix.getFloat64(24, true) !== bytes.length) return null;
@@ -34,7 +37,7 @@ export function readFlatFile<Name extends string>(path: string, version: Header[
   })) as Record<Name, Uint8Array<ArrayBuffer>>;
 }
 
-export async function writeFlatFile<Arrays extends Record<keyof Arrays, ArrayBufferView>>(path: string, version: Header["version"], arrays: Arrays): Promise<void> {
+export function packArrays<Arrays extends Record<keyof Arrays, ArrayBufferView>>(version: Header["version"], arrays: Arrays): Blob {
   const parts = Object.entries<ArrayBufferView>(arrays);
   const sizes = Object.fromEntries(parts.map(([name, { byteLength }]) => [name, byteLength]));
   const header = new TextEncoder().encode(JSON.stringify({ version, sizes } satisfies Header));
@@ -45,12 +48,15 @@ export async function writeFlatFile<Arrays extends Record<keyof Arrays, ArrayBuf
   prefix.setUint32(16, header.length, true);
   prefix.setFloat64(24, parts.reduce((at, [, { byteLength }]) => align(at + byteLength), start), true);
   head.set(header, PREFIX_SIZE);
+  return new Blob([head, ...parts.flatMap(([, part]) => [part as ArrayBufferView<ArrayBuffer>, new Uint8Array(align(part.byteLength) - part.byteLength)])]);
+}
 
+export async function writeFlatFile<Arrays extends Record<keyof Arrays, ArrayBufferView>>(path: string, version: Header["version"], arrays: Arrays): Promise<void> {
   // Another gander can have the same file open, so it changes in one step.
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}`;
   try {
-    await Bun.write(temporary, new Blob([head, ...parts.flatMap(([, part]) => [part as ArrayBufferView<ArrayBuffer>, new Uint8Array(align(part.byteLength) - part.byteLength)])]));
+    await Bun.write(temporary, packArrays(version, arrays));
     await rename(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true });

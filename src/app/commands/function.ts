@@ -1,4 +1,4 @@
-import { type CallTarget, createListing, describeIncoming, findUses, locate, markAt, type OpenImage, type Reference, referenceText, typeText } from "../../engine/index.ts";
+import { type CallTarget, createListing, describeIncoming, findUses, type KnownPart, locate, markAt, type OpenImage, type Reference, referenceText, typeText } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { instructionOf, instructionText, notesOf } from "./codeLine.ts";
@@ -29,6 +29,7 @@ export const functionCommand: CodeCommand = {
       address: hex(address),
       name,
       signature: opened.signatures.textAt(address),
+      library: libraryItem(opened.known.at(address)),
       fromOthers: describeIncoming(opened, address).map(({ place, text, isDisagreement }) => `${place}: ${text}${isDisagreement ? " (they disagree, so gander uses none)" : ""}`),
       returns: opened.functions.neverReturns({ kind: "function", address }) ? "never" : null,
       mark: mark && new Item({ ...mark }, `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`),
@@ -41,6 +42,9 @@ export const functionCommand: CodeCommand = {
     }) };
   },
 };
+
+/** The library that a function without a symbol comes from. */
+const libraryItem = (part: KnownPart | null) => (part?.library ? new Item({ ...part.library, names: part.names, by: part.by }, `${part.library.name}${part.library.version ? ` ${part.library.version}` : ""}, ${part.by === "code" ? "which has the same code" : "because of what uses it"}`) : null);
 
 function targetItem({ names, signatures }: OpenImage, to: CallTarget): Item {
   const itemOf = (at: Address | null, name: string, signature: string | null, text: string) => new Item({ kind: to.kind, address: at === null ? null : hex(at), name, signature }, text);
