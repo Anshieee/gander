@@ -1,4 +1,4 @@
-import { fuzzyMatch, type ListedFile, pathFrom } from "../../engine/index.ts";
+import { fuzzyMatch, type ListedFile, shortPath } from "../../engine/index.ts";
 import { ACTIONS } from "../actions.ts";
 import type { Workspace } from "../model/workspace.ts";
 
@@ -40,7 +40,7 @@ export async function findResults(text: string, workspace: Workspace, files: rea
 /** The files of a project, in its order when there is no text. */
 export function findFiles(text: string, folder: string, files: readonly ListedFile[], open: (path: string) => void): Results {
   const found = files.flatMap(({ file: { path }, isThere, edits }) => {
-    const label = pathFrom(folder, path);
+    const label = shortPath(folder, path);
     const match = fuzzyMatch(text, label);
     const detail = !isThere ? "not there" : edits === 0 ? "" : `${edits} ${edits === 1 ? "edit" : "edits"}`;
     const problem = isThere ? {} : { problem: `${label} is not there. When it is at another path: gander project add <path>` };

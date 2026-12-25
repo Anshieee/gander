@@ -8,7 +8,7 @@ export { updateFile, type UpdatedFile } from "./project/updateFile.ts";
 export type { LeftEdit } from "./versions/moveEdits.ts";
 export { fileStates, type FileState, type ListedFile, listFiles } from "./project/fileStates.ts";
 export { filesNamed, findProject, libraryPlaces, makeProject, openProject, type Project, type ProjectFile, type ProjectOptions, realPath, removeFile } from "./project/project.ts";
-export { pathFrom } from "./project/pathFrom.ts";
+export { shortPath } from "./project/pathFrom.ts";
 export { readCode } from "./listing/readCode.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { lettersIn } from "./listing/letters.ts";

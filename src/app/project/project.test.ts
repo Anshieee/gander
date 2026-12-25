@@ -42,7 +42,7 @@ test("inside a project, a command knows the files and the options", async () => 
 
   await rm(join(temporary, "network.so"));
   expect((await gander("router", "info", "network.so")).error).toContain("and it is not there");
-  expect(JSON.parse((await gander("router", "project", "--json")).out).answer).toMatchObject({ project: router, libraries: [join(temporary, "libraries")], files: [{ state: "same" }, { state: "same" }, { state: "notFound" }] });
+  expect(JSON.parse((await gander("router", "project", "--json")).out).answer).toMatchObject({ project: router, libraries: ["../libraries"], files: [{ state: "same" }, { state: "same" }, { state: "notFound" }] });
   expect((await gander("router", "project", "remove", "network.so")).code).toBe(0);
   expect((await gander("router", "info", "network.so")).error).toContain("there is no file network.so");
   expect((await gander("router", "project", "delete")).error).toContain("there is no action delete");
@@ -100,4 +100,14 @@ test("with a folder, a command is about all the files of the project there", asy
   expect((await gander("many", "marks", ".", "wrong")).error).toContain("app: wrong is not a mark");
   expect((await gander("many", "rename", ".", "greet", "other")).error).toContain("this command is about one file");
   expect((await gander("", "strings", "many/lib", "--project", "router")).error).toContain("has no files there");
+});
+
+test("a file next to the project has a short path, which is also its name", async () => {
+  await mkdir(join(temporary, "beside/rootfs/bin"), { recursive: true });
+  await copyFile(join(FIXTURES, "values.so"), join(temporary, "beside/rootfs/bin/tool"));
+  await gander("beside", "project", "new", "project");
+  await gander("beside", "project", "add", "rootfs/bin/tool", "--project", "project");
+  expect(JSON.parse((await gander("beside/project", "info", ".", "--json")).out).answer).toMatchObject([{ file: "../rootfs/bin/tool" }]);
+  expect((await gander("beside", "info", "../rootfs/bin/tool", "--project", "project")).code).toBe(0); // from another folder
+  expect(await Bun.file(join(temporary, "beside/project/gander.json")).text()).toContain(join(temporary, "beside/rootfs/bin/tool")); // the project can move, and the file does not
 });

@@ -26,7 +26,8 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 - **gander finds it as git does**: `gander.json` in the current folder or in one above. `--project` says another one. The answer says which project it used.
 - **Many programs, and none is the main one.** Inside a project, `httpd` means `rootfs/usr/sbin/httpd`. With two of them, gander shows both and asks for the path.
   A file in the current folder with that name goes first.
-- **The files are not copied**, unless `--copy` says so. A path inside the folder is relative. When a file is not there, `gander project add` with its new
+- **The files are not copied**, unless `--copy` says so. A path inside the folder is relative. For a file outside of it,
+  `gander.json` has the whole path, and the answers have a short one such as `../rootfs/bin/httpd`. When a file is not there, `gander project add` with its new
   path knows it by its hash. But a new build takes the place of the old file, and then there is nothing to compare. So `versions/` has each version without
   its debug information and compressed with zstd.
 - **Edits are only for this project.** A name in `libc` does not appear in the others. `project add` copies the edits that the file had, and the old ones stay.

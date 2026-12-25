@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { addFiles, type AddedFile, codePlaceText, filesNamed, fileStates, type FileState, findProject, type LeftEdit, makeProject, openProject, pathFrom, type Project, type ProjectOptions, realPath, removeFile, type UpdatedFile, updateFile, userFolders } from "../../engine/index.ts";
+import { addFiles, type AddedFile, codePlaceText, filesNamed, fileStates, type FileState, findProject, type LeftEdit, makeProject, openProject, shortPath, type Project, type ProjectOptions, realPath, removeFile, type UpdatedFile, updateFile, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import type { Values } from "../cli/arguments.ts";
 import type { OptionName } from "../cli/options.ts";
@@ -62,7 +62,7 @@ export const PROJECT_ACTIONS: Record<string, Action> = {
           diagnostics.push({ part: each.path, problem: result.problem });
           continue;
         }
-        const path = pathFrom(project.folder, result.path);
+        const path = shortPath(project.folder, result.path);
         files.push(new Item({ path, moved: result.moved, left: result.left.length }, `${path}  ${countText(result.moved)} moved, ${result.left.length} without a sure place`));
         left.push(...result.left.map((edit) => describeLeft(path, result, edit)));
         diagnostics.push(...result.diagnostics);
@@ -79,7 +79,7 @@ export const PROJECT_ACTIONS: Record<string, Action> = {
       if (file === null) return { problem: `there is no ${name} in the project ${project.folder}` };
       if ("problem" in file) return file;
       const changed = removeFile(project, file);
-      return "problem" in changed ? changed : [{ file: pathFrom(project.folder, file.path), result: "removed from the project" }];
+      return "problem" in changed ? changed : [{ file: shortPath(project.folder, file.path), result: "removed from the project" }];
     }),
   },
 };
@@ -93,7 +93,7 @@ export function currentProject({ project }: Values): Project | Problem | null {
 /** The file of the project that has a name such as `httpd`. null: there is none. */
 export function fileNamed(project: Project, name: string): Project["files"][number] | Problem | null {
   const [file, ...others] = filesNamed(project, name);
-  if (others.length > 0) return { problem: `${others.length + 1} files of the project have the name ${name}. Write more of the path: ${[file!, ...others].map(({ path }) => pathFrom(project.folder, path)).join(", ")}` };
+  if (others.length > 0) return { problem: `${others.length + 1} files of the project have the name ${name}. Write more of the path: ${[file!, ...others].map(({ path }) => shortPath(project.folder, path)).join(", ")}` };
   return file ?? null;
 }
 
@@ -105,7 +105,7 @@ async function withProject<T>(values: Values, work: (project: Project) => Promis
 
 function describe(project: Project, states: readonly FileState[]): Report {
   const { folder, libraries, headers, macros } = project;
-  const inside = (path: string) => pathFrom(folder, path);
+  const inside = (path: string) => shortPath(folder, path);
   const files = states.map(({ file, state, edits }) => new Item({ path: inside(file.path), state, edits, hash: file.hash, earlier: file.earlier }, `${inside(file.path)}  ${countText(edits)}${STATES[state]}`));
   return {
     length: files.length,
@@ -135,7 +135,7 @@ const RESULTS = {
   newPath: "it has a new path", alreadyThere: "it was there already",
 } as const satisfies Record<AddedFile["as"], string>;
 
-const addedRow = ({ folder }: Project, { path, as, edits, copied }: AddedFile): Row => ({ file: pathFrom(folder, path), result: RESULTS[as], edits, copied });
+const addedRow = ({ folder }: Project, { path, as, edits, copied }: AddedFile): Row => ({ file: shortPath(folder, path), result: RESULTS[as], edits, copied });
 
 /** Where they are now, whatever folder a later command starts in. */
 function optionsOf({ libraries = [], headers = [], define = [] }: Values): ProjectOptions | Problem {

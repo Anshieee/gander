@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { basename, sep } from "node:path";
-import { findProjectUses, type ImportLink, pathFrom, type Project, realPath, userFolders } from "../../engine/index.ts";
+import { findProjectUses, type ImportLink, shortPath, type Project, realPath, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import { ask } from "../ask.ts";
 import type { Values } from "../cli/arguments.ts";
@@ -17,7 +17,7 @@ export async function askProject(command: Command, folder: string, args: readonl
   const listed = project.files.map(({ path }) => path).filter((path) => root === project.folder || path.startsWith(root + sep));
   if (listed.length === 0) return { problem: `the project ${project.folder} has no files there` };
   const paths = listed.filter(existsSync);
-  for (const path of listed) if (!paths.includes(path)) diagnostics.push({ part: pathFrom(project.folder, path), problem: "it is not there. When it is at another path: gander project add <path>" });
+  for (const path of listed) if (!paths.includes(path)) diagnostics.push({ part: shortPath(project.folder, path), problem: "it is not there. When it is at another path: gander project add <path>" });
   if (command.inProject === "uses") return usesOf(project, paths, args[0]!, diagnostics);
 
   const rows: Row[] = [];
@@ -25,7 +25,7 @@ export async function askProject(command: Command, folder: string, args: readonl
   const wanted = Number(values.skip ?? 0) + Number(values.limit ?? Infinity);
   let length: number | null = 0;
   for (const path of paths) { // one at a time, because each can need gigabytes
-    const file = pathFrom(project.folder, path);
+    const file = shortPath(project.folder, path);
     const about: Diagnostic[] = [];
     const answer = await ask(command, path, args, values, project, about);
     diagnostics.push(...about.map(({ part, problem }) => ({ part: part === path ? file : `${file}: ${part}`, problem })));
@@ -47,7 +47,7 @@ export async function askProject(command: Command, folder: string, args: readonl
 async function usesOf(project: Project, paths: readonly string[], name: string, diagnostics: Diagnostic[]): Promise<Rows | Problem> {
   if (/^(0x)?[0-9]/.test(name)) return { problem: `${name} is an address, and each file has its own ones. Write the file, or a name` };
   const rows: Row[] = [];
-  const inside = (path: string) => pathFrom(project.folder, path);
+  const inside = (path: string) => shortPath(project.folder, path);
   const { found, diagnostics: others } = await findProjectUses(project, paths, name, userFolders(), ({ path, image, target, uses }) => {
     for (const use of uses) rows.push({ file: inside(path), ...useRow(image, use), of: targetItem(target, inside) });
   });

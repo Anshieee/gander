@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { basename, dirname, join, resolve } from "node:path";
 import { quoteWord } from "../../debugger/index.ts";
 import { EditFile } from "../edits/editFile.ts";
-import { pathFrom } from "./pathFrom.ts";
+import { pathFrom, shortPath } from "./pathFrom.ts";
 
 /** `earlier`: the hashes that the file had before. The edits of those versions are still in the project. */
 export interface ProjectFile { path: string; hash: string; earlier: readonly string[] }
@@ -87,7 +87,7 @@ export const realPath = (path: string) => (existsSync(dirname(path)) ? join(real
 
 /** The files that a name such as `httpd` or `sbin/httpd` means. The whole path means only one. */
 export function filesNamed({ folder, files }: Project, name: string): readonly ProjectFile[] {
-  const whole = files.filter(({ path }) => path === realPath(name) || pathFrom(folder, path) === name);
+  const whole = files.filter(({ path }) => path === realPath(name) || shortPath(folder, path) === name);
   return whole.length > 0 ? whole : files.filter(({ path }) => path.endsWith(`/${name}`));
 }
 
