@@ -74,6 +74,7 @@ export class Libraries {
     if (this.question !== question) return; // it was closed meanwhile
     if (found.kind !== "wrongPlace") this.places = places;
     this.question = this.ask(wanted, found, answer);
+    if (found.kind === "found" && answer !== null) this.project.libraryFound(resolve(answer));
     if (found.kind === "found") found.open();
     if (found.kind === "cannotOpen") wanted.from.editor.say(found.reason);
     this.project.changed();

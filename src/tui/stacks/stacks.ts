@@ -24,11 +24,14 @@ export class Stacks {
   /** The frame in the centre, counting those of all the stacks. */
   selected = 0;
   private logPath = "";
+  /** The program of the log. */
+  private program: string;
 
   /** A log to open when the analysis of its file ends, because before that the functions of its calls can be missing. */
   private waits: { log: string; file: string } | null;
 
   constructor(private readonly project: Project, log: string | null) {
+    this.program = project.program;
     this.waits = log === null ? null : { log, file: project.program };
   }
 
@@ -54,6 +57,7 @@ export class Stacks {
       if (problem) this.ask(this.logPath, problem.problem);
       return;
     }
+    this.program = this.project.program;
     const load = () => this.readCrash(workspace);
     const stacks = await load();
     if ("problem" in stacks) this.ask(this.logPath, stacks.problem);
@@ -131,7 +135,7 @@ export class Stacks {
   }
 
   private readCrash({ engine }: Workspace): Promise<readonly StackView[] | { problem: string }> {
-    return engine.crash(this.logPath, this.project.program, this.project.libraries.places);
+    return engine.crash(this.logPath, this.program, this.project.libraries.places);
   }
 
   /** The stack of a frame, and its place in the stack. */

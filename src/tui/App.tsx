@@ -24,10 +24,10 @@ export function App({ project }: { project: Project }) {
   useSyncExternalStore(project.subscribe, project.getVersion);
   const { active: workspace, stacks, libraries, runner } = project;
   const { width, height } = useTerminalDimensions();
-  const { file, functionsShown, usesShown, omniboxOpen, editor } = workspace;
+  const { file, functionsShown, usesShown, omnibox, editor } = workspace;
   useKeyboard((key) => {
     const { active } = project; // it can be another one before the next draw
-    if (!active.omniboxOpen && !active.editor.question && !runner.question && !stacks.question && !libraries.question) pressKey(key, active);
+    if (active.omnibox === null && !active.editor.question && !runner.question && !stacks.question && !libraries.question) pressKey(key, active);
   });
   const message = file.kind === "opening" ? "Opening..." : file.kind === "failed" ? file.problem : file.start ? null : "This file has nothing in memory that gander can show.";
   const Main = { code: Listing, value: ValueView, data: DataView }[workspace.current?.kind ?? "code"];
@@ -52,7 +52,7 @@ export function App({ project }: { project: Project }) {
         ) : <text fg={theme.muted} padding={1}>{message}</text>}
       </box>
       <StatusBar workspace={workspace} />
-      {omniboxOpen ? <Omnibox workspace={workspace} width={width} height={height} /> : null}
+      {omnibox !== null ? <Omnibox workspace={workspace} start={omnibox} width={width} height={height} /> : null}
       {editor.question ? <TextInput question={editor.question} onAnswer={(text) => void editor.answer(text)} onClose={() => editor.close()} width={width} height={height} /> : null}
       {runner.question ? <TextInput question={runner.question} onAnswer={(text) => void runner.answer(text)} onClose={() => runner.closeQuestion()} width={width} height={height} /> : null}
       {libraries.question ? <TextInput key={libraries.question.title} question={libraries.question} onAnswer={(text) => void libraries.answer(text)} onClose={() => libraries.closeQuestion()} width={width} height={height} /> : null}

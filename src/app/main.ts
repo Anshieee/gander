@@ -17,6 +17,12 @@ async function main(): Promise<number> {
   if ("problem" in given) return fail(given.problem);
   const { values, words: [name, word, ...args], used } = given;
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (name === undefined && !values.help && process.stdin.isTTY && process.stdout.isTTY) {
+    const project = currentProject(values);
+    if (project && "problem" in project) return fail(project.problem);
+    if (project?.files.length === 0) return fail(`the project ${project.folder} has no files. gander project add <file> gives it one`);
+    if (project) return wrongOption("the screen", used, SCREEN) ?? showScreen(null, values, project);
+  }
   if (name === undefined || name === "help" || values.help) {
     const about = name === "help" ? word ?? "" : command || name === "project" ? name ?? "" : "";
     if (about === "project") {
@@ -51,7 +57,7 @@ async function main(): Promise<number> {
     const file = word === undefined ? pathOf(name, project) : null;
     if (file === null) return fail(unknownCommand(name));
     if (typeof file === "object") return fail(file.problem);
-    return wrongOption("the screen", used, SCREEN) ?? showFile(file, [...(values.libraries ?? []), ...(project?.libraries ?? [])], values.crash ?? null, values.debug ?? null, project);
+    return wrongOption("the screen", used, SCREEN) ?? showScreen(file, values, project);
   }
   const wrong = wrongOption(name, used, [...(command.options ?? []), ...COMMON]);
   if (wrong !== null) return wrong;
@@ -157,7 +163,9 @@ async function ask(command: Command, path: string, args: readonly string[], valu
   }
 }
 
-async function showFile(path: string, places: readonly string[], crashLog: string | null, server: string | null, project: Project | null): Promise<number> {
+/** `path`: null lets the user choose a file of the project. */
+async function showScreen(path: string | null, values: Values, project: Project | null): Promise<number> {
+  const places = [...(values.libraries ?? []), ...(project?.libraries ?? [])];
   const missing = places.find((place) => !existsSync(place));
   if (missing !== undefined) return fail(`there is no file or folder ${missing}`);
   if (!process.stdin.isTTY || !process.stdout.isTTY) return fail(`the screen needs a terminal. Without one, use a command. gander help shows them`);
@@ -166,7 +174,7 @@ async function showFile(path: string, places: readonly string[], crashLog: strin
   // Outside of the folder of gander, Bun compiles JSX for the slower mode, and React does not have the function for it in this one.
   require("react/jsx-dev-runtime").jsxDEV = require("react/jsx-runtime").jsx;
   const { startTui } = await import("../tui/index.ts"); // the other commands start faster without it
-  await startTui(path, places, crashLog, server, project);
+  await startTui({ path, places, crashLog: values.crash ?? null, server: values.debug ?? null, onDisk: project });
   return 0;
 }
 

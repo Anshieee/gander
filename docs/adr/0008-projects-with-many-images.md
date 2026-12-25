@@ -31,9 +31,8 @@ A click on `libraryNotFound` offers to add the library to the project.
   adds one or follows an import.
 - Links follow the rules of each platform: two-level names and re-exports on macOS,
   symbol versions on Linux, forwarders and API sets on Windows.
-- Until [ADR 0017](0017-a-project-is-a-folder.md) is done, user edits stay with the binary ([ADR 0007](0007-user-edits-apart-from-analysis.md)),
-  so a name in `libc` appears in every project that uses the same file. The project keeps
-  its list of images, where they come from, and what is open.
+- A project that the user makes keeps its images and their edits in its folder ([ADR 0017](0017-a-project-is-a-folder.md)). In a temporary one,
+  user edits stay with the binary ([ADR 0007](0007-user-edits-apart-from-analysis.md)), so a name in `libc` appears in all the others.
 - macOS keeps most system libraries in the dyld shared cache, not in separate files. A
   loader must be able to take an image out of the cache.
 - Memory needs a limit for the whole project. The spike kept 544 MB for one large binary.

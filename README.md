@@ -32,6 +32,8 @@ bun src/app/main.ts links ./rootfs/bin/httpd --libraries ./rootfs
 
 On the screen, `--libraries` lets a click on a call to an import open its library.
 
+In the folder of a project, which `gander project new` makes, `bun src/app/main.ts` without a file shows its files to choose one.
+
 `--debug` runs a program on Linux step by step, through `gdbserver`:
 
 ```sh

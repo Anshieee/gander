@@ -4,8 +4,9 @@ import { basename, join, resolve } from "node:path";
 import { RGBA } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
-import { type Project as OwnProject, readEdits, readProject, startEngine, writeProject } from "../engine/index.ts";
+import { type Project as SavedOnDisk, readEdits, readProject, startEngine, writeProject } from "../engine/index.ts";
 import { App } from "./App.tsx";
+import { OwnProject } from "./model/ownProject.ts";
 import { Project } from "./model/project.ts";
 import { FUNCTIONS_WIDTH, type Panel } from "./model/layout.ts";
 
@@ -13,16 +14,18 @@ import { FUNCTIONS_WIDTH, type Panel } from "./model/layout.ts";
 const TRIES = process.env.GANDER_RECORD === undefined ? 200 : 2000;
 
 /** Opens a fixture, or a file with its full path, on a screen for tests, with the real engine in its thread. */
-export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder, server = null, own = null }: { maxMemory?: number; dataFolder?: string; server?: string | null; own?: OwnProject | null } = {}) {
+export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder, server = null, own = null }: { maxMemory?: number; dataFolder?: string; server?: string | null; own?: SavedOnDisk | null } = {}) {
   let quits = 0;
   const opened: string[] = [];
   const path = resolve(import.meta.dir, "../../tests/fixtures/elf", fixture);
   const folder = await mkdtemp(join(tmpdir(), "gander-"));
   const folders = { data: dataFolder ?? join(folder, "data"), cache: join(folder, "cache") };
+  const ownProject = own && new OwnProject(own, folders);
   const project = new Project({
+    own: ownProject,
     startEngine(file, onEvent) {
       opened.push(basename(file));
-      return startEngine(file, folders, own, onEvent, (message) => { throw new Error(message); });
+      return startEngine(file, folders, ownProject && ownProject.now, onEvent, (message) => { throw new Error(message); });
     },
     saved: await readProject(folders.data, path), save: (saved) => writeProject(folders.data, saved), crashLog, server, maxMemory, quit: () => quits++,
   });
@@ -61,7 +64,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
     /** The files that were opened, each time. */
     opened,
     /** What another gander does with the same file. */
-    edits: () => readEdits(path, folders, own),
+    edits: () => readEdits(path, folders, ownProject && ownProject.now),
     /** A key such as "g", or text to type. */
     type: (keys: string) => act(async () => { await test.mockInput.typeText(keys); }),
     /** Presses Enter before the screen can answer to the text. */

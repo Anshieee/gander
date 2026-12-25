@@ -19,6 +19,7 @@ export function StatusBar({ workspace: { path, file, editor: { message }, projec
             {`  ${file.progress.functions.toLocaleString("en-US")} functions${file.progress.done ? "" : ", looking for more..."}`}
           </text>
         ) : null}
+        {file.kind === "open" && file.refusal !== null ? <text fg={theme.data} wrapMode="none">{"  not in the project, a adds it"}</text> : null}
         {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
       </box>
       <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? RUN_HINTS[runner.view.kind] : HINTS)}</text>

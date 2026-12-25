@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "../../engine/index.ts";
+import { fuzzyMatch, type ListedFile, pathFrom } from "../../engine/index.ts";
 import { ACTIONS } from "../actions.ts";
 import type { Workspace } from "../model/workspace.ts";
 
@@ -9,14 +9,20 @@ export interface Result {
   positions: readonly number[];
   /** At the right: an address or a key. */
   detail: string;
-  choose(workspace: Workspace): void;
+  /** Why it cannot be chosen. */
+  problem?: string;
+  choose(): void;
 }
 
 export interface Results { items: readonly Result[]; more: number }
 
-/** What the omnibox finds: actions for ">text", comments for ":text", and functions and data for anything else. */
-export async function findResults(text: string, { engine, project: { runner } }: Workspace): Promise<Results> {
-  if (text.startsWith(">")) return { items: findActions(text.slice(1).trim()), more: 0 };
+/** What the omnibox finds: actions for ">text", files of the project for "@text", comments for ":text", and functions and data for anything else. */
+export async function findResults(text: string, workspace: Workspace, files: readonly ListedFile[]): Promise<Results> {
+  const { engine, project } = workspace;
+  const { runner, own } = project;
+  if (text === "") return { items: [], more: 0 };
+  if (text.startsWith(">")) return { items: findActions(text.slice(1).trim(), workspace), more: 0 };
+  if (text.startsWith("@")) return own ? findFiles(text.slice(1).trim(), own.folder, files, (path) => project.openProgramAt(path)) : { items: [], more: 0 };
   const isComment = text.startsWith(":");
   const [{ hits, more }, live] = await Promise.all([
     isComment ? engine.searchComments(text.slice(1).trim()) : engine.search(text.trim()),
@@ -26,14 +32,26 @@ export async function findResults(text: string, { engine, project: { runner } }:
   const inRun: Result[] = live === null || "problem" in live ? [] : [{ key: "in the run", label: value, positions: [], detail: "in memory now", choose: () => void runner.memory.follow(value) }];
   const inFile = hits.map(({ place, name, positions }): Result => ({
     key: `${place.at} ${name}`, label: name ?? "data", positions, detail: `${place.kind === "code" ? "" : "data  "}${place.at.toString(16)}`,
-    choose: (workspace) => workspace.open(place),
+    choose: () => workspace.open(place),
   }));
   return { more, items: [...inRun, ...inFile] };
 }
 
-function findActions(text: string): Result[] {
+/** The files of a project, in its order when there is no text. */
+export function findFiles(text: string, folder: string, files: readonly ListedFile[], open: (path: string) => void): Results {
+  const found = files.flatMap(({ file: { path }, isThere, edits }) => {
+    const label = pathFrom(folder, path);
+    const match = fuzzyMatch(text, label);
+    const detail = !isThere ? "not there" : edits === 0 ? "" : `${edits} ${edits === 1 ? "edit" : "edits"}`;
+    const problem = isThere ? {} : { problem: `${label} is not there. When it is at another path: gander project add <path>` };
+    return match ? [{ key: path, label, positions: match.positions, detail, ...problem, choose: () => open(path), score: match.score }] : [];
+  });
+  return { items: found.sort((a, b) => b.score - a.score), more: 0 };
+}
+
+function findActions(text: string, workspace: Workspace): Result[] {
   return ACTIONS.flatMap(({ title, keys, run }) => {
     const match = fuzzyMatch(text, title);
-    return match ? [{ key: title, label: title, positions: match.positions, detail: keys[0] ?? "", choose: run, score: match.score }] : [];
+    return match ? [{ key: title, label: title, positions: match.positions, detail: keys[0] ?? "", choose: () => run(workspace), score: match.score }] : [];
   }).sort((a, b) => b.score - a.score);
 }

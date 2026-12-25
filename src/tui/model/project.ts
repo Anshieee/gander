@@ -4,6 +4,7 @@ import { Runner } from "../run/runner.ts";
 import { Stacks } from "../stacks/stacks.ts";
 import { History } from "./history.ts";
 import { Libraries } from "./libraries.ts";
+import type { OwnProject } from "./ownProject.ts";
 import { Workspace } from "./workspace.ts";
 
 export type StartEngine = (path: string, onEvent: (event: EngineEvent) => void) => Engine;
@@ -14,6 +15,8 @@ export const MAX_MEMORY = 2 ** 31;
 /** The longest time that a process can take to end when the user quits. */
 const END_MS = 5000;
 
+const NO_PROJECT = "There is no project here. gander project new makes one";
+
 /** A place in one of the files. */
 interface Visit { path: string; place: Place }
 
@@ -21,8 +24,10 @@ interface ProjectOptions {
   startEngine: StartEngine;
   /** The program that the user opened, and what gander knows about its libraries. */
   saved: SavedProject;
-  /** Keeps the project for the next time. */
+  /** Keeps the libraries for the next time. A project of the user has its own ones. */
   save: (project: SavedProject) => Promise<void>;
+  /** The project that the user made. null: there is none here. */
+  own: OwnProject | null;
   crashLog: string | null;
   /** How to get to the gdbserver of the program. null: the program does not run at the start. */
   server: string | null;
@@ -35,6 +40,8 @@ interface ProjectOptions {
 export class Project {
   /** The file on the screen. */
   active: Workspace;
+  /** The file that the user opened: the one that a process runs, and that the libraries are for. */
+  program: string;
   /** The calls of a crash, or those that lead to a function. */
   readonly stacks: Stacks;
   readonly libraries: Libraries;
@@ -52,14 +59,15 @@ export class Project {
 
   constructor(private readonly options: ProjectOptions) {
     this.server = options.server;
+    this.program = options.saved.program;
     this.stacks = new Stacks(this, options.crashLog);
     this.libraries = new Libraries(this, options.saved.places);
     this.hashes = options.saved.files;
     this.active = this.fileAt(this.program);
   }
 
-  get program(): string {
-    return this.options.saved.program;
+  get own(): OwnProject | null {
+    return this.options.own;
   }
 
   quit(): void {
@@ -114,21 +122,59 @@ export class Project {
     return file;
   }
 
+  /** Shows a file as if the user had started gander with it. */
+  openProgramAt(path: string): void {
+    this.program = path;
+    this.openFile(path);
+  }
+
+  /** Lets the user choose a file of the project. */
+  askFile(): void {
+    if (this.own) this.active.update({ omnibox: { text: "@" } });
+    else this.active.editor.say(NO_PROJECT);
+  }
+
+  /** Adds the file on the screen to the project, and opens it again with the edits that it has there. */
+  async addActive(): Promise<void> {
+    const { active, own } = this;
+    const { editor, file, here, path } = active;
+    if (!own) return editor.say(NO_PROJECT);
+    if (file.kind !== "open") return;
+    if (file.refusal === null) return editor.say(`${basename(path)} is in the project already`);
+    if (this.runner.isActiveIn(active)) return editor.say("End the code that runs first, with d");
+    const added = await own.addFile(path);
+    if ("problem" in added) return editor.say(added.problem);
+    if (this.files.get(path) !== active) return; // it was closed meanwhile
+    active.engine.stop();
+    this.files.delete(path);
+    if (this.stacks.shown?.file === active) this.stacks.shown = null;
+    const next = this.fileAt(path);
+    if (here) next.goTo(here.at);
+    if (this.active === active) this.activate(next);
+    next.editor.say(`${basename(path)} is in the project now${added.copied > 0 ? `, with ${added.copied === 1 ? "its edit" : `its ${added.copied} edits`}` : ""}`);
+  }
+
+  /** The user said where a library is. */
+  libraryFound(place: string): void {
+    void this.own?.addLibraries(place).then((failed) => failed && this.active.editor.say(failed.problem));
+  }
+
   /** Keeps the project, and says when the file is not the one of the last time. */
-  fileOpened(file: Workspace, hash: string): void {
+  fileOpened(file: Workspace, { hash, refusal }: { hash: string; refusal: string | null }): void {
     const before = this.hashes[file.path];
     this.hashes = { ...this.hashes, [file.path]: hash };
     this.save();
     const { server } = this;
     this.server = null;
     if (server !== null) void this.runner.debug(server);
+    if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version, without the names and comments of the old one`);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 
   /** A program alone is not worth a project. */
   private save(): void {
     const { program, hashes: files, libraries: { places } } = this;
-    if (places.length === 0 && Object.keys(files).length < 2) return;
+    if (this.own || (places.length === 0 && Object.keys(files).length < 2)) return;
     void this.options.save({ program, places, files }).catch((error: Error) => this.active.editor.say(`The project cannot be saved: ${error.message}`));
   }
 
