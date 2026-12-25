@@ -25,7 +25,7 @@ export const OPTIONS = {
   remove: { type: "boolean", summary: "takes it away" },
   reason: { type: "string", value: "<text>", summary: "why the edit is right" },
   seconds: { type: "string", value: "<number>", summary: "how long it can take. Without it, 5" },
-  at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, or a system call such as syscall:connect" },
+  at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, a system call such as syscall:connect, or memory that changes such as write:counter or write:0x4c5010:8" },
   if: { type: "string", value: "<condition>", summary: "only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello" },
   stops: { type: "string", value: "<number>", summary: "how many times to stop at most. Without it, 10" },
   read: { type: "string", multiple: true, value: "<address>:<size>", summary: "memory to show at each stop, such as rsi:32, rsi:rdx or rsp+0x20:8, or instructions, such as rip:20i" },

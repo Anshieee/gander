@@ -1,21 +1,18 @@
 import { type Connected, numberOf, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, type Stop, Target, type Thread } from "../../debugger/index.ts";
 import { type Decoder, openDecoder } from "../../decoder/index.ts";
-import { type Address, address, endsSoon } from "../../shared/index.ts";
+import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { registerValue } from "../run/liveValues.ts";
 import { returnOfCallAt } from "./callAt.ts";
-import type { Condition } from "./condition.ts";
 import { ProcessModules } from "./modules.ts";
 import { isNormalSignal, isOfProgram, NORMAL_SIGNALS, TRAP } from "./signals.ts";
 import { Interruption } from "./interruption.ts";
+import { closeTarget, lastOutput } from "./closeTarget.ts";
 import type { LoadedProgram } from "./loadedProgram.ts";
 import { startTarget } from "./startTarget.ts";
+import { WantedStops } from "./wantedStops.ts";
+import { Watches, type Write } from "./watches.ts";
 import { whenEnded } from "./whenEnded.ts";
-
-/** For a server that does not end, in milliseconds. */
-const MAX_WAIT = 1000;
-/** The server says that the program ended before all that the program wrote is here. Not every server ends with it. */
-const LAST_OUTPUT_WAIT = 300;
 
 /** A process of the open file. All its addresses are those that the process sees. */
 export class Process {
@@ -34,10 +31,10 @@ export class Process {
   private readonly unfinished = new Map<string | null, Address>();
   /** The numbers of the system calls where the user wants to stop. */
   private systemCalls: readonly number[] = [];
-  /** Which stops at breakpoints and system calls the user wants. null: all of them. */
-  condition: Condition | null = null;
-  /** How many stops `condition` did not want. */
-  skipped = 0;
+  readonly wanted: WantedStops;
+  readonly watches: Watches;
+  /** `finishWrite` got to a stop that `run` did not give yet. */
+  private isEarly = false;
   /** Those of the active thread, because each question can take long. null: nobody asked for them. */
   private known: Promise<RegisterValues> | null = null;
   /** They are the same until the process runs. null: nobody asked for them. */
@@ -47,7 +44,10 @@ export class Process {
     readonly target: Target, public modules: ProcessModules, readonly decoder: Decoder, private readonly connected: Connected,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop, readonly interruption = new Interruption(target, connected),
-  ) {}
+  ) {
+    this.wanted = new WantedStops(target);
+    this.watches = new Watches(target);
+  }
 
   /** `path`: the one of the open file. `server`: `host:port`, a command that talks with gdbserver, or what QEMU has to run. `say`: gets what takes long. A program that starts now runs until its first instruction. */
   static async start(open: OpenImage, path: string, server: string | QemuProgram, say: (text: string) => void): Promise<Process | { problem: string }> {
@@ -69,7 +69,7 @@ export class Process {
   /** After `exec`: forgets all about the old program, and runs until the first instruction of the new one. */
   async enter({ module, ready }: LoadedProgram): Promise<void> {
     const { reason } = this.stop;
-    for (const old of [this.breakpoints, this.signals, this.places, this.unfinished]) old.clear();
+    for (const old of [this.breakpoints, this.signals, this.places, this.unfinished, this.watches]) old.clear();
     this.regionList = null;
     this.modules = new ProcessModules(this.target, [module]);
     if ((await this.place()).pc !== ready) await this.runTo(ready);
@@ -86,9 +86,10 @@ export class Process {
     const target = await Target.connect(connected.channel);
     await target.ignoreSignals(NORMAL_SIGNALS);
     const made = new Process(target, new ProcessModules(target, this.modules.list), this.decoder, connected, false, target.start);
-    made.condition = this.condition;
+    made.wanted.condition = this.wanted.condition;
     await made.stopped(target.start);
     for (const at of this.breakpoints) await made.setBreakpoint(at, true);
+    for (const watched of this.watches.all) await made.watches.add(watched);
     await made.stopAtCalls(this.systemCalls);
     return made;
   }
@@ -115,22 +116,28 @@ export class Process {
 
   /** Runs until something stops the process that the user wants to know about. */
   async run(): Promise<void> {
+    if (this.isEarly && !(this.isEarly = false) && await this.isWanted()) return;
     while (!(await this.goOn()) || !(await this.isWanted()));
   }
 
   private async isWanted(): Promise<boolean> {
-    const { reason } = this.stop;
-    if (reason.kind === "signal") return !isNormalSignal(reason); // not every target passes them without a stop
-    if (reason.kind === "leavesSystem") return false; // the user wants the arguments
-    if ((reason.kind !== "breakpoint" && reason.kind !== "entersSystem") || this.temporary !== null || this.condition === null) return true;
-    const isWanted = await this.condition(await this.registers(), (at, size) => this.target.read(at, size));
-    if (!isWanted) this.skipped++;
-    return isWanted;
+    return this.temporary !== null && this.stop.reason.kind === "breakpoint" ? true : this.wanted.has(this.stop.reason, () => this.registers());
+  }
+
+  /** Runs the instruction that stopped the process because it writes to memory of `watches`, and says what it did. null: it stopped for another reason. */
+  async finishWrite(): Promise<Write | null> {
+    const [{ thread }, { pc }] = [this.stop, await this.place()];
+    if (this.watches.isPending(thread)) {
+      await this.leaveBreakpoint(thread, pc);
+      this.isEarly = this.stop.reason.kind !== "step";
+      if (this.isEarly && !this.ended && (await this.place()).pc === pc) return null; // something stopped it before the write
+    }
+    return this.ended ? null : this.watches.finished();
   }
 
   /** false: nothing happened that the user wants to know, and it has to go on again. */
   private async goOn(): Promise<boolean> {
-    for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc)) {
+    for (const [thread, pc] of [...this.places]) if (this.stopsAt(pc) || this.watches.isPending(thread)) {
       await this.leaveBreakpoint(thread, pc);
       if (this.stop.reason.kind !== "step") return true;
       if (this.stop.thread !== thread) return this.explain();
@@ -153,7 +160,6 @@ export class Process {
       await this.stepInstruction(thread, pc);
       const { reason } = this.stop;
       if (thread === null || this.stop.thread !== thread || this.interruption.isAsked) break;
-      if (reason.kind === "step" && waiting !== null && (await this.place()).pc === pc) continue; // the signal ended the step of QEMU too early
       if (reason.kind !== "signal" || !isNormalSignal(reason) || (waiting ?? reason.signal) !== reason.signal) break;
       waiting = reason.signal;
       this.signals.delete(thread);
@@ -233,15 +239,8 @@ export class Process {
   }
 
   /** Ends a process that gander started, and leaves any other one as it was. */
-  async close(): Promise<void> {
-    if (!this.ended && this.wasRunning) {
-      for (const at of this.breakpoints) await this.target.setBreakpoint(at, false);
-      await this.target.detach();
-    } else if (!this.ended) {
-      this.target.kill();
-    }
-    this.target.close();
-    await (this.connected.recorded ?? endsSoon(this.connected.ended, MAX_WAIT)); // the last output can come late
+  close(): Promise<void> {
+    return closeTarget(this.target, this.connected, this.ended ? "ended" : this.wasRunning ? [...this.breakpoints] : "ours");
   }
 
   /** The memory that the process has now. Empty: the target does not say it. */
@@ -276,9 +275,11 @@ export class Process {
     this.stop = stop = this.interruption.explain(stop);
     this.selected = this.known = this.threadList = null;
     if (this.ended) {
-      // Others can go on and write for a long time, and who follows them reads the output at the end.
-      if (!this.connected.onFork) await endsSoon(this.connected.ended, LAST_OUTPUT_WAIT);
-    } else this.places.set(stop.thread, (await this.place()).pc);
+      await lastOutput(this.connected);
+    } else {
+      this.places.set(stop.thread, (await this.place()).pc);
+      await this.watches.stopped(stop);
+    }
     if (stop.reason.kind === "signal" && stop.thread !== null) this.signals.set(stop.thread, stop.reason.signal);
   }
 

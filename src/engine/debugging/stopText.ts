@@ -19,6 +19,7 @@ export async function stopText({ stop: { reason, thread }, thread: active, targe
     }
     case "exec": return `it started ${reason.path}`;
     case "entersSystem": return `it calls ${systemCallName(reason.call)} of the system`;
+    case "writes": return `${reason.call === null ? "it writes" : `the call ${systemCallName(reason.call)} of the system wrote`} at ${hex(reason.address)}`;
     case "interrupted": return "it was stopped while it ran";
     default: return "it is paused";
   }

@@ -1,0 +1,23 @@
+accel/tcg: end a step only after the instruction ran
+
+When another thread or a signal stopped the block before it started, the debugger got the end of a step that did not happen.
+
+
+diff --git a/accel/tcg/cpu-exec.c b/accel/tcg/cpu-exec.c
+index ef3d967e3af08fa7796136c5adabf689173076b7..c3afb01a8d8da3ab0091cc1d179237594c9dc921 100644
+--- a/accel/tcg/cpu-exec.c
++++ b/accel/tcg/cpu-exec.c
+@@ -493,9 +493,11 @@ cpu_tb_exec(CPUState *cpu, TranslationBlock *itb, int *tb_exit)
+     /*
+      * If gdb single-step, and we haven't raised another exception,
+      * raise a debug exception.  Single-step with another exception
+-     * is handled in cpu_handle_exception.
++     * is handled in cpu_handle_exception. When the TB did not start, the
++     * instruction did not run yet.
+      */
+-    if (unlikely(cpu->singlestep_enabled) && cpu->exception_index == -1) {
++    if (unlikely(cpu->singlestep_enabled) && *tb_exit <= TB_EXIT_IDX1
++        && cpu->exception_index == -1) {
+         cpu->exception_index = EXCP_DEBUG;
+         cpu_loop_exit(cpu);
+     }

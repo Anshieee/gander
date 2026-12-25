@@ -158,6 +158,16 @@ export class Target {
     await this.connection.ask(`${isOn ? "Z" : "z"}0,${at.toString(16)},1`);
   }
 
+  /** Stops when something writes there. false: the target cannot. */
+  async watchWrites(at: Address, size: number): Promise<boolean> {
+    return (await this.connection.ask(`Z2,${at.toString(16)},${size.toString(16)}`)) === "OK";
+  }
+
+  /** The instruction did not write yet. A processor stops after it. */
+  get stopsBeforeWrites(): boolean {
+    return this.stepsBreakpoints;
+  }
+
   /** Runs until something stops it. `signals`: those that threads get first. */
   run(signals: ReadonlyMap<string, number> = new Map()): Promise<Stop> {
     return this.resume(signals.size === 0 ? "c" : `vCont;${[...signals].map(([thread, signal]) => `C${hexByte(signal)}:${thread};`).join("")}c`);
