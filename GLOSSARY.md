@@ -7,8 +7,11 @@ the words its code, docs and messages use.
 
 **Project**:
 A set of **Images** that the user works on together, such as a program and its
-libraries. The user makes it with `gander project new`, and it is a folder with their work.
+libraries. The user makes it with `gander project new`, and it is a folder with their work. Without one, gander uses a **temporary project**, which has no edits of its own.
 _Avoid_: workspace, session
+
+**Version**:
+The contents that a file of a **Project** had at one time. Each edit belongs to one, and `gander project update` takes the edits to the next one.
 
 **Image**:
 One loaded binary, in the same shape for every file format.

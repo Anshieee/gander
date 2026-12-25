@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { basename, sep } from "node:path";
-import { findProjectUses, type ImportLink, shortPath, type Project, realPath, userFolders } from "../../engine/index.ts";
+import { findProjectUses, type ImportLink, NOT_THERE, type Project, realPath, shortPath, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import { ask } from "../ask.ts";
 import type { Values } from "../cli/arguments.ts";
@@ -17,7 +17,7 @@ export async function askProject(command: Command, folder: string, args: readonl
   const listed = project.files.map(({ path }) => path).filter((path) => root === project.folder || path.startsWith(root + sep));
   if (listed.length === 0) return { problem: `the project ${project.folder} has no files there` };
   const paths = listed.filter(existsSync);
-  for (const path of listed) if (!paths.includes(path)) diagnostics.push({ part: shortPath(project.folder, path), problem: "it is not there. When it is at another path: gander project add <path>" });
+  for (const path of listed) if (!paths.includes(path)) diagnostics.push({ part: shortPath(project.folder, path), problem: NOT_THERE });
   if (command.inProject === "uses") return usesOf(project, paths, args[0]!, diagnostics);
 
   const rows: Row[] = [];
@@ -47,21 +47,21 @@ export async function askProject(command: Command, folder: string, args: readonl
 async function usesOf(project: Project, paths: readonly string[], name: string, diagnostics: Diagnostic[]): Promise<Rows | Problem> {
   if (/^(0x)?[0-9]/.test(name)) return { problem: `${name} is an address, and each file has its own ones. Write the file, or a name` };
   const rows: Row[] = [];
-  const inside = (path: string) => shortPath(project.folder, path);
+  const short = (path: string) => shortPath(project.folder, path);
   const { found, diagnostics: others } = await findProjectUses(project, paths, name, userFolders(), ({ path, image, target, uses }) => {
-    for (const use of uses) rows.push({ file: inside(path), ...useRow(image, use), of: targetItem(target, inside) });
+    for (const use of uses) rows.push({ file: short(path), ...useRow(image, use), of: targetItem(target, short) });
   });
-  diagnostics.push(...others.map(({ part, problem }) => ({ part: inside(part), problem })));
+  diagnostics.push(...others.map(({ part, problem }) => ({ part: short(part), problem })));
   if (found === 0) return { problem: `no file has ${name}. The command search finds names` };
   return Object.assign(rows, { ifEmpty: "The name is there, and nothing uses it" });
 }
 
 /** Where the thing is that a file uses. */
-function targetItem(link: ImportLink, inside: (path: string) => string): Item {
+function targetItem(link: ImportLink, short: (path: string) => string): Item {
   switch (link.kind) {
-    case "linked": return new Item({ status: link.kind, file: inside(link.target.path), address: hex(link.target.address) }, `${basename(link.target.path)} ${hex(link.target.address)}`);
-    case "noAddress": return new Item({ status: link.kind, file: inside(link.path), address: null }, `${basename(link.path)}, for each thread`);
-    case "ambiguous": return new Item({ status: link.kind, file: null, address: null }, `one of ${link.candidates.map(inside).join(", ")}`);
+    case "linked": return new Item({ status: link.kind, file: short(link.target.path), address: hex(link.target.address) }, `${basename(link.target.path)} ${hex(link.target.address)}`);
+    case "noAddress": return new Item({ status: link.kind, file: short(link.path), address: null }, `${basename(link.path)}, for each thread`);
+    case "ambiguous": return new Item({ status: link.kind, file: null, address: null }, `one of ${link.candidates.map(short).join(", ")}`);
     case "libraryNotFound": return new Item({ status: link.kind, file: null, address: null }, `not found: ${link.libraries.join(" or ")}`);
     case "exportNotFound": return new Item({ status: link.kind, file: null, address: null }, "no library has it");
   }

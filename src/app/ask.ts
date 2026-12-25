@@ -1,4 +1,4 @@
-import { type Author, libraryPlaces, LinkScope, loadDeclarations, openFile, type Project, readEdits, spreadDeclarations, userFolders } from "../engine/index.ts";
+import { type Author, libraryPlaces, LinkScope, loadDeclarations, openFile, type Project, readEdits, shortPath, spreadDeclarations, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import type { Values } from "./cli/arguments.ts";
@@ -21,7 +21,7 @@ export async function ask(command: Command, path: string, args: readonly string[
     diagnostics.push(...result.image.diagnostics);
     if (command.needs === "image") return command.run(result.image);
     const scope = await LinkScope.open(path, libraries);
-    return "problem" in scope ? scope : command.run(result.image, scope);
+    return "problem" in scope ? scope : command.run(result.image, scope, (path) => (project ? shortPath(project.folder, path) : path));
   }
   const file = await openFile(path, userFolders(), project);
   if ("problem" in file) return { problem: file.problem };

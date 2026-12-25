@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { existsSync, statSync } from "node:fs";
-import { libraryPlaces, type Project } from "../engine/index.ts";
+import { libraryPlaces, NOT_THERE, type Project, shortPath } from "../engine/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import { ask } from "./ask.ts";
 import { countOf, readArguments, type Values } from "./cli/arguments.ts";
@@ -10,7 +10,7 @@ import type { Problem } from "./commands/command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { forTerminal, type Report, type Rows, toList, toText } from "./output.ts";
 import { askProject } from "./project/askProject.ts";
-import { currentProject, fileNamed, PROJECT_ACTIONS } from "./project/projectCommands.ts";
+import { actionUsage, currentProject, fileNamed, PROJECT_ACTIONS } from "./project/projectCommands.ts";
 import { runSkill } from "./skill/skill.ts";
 
 async function main(): Promise<number> {
@@ -43,13 +43,11 @@ async function main(): Promise<number> {
   if (name === "project") {
     const action = Object.hasOwn(PROJECT_ACTIONS, word ?? "") ? PROJECT_ACTIONS[word ?? ""]! : null;
     if (action === null) return fail(`there is no action ${word} for a project. gander help project shows them`);
-    const wrong = wrongOption(["project", word].join(" ").trim(), used, [...action.options, ...COMMON]) ?? wrongNumber(values);
+    const wrong = wrongOption(["project", word].join(" ").trim(), used, [...action.options, ...COMMON]) ?? wrongCount(args, action.args, `project${word === undefined ? "" : ` ${word}`}`, actionUsage(word ?? "")) ?? wrongNumber(values);
     if (wrong !== null) return wrong;
     const diagnostics: Diagnostic[] = [];
-    const answer = await action.run(args, values, diagnostics);
-    if ("problem" in answer) return fail(answer.problem);
-    const project = "report" in answer ? null : currentProject(values); // the report is about the project
-    return print(answer, values, diagnostics, project && "problem" in project ? null : project, false);
+    const done = await action.run(args, values, diagnostics);
+    return "problem" in done ? fail(done.problem) : print(done.answer, values, diagnostics, done.project, false);
   }
   const project = currentProject(values);
   if (project && "problem" in project) return fail(project.problem);
@@ -62,17 +60,16 @@ async function main(): Promise<number> {
   }
   const wrong = wrongOption(name, used, [...(command.options ?? []), ...COMMON]);
   if (wrong !== null) return wrong;
-  const { least, most } = countOf(command.args ?? "");
   const path = word === undefined ? undefined : pathOf(word, project);
   if (path === null) {
     const file = args.find(existsSync);
     return fail(`there is no file ${word}${file === undefined ? "" : `. The file goes first: gander ${[name, file, word, ...args.filter((each) => each !== file)].join(" ")}`}`);
   }
   if (typeof path === "object") return fail(path.problem);
-  if (path === undefined || args.length < least) return fail(`${name} needs more: ${usageOf(name, command)}\ngander help ${name} says more`);
-  if (args.length > most) return fail(`${args[most]} is too much for ${name}: ${usageOf(name, command)}${most > 0 ? ". A text with spaces goes in quotes" : ""}`);
-  const wrongValue = wrongNumber(values);
-  if (wrongValue !== null) return wrongValue;
+  const usage = usageOf(name, command);
+  if (path === undefined) return needsMore(name, usage);
+  const wrongWords = wrongCount(args, command.args ?? "", name, usage) ?? wrongNumber(values);
+  if (wrongWords !== null) return wrongWords;
 
   const diagnostics: Diagnostic[] = [];
   const answer = await (statSync(path).isDirectory() ? askProject : ask)(command, path, args, values, project, diagnostics);
@@ -85,7 +82,7 @@ function pathOf(name: string, project: Project | null): string | Problem | null 
   const file = project && fileNamed(project, name);
   if (!file) return existsSync(name) ? name : null;
   if ("problem" in file) return file;
-  return existsSync(file.path) ? file.path : { problem: `the project ${project.folder} has the file ${file.path}, and it is not there. When it is at another path: gander project add <path>` };
+  return existsSync(file.path) ? file.path : { problem: `${shortPath(project.folder, file.path)} of the project ${project.folder}: ${NOT_THERE}` };
 }
 
 /** `isList`: each row is a long one, that reads better from top to bottom. */
@@ -118,6 +115,15 @@ const NUMBERS = [
 function wrongNumber(values: Values): number | null {
   const wrong = NUMBERS.find(([option, isRight]) => values[option] !== undefined && !isRight(Number(values[option])));
   return wrong ? fail(`--${wrong[0]} needs ${wrong[2]}, and ${values[wrong[0]]} is not one`) : null;
+}
+
+const needsMore = (what: string, usage: string) => fail(`${what} needs more: ${usage}\ngander help ${what.split(" ")[0]} says more`);
+
+/** `declared`: the words that it has, such as `<address> [size]`. */
+function wrongCount(words: readonly string[], declared: string, what: string, usage: string): number | null {
+  const { least, most } = countOf(declared);
+  if (words.length < least) return needsMore(what, usage);
+  return words.length > most ? fail(`${words[most]} is too much for ${what}: ${usage}${most > 0 ? ". A text with spaces goes in quotes" : ""}`) : null;
 }
 
 function wrongOption(what: string, used: ReadonlySet<OptionName>, has: readonly OptionName[]): number | null {

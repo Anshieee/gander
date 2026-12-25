@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rename as moveFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { address, hex } from "../../shared/index.ts";
@@ -11,13 +11,12 @@ import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
 import { openFile } from "../storage/openFile.ts";
 import { addFiles } from "./addFiles.ts";
-import { makeProject, openProject } from "./project.ts";
+import { makeProject, NO_OPTIONS, openProject } from "./project.ts";
 import { updateFile } from "./updateFile.ts";
 
 const temporary = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(temporary, { recursive: true }));
 const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf");
-const NOTHING = { libraries: [], headers: [], macros: [] };
 const USER: Author = { by: "user", reason: null };
 const at = (text: string) => address(BigInt(text));
 
@@ -30,11 +29,11 @@ const good = <T>(result: T | { problem: string }): T => {
 async function start(name: string) {
   const folder = join(temporary, name, "project");
   const folders: Folders = { data: join(temporary, name, "data"), cache: join(temporary, name, "cache") };
-  good(makeProject(folder, NOTHING));
+  good(makeProject(folder, NO_OPTIONS));
   const file = join(folder, "tool.so");
   const build = (version: string) => copyFile(join(FIXTURES, version), file);
   const project = () => good(openProject(folder));
-  const add = async () => good(await addFiles(project(), [file], NOTHING, false, folders));
+  const add = async () => good(await addFiles(project(), [file], NO_OPTIONS, false, folders));
   await build("rebuilt-old.so");
   await add();
   const open = async () => {
@@ -117,10 +116,19 @@ test("the new version can be at another path, and takes the place of the old one
   await writeFile(next, "not a program");
   await expect(update(next)).rejects.toThrow();
   await copyFile(join(FIXTURES, "rebuilt-new.so"), next);
-  await addFiles(project(), [next], NOTHING, false, folders); // it can be in the list already
+  await addFiles(project(), [next], NO_OPTIONS, false, folders); // it can be in the list already
   expect(await update(next)).toMatchObject({ moved: 1 });
   expect(project().files).toMatchObject([{ path: next, earlier: [expect.any(String)] }]);
   expect([...new Bun.Glob("versions/*.zst").scanSync(folder)]).toHaveLength(2);
+});
+
+test("a file that only moved stays in the project", async () => {
+  const { folder, open, update, project } = await start("onlyMoved");
+  edit(await open(), { "0x1110": "checksum" });
+  const next = join(project().folder, "next.so");
+  await moveFile(join(folder, "tool.so"), next);
+  expect(await update(next)).toMatchObject({ moved: 0, left: [] });
+  expect(project().files).toMatchObject([{ path: next, earlier: [] }]);
 });
 
 test("without a copy of the old version there is nothing to compare", async () => {

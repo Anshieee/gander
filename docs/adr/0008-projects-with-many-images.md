@@ -22,7 +22,7 @@ type ImportLink =
   | { kind: "exportNotFound" };
 ```
 
-A click on `libraryNotFound` offers to add the library to the project.
+A click on `libraryNotFound` asks where the library is, and the project remembers the answer.
 
 ## Rules
 

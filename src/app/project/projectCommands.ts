@@ -1,16 +1,20 @@
 import { existsSync } from "node:fs";
-import { addFiles, type AddedFile, codePlaceText, filesNamed, fileStates, type FileState, findProject, type LeftEdit, makeProject, openProject, shortPath, type Project, type ProjectOptions, realPath, removeFile, type UpdatedFile, updateFile, userFolders } from "../../engine/index.ts";
+import { addFiles, type AddedFile, codePlaceText, countWaiting, filesNamed, fileStates, type FileState, findProject, type LeftEdit, makeProject, NOT_THERE, openProject, type Project, type ProjectOptions, realPath, removeFile, shortPath, type UpdatedFile, updateFile, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import type { Values } from "../cli/arguments.ts";
 import type { OptionName } from "../cli/options.ts";
 import type { Problem } from "../commands/command.ts";
 import { Item, type Report, type Row, type Rows } from "../output.ts";
 
+/** `project`: the one that the answer is about. */
+interface Done { project: Project; answer: Rows | Report }
+
 interface Action {
-  usage: string;
+  /** The words after its name, as in a command. */
+  args: string;
   summary: string;
   options: readonly OptionName[];
-  run(words: readonly string[], values: Values, diagnostics: Diagnostic[]): Promise<Rows | Report | Problem>;
+  run(words: readonly string[], values: Values, diagnostics: Diagnostic[]): Promise<Done | Problem>;
 }
 
 const OPTIONS: readonly OptionName[] = ["libraries", "headers", "define"];
@@ -18,71 +22,71 @@ const OPTIONS: readonly OptionName[] = ["libraries", "headers", "define"];
 /** What comes after `gander project`. The empty one shows the project. */
 export const PROJECT_ACTIONS: Record<string, Action> = {
   "": {
-    usage: "gander project", options: [],
+    args: "", options: [],
     summary: "the files of the project, how many edits each one has, and which ones changed or are not there",
-    run: async (_, values) => withProject(values, async (project) => describe(project, await fileStates(project))),
+    run: async (_, values) => withProject(values, async (project) => ({ project, answer: describe(project, await fileStates(project)) })),
   },
   new: {
-    usage: "gander project new [folder]", options: OPTIONS,
+    args: "[folder]", options: OPTIONS,
     summary: "makes a folder a project, and remembers the options for its commands",
-    run: async ([given, ...more], values) => {
-      if (more.length > 0) return { problem: `${more[0]} is too much: ${PROJECT_ACTIONS.new!.usage}` };
+    run: async ([given], values) => {
       const options = optionsOf(values);
       const project = "problem" in options ? options : makeProject(given ?? values.project ?? ".", options);
-      return "problem" in project ? project : describe(project, []);
+      return "problem" in project ? project : { project, answer: describe(project, []) };
     },
   },
   add: {
-    usage: "gander project add <file>...", options: [...OPTIONS, "copy"],
-    summary: "adds files with the edits that they have, or options. Also a file that changed or that is at another path now",
-    run: (files, values, diagnostics) => withProject(values, async (project) => {
+    args: "[file ...]", options: [...OPTIONS, "copy"],
+    summary: "adds files with the edits that they have, or options. Also a file that is at another path now",
+    run: (files, values, diagnostics) => withProject(values, async (before) => {
       const options = optionsOf(values);
       if ("problem" in options) return options;
-      if (files.length === 0 && Object.values(options).every((each) => each.length === 0)) return { problem: `write a file or an option: ${PROJECT_ACTIONS.add!.usage}` };
-      const result = await addFiles(project, files, options, values.copy ?? false, userFolders());
+      if (files.length === 0 && Object.values(options).every((each) => each.length === 0)) return { problem: `write a file or an option: ${actionUsage("add")}` };
+      const result = await addFiles(before, files, options, values.copy ?? false, userFolders());
       if ("problem" in result) return result;
-      if (files.length > 0 && result.added.length === 0) return { problem: result.diagnostics.map(({ part, problem }) => `${part}: ${problem}`).join("\n") };
+      const { project, added } = result;
+      if (files.length > 0 && added.length === 0) return { problem: result.diagnostics.map(({ part, problem }) => `${part}: ${problem}`).join("\n") };
       diagnostics.push(...result.diagnostics);
-      return files.length > 0 ? result.added.map((file) => addedRow(project, file)) : describe(result.project, await fileStates(result.project));
+      return { project, answer: files.length > 0 ? added.map((file) => addedRow(project, file)) : describe(project, await fileStates(project)) };
     }),
   },
   update: {
-    usage: "gander project update [file [new file]]", options: [],
-    summary: "gives a file that was built again the edits of the version before, where the place is sure, and lists the others. Without a file, all of them",
-    run: ([name, next, ...more], values, diagnostics) => withProject(values, async (project) => {
-      if (more.length > 0) return { problem: `${more[0]} is too much: ${PROJECT_ACTIONS.update!.usage}` };
-      const file = name === undefined ? null : fileNamed(project, name) ?? { problem: `there is no ${name} in the project ${project.folder}` };
+    args: "[file] [new file]", options: [],
+    summary: "takes the new version of a file that was built again, gives it the edits of the one before where the place is sure, and lists the others. Without a file, all of them",
+    run: ([name, next], values, diagnostics) => withProject(values, async (project) => {
+      const file = name === undefined ? null : oneFile(project, name);
       if (file && "problem" in file) return file;
       const files: Item[] = [];
       const left: Item[] = [];
       for (const each of file ? [file] : project.files) { // one at a time, because each can need gigabytes
-        const result = await updateFile(project, each, next ?? each.path, userFolders());
-        if ("problem" in result && file) return result;
+        const path = next ?? each.path;
+        const result = next === undefined && !existsSync(path) ? { problem: NOT_THERE } : await updateFile(project, each, path, userFolders());
+        const short = shortPath(project.folder, "problem" in result ? path : result.path);
         if ("problem" in result) {
-          diagnostics.push({ part: each.path, problem: result.problem });
+          if (file) return { problem: `${short}: ${result.problem}` };
+          diagnostics.push({ part: short, problem: result.problem });
           continue;
         }
-        const path = shortPath(project.folder, result.path);
-        files.push(new Item({ path, moved: result.moved, left: result.left.length }, `${path}  ${countText(result.moved)} moved, ${result.left.length} without a sure place`));
-        left.push(...result.left.map((edit) => describeLeft(path, result, edit)));
-        diagnostics.push(...result.diagnostics);
+        files.push(new Item({ file: short, moved: result.moved, left: result.left.length }, `${short}  ${countText(result.moved)} moved, ${result.left.length} without a sure place`));
+        left.push(...result.left.map((edit) => describeLeft(short, result, edit)));
+        diagnostics.push(...result.diagnostics.map(({ problem }) => ({ part: short, problem })));
       }
-      return { length: left.length, report: (start, end) => ({ project: project.folder, files, left: left.slice(start, end), next: left.length === 0 ? null : NEXT }) };
+      return { project, answer: { length: left.length, report: (start, end) => ({ files, left: left.slice(start, end), next: left.length === 0 ? null : NEXT }) } };
     }),
   },
   remove: {
-    usage: "gander project remove <file>", options: [],
+    args: "<file>", options: [],
     summary: "takes a file out of the project. Its edits stay, and are there when you add it again",
-    run: ([name, ...more], values) => withProject(values, async (project) => {
-      if (name === undefined || more.length > 0) return { problem: `write one file: ${PROJECT_ACTIONS.remove!.usage}` };
-      const file = fileNamed(project, name);
-      if (file === null) return { problem: `there is no ${name} in the project ${project.folder}` };
+    run: ([name], values) => withProject(values, async (project) => {
+      const file = oneFile(project, name!);
       if ("problem" in file) return file;
       const changed = removeFile(project, file);
-      return "problem" in changed ? changed : [{ file: shortPath(project.folder, file.path), result: "removed from the project" }];
+      return "problem" in changed ? changed : { project: changed, answer: [{ file: shortPath(project.folder, file.path), result: "removed from the project" }] };
     }),
   },
 };
+
+export const actionUsage = (name: string) => ["gander project", name, PROJECT_ACTIONS[name]!.args].filter((part) => part !== "").join(" ");
 
 /** The project that a command uses. null: there is none. */
 export function currentProject({ project }: Values): Project | Problem | null {
@@ -97,6 +101,8 @@ export function fileNamed(project: Project, name: string): Project["files"][numb
   return file ?? null;
 }
 
+const oneFile = (project: Project, name: string) => fileNamed(project, name) ?? { problem: `there is no ${name} in the project ${project.folder}` };
+
 async function withProject<T>(values: Values, work: (project: Project) => Promise<T>): Promise<T | Problem> {
   const project = currentProject(values);
   if (project === null) return { problem: "there is no project here or in a folder above. To make one: gander project new" };
@@ -105,37 +111,43 @@ async function withProject<T>(values: Values, work: (project: Project) => Promis
 
 function describe(project: Project, states: readonly FileState[]): Report {
   const { folder, libraries, headers, macros } = project;
-  const inside = (path: string) => shortPath(folder, path);
-  const files = states.map(({ file, state, edits }) => new Item({ path: inside(file.path), state, edits, hash: file.hash, earlier: file.earlier }, `${inside(file.path)}  ${countText(edits)}${STATES[state]}`));
+  const short = (path: string) => shortPath(folder, path);
+  const files = states.map(({ file: { path, hash, earlier }, state, edits, waiting }) => new Item(
+    { file: short(path), state, edits, waiting, hash, earlier },
+    `${short(path)}  ${countText(edits)}${waiting > 0 ? `. ${countText(waiting)} of earlier versions: gander project update looks for the place` : ""}${STATES[state]}`,
+  ));
   return {
     length: files.length,
-    report: (start, end) => ({ project: folder, libraries: libraries.map(inside), headers: headers.map(inside), macros, files: files.slice(start, end) }),
+    report: (start, end) => ({ files: files.slice(start, end), libraries: libraries.map(short), headers: headers.map(short), macros }),
   };
 }
 
 const countText = (edits: number) => `${edits} ${edits === 1 ? "edit" : "edits"}`;
 const STATES = {
   same: "",
-  changed: ". It changed after it was added. gander project update gives its edits to the new version",
-  notFound: ". It is not there. gander project add knows it at its new path",
+  changed: ". It changed after it was added: gander project update takes the new version, and moves the edits to it",
+  notFound: `. ${NOT_THERE[0]!.toUpperCase()}${NOT_THERE.slice(1)}`,
 } as const satisfies Record<FileState["state"], string>;
 
 const NEXT = "give a function or data its old name with gander rename, and update again. The rest of its edits then go with it";
 
-function describeLeft(path: string, { image }: UpdatedFile, { edit, before, why, candidates }: LeftEdit): Item {
-  const places = candidates.map((at) => ({ address: hex(at), place: codePlaceText(image!, at) }));
+function describeLeft(file: string, { image }: UpdatedFile, { edit, before, why, candidates }: LeftEdit): Item {
+  const places = candidates.map((at) => ({ address: hex(at), where: codePlaceText(image!, at) }));
   return new Item(
-    { path, kind: edit.kind, value: edit.value, by: edit.by, address: hex(edit.address), place: before, why, candidates: places },
-    `${path}  ${edit.kind} ${JSON.stringify(edit.value)}, which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${places.map(({ place }) => place).join(", ")}` : ""}`,
+    { file, kind: edit.kind, value: edit.value, by: edit.by, address: hex(edit.address), where: before, why, candidates: places },
+    `${file}  ${edit.kind} ${JSON.stringify(edit.value)}, which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${places.map(({ where }) => where).join(", ")}` : ""}`,
   );
 }
 
 const RESULTS = {
-  added: "added", newVersion: "new version. gander project update moves the edits to it",
+  added: "added", newVersion: "new version",
   newPath: "it has a new path", alreadyThere: "it was there already",
 } as const satisfies Record<AddedFile["as"], string>;
 
-const addedRow = ({ folder }: Project, { path, as, edits, copied }: AddedFile): Row => ({ file: shortPath(folder, path), result: RESULTS[as], edits, copied });
+function addedRow(project: Project, { path, as, edits, copied }: AddedFile): Row {
+  const waiting = countWaiting(project, project.files.find((file) => file.path === path)!);
+  return { file: shortPath(project.folder, path), result: `${RESULTS[as]}${waiting > 0 ? ". gander project update moves the edits of earlier versions to it" : ""}`, edits, waiting, copied };
+}
 
 /** Where they are now, whatever folder a later command starts in. */
 function optionsOf({ libraries = [], headers = [], define = [] }: Values): ProjectOptions | Problem {

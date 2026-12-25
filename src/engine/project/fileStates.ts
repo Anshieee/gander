@@ -1,13 +1,16 @@
 import { existsSync } from "node:fs";
 import { EditFile } from "../edits/editFile.ts";
 import { hashOf } from "../storage/hash.ts";
+import { earlierEdits } from "./earlierEdits.ts";
 import { editsOf, type Project, type ProjectFile } from "./project.ts";
 
 /** A file of a project, without a look at what it has now. */
 export interface ListedFile { file: ProjectFile; isThere: boolean; edits: number }
 
-/** What happened to a file of a project since it was added. */
-export interface FileState { file: ProjectFile; state: "same" | "changed" | "notFound"; edits: number }
+/** What happened to a file of a project since it was added. `waiting`: how many edits of its earlier versions did not go to this one. */
+export interface FileState { file: ProjectFile; state: "same" | "changed" | "notFound"; edits: number; waiting: number }
+
+export const countWaiting = (project: Project, file: ProjectFile) => earlierEdits(project, file).reduce((sum, { edits }) => sum + edits.length, 0);
 
 export function listFiles({ folder, files }: Project): readonly ListedFile[] {
   const counts = new EditFile(editsOf(folder), "").counts();
@@ -18,7 +21,7 @@ export async function fileStates(project: Project): Promise<readonly FileState[]
   const states: FileState[] = [];
   for (const { file, isThere, edits } of listFiles(project)) { // one at a time, because each can have gigabytes
     const state = !isThere ? "notFound" : (await hashOf(await Bun.file(file.path).bytes())) === file.hash ? "same" : "changed";
-    states.push({ file, state, edits });
+    states.push({ file, state, edits, waiting: countWaiting(project, file) });
   }
   return states;
 }

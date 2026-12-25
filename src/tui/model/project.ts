@@ -145,6 +145,7 @@ export class Project {
     const added = await own.addFile(path);
     if ("problem" in added) return editor.say(added.problem);
     if (this.files.get(path) !== active) return; // it was closed meanwhile
+    this.libraries.places = [...new Set([path, ...this.libraries.places])]; // the files of a project are libraries of each other
     active.engine.stop();
     this.files.delete(path);
     if (this.stacks.shown?.file === active) this.stacks.shown = null;

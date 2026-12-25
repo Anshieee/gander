@@ -2,11 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addFiles, makeProject, openProject } from "../../engine/index.ts";
+import { addFiles, makeProject, NO_OPTIONS, openProject } from "../../engine/index.ts";
 import { openScreen } from "../testScreen.tsx";
 
 const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf");
-const NOTHING = { libraries: [], headers: [], macros: [] };
 const SIZE = { width: 180, height: 20 };
 
 let screen: Awaited<ReturnType<typeof openScreen>>;
@@ -31,9 +30,9 @@ async function start(...names: string[]) {
   temporary = await realpath(await mkdtemp(join(tmpdir(), "gander-own-")));
   const folder = join(temporary, "router");
   await mkdir(folder);
-  const project = good(makeProject(folder, NOTHING));
+  const project = good(makeProject(folder, NO_OPTIONS));
   for (const name of names) await copyFile(join(FIXTURES, name), join(folder, name));
-  good(await addFiles(project, names.map((name) => join(folder, name)), NOTHING, false, { data: join(temporary, "data"), cache: "" }));
+  good(await addFiles(project, names.map((name) => join(folder, name)), NO_OPTIONS, false, { data: join(temporary, "data"), cache: "" }));
   return { folder, read: () => good(openProject(folder)) };
 }
 
@@ -45,7 +44,7 @@ test("@ goes to another file of the project, and escape goes back", async () => 
   await screen.type("@");
   await screen.until((text) => text.includes("network.so") && /cold\.so +not there/.test(text));
   await screen.typeAndEnter("cold");
-  await screen.until("cold.so is not there");
+  await screen.until("cold.so: it is not there");
   await screen.typeAndEnter(`${"\x7f".repeat(4)}net`);
   await screen.until((text) => file(text) === "network.so" && text.includes("17 functions"));
   await screen.type("g");
@@ -93,9 +92,29 @@ test("a file that changed says so, and a takes the new version", async () => {
   await copyFile(join(FIXTURES, "network.so"), join(folder, "values.so"));
   screen = await openScreen(join(folder, "values.so"), SIZE, null, { own: read() });
   await screen.until("values.so changed after it was added");
+  await screen.until("changed after it was added, a takes the new version");
   await screen.type("a");
   await screen.until("values.so is in the project now");
   expect(read().files[0]!.earlier).toHaveLength(1);
+});
+
+test("a file that a added is a library of the others", async () => {
+  const { folder, read } = await start("values.so");
+  const app = join(folder, "app");
+  await copyFile(join(FIXTURES, "project/app"), app);
+  await addFiles(read(), [app], NO_OPTIONS, false, { data: join(temporary, "data"), cache: join(temporary, "cache") });
+  await cp(join(FIXTURES, "project"), join(temporary, "beside"), { recursive: true });
+  screen = await openScreen(join(temporary, "beside/libgreet.so.1"), SIZE, null, { own: read() });
+  await screen.until("a adds it");
+  await screen.type("a");
+  await screen.until("libgreet.so.1 is in the project now");
+  await screen.type("@");
+  await screen.until("app");
+  await screen.typeAndEnter("app");
+  await screen.click("run");
+  await screen.until(isAt("app", "run"));
+  await screen.click("greet", "main");
+  await screen.until(isAt("libgreet.so.1", "greet_new"));
 });
 
 test("a library that the user finds stays in the project", async () => {

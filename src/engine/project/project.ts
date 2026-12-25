@@ -13,6 +13,11 @@ export interface ProjectOptions { libraries: readonly string[]; headers: readonl
 /** A folder with the work of the user about some files. All the paths are absolute here. */
 export interface Project extends ProjectOptions { folder: string; files: readonly ProjectFile[] }
 
+export const NO_OPTIONS: ProjectOptions = { libraries: [], headers: [], macros: [] };
+
+/** What to do when a file of a project is not at its path. */
+export const NOT_THERE = "it is not there. When it is at another path: gander project add <path>";
+
 const NAME = "gander.json";
 const VERSION = 1;
 

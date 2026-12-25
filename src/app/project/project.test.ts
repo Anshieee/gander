@@ -37,14 +37,16 @@ test("inside a project, a command knows the files and the options", async () => 
   expect(renamed).toMatchObject({ answer: [{ value: "call_home" }], project: router });
   expect(JSON.parse((await gander("", "edits", "network.so", "--json")).out)).toMatchObject({ answer: [], project: null });
   expect(JSON.parse((await gander("", "edits", "network.so", "--json", "--project", "router")).out).answer).toHaveLength(1);
-  expect((await gander("router", "libraries", "network.so")).out).toContain(join(temporary, "libraries/libc.so.6"));
+  expect((await gander("router", "libraries", "network.so")).out).toContain("../libraries/libc.so.6");
   expect((await gander("", "libraries", "network.so")).out).toContain("notFound");
 
   await rm(join(temporary, "network.so"));
-  expect((await gander("router", "info", "network.so")).error).toContain("and it is not there");
-  expect(JSON.parse((await gander("router", "project", "--json")).out).answer).toMatchObject({ project: router, libraries: ["../libraries"], files: [{ state: "same" }, { state: "same" }, { state: "notFound" }] });
+  expect((await gander("router", "info", "network.so")).error).toContain(`../network.so of the project ${router}: it is not there`);
+  expect(JSON.parse((await gander("router", "project", "--json")).out)).toMatchObject({ project: router, answer: { libraries: ["../libraries"], files: [{ state: "same" }, { state: "same" }, { file: "../network.so", state: "notFound" }] } });
   expect((await gander("router", "project", "remove", "network.so")).code).toBe(0);
   expect((await gander("router", "info", "network.so")).error).toContain("there is no file network.so");
+  expect((await gander("router", "project", "remove")).error).toContain("project remove needs more: gander project remove <file>");
+  expect((await gander("router", "project", "new", "a", "b")).error).toContain("b is too much for project new: gander project new [folder]");
   expect((await gander("router", "project", "delete")).error).toContain("there is no action delete");
   expect((await gander("router", "project", "--copy")).error).toContain("project has no option --copy");
 });
@@ -60,13 +62,18 @@ test("update moves the edits to the new version, and says what to do with the ot
   await gander("rebuilt", "comment", "tool.so", "0x12c0", "about it");
   await copyFile(join(FIXTURES, "rebuilt-new.so"), tool);
   expect((await gander("rebuilt", "rename", "tool.so", "0x1160", "checksum")).error).toContain("gander project update 'tool.so'");
+  expect((await gander("rebuilt", "project")).out).toContain("tool.so  3 edits. It changed after it was added: gander project update");
+  expect(JSON.parse((await gander("rebuilt", "project", "add", "tool.so", "--json")).out).answer).toMatchObject([{ file: "tool.so", result: expect.stringContaining("new version. gander project update"), edits: 0, waiting: 3 }]);
   const { out, code } = await gander("rebuilt", "project", "update");
   expect(code).toBe(0);
   expect(out).toContain('tool.so  1 edit moved, 2 without a sure place\n');
   expect(out).toContain('tool.so  name "close_new", which was at 0x12c0: its code changed. Look at sub_1310\n');
   expect(out).toContain('tool.so  comment "about it", which was at 0x12c0 close_new: its code changed. Look at sub_1310\n');
-  expect(JSON.parse((await gander("rebuilt", "project", "update", "tool.so", "--json")).out).answer).toMatchObject({ files: [{ path: "tool.so", moved: 0, left: 2 }], left: [{ kind: "name", candidates: [{ address: "0x1310" }] }, { kind: "comment" }] });
+  expect(JSON.parse((await gander("rebuilt", "project", "update", "tool.so", "--json")).out).answer).toMatchObject({ files: [{ file: "tool.so", moved: 0, left: 2 }], left: [{ kind: "name", candidates: [{ address: "0x1310", where: "sub_1310" }] }, { kind: "comment" }] });
   expect((await gander("rebuilt", "project", "update", "nothing")).error).toContain("there is no nothing in the project");
+  expect((await gander("rebuilt", "project")).out).toContain("tool.so  1 edit. 2 edits of earlier versions: gander project update");
+  await rm(tool);
+  expect((await gander("rebuilt", "project", "update", "tool.so")).error).toContain("tool.so: it is not there. When it is at another path");
 });
 
 test("with a folder, a command is about all the files of the project there", async () => {
