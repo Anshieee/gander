@@ -1,8 +1,8 @@
 /** What a command prints: as JSON, or as one line of text for each row. */
 export type Row = Record<string, string | number | boolean | null | readonly string[]>;
 
-/** An array, or something that only makes the rows that are printed. */
-export interface Rows { length: number; slice(start: number, end: number): readonly Row[] }
+/** An array, or something that only makes the rows that are printed. `ifEmpty`: what to say when there are none. */
+export interface Rows { length: number; ifEmpty?: string; slice(start: number, end: number): readonly Row[] }
 
 /** One thing with a long part, such as the code of a function. `length` and the range are about the lines of that part, and `usual` is how many are printed without a limit. */
 export interface Report { length: number; usual: number; report(start: number, end: number): Row }
@@ -15,7 +15,11 @@ const oneLine = (text: string) => (/[\n\r\t]|^ | $|^$/.test(text) ? JSON.stringi
 
 const isEmpty = (value: Row[string] | undefined) => value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 
-const cellText = (value: Row[string] | undefined) => (isEmpty(value) ? "-" : typeof value === "string" ? oneLine(value) : Array.isArray(value) ? value.map(oneLine).join(", ") : String(value));
+const cellText = (value: Row[string] | undefined) => cut(isEmpty(value) ? "-" : typeof value === "string" ? oneLine(value) : Array.isArray(value) ? value.map(oneLine).join(", ") : String(value));
+
+/** Some strings have thousands of letters. JSON has all of them. */
+const MAX_LETTERS = 300;
+const cut = (text: string) => (text.length <= MAX_LETTERS ? text : `${text.slice(0, MAX_LETTERS)}... (${text.length} letters. --json has all)`);
 
 /** A table. A column that is empty in all the rows is not there. */
 export function toText(rows: readonly Row[]): string {

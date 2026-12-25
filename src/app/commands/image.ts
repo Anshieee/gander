@@ -13,6 +13,8 @@ export const imageCommands: Record<string, ImageCommand> = {
       type: elf.type,
       architecture,
       entry: entry === null ? null : hex(entry),
+      // Nothing loads it, so it has all its libraries inside.
+      static: elf.type !== "object" && entry !== null && elf.interpreter === null && elf.needed.length === 0 && elf.soname === null ? true : null,
       interpreter: elf.interpreter,
       needed: elf.needed,
       soname: elf.soname,

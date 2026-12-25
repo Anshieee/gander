@@ -67,14 +67,16 @@ gander bytes ./a.out 0x4020 64              # instead of any name or address: a 
 ```
 
 `search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
-the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. In Rust and Go a string has no end in the file,
+the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. A pointer in `.data.rel.ro` is often part of a longer text or of a table: `gander uses ./a.out .data.rel.ro+0x138` says which code uses it.
+In Rust and Go a string has no end in the file,
 so gander ends it where the next one starts. A string can have more text than the program uses.
 `strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares or writes letter by letter is not in the data, so it is not there. The code has it in its notes.
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON and in stderr with text.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
-`main` works as a name also without symbols, and in a static program with glibc or musl.
+`main` works as a name also without symbols, and in a static program with glibc or musl. In Rust, that `main` only starts the program:
+the one of the source is the function whose address it passes to the next call.
 In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions
 in order. `Shape::virtual_2` is the function at place 2 of the table of `Shape`, which the code calls with `call qword ptr [rax + 0x10]`.
 Two classes with the same base have the same function at the same place, so when you know one, `rename` the others too.
@@ -173,7 +175,7 @@ gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
 A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 
-Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, and the first row of `calls` is
+Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
 and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
 Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rsp+0x10:8` are the same. `--read` gives 32 bytes without a size, and at most 4096.

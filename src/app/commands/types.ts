@@ -41,7 +41,7 @@ export const typeCommands: Record<string, CodeCommand> = {
       const found = findFunctionByText(opened, text);
       if ("problem" in found) return found;
       const debug = debugFunctions.get(found.address);
-      if (!debug) return { problem: `there is no debug information for ${text}` };
+      if (!debug) return { problem: `there is no debug information for ${text}. The command frame has the places of the stack that it uses` };
       return [...debug.parameters.map(describe("parameter")), ...debug.results.map(describe("result")), ...debug.locals.map(describe("local"))];
     },
   },

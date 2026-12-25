@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { toText } from "./output.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -48,6 +49,11 @@ test("data without a name is there too", async () => {
 test("a text leads to the code that uses it", async () => {
   const { strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
   expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
+});
+
+test("an answer with nothing says where else to look, and a long text is only whole in JSON", async () => {
+  expect((await gander("strings", RECORDS, "KRT2")).out).toContain("(nothing. A text that the code writes");
+  expect(toText([{ text: "a".repeat(400), none: null }])).toBe(`text\n${"a".repeat(300)}... (400 letters. --json has all)`);
 });
 
 test("a place of an answer works as an address", async () => {

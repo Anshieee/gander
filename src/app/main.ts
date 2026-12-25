@@ -57,7 +57,7 @@ async function main(): Promise<number> {
     console.log(JSON.stringify({ [name]: shown, more, diagnostics }, null, 2));
     return 0;
   }
-  console.log(shown.length === 0 ? "(nothing)" : "report" in answer || command.needs === "process" ? shown.map(toList).join("\n\n") : toText(shown));
+  console.log(shown.length === 0 ? `(nothing${"ifEmpty" in answer && answer.ifEmpty && answer.length === 0 ? `. ${answer.ifEmpty}` : ""})` : "report" in answer || command.needs === "process" ? shown.map(toList).join("\n\n") : toText(shown));
   // Not with the answer, because there `gander functions a.out | grep parse` would hide it.
   if (more > 0) console.error(`(${more} more. --skip ${end} shows them)`);
   for (const { part, problem } of diagnostics) console.error(`${part}: ${problem}`);

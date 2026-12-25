@@ -28,7 +28,7 @@ export const dataCommands: Record<string, CodeCommand> = {
     run: (opened, words) => {
       const found = findStrings(opened, words.join(" "));
       // There can be a hundred thousand, and most times only some are printed.
-      return { length: found.length, slice: (start, end) => found.slice(start, end).map((string) => {
+      return { length: found.length, ifEmpty: "A text that the code writes or compares as numbers is only in the notes of function", slice: (start, end) => found.slice(start, end).map((string) => {
         const uses = [...new Set(usesOfString(opened, string).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`))];
         return { address: hex(string.address), text: string.text, usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
       }) };
