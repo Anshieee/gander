@@ -70,12 +70,19 @@ const linesOf = (text: string) => (text === "" ? [] : text.trimEnd().split("\n")
 
 /** Runs a program from its start, and says what it had each time that it stopped. */
 export async function runProgram(open: OpenImage, path: string, server: string | QemuProgram, findFile: FindFile, store: LibraryStore, limits: RunLimits, say: (text: string) => void): Promise<ProgramStop[] | { problem: string }> {
-  const started = await DebugSession.start(open, path, server, [], findFile, store, say);
+  let processes: Processes<NextStop> | null = null;
+  let isLate = false;
+  let isAnswered = false;
+  const onWait = () => {
+    if (isLate || !processes?.areRunning) return;
+    isLate = isAnswered = true;
+    processes.interrupt();
+  };
+  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
-  const processes = new Processes(run, (process) => nextStop(process, findFile, limits));
+  processes = new Processes(run, (process) => nextStop(process, findFile, limits));
   const stops: ProgramStop[] = [];
-  let isLate = false;
   let end: "ended" | "silent" | "late" | null = null;
   let output = ""; // a server can say more when gander ends the program
   let isGone = false;
@@ -144,7 +151,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   last.output = linesOf(end === null || end === "late" ? output : run.output);
   if (end === "ended" && isGone) last.notes.push("the connection ended after this stop");
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
-  else if (end === "late") last.notes.push(`gander ended it after ${limits.seconds} s. --seconds gives it more`);
+  else if (end === "late") last.notes.push(isAnswered ? "gander ended it when it waited for more after its answer to --send" : `gander ended it after ${limits.seconds} s. --seconds gives it more`);
   else if (end === null) last.notes.push(`gander ended it at stop ${limits.stops}. --stops gives it more`);
   const { skipped, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at`);

@@ -6,12 +6,16 @@
  *        `f`, `b` and `c` at the end, with GANDER_RECORD: a piece of each file where QEMU writes what the program did
  *        `g` at the end, for each path in the lines of GANDER_GET: an empty one when the program left that file, and
  *        then its pieces. The number is the one of the line
+ *        `w` every half a second while the program waits for something after it answered to all of GANDER_ANSWERS, the files
+ *        where `start.sh` writes what the program said to each `send`
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
  * The first process has the number 0. The relay ends when all of them ended, or when stdin ends.
  * What the program writes goes to stderr. It writes to a terminal, because with a pipe it keeps its lines, and a crash
  * loses them. The relay is the first process of the container, so a program that sends a signal to all does not end it.
  */
 #define _GNU_SOURCE
+#include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -28,7 +32,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-enum { MAX_PROCESSES = 4096, MAX_DATA = 65536 };
+enum { MAX_PROCESSES = 4096, MAX_DATA = 65536, LOOK = 100, QUIET_LOOKS = 5 };
 
 struct process { int fd; pid_t pid; };
 static struct process processes[MAX_PROCESSES];
@@ -195,6 +199,51 @@ static void say_files(char *paths)
     }
 }
 
+/* All the time of the processor that the processes used, but the one of this one. */
+static unsigned long long used_time(void)
+{
+    unsigned long long sum = 0;
+    DIR *all = opendir("/proc");
+    for (struct dirent *each; all && (each = readdir(all));) {
+        char path[300], text[1024], *after;
+        unsigned long long user, system;
+        if (!isdigit(each->d_name[0]) || atoi(each->d_name) == getpid()) continue;
+        snprintf(path, sizeof(path), "/proc/%s/stat", each->d_name);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        ssize_t got = fd < 0 ? 0 : read(fd, text, sizeof(text) - 1);
+        if (fd >= 0) close(fd);
+        text[got > 0 ? got : 0] = 0;
+        after = strrchr(text, ')'); /* the name can have spaces */
+        if (after && sscanf(after + 1, " %*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &user, &system) == 2) sum += user + system;
+    }
+    if (all) closedir(all);
+    return sum;
+}
+
+static int has_answered(const char *files)
+{
+    char paths[PATH_MAX], *left = paths;
+    snprintf(paths, sizeof(paths), "%s", files);
+    for (char *path; (path = strsep(&left, " "));) {
+        struct stat about;
+        if (*path && (stat(path, &about) < 0 || about.st_size == 0)) return 0;
+    }
+    return 1;
+}
+
+/* Looks if the program waits after its answers. */
+static void look(const char *answers)
+{
+    static unsigned long long before;
+    static int quiet;
+    unsigned long long now = has_answered(answers) ? used_time() : 0;
+    quiet = now != 0 && now == before ? quiet + 1 : 0;
+    before = now;
+    if (quiet < QUIET_LOOKS) return;
+    quiet = 0;
+    say('w', 0, "", 0);
+}
+
 /* 0: nobody can write to it any more. */
 static int copy_screen(int screen)
 {
@@ -214,6 +263,8 @@ int main(int argc, char **argv)
     if (getenv("GANDER_RECORD") && !make_record(argv[1])) return 1;
     char *wanted = getenv("GANDER_GET") ? strdup(getenv("GANDER_GET")) : NULL;
     unsetenv("GANDER_GET"); /* the program does not see it */
+    char *answers = getenv("GANDER_ANSWERS") ? strdup(getenv("GANDER_ANSWERS")) : NULL;
+    unsetenv("GANDER_ANSWERS");
     int program = -1, screen = open_screen(&program);
     if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
@@ -238,7 +289,9 @@ int main(int argc, char **argv)
         for (int id = 0; id < count; id++) waiting[id + 3] = (struct pollfd){ processes[id].fd, POLLIN, 0 };
         waiting[2] = (struct pollfd){ screen, POLLIN, 0 };
         int watched = count;
-        if (poll(waiting, watched + 3, -1) < 0) continue;
+        int ready = poll(waiting, watched + 3, answers ? LOOK : -1);
+        if (ready == 0) look(answers);
+        if (ready <= 0) continue;
         if (waiting[2].revents && !copy_screen(screen)) {
             close(screen);
             screen = -1;

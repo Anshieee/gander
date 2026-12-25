@@ -60,3 +60,10 @@ test("the files that the program left come at the end, also an empty one, and on
   end();
   expect([...files].map(([line, bytes]) => [line, Buffer.from(bytes).toString()])).toEqual([[0, ""], [2, "one two"]]);
 });
+
+test("somebody hears that the program waits after its answers", () => {
+  let times = 0;
+  const { say } = relay(null, null, () => { times++; });
+  say(message("o", 0, "10"), message("w", 0), message("w", 0));
+  expect(times).toBe(2);
+});
