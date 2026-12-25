@@ -44,10 +44,19 @@ export function findStrings(open: OpenImage, wanted: string): FoundString[] {
   return found;
 }
 
-/** The code and the pointers that use a string. When nothing has its address, those of the variable that it is in. */
-export function usesOfString(open: OpenImage, { address: at }: FoundString): Use[] {
+/**
+ * The code and the pointers that use a string. When nothing has its address, those of the variable that it is in, or of the byte
+ * before it with its length, which is how Rust starts the text of `println!`.
+ */
+export function usesOfString(open: OpenImage, { address: at, text }: FoundString): Use[] {
   const own = findUses(open, { kind: "data", at, size: 1 });
-  const place = own.length > 0 ? null : locate(open, at);
+  if (own.length > 0) return own;
+  const before = address(at - 1n);
+  if (open.memory.read(before, 1)[0] === Buffer.byteLength(text)) {
+    const found = findUses(open, { kind: "data", at: before, size: 1 });
+    if (found.length > 0) return found;
+  }
+  const place = locate(open, at);
   return place?.kind === "value" ? findUses(open, place) : own;
 }
 

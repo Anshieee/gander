@@ -3,20 +3,23 @@ import type { Image } from "../../loaders/index.ts";
 import { address, fileOffset } from "../../shared/index.ts";
 import { Memory } from "../memory.ts";
 import type { OpenImage } from "../openImage.ts";
-import { findStrings } from "./strings.ts";
+import { findStrings, usesOfString } from "./strings.ts";
 
 const START = 0x1000n;
 
 /** `used`: the places of the data that the code uses. `pointers`: where the system writes an address. */
-function find(data: string | Uint8Array, used: readonly number[], wanted = "", pointers: readonly number[] = []) {
+function openData(data: string | Uint8Array, used: readonly number[], pointers: readonly number[] = []) {
   const bytes = new Uint8Array(Buffer.from(data));
   const image = {
     mappings: [{ address: address(START), size: BigInt(bytes.length), source: { offset: fileOffset(0n), size: BigInt(bytes.length) }, permissions: { read: true, write: false, execute: false } }],
     pointers: pointers.map((at) => ({ at: address(START + BigInt(at)), to: address(START), slot: false })), imports: [], coverage: [],
   } as unknown as Image;
   const between = (start: number, end: number) => used.filter((to) => to >= start && to < end).map((to) => ({ from: 0, to }));
-  const open = { image, memory: new Memory(image, bytes), code: { isData: () => true }, functions: { referencesTo: between }, pointers: { to: () => [] } } as unknown as OpenImage;
-  return findStrings(open, wanted).map(({ address, text }) => [Number(address - START), text]);
+  return { image, memory: new Memory(image, bytes), code: { isData: () => true, addressOf: (at: number) => address(BigInt(at)) }, functions: { referencesTo: between, functionInSlot: () => null, importInSlot: () => null }, pointers: { to: () => [] } } as unknown as OpenImage;
+}
+
+function find(data: string | Uint8Array, used: readonly number[], wanted = "", pointers: readonly number[] = []) {
+  return findStrings(openData(data, used, pointers), wanted).map(({ address, text }) => [Number(address - START), text]);
 }
 
 test("a string of C ends at its zero, and can have another one inside", () => {
@@ -38,4 +41,10 @@ test("the strings of Rust and Go have no zero, and each one ends where the next 
 test("the bytes of an address, and those that are not text, are not strings", () => {
   expect(find("abcdefgh\0", [], "", [0])).toEqual([]);
   expect(find(Uint8Array.of(0x61, 0x62, 0xff, 0x63, 0x64, 0xe4, 0xb8, 0), [])).toEqual([]);
+});
+
+test("the text of println! in Rust has its length before it, and the code uses that byte", () => {
+  const open = openData("\u0007usage: \u00c0", [0]);
+  const text = { address: address(START + 1n), text: "usage: " };
+  expect(usesOfString(open, text)).toMatchObject([{ to: START, kind: "code" }]);
 });
