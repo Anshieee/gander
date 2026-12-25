@@ -163,6 +163,8 @@ test("main is found in a static program, by what the start of the program does w
   const glibc = (first: string) => `${first} 5e 4889e2 48c7c729100000 e80d000000 f4 ${"cc".repeat(12)} c3 ${"cc".repeat(8)} c3`;
   expect(mainIn(glibc("4989d1"))).toEqual([at(41)]);
   expect(mainIn(glibc("4989c1"))).toEqual([]); // mov r9, rax
+  // The same, but the function at 32 is nine nops, so it seems to go on into main.
+  expect(mainIn(glibc("4989d1").replace(/c3 (?:cc){8} c3$/, `${"90".repeat(9)} c3`))).toEqual([at(41)]);
   // uClibc. 0: mov r9, rdx; 3: mov rdi, 0x1011; 10: call [0x2000]; 16: int3; 17: ret
   expect(discover("4989d1 48c7c711100000 ff15f00f0000 cc c3", {
     fixedAddress: true, imports: [{ name: "__uClibc_main", sourceName: "__uClibc_main", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],

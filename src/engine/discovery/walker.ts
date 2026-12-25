@@ -11,12 +11,10 @@ import { Jumps } from "./jumps.ts";
 import { Parts } from "./parts.ts";
 import { type Reference, type References, referencesBetween, sortReferences } from "./references.ts";
 import { findMain } from "./programStart.ts";
-import type { AnalysisResult } from "./result.ts";
+import type { WalkResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
 import type { StubFinder } from "./stubs.ts";
 import { type Surroundings, type Walk, type WalkSummary, walkFunction } from "./walk.ts";
-
-type WalkResult = Omit<AnalysisResult, "pointers">;
 
 /** More than what a screen shows. */
 const MAX_RECENT = 200;
@@ -71,7 +69,8 @@ export class Walker {
     yield* this.follow(this.starts);
     yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
-    yield* this.followPointers(this.positions([this.main, ...this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))]));
+    yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
+    yield* this.follow(this.add(this.positions([this.main]), "call")); // the function before it can seem to go on into it
     if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.stubs, this.image));
     yield* this.fillGaps();
     yield* this.joinParts();

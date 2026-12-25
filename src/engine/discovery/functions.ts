@@ -4,7 +4,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
 import { importNeverReturns } from "./noReturn.ts";
-import type { AnalysisResult } from "./result.ts";
+import type { WalkResult } from "./result.ts";
 import type { Reference } from "./references.ts";
 import type { SortedPositions } from "./sorted.ts";
 import { StubFinder } from "./stubs.ts";
@@ -29,12 +29,12 @@ export class Functions {
   }
 
   /** What `discover` found, for `restore`. null: it did not end. */
-  get result(): Omit<AnalysisResult, "pointers"> | null {
+  get result(): WalkResult | null {
     return this.walker.result;
   }
 
   /** Uses what `discover` found in the same file at another time. */
-  restore(result: Omit<AnalysisResult, "pointers">): void {
+  restore(result: WalkResult): void {
     this.walker.restore(result);
   }
 

@@ -21,3 +21,6 @@ export interface AnalysisResult {
   /** The pointers in the data, sorted. Both numbers count as `Memory.offsetOf`. */
   pointers: References;
 }
+
+/** The part of it that comes from following the code. */
+export type WalkResult = Omit<AnalysisResult, "pointers">;
