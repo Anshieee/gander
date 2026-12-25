@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AnalysisResult } from "../discovery/result.ts";
+import { replaceFile } from "./replaceFile.ts";
 
 /**
  * The analysis finds something else for the same file. Change it together with the analysis: a test
  * fails when the result of the fixtures changes and this does not.
  */
-export const ANALYSIS_VERSION = 16;
+export const ANALYSIS_VERSION = 17;
 
 const MAGIC = "gander analysis\n";
 /** All the arrays start at a multiple of this, which the ones with 64 bits need. */
@@ -67,14 +67,5 @@ export async function writeAnalysis(folder: string, hash: string, result: Analys
     at = align(at + byteLength);
   }
 
-  // Another gander can have the same file open, so it changes in one step.
-  await mkdir(folder, { recursive: true });
-  const temporary = `${pathOf(folder, hash)}.${process.pid}`;
-  try {
-    await Bun.write(temporary, bytes);
-    await rename(temporary, pathOf(folder, hash));
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
+  await replaceFile(pathOf(folder, hash), bytes);
 }

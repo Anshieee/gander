@@ -108,7 +108,12 @@ async function ask(command: Command, path: string, args: readonly string[], valu
       serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
     });
     case "emulator": return command.run(file.image, args, { seconds, results: values.returns ?? [], settings: values.set ?? [] });
-    case "code": return command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
+    case "code": {
+      const answer = await command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, headers: { folders: values.headers ?? [], macros: values.define ?? [] } });
+      const problem = await file.saveTexts();
+      if (problem) diagnostics.push({ part: "cache", problem });
+      return answer;
+    }
   }
 }
 

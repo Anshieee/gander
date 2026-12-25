@@ -52,7 +52,7 @@ test("a text leads to the code that uses it", async () => {
 });
 
 test("an answer with nothing says where else to look, and a long text is only whole in JSON", async () => {
-  expect((await gander("strings", RECORDS, "KRT2")).out).toContain("(nothing. A text that the code writes");
+  expect((await gander("strings", RECORDS, "KRT2")).out).toContain("(nothing. A text that the program makes");
   expect(toText([{ text: "a".repeat(400), none: null }])).toBe(`text\n${"a".repeat(300)}... (400 letters. --json has all)`);
   expect(toList({ usedBy: Array.from({ length: 42 }, (_, i) => `call ${i}`) }, ["usedBy"])).toEndWith("  call 39\n  (2 more. --json has all)");
 });

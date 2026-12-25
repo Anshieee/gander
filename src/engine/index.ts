@@ -5,6 +5,7 @@ export { type ImportLink, type Library, LinkScope, type Location, type ModuleLin
 export { readCode } from "./listing/readCode.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { lettersIn } from "./listing/letters.ts";
+export { codeTextsNote } from "./texts/codeTexts.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
 export { ENDS_OF_LISTING, findRow, orderInListing } from "./listing/rowOrder.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";

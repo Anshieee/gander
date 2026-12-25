@@ -11,6 +11,7 @@ import { Functions } from "./discovery/functions.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
 import { Signatures } from "./signatures/signatures.ts";
+import { CodeTexts } from "./texts/codeTexts.ts";
 import { PointerIndex } from "./uses/pointerIndex.ts";
 import { Variables } from "./values/variables.ts";
 
@@ -30,6 +31,8 @@ export interface OpenImage {
   /** The tables of records with a name and a function. */
   entries: NamedEntries;
   functions: Functions;
+  /** Those that the instructions have, and not the data. */
+  codeTexts: CodeTexts;
   /** What the user and agents wrote. */
   edits: Edits;
   signatures: Signatures;
@@ -60,6 +63,7 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   return {
     get callFrames() { return readCallFrames(); },
     image, debug, declarations, memory, code, functions, names, classes, pointers, entries, edits, debugFunctions, libc,
+    codeTexts: new CodeTexts(code, functions),
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
     variables: new Variables(debug, memory, names),
   };

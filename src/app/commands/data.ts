@@ -3,7 +3,7 @@ import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
 import { findAddress } from "./findAddress.ts";
-import { namedItem, uniqueItems, useItem } from "./items.ts";
+import { codeUseItem, namedItem, uniqueItems, useItem } from "./items.ts";
 
 const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
@@ -25,13 +25,13 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   strings: {
     needs: "code",
-    summary: "The strings in the data, and what uses each one. With a text, only those that have it. Without one, short ones that nothing uses are left out",
+    summary: "The strings in the data, and what uses each one. Also the texts that the code compares or writes as numbers, with the address of the code. With a text, only those that have it. Without one, short ones that nothing uses are left out",
     args: "[text]",
     run: (opened, [text = ""]) => {
       const found = findStrings(opened, text);
       // There can be a hundred thousand, and most times only some are printed.
-      return { length: found.length, ifEmpty: "A text that the code writes or compares as numbers is only in the notes of function", slice: (start, end) => found.slice(start, end).map((string) => {
-        const uses = uniqueItems(usesOfString(opened, string).map((use) => useItem(opened, use)));
+      return { length: found.length, ifEmpty: "A text that the program makes when it runs, such as one that it decrypts, is not in the file", slice: (start, end) => found.slice(start, end).map((string) => {
+        const uses = string.code === null ? uniqueItems(usesOfString(opened, string).map((use) => useItem(opened, use))) : [codeUseItem(opened, string.address, string.code)];
         return { address: hex(string.address), text: string.text, usedBy: uses };
       }) };
     },

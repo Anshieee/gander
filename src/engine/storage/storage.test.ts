@@ -8,6 +8,7 @@ import { analysisOf, analyzeImage, openImage, restoreAnalysis } from "../openIma
 import { locate } from "../session/place.ts";
 import { findUses } from "../uses/findUses.ts";
 import { ANALYSIS_VERSION, readAnalysis, writeAnalysis } from "./analysisFile.ts";
+import { readTexts, writeTexts } from "./textsFile.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -59,5 +60,12 @@ test("a new result of the analysis has a new version", async () => {
     for (const [part, values] of Object.entries(analysisOf(analyzeImage(...await read(name)))!)) hasher.update(`${name} ${part} ${values.join(" ")}\n`);
   }
   // When this fails, the saved analyses are old: change ANALYSIS_VERSION, and put both new values here.
-  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([16, "ddc08ec46d0383c0"]);
+  expect([ANALYSIS_VERSION, hasher.digest("hex").slice(0, 16)]).toEqual([17, "ddc08ec46d0383c0"]);
+});
+
+test("the texts in the code are the same after gander saves them", async () => {
+  const { codeTexts } = analyzeImage(...await read("texts.so"));
+  await writeTexts(folder, "texts", codeTexts.all());
+  expect(readTexts(folder, "texts")).toEqual([...codeTexts.all()]);
+  expect(readTexts(folder, "missing")).toBeNull();
 });

@@ -15,7 +15,7 @@ function openData(data: string | Uint8Array, used: readonly number[], pointers: 
     pointers: pointers.map((at) => ({ at: address(START + BigInt(at)), to: address(START), slot: false })), imports: [], coverage: [],
   } as unknown as Image;
   const between = (start: number, end: number) => used.filter((to) => to >= start && to < end).map((to) => ({ from: 0, to }));
-  return { image, memory: new Memory(image, bytes), code: { isData: () => true, addressOf: (at: number) => address(BigInt(at)) }, functions: { referencesTo: between, functionInSlot: () => null, importInSlot: () => null }, pointers: { to: () => [] } } as unknown as OpenImage;
+  return { image, memory: new Memory(image, bytes), code: { isData: () => true, addressOf: (at: number) => address(BigInt(at)) }, functions: { referencesTo: between, functionInSlot: () => null, importInSlot: () => null }, pointers: { to: () => [] }, codeTexts: { all: () => [] } } as unknown as OpenImage;
 }
 
 function find(data: string | Uint8Array, used: readonly number[], wanted = "", pointers: readonly number[] = []) {
@@ -45,6 +45,6 @@ test("the bytes of an address, and those that are not text, are not strings", ()
 
 test("the text of println! in Rust has its length before it, and the code uses that byte", () => {
   const open = openData("\u0007usage: \u00c0", [0]);
-  const text = { address: address(START + 1n), text: "usage: " };
+  const text = { address: address(START + 1n), text: "usage: ", code: null };
   expect(usesOfString(open, text)).toMatchObject([{ to: START, kind: "code" }]);
 });
