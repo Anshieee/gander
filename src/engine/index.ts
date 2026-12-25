@@ -45,6 +45,7 @@ export { type Folders, userFolders } from "./storage/folders.ts";
 export { type Argument, parseArgument } from "./emulation/argument.ts";
 export { parseSetting, type Setting } from "./emulation/setting.ts";
 export { Emulation } from "./emulation/emulation.ts";
+export { replacedFunctions } from "./emulation/replaced.ts";
 export type { VariableRow } from "./run/callVariables.ts";
 export type { MemoryRow, MemoryView } from "./run/liveMemory.ts";
 export type { ShareQuestion } from "./run/shareRun.ts";

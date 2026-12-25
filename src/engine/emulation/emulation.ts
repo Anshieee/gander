@@ -12,6 +12,7 @@ import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
 import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
 import { addGoroutine, loadProgram } from "./loadProgram.ts";
+import { replacedFunctions } from "./replaced.ts";
 import type { Setting } from "./setting.ts";
 import { BadAccess, ProgramMemory } from "./programMemory.ts";
 
@@ -54,6 +55,8 @@ export class Emulation {
     readonly writable: readonly { address: Address; bytes: Uint8Array }[],
     /** The results that the user gives to the imports, by their name. */
     private readonly results: ReadonlyMap<string, bigint>,
+    /** The functions of the file that gander does itself. The target has a breakpoint at each one. */
+    readonly replaced: ReadonlyMap<Address, Import>,
   ) {
     const isReadOnly = (at: Address) => open.image.mappings.some(({ address: first, size, permissions }) => !permissions.write && at >= first + base && at < first + base + size);
     this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target) };
@@ -96,7 +99,9 @@ export class Emulation {
     const writable = open.image.mappings.filter(({ permissions }) => permissions.write).map(async ({ address: at, size }) => (
       { address: at, bytes: (await target.read(address(at + base), Number(size)))! }
     ));
-    return new Emulation(open, target, base, memory, await Promise.all(writable), results);
+    const replaced = replacedFunctions(open, start);
+    for (const at of replaced.keys()) await target.setBreakpoint(address(at + base), true);
+    return new Emulation(open, target, base, memory, await Promise.all(writable), results, replaced);
   }
 
   /** The address in the file. null: it is not in the image. */
@@ -114,8 +119,11 @@ export class Emulation {
     this.isInterrupted = false;
     const timer = setTimeout(() => this.interrupt(), Math.min(seconds * 1000, MAX_TIMER));
     try {
-      do this.record(await this.target.run());
-      while (!this.isInterrupted && (await this.finishImport()));
+      if ((await this.stopAtReplaced()) && !(await this.finishImport())) return; // it stopped there at a breakpoint of the user
+      do {
+        this.record(await this.target.run());
+        if (this.stop.kind === "breakpoint" && !(await this.isAtBreakpoint())) await this.stopAtReplaced();
+      } while (!this.isInterrupted && (await this.finishImport()));
     } finally {
       clearTimeout(timer);
     }
@@ -128,7 +136,10 @@ export class Emulation {
 
   /** Runs one instruction. A call to a function of libc that gander knows is one too. */
   async step(): Promise<void> {
-    await this.recordStep(await this.target.step());
+    if (!(await this.stopAtReplaced())) {
+      await this.recordStep(await this.target.step());
+      if (!(await this.isAtBreakpoint())) await this.stopAtReplaced();
+    }
     if (await this.finishImport()) this.stop = { kind: "step" };
   }
 
@@ -148,20 +159,21 @@ export class Emulation {
 
   /** Runs until an address of the file. `stack`: a call to the same function from inside has a lower one, and does not count. */
   async runTo(to: Address, stack = 0n): Promise<void> {
-    await this.target.setBreakpoint(this.toProgram(to), true);
+    const isNew = !this.breakpoints.has(to);
+    if (isNew) await this.setBreakpoint(to, true);
     for (;;) {
       await this.run(Infinity);
       if (this.stop.kind !== "breakpoint") break;
       const place = await this.place();
       if (place.at !== to || place.stack >= stack) break;
     }
-    if (!this.breakpoints.has(to)) await this.target.setBreakpoint(this.toProgram(to), false);
+    if (isNew) await this.setBreakpoint(to, false);
   }
 
   async setBreakpoint(at: Address, isOn: boolean): Promise<void> {
     if (isOn) this.breakpoints.add(at);
     else this.breakpoints.delete(at);
-    await this.target.setBreakpoint(this.toProgram(at), isOn);
+    if (!this.replaced.has(at)) await this.target.setBreakpoint(this.toProgram(at), isOn);
   }
 
   /** Goes back one instruction. */
@@ -179,6 +191,20 @@ export class Emulation {
   private async place(): Promise<{ at: Address | null; stack: bigint }> {
     const registers = await this.target.registers();
     return { at: this.toImage(integerOf(registers.get("rip")!)), stack: integerOf(registers.get("rsp")!) };
+  }
+
+  /** Whether the user wants to stop at the next instruction. */
+  private async isAtBreakpoint(): Promise<boolean> {
+    const { at } = await this.place();
+    return at !== null && this.breakpoints.has(at);
+  }
+
+  /** When the next instruction is the first one of a function that gander does itself, the program is at an import. false: it is not. */
+  private async stopAtReplaced(): Promise<boolean> {
+    const { at } = await this.place();
+    const found = at === null ? undefined : this.replaced.get(at);
+    if (found) this.stop = { kind: "import", import: found, how: "call" };
+    return found !== undefined;
   }
 
   private async returnFromImport(result: bigint, stack: bigint): Promise<void> {

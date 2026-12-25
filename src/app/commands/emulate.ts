@@ -1,4 +1,4 @@
-import { type Argument, describeEmulation, Emulation, parseArgument, parseSetting, type Setting } from "../../engine/index.ts";
+import { type Argument, describeEmulation, Emulation, parseArgument, parseSetting, replacedFunctions, type Setting } from "../../engine/index.ts";
 import { Item } from "../output.ts";
 import type { RunCommand } from "./command.ts";
 import { findFunctionByText } from "./findFunction.ts";
@@ -18,11 +18,12 @@ export const emulateCommands: Record<string, RunCommand> = {
         if ("problem" in argument) return argument;
         given.push(argument);
       }
+      const imports = [...opened.image.imports, ...replacedFunctions(opened, entry.address).values()];
       const results = new Map<string, bigint>();
       for (const text of resultTexts) {
         const [, importName, value] = /^([^=]+)=(-?\d+|0x[0-9a-f]+)$/i.exec(text) ?? [];
         if (importName === undefined) return { problem: `${text} is not a result. It can be getpid=5` };
-        const [imported, ...others] = opened.image.imports.filter((entry) => entry.name === importName || entry.sourceName === importName);
+        const [imported, ...others] = imports.filter((entry) => entry.name === importName || entry.sourceName === importName);
         if (others.length > 0) return { problem: `${importName} can be ${[imported!, ...others].map(({ name }) => name).join(", ")}` };
         if (!imported) return { problem: `there is no import ${importName}` };
         if (imported.kind === "data") return { problem: `${importName} is data and not a function, so it gives nothing back` };

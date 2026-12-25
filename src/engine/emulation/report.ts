@@ -6,7 +6,7 @@ import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
-import { addressText, afterText, findPlace, offsetText, stopText } from "./describe.ts";
+import { addressText, afterText, findPlace, meaningOf, offsetText, stopText } from "./describe.ts";
 import type { Emulation } from "./emulation.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue, textIn } from "../run/liveValues.ts";
@@ -85,7 +85,7 @@ function changesOf(open: OpenImage, emulation: Emulation, name: string, before: 
 export async function resultText(open: OpenImage, start: Address, emulation: Emulation, registers: ReadonlyMap<string, Uint8Array>): Promise<string | null> {
   const signature = open.signatures.at(start);
   const convention = conventionAt(open, start);
-  if (!signature) return convention.result === null ? null : addressText(open, emulation, registerValue(registers, nameOfRegister(convention.result)));
+  if (!signature) return convention.result === null ? null : pointerText(open, emulation, registerValue(registers, nameOfRegister(convention.result)));
   const { returns, results } = signature.function;
   const placed = convention.allResultsOf(signature);
   const texts: string[] = [];
@@ -120,11 +120,20 @@ export async function resultText(open: OpenImage, start: Address, emulation: Emu
       }
     }
     const size = Math.min(WORD, whole); // the rest of the register can have anything
-    add(shape?.kind === "number" ? numberText(shape, { bits: null }, Uint8Array.from(registers.get(register)!.subarray(0, size))) : addressText(open, emulation, BigInt.asUintN(size * 8, value)), own);
+    add(shape?.kind === "number" ? numberText(shape, { bits: null }, Uint8Array.from(registers.get(register)!.subarray(0, size))) : await pointerText(open, emulation, BigInt.asUintN(size * 8, value)), own);
   }
   const isUnknown = convention.language === "C" ? returns !== null && placed.length === 0 : results.some(({ type }) => type === null || sizeOfTyped({ types: signature.types, id: type }) === null);
   if (isUnknown) texts.push("(gander cannot tell the value of this type)");
   return texts.length === 0 ? null : texts.join(", ");
+}
+
+/** An address, and the text there when the function made it in memory of malloc: `0x7f8000000ff0 (malloc) "hello"`. */
+async function pointerText(open: OpenImage, emulation: Emulation, value: bigint): Promise<string> {
+  const address = addressText(open, emulation, value);
+  if (meaningOf(open, emulation, value) !== "malloc") return address;
+  const text = await emulation.tools.memory.readText(value, MAX_TEXT + 1n).then((bytes) => textIn(bytes), () => null); // it can be free, or have no end
+  if (text === null || text.length < MIN_TEXT) return address;
+  return `${address} ${JSON.stringify(text.slice(0, Number(MAX_TEXT)))}${text.length > MAX_TEXT ? "..." : ""}`;
 }
 
 /** The variables of the image that have another value than when it was loaded. */

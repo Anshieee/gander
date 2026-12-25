@@ -33,7 +33,9 @@ export const offsetText = (offset: bigint) => (offset === 0n ? "" : offset < 0n 
 
 /** The instruction where the function is, or the call to the import that stopped it. null: it is not in the image. */
 export async function findPlace(open: OpenImage, emulation: Emulation, at: bigint, stack: bigint): Promise<Address | null> {
-  if (importIndex(address(at)) === null) return emulation.toImage(at);
+  const inImage = emulation.toImage(at);
+  const isCalled = importIndex(address(at)) !== null || (inImage !== null && (emulation.stop.kind === "import" || "by" in emulation.stop) && emulation.replaced.has(inImage));
+  if (!isCalled) return inImage;
   const next = emulation.toImage(await readInteger(emulation.target, address(stack)));
   const start = next === null ? null : open.functions.startOf(address(next - 1n)); // a call can be the last instruction
   const entry = start === null ? null : open.functions.at(start);
