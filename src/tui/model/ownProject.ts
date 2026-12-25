@@ -1,4 +1,5 @@
-import { type AddedFile, addFiles, countWaiting, discardEdits, type Folders, type ListedFile, listFiles, NO_OPTIONS, openProject, type Project, realPath, startUpdate, type UpdateAnswer } from "../../engine/index.ts";
+import { type AddedFile, addFiles, countWaiting, discardEdits, type Folders, type ListedFile, listFiles, NO_OPTIONS, openProject, type Project, realPath, type StackView, startFindUses, startUpdate, type UpdateAnswer, type UsesSearch } from "../../engine/index.ts";
+import type { Address } from "../../shared/index.ts";
 
 /** The project of the user on the disk, which other ganders can change too. */
 export class OwnProject {
@@ -36,6 +37,11 @@ export class OwnProject {
   /** Takes the new version of a file, and gives it the edits of the ones before where the place is sure. */
   updateFile(path: string): Promise<UpdateAnswer> {
     return startUpdate(this.last, this.fileAt(path)!, this.folders);
+  }
+
+  /** Finds what uses the thing at an address, in all the files. */
+  findUses(path: string, address: Address, onFound: (view: StackView) => void): UsesSearch {
+    return startFindUses(this.now, { path: realPath(path), address }, this.folders, onFound);
   }
 
   /** Stops looking for a place for an edit of an earlier version. */

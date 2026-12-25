@@ -63,6 +63,12 @@ export class LinkScope {
     return new LinkScope(libraries, files);
   }
 
+  /** Where the program itself has what an import of another file asks for. null: it does not have it, or not at an address. */
+  exportAddress(imported: Import): Address | null {
+    const [program] = this.libraries;
+    return program?.kind === "found" ? program.exports.find(imported)?.address ?? null : null;
+  }
+
   /** The first library that has the import gives it, whatever library the file names for its version. */
   link(imported: Import): ImportLink {
     for (const library of this.libraries) {

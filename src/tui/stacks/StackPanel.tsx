@@ -8,7 +8,7 @@ const INDEX_WIDTH = 4;
 
 const idOf = (place: number) => `frame-${place}`;
 
-/** The calls of a crash, or those that lead to a function. A click goes to the code of a call. */
+/** The calls of a crash, those that lead to a function, or the uses of something in the files of the project. A click goes to the code of one. */
 export function StackPanel({ stacks: model, width, height }: { stacks: Stacks; width: number; height: number }) {
   const { title: heading, stacks } = model.shown!;
   const list = useRef<ScrollBoxRenderable>(null);
@@ -25,7 +25,7 @@ export function StackPanel({ stacks: model, width, height }: { stacks: Stacks; w
               const place = next++;
               return (
                 <Row key={place} id={idOf(place)} selection={place === model.selected ? "active" : "none"} onClick={() => model.select(place)}>
-                  <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1}>{String(index).padEnd(INDEX_WIDTH)}</text>
+                  <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={1}>{`${index} `.padEnd(INDEX_WIDTH)}</text>
                   <text fg={at === null ? theme.dim : theme.text} wrapMode="none" truncate paddingRight={1}>{where ?? "(not known)"}</text>
                 </Row>
               );

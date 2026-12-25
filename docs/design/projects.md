@@ -13,7 +13,8 @@
   thread. Then a list shows the others, which `?` opens again: `Enter` goes to a candidate, `n` gives it the old name, and `a` moves the rest. A file that opens and still misses some says how many.
   `ctrl+x` in the list, or `gander project discard`, gives up on one. It stays in its version, and `gander project restore` takes it back.
 - **Questions about all its files.** `gander uses . parse_packet` finds the calls in all of them, also through imports. A folder in the place of the file means
-  the files there. The files of a project are libraries of each other.
+  the files there. The files of a project are libraries of each other. On the screen, `u` finds the uses of the thing in the centre, one file after another. It
+  starts from the address, so two versions of `memcpy` are not mixed. A click on a use, or `]`, goes to its file.
 - **Libraries.** When gander asks where a library is, the folder or the file of the answer stays in the project if the library was there.
 
 Without one, gander uses a temporary project:

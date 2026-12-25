@@ -1,6 +1,7 @@
-import type { StackView } from "../../engine/index.ts";
-import type { Address } from "../../shared/index.ts";
-import type { Project } from "../model/project.ts";
+import { basename } from "node:path";
+import type { StackView, UsesSearch } from "../../engine/index.ts";
+import { type Address, hex } from "../../shared/index.ts";
+import { NO_PROJECT, type Project } from "../model/project.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
 
@@ -15,7 +16,7 @@ interface Shown {
   load: Load;
 }
 
-/** The calls that the user follows next to the code: those of a crash log, or those that bring data to a function. */
+/** The places that the user follows next to the code: the calls of a crash log, those that bring data to a function, or the uses of something in the files of the project. */
 export class Stacks {
   /** For the path of a crash log. */
   question: Asked | null = null;
@@ -23,6 +24,8 @@ export class Stacks {
   shown: Shown | null = null;
   /** The frame in the centre, counting those of all the stacks. */
   selected = 0;
+  /** The search for the uses that are shown, while it goes on. */
+  private search: UsesSearch | null = null;
   private logPath = "";
   /** The program of the log. */
   private program: string;
@@ -39,9 +42,16 @@ export class Stacks {
   toggleCrash(): void {
     const { runner } = this.project;
     if (runner.view?.kind === "core") return void runner.end();
-    if (this.shown) this.shown = null;
+    if (this.shown) this.close();
     else this.ask(this.logPath, null);
     this.project.changed();
+  }
+
+  /** Takes away what is shown. */
+  close(): void {
+    this.search?.stop();
+    this.search = null;
+    this.shown = null;
   }
 
   async openLog(path: string, workspace = this.project.active): Promise<void> {
@@ -75,8 +85,42 @@ export class Stacks {
     const stacks = await load();
     if (stacks.length === 0) return editor.say(`No calls lead to ${name} from outside`);
     // The first frame is far away, and the user is in the function that they want to read.
+    this.close();
     this.shown = { file: workspace, title: `From outside to ${name}`, stacks, load };
     this.selected = -1;
+    this.project.changed();
+  }
+
+  /** Shows what uses the thing in the centre, in all the files of the project. They come one file after another. */
+  async showProjectUses(): Promise<void> {
+    const { active: file, own, runner } = this.project;
+    const { current, editor, path } = file;
+    if (!own) return editor.say(NO_PROJECT);
+    if (!own.has(path)) return editor.say("This file is not in the project. a adds it");
+    if (runner.view) return editor.say("End the code that runs first, with d");
+    if (!current) return;
+    const at = current.kind === "code" ? current.function : current.kind === "value" ? current.variable : current.at;
+    const name = (current.kind === "code" ? file.listing.page?.name : current.kind === "value" ? file.value.page?.name : null) ?? hex(at);
+    this.close();
+    const stacks: StackView[] = [];
+    const show = (ended: boolean) => {
+      const count = stacks.reduce((sum, { frames }) => sum + frames.length, 0);
+      // The name goes last, because it can be too long for the panel.
+      const title = `${ended ? "" : "So far, "}${count.toLocaleString("en-US")} ${count === 1 ? "use" : "uses"} in the project of ${name}`;
+      this.shown = { file, title, stacks: [...stacks], load: () => Promise.resolve(stacks) };
+      this.project.changed();
+    };
+    const search = own.findUses(path, at, (view) => { stacks.push(view); show(false); });
+    this.search = search;
+    this.selected = -1;
+    show(false);
+    const diagnostics = await search.end;
+    this.search = null;
+    if (stacks.length > 0) show(true);
+    else this.close();
+    const problems = diagnostics.map(({ part, problem }) => `${basename(part)}: ${problem}`);
+    const message = [...(stacks.length > 0 ? [] : [`No file of the project uses ${name}`]), ...problems].join(". ");
+    if (message !== "") this.project.active.editor.say(message);
     this.project.changed();
   }
 
@@ -89,8 +133,8 @@ export class Stacks {
   select(index: number): void {
     this.selected = index;
     const { at, module } = this.frames[index]!;
-    const { file } = this.shown!;
-    if (at !== null) this.project.openLocation({ path: file.path, address: at });
+    const { file, stacks } = this.shown!;
+    if (at !== null) this.project.openLocation({ path: stacks[this.placeOf(index)[0]]!.path ?? file.path, address: at });
     else if (module) void this.project.libraries.followModule(file, module, (path) => void this.openIn(path, ...this.placeOf(index)));
     else this.project.changed();
   }
@@ -126,6 +170,7 @@ export class Stacks {
   }
 
   private show(shown: Shown): void {
+    this.close();
     this.shown = shown;
     this.select(this.frames.findIndex(({ at }) => at !== null));
   }

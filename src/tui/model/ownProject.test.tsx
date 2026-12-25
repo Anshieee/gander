@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { addFiles, comment, countWaiting, makeProject, NO_OPTIONS, openFile, openProject, rename, updateFile } from "../../engine/index.ts";
 import { address } from "../../shared/index.ts";
 import { openScreen } from "../testScreen.tsx";
@@ -32,8 +32,8 @@ async function start(...names: string[]) {
   const folder = join(temporary, "router");
   await mkdir(folder);
   const project = good(makeProject(folder, NO_OPTIONS));
-  for (const name of names) await copyFile(join(FIXTURES, name), join(folder, name));
-  good(await addFiles(project, names.map((name) => join(folder, name)), NO_OPTIONS, false, { data: join(temporary, "data"), cache: "" }));
+  for (const name of names) await copyFile(join(FIXTURES, name), join(folder, basename(name)));
+  good(await addFiles(project, names.map((name) => join(folder, basename(name))), NO_OPTIONS, false, { data: join(temporary, "data"), cache: "" }));
   return { folder, read: () => good(openProject(folder)) };
 }
 
@@ -166,6 +166,28 @@ test("a file that a added is a library of the others", async () => {
   await screen.until(isAt("app", "run"));
   await screen.click("greet", "main");
   await screen.until(isAt("libgreet.so.1", "greet_new"));
+});
+
+test("u shows the uses in all the files of the project, and goes to them", async () => {
+  const { folder, read } = await start("project/app", "project/libgreet.so.1", "project/libcount.so");
+  screen = await openScreen(join(folder, "libgreet.so.1"), SIZE, null, { own: read() });
+  await screen.click("greet_new");
+  await screen.until(isAt("libgreet.so.1", "greet_new"));
+  await screen.type("u");
+  // libcount.so uses the other version of the function, with the same name.
+  await screen.until((text) => / 1 use in the project of greet_new *$/m.test(text) && /1 +call run\+0xf/.test(text) && !text.includes("libcount.so"));
+  await screen.type("]");
+  await screen.until(isAt("app", "run"));
+  await screen.click("greet  ", "main"); // an import is the thing that it goes to
+  await screen.until(isAt("libgreet.so.1", "greet_new"));
+  await screen.type("l");
+  await screen.until((text) => !text.includes("in the project of"));
+  await screen.escape();
+  await screen.until(isAt("app", "run"));
+  await screen.click("_start");
+  await screen.until(isAt("app", "_start"));
+  await screen.type("u");
+  await screen.until("No file of the project uses _start");
 });
 
 test("a library that the user finds stays in the project", async () => {
