@@ -30,9 +30,18 @@ the code, and then the one with most of what is left. A program with a version t
 
 ## What we measured
 
-22 programs of Debian 12 and 13, without symbols, against their own symbols. gander did not have the exact version of most of their libraries.
+35 programs without symbols, against their own symbols (`tools/known-libraries/check.ts`): 129,377 functions have the right name, and 14 names are not the same.
+Most of the 14 are functions with another name in another version, or a destructor that is the same in two classes.
 
-RESULTS
+| Program | Functions with their name | Not the same |
+|---|---|---|
+| OpenSSL, SQLite and libc in one static program, 5 systems | 95% to 96% of all | 1 |
+| 8 static challenges of CTFs from 2016 to 2019 | 81% to 98% of all in seven, 25% in one with a glibc that gander does not have | 2 |
+| `gpgv-static` of Debian 13 | 3,894 of 5,117. The others are mostly its own | 0 |
+| `dar_static` of Debian 13, in C++ | 8,547 of 14,989 | 2 |
+| `tripwire` of Debian 13, with C++ and no library inside | none, as it has to be | 0 |
+
+It takes 0.1 to 0.4 s for a small program and 1 to 6 s for one with 15,000 functions. gander saves the result of a large one.
 
 ## Considered options
 

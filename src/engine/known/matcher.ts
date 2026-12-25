@@ -39,6 +39,8 @@ type Target = readonly [place: number, thing: number];
 /** Decides which functions and variables of a program come from some libraries. In doubt, it says nothing. */
 export class Matcher {
   private readonly things: Thing[] = [];
+  /** The parts that have each name, in all the libraries. */
+  private readonly owners = new Map<string, number[]>();
   /** Where the things of each library start. */
   private readonly firsts = new Map<Library, number>();
   private readonly starts: readonly number[];
@@ -64,6 +66,11 @@ export class Matcher {
       for (const part of library.parts) this.things.push({ names: part.names, library, part });
       for (const name of library.outside) this.things.push({ names: [name], library, part: null });
     }
+    for (const [thing, { names, part }] of this.things.entries()) for (const name of part ? names : []) {
+      const same = this.owners.get(name);
+      if (same) same.push(thing);
+      else this.owners.set(name, [thing]);
+    }
     const finder = new Candidates(program, this.things.map(({ part }) => part));
     for (const start of this.starts) {
       const found = finder.at(start);
@@ -82,7 +89,7 @@ export class Matcher {
     return new Map([...this.known].map(([at, { things, by }]) => {
       const known = things.map((thing) => this.things[thing]!);
       const { library, part } = known.find(({ part }) => part) ?? known[0]!;
-      return [this.program.addressOf(at), { names: this.commonNames(things), library, isOutside: part === null, by, isProof: by === "code" && things.some((thing) => !this.things[thing]!.part!.isCopied && this.rowAround(at, thing) >= ROW) }];
+      return [this.program.addressOf(at), { names: this.commonNames(things), library, isOutside: part === null, by, isProof: by === "code" && things.some((thing) => this.things[thing]!.part?.isCopied === false && this.rowAround(at, thing) >= ROW) }];
     }));
   }
 
@@ -189,8 +196,9 @@ export class Matcher {
     return isNew;
   }
 
-  private give(at: number, things: readonly number[]): boolean {
+  private give(at: number, given: readonly number[]): boolean {
     if (this.known.has(at) || this.refused.has(at)) return false;
+    const things = this.withOwners(at, given);
     this.known.set(at, { things, by: things.some((thing) => this.candidates.get(at)?.includes(thing)) ? "code" : "use" });
     for (const thing of things) {
       const places = this.places.get(thing);
@@ -198,6 +206,14 @@ export class Matcher {
       else this.places.set(thing, [at]);
     }
     return true;
+  }
+
+  /** What a library uses and does not have can be in another one, as the `strlen` that zlib calls is in glibc. The one with the same code comes first. */
+  private withOwners(at: number, things: readonly number[]): readonly number[] {
+    if (things.some((thing) => this.things[thing]!.part)) return things;
+    const owners = this.owners.get(this.things[things[0]!]!.names[0]!) ?? [];
+    const same = owners.filter((thing) => this.candidates.get(at)?.includes(thing));
+    return same.length > 0 ? same : owners.length > 0 ? owners : things;
   }
 
   /** A library is in a program only once. Two functions of it can be the same, and then there can be two places. */

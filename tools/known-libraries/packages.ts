@@ -85,7 +85,7 @@ export const WANTED: Record<string, Wanted> = {
   Capstone: { debian: /^libcapstone-dev$/, alpine: /^capstone-static$/ },
   TinyCC: { debian: /^(tcc|libtcc-dev)$/ },
   klibc: { debian: /^libklibc-dev$/ },
-  "Rust of Debian": { debian: /^libstd-rust-dev$/, files: /\.rlib$/ },
+  Rust: { debian: /^libstd-rust-dev$/, files: /\.rlib$/ },
   "Free Pascal": { debian: /^fp-units-(rtl|fcl|base)-[\d.]+$/, files: /\.(a|o)$/ },
   D: { debian: /^(libgphobos-\d+-dev|libphobos2-(ldc|dmd)[\w-]*-dev)$/ },
   OCaml: { debian: /^(ocaml-nox|ocaml|libstdlib-ocaml-dev)$/, files: /\/(stdlib|unix|threads|str|libasmrun|libunix|libthreadsnat|libcamlstr|libcamlrun)\.a$/ },

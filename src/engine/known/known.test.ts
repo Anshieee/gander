@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
-import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { loadImage, readArchive, readDebugInfo } from "../../loaders/index.ts";
 import { openImage } from "../openImage.ts";
 import type { Library } from "./library.ts";
 import { readLibrary, writeLibrary } from "./libraryFile.ts";
@@ -73,6 +73,16 @@ test("functions that are in another order than in the library do not say that it
   const proofsOf = (library: Library) => [...new Matcher(new Program(image, memory), functions.addresses(0, functions.count), [library], (at) => functions.realStart(at)).find().values()].filter(({ isProof }) => isProof).length;
   expect(proofsOf(library)).toBeGreaterThan(5);
   expect(proofsOf(reversed)).toBe(0);
+});
+
+test("a function that one library has and another only uses comes from the first one", async () => {
+  const { image, memory, functions } = await open("libitems.a");
+  for (const _ of functions.discover());
+  const [object] = readArchive(await Bun.file(join(FIXTURES, "libitems.a")).bytes());
+  const user = makeLibrary({ name: "user", version: null }, [object!.bytes], decoder)!;
+  expect(user.outside).toContain("size_of_name");
+  const found = new Matcher(new Program(image, memory), functions.addresses(0, functions.count), [user, await learn("libitems.a")], (at) => functions.realStart(at)).find();
+  expect([...found.values()].find(({ names }) => names[0] === "size_of_name")).toMatchObject({ library: { name: "libitems.a" }, isOutside: false, by: "code" });
 });
 
 test("a library comes back from its file as it was", async () => {
