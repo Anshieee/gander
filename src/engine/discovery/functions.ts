@@ -43,11 +43,10 @@ export class Functions {
     return this.walker.run();
   }
 
-  /** The function that the start of the program gives to the libc. null: there is none, or the libc is in the file and gander does not know it. */
+  /** The function that the start of the program gives to the libc. null: there is none, or gander does not know how the libc starts. */
   get main(): Address | null {
     if (this.knownMain !== undefined) return this.knownMain;
-    const start = this.image.entry === null ? null : this.startAt(this.image.entry);
-    const main = start === null || this.finder.stubAt(start) ? null : this.walker.walkOf(start).main;
+    const { main } = this.walker;
     if (this.walker.result) this.knownMain = main; // before that, the walk of the start can change
     return main;
   }

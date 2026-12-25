@@ -54,7 +54,8 @@ of the listing of its function, below its name, and not in the list of functions
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
 
 `main` has its name also without symbols: it is the function that the start of the program gives to `__libc_start_main`. A static program
-does not say which function that is, so there it stays without a name.
+does not have that name, so gander knows the call by its other arguments. They come from what the system gives to each program: rdx,
+or the number of arguments at rsp. This works for glibc, uClibc and musl. A program that starts in another way, as with diet libc, has no name for `main`.
 
 A program of C++ without symbols still has the names of its classes. gander reads them with their bases and their tables, and
 names each virtual function by its class and place, as in `HttpServerState::virtual_6`. `gander classes` lists them.

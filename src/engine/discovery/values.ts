@@ -37,18 +37,27 @@ export class PathValues {
     /** The low bits of a value, by value and mask. Two copies with the same mask are the same value. */
     private readonly masked: Map<string, Value>,
     private compared: { value: Value; with: bigint } | null,
+    /** What the registers had when the function started. */
+    private readonly given: readonly Value[],
   ) {}
 
   static atStart(): PathValues {
-    return new PathValues(Array.from({ length: REGISTERS }, unknown), new Map(), new Map(), new Map(), null);
+    const given = Array.from({ length: REGISTERS }, unknown);
+    return new PathValues([...given], new Map(), new Map(), new Map(), null, given);
   }
 
   fork(): PathValues {
-    return new PathValues([...this.registers], new Map(this.loads), new Map(this.limits), new Map(this.masked), this.compared);
+    return new PathValues([...this.registers], new Map(this.loads), new Map(this.limits), new Map(this.masked), this.compared, this.given);
   }
 
   register(register: Register): Value {
     return this.registers[register]!;
+  }
+
+  /** The register that had the value when the function started. null: the value is another one. */
+  givenIn(value: Value): Register | null {
+    const register = this.given.indexOf(value);
+    return register < 0 ? null : register;
   }
 
   /** What the value is below on this path. */
@@ -91,9 +100,9 @@ export class PathValues {
     return known.value;
   }
 
-  /** The fixed address in memory that has a value on this path. null: it did not come from one. */
-  addressWith(value: Value): Address | null {
-    for (const place of this.loads.values()) if (place.value === value && place.base === null) return address(place.displacement);
+  /** The place in memory that has a value on this path. null: it did not come from one. */
+  placeWith(value: Value): { base: Value | null; displacement: bigint } | null {
+    for (const place of this.loads.values()) if (place.value === value) return place;
     return null;
   }
 

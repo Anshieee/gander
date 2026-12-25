@@ -10,16 +10,11 @@ import { findGaps, functionsIn } from "./gaps.ts";
 import { Jumps } from "./jumps.ts";
 import { Parts } from "./parts.ts";
 import { type Reference, type References, referencesBetween, sortReferences } from "./references.ts";
+import { findMain } from "./programStart.ts";
 import type { AnalysisResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
 import type { StubFinder } from "./stubs.ts";
-import { type Surroundings, type Walk, walkFunction } from "./walk.ts";
-
-/** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
-type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "canReturn" | "codeNumbers"> & {
-  /** Where the jumps that leave it go. */
-  jumps: readonly number[];
-};
+import { type Surroundings, type Walk, type WalkSummary, walkFunction } from "./walk.ts";
 
 type WalkResult = Omit<AnalysisResult, "pointers">;
 
@@ -76,7 +71,7 @@ export class Walker {
     yield* this.follow(this.starts);
     yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
-    yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
+    yield* this.followPointers(this.positions([this.main, ...this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))]));
     if (this.image.fixedAddress) yield* this.followPointers(findPointers(this.code, this.memory, this.stubs, this.image));
     yield* this.fillGaps();
     yield* this.joinParts();
@@ -110,6 +105,11 @@ export class Walker {
     this.recent.set(start, walk);
     if (this.recent.size > MAX_RECENT) this.recent.delete(this.recent.keys().next().value!);
     return walk;
+  }
+
+  /** The function that the start of the program gives to the libc to run as `main`. */
+  get main(): Address | null {
+    return findMain(this.image.entry, this.code, (start) => (this.stubs.stubAt(start) ? null : this.walkOf(start)));
   }
 
   /** The function at an address never returns to its caller. */
@@ -294,7 +294,7 @@ export class Walker {
   }
 
   /** The positions of the addresses that have code. */
-  private positions(addresses: readonly Address[]): number[] {
-    return addresses.map((at) => this.code.positionOf(at)).filter((position) => position !== null);
+  private positions(addresses: readonly (Address | null)[]): number[] {
+    return addresses.map((at) => (at === null ? null : this.code.positionOf(at))).filter((position) => position !== null);
   }
 }
