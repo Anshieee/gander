@@ -1,56 +1,94 @@
 import type { Target } from "../../debugger/index.ts";
+import type { Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
+import type { Memory } from "../memory.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerBytes } from "../run/integers.ts";
-import { GOROUTINE, GOROUTINE_SIZE, HEAP, HEAP_END, importAddress, OWN, OWN_SIZE, STACK, STACK_SIZE, startOfThreadData, THREAD, THREAD_SIZE } from "./layout.ts";
+import { GOROUTINE, GOROUTINE_SIZE, HEAP, HEAP_END, importAddress, LIBC, OWN, OWN_SIZE, STACK, STACK_SIZE, startOfThreadData, THREAD, THREAD_SIZE } from "./layout.ts";
+import { type OwnLibc, THREAD_NAME } from "./ownLibc.ts";
 
 const POINTER_SIZE = 8;
 const DATA = { read: true, write: true, execute: false };
 
-/** Puts the image in the memory of the target, `base` after its own addresses, with a stack. `chosen`: what each function that chooses gives back. false: the image is damaged. */
-export async function loadProgram({ image, memory }: OpenImage, target: Target, base: bigint, chosen: ReadonlyMap<Address, Address>): Promise<boolean> {
-  // The system writes these when it loads the image.
-  const written = new Map(image.pointers.map(({ at, to }) => [at, to + base]));
+/**
+ * Puts the image in the memory of the target, `base` after its own addresses, with a stack. `chosen`: what each function that chooses gives back.
+ * `libc`: the one that it uses. false: the image is damaged.
+ */
+export async function loadProgram({ image, memory }: Pick<OpenImage, "image" | "memory">, target: Target, base: bigint, chosen: ReadonlyMap<Address, Address>, libc: OwnLibc | null): Promise<boolean> {
+  const program = new Placed(image, memory, base);
+  const library = libc && new Placed(libc.image, libc.memory, LIBC);
   for (const { slot, resolver } of image.choices) {
     const found = chosen.get(resolver);
-    if (found !== undefined) written.set(slot, found + base);
+    if (found !== undefined) program.write(slot, found + base);
   }
-  for (const [i, { slots, optional }] of image.imports.entries()) {
-    // The code asks if an optional import exists. Here it does not.
-    for (const slot of slots) written.set(slot, optional ? 0n : importAddress(i));
+  for (const [i, { name, kind, slots, optional }] of image.imports.entries()) {
+    const data = kind === "function" ? undefined : libc?.data.get(name);
+    // The code asks if an optional import exists. When nobody has it, it does not.
+    const to = data ? data.address + LIBC : optional && !libc?.functions.has(name) ? 0n : importAddress(i);
+    for (const slot of slots) program.write(slot, to);
   }
   for (const place of image.threadSlots) {
-    const value = "value" in place ? place.value : importAddress(image.imports.findIndex(({ name }) => name === place.importName)) - THREAD;
-    written.set(place.slot, value);
+    program.write(place.slot, "value" in place ? place.value : importAddress(image.imports.findIndex(({ name }) => name === place.importName)) - THREAD);
   }
-  const parts = image.mappings.map((mapping) => ({ mapping, bytes: Uint8Array.from(memory.read(mapping.address, Number(mapping.size))) }));
-  const late: [at: Address, value: bigint][] = [];
-  for (const [at, value] of written) {
-    const part = parts.find(({ mapping, bytes }) => at >= mapping.address && at + BigInt(POINTER_SIZE) <= mapping.address + BigInt(bytes.length));
-    if (part) new DataView(part.bytes.buffer).setBigUint64(Number(at - part.mapping.address), BigInt.asUintN(64, value), true);
-    else late.push([at, value]); // the file has no bytes for it
+  if (libc && library) {
+    for (const [i, { slots }] of libc.image.imports.entries()) for (const slot of slots) library.write(slot, importAddress(image.imports.length + i));
+    for (const { at, name, size } of image.copies) {
+      const data = libc.data.get(name);
+      if (!data) continue;
+      program.writeBytes(at, library.read(data.address, Number(size < data.size ? size : data.size)));
+      for (const pointer of libc.image.pointers) if (pointer.to === data.address) library.write(pointer.at, at + base);
+    }
   }
 
   const steps = [
     target.map(address(STACK), STACK_SIZE, DATA), target.map(OWN, OWN_SIZE, DATA), target.write(HEAP_END, integerBytes(HEAP)),
     target.map(address(THREAD), THREAD_SIZE, DATA), target.setRegister("fs_base", integerBytes(THREAD)),
-    ...[0n, 16n].map((offset) => target.write(address(THREAD + offset), integerBytes(THREAD))), // code finds its thread at both places
   ];
+  const ofLibc = libc?.data.get(THREAD_NAME);
+  if (library && ofLibc) steps.push(target.write(address(THREAD), library.read(ofLibc.address, Number(ofLibc.size))));
+  for (const offset of [0n, 16n]) steps.push(target.write(address(THREAD + offset), integerBytes(THREAD))); // code finds its thread at both places
   const thread = image.threadData;
   const start = startOfThreadData(image);
   if (thread && start !== null) {
     steps.push(target.map(start, thread.distance, DATA));
-    // The first values can be pointers, which already have their address in `parts`.
-    const part = parts.find(({ mapping, bytes }) => thread.start >= mapping.address && thread.start < mapping.address + BigInt(bytes.length));
-    const from = part ? Number(thread.start - part.mapping.address) : 0;
-    if (part && thread.initialized > 0n) steps.push(target.write(start, part.bytes.subarray(from, from + Number(thread.initialized))));
+    // The first values can be pointers, which `program` already has.
+    if (thread.initialized > 0n) steps.push(target.write(start, program.read(thread.start, Number(thread.initialized))));
   }
-  for (const { mapping, bytes } of parts) {
-    steps.push(target.map(address(mapping.address + base), mapping.size, mapping.permissions));
-    if (bytes.length > 0) steps.push(target.write(address(mapping.address + base), bytes));
+  return (await Promise.all([...steps, ...program.load(target), ...(library?.load(target) ?? [])])).every(Boolean);
+}
+
+/** The bytes of an image as the system has them after it loads the image, `base` after its own addresses. */
+class Placed {
+  private readonly parts: { address: Address; bytes: Uint8Array }[];
+  /** For places that the file has no bytes for. */
+  private readonly late: { address: Address; bytes: Uint8Array }[] = [];
+
+  constructor(private readonly image: Image, memory: Memory, private readonly base: bigint) {
+    this.parts = image.mappings.map((mapping) => ({ address: mapping.address, bytes: Uint8Array.from(memory.read(mapping.address, Number(mapping.size))) }));
+    for (const { at, to } of image.pointers) this.write(at, to + base);
   }
-  for (const [at, value] of late) steps.push(target.write(address(at + base), integerBytes(value)));
-  return (await Promise.all(steps)).every(Boolean);
+
+  write(at: Address, value: bigint): void {
+    this.writeBytes(at, integerBytes(value));
+  }
+
+  writeBytes(at: Address, bytes: Uint8Array): void {
+    const part = this.parts.find((part) => at >= part.address && at + BigInt(bytes.length) <= part.address + BigInt(part.bytes.length));
+    if (part) part.bytes.set(bytes, Number(at - part.address));
+    else this.late.push({ address: at, bytes });
+  }
+
+  /** Fewer bytes when the file does not have all. */
+  read(at: Address, size: number): Uint8Array {
+    const part = this.parts.find((part) => at >= part.address && at < part.address + BigInt(part.bytes.length));
+    return part ? part.bytes.subarray(Number(at - part.address), Number(at - part.address) + size) : new Uint8Array();
+  }
+
+  load(target: Target): Promise<boolean>[] {
+    const maps = this.image.mappings.map((mapping) => target.map(address(mapping.address + this.base), mapping.size, mapping.permissions));
+    const writes = [...this.parts, ...this.late].filter(({ bytes }) => bytes.length > 0).map(({ address: at, bytes }) => target.write(address(at + this.base), bytes));
+    return [...maps, ...writes];
+  }
 }
 
 /** A function of Go has its goroutine in r14. After code with another convention, it takes it from the 8 bytes before the thread. */

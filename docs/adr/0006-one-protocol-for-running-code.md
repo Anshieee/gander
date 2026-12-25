@@ -37,7 +37,16 @@ also been tried. `gdbserver` 15.1 works.
   away for one instruction. With its own input and output, it does not notice that the client is gone, and
   the process stays stopped. So gander says goodbye when it ends. It also loses what arrives while the program runs, so
   each question waits for the program to stop.
-- gander does the work of the common functions of libc itself (`src/engine/emulation/libc.ts`). In a static program it also does `malloc`, `calloc`, `realloc` and `free` in the place of the ones of the file, which need a libc that started. `malloc` gives memory
+- The functions of libc that a program imports run as real code: a [musl](https://musl.libc.org) that we compile
+  (`src/emulator/libc`), with the names that programs for glibc use, such as `__printf_chk` and `fopen64`. In 1,363 files
+  of Debian, it has almost all that they import of libc. The other ways were worse. To write each function again in
+  TypeScript never ends: angr has hundreds of them. To load the real libraries, as Qiling does, needs a copy of the
+  system of the program, and most people only have one file. The behavior is the one of musl: `setlocale` gives other
+  names, and `strerror` has a few other texts. The user sees a call to it as one instruction.
+- A system call stops the program, unless gander knows what it does without a system: writing to the terminal, and
+  reading the input that the user gives. The user can give the result of the others.
+- gander does the most common functions of libc itself (`src/engine/emulation/libc.ts`), because then it can say which
+  access was bad, and it does not wait for the translation of their code. In a static program it also does `malloc`, `calloc`, `realloc` and `free` in the place of the ones of the file, which need a libc that started. `malloc` gives memory
   in its own pages, so going over the end or using memory after `free` stops the function.
 - Icicle and the descriptions of Ghidra do not have every operation, and some of the ones they have are wrong:
   AVX of 32 bytes was missing, and `long double` read only 8 of its 10 bytes. We add and correct them in our own

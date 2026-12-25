@@ -182,6 +182,11 @@ export class Target {
     return this.resume("bs");
   }
 
+  /** Goes back to where the program was after so many steps. Only the emulator of gander can. */
+  goBackTo(steps: number): Promise<Stop> {
+    return this.resume(`QGander.back:${steps.toString(16)}`);
+  }
+
   /** Stops what `run` started. Its promise says where. */
   interrupt(): void {
     this.connection.interrupt();

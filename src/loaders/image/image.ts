@@ -4,6 +4,7 @@ import type { ElfDetails } from "../elf/details.ts";
 import type { CallingConvention } from "./callingConvention.ts";
 import type { Choice } from "./choice.ts";
 import type { CodeExtent, GuardedCode } from "./codeExtent.ts";
+import type { Copy } from "./copy.ts";
 import type { DebugSection } from "./debugSection.ts";
 import type { FunctionHint } from "./functionHint.ts";
 import type { Import } from "./import.ts";
@@ -34,6 +35,7 @@ export interface Image {
   guardedCode: readonly GuardedCode[];
   pointers: readonly Pointer[];
   choices: readonly Choice[];
+  copies: readonly Copy[];
   /** null: it has no thread variables. */
   threadData: ThreadData | null;
   threadSlots: readonly ThreadSlot[];

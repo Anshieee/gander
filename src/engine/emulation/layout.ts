@@ -41,12 +41,15 @@ export const startOfThreadData = ({ threadData }: Pick<Image, "threadData">): Ad
   threadData && threadData.distance > 0n && threadData.distance <= MAX_THREAD_DATA ? address(THREAD - threadData.distance) : null
 );
 
+/** The functions of libc that run for the ones that the program imports. */
+export const LIBC = 0x7ff4_0000_0000n;
+export const isInLibc = (at: bigint): boolean => at >= LIBC && at < GOROUTINE;
+
 /** What gander needs. It is in the memory of the program, so it also goes back when the program does. */
 export const OWN = address(THREAD + 0x1_0000n);
 export const OWN_SIZE = 0x1000n;
 /** Where the next memory of malloc goes. */
 export const HEAP_END = OWN;
-export const ERRNO = address(OWN + 0x100n);
 
 /** The goroutine of a function of Go. It is all zeros, so the function thinks that its stack never ends. */
 export const GOROUTINE = 0x7ff8_0000_0000n;

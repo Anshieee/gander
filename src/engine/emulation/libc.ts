@@ -1,7 +1,7 @@
 import { type Address, address } from "../../shared/index.ts";
 import type { Heap } from "./heap.ts";
-import { integerOf } from "../run/integers.ts";
-import { ERRNO, THREAD } from "./layout.ts";
+import { integerBytes, integerOf } from "../run/integers.ts";
+import { THREAD } from "./layout.ts";
 import { BadAccess, partsOf, type ProgramMemory } from "./programMemory.ts";
 
 export interface Tools { memory: ProgramMemory; heap: Heap; threadStart: Address | null }
@@ -9,6 +9,8 @@ export interface Tools { memory: ProgramMemory; heap: Heap; threadStart: Address
 type Simulation = (tools: Tools, a: bigint, b: bigint, c: bigint) => Promise<bigint>;
 
 const ended = (text: Uint8Array) => Buffer.concat([text, Uint8Array.of(0)]);
+/** The error that Linux gives, ENOMEM. */
+const NO_MEMORY = 12n;
 const ok: Simulation = async () => 0n;
 
 function compare(a: Uint8Array, b: Uint8Array): bigint {
@@ -66,6 +68,14 @@ const SIMULATIONS: Record<string, Simulation> = {
   strndup: async (tools, at, limit) => allocateWith(tools, ended(await tools.memory.readText(at, limit))),
   malloc: ({ heap }, size) => heap.allocate(size),
   calloc: ({ heap }, count, size) => heap.allocate(count * size), // new memory has zeros
+  memalign: ({ heap }, alignment, size) => heap.allocate(size, alignment),
+  aligned_alloc: ({ heap }, alignment, size) => heap.allocate(size, alignment),
+  posix_memalign: async ({ memory, heap }, to, alignment, size) => {
+    const at = await heap.allocate(size, alignment);
+    if (at === 0n) return NO_MEMORY;
+    await memory.write(to, integerBytes(at));
+    return 0n;
+  },
   realloc: async (tools, old, size) => {
     if (old === 0n) return tools.heap.allocate(size);
     const before = tools.heap.sizeOf(old);
@@ -77,7 +87,6 @@ const SIMULATIONS: Record<string, Simulation> = {
     return at;
   },
   free: async (tools, at) => { if (at !== 0n) await release(tools, at); return 0n; },
-  __errno_location: async () => ERRNO,
   // It gets where to find the number of the image, which is the only one here, and the offset in its variables.
   __tls_get_addr: async ({ memory, threadStart }, at) => (threadStart ?? THREAD) + integerOf(await memory.read(at + 8n, 8n)),
   // There is only one thread.

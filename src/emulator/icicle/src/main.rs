@@ -57,6 +57,9 @@ fn answer(machine: &mut Machine, packet: &[u8]) -> Option<String> {
         let (at, size) = two_numbers(range)?;
         return machine.unmap(at, size).then(|| OK.into());
     }
+    if let Some(steps) = text.strip_prefix("QGander.back:") {
+        return Some(stop_text(machine.back_to(u64::from_str_radix(steps, 16).ok()?)));
+    }
     if let Some(range) = text.strip_prefix("qXfer:features:read:target.xml:") {
         let (at, size) = two_numbers(range)?;
         return Some(part_of(&registers::describe(), at as usize, size as usize));

@@ -19,6 +19,8 @@ export interface EmulationReport {
   stopped: string;
   /** null: it did not stop in the code of the image. */
   where: string | null;
+  /** What it wrote for the user to read, such as with printf. null: nothing. */
+  output: string | null;
   /** null: it did not return, or it gives nothing back. */
   result: string | null;
   instructions: number;
@@ -34,9 +36,12 @@ const MAX_TEXT = 200n;
 /** One letter is more often a small number. */
 const MIN_TEXT = 2;
 
+/** What the program wrote, in the encoding of a terminal. null: nothing. */
+export const outputText = ({ output }: Emulation): string | null => (output.length === 0 ? null : new TextDecoder().decode(output));
+
 /** What an emulated function did until now: why it stopped, its result and the memory that it changed. */
 export async function describeEmulation(open: OpenImage, start: Address, emulation: Emulation): Promise<EmulationReport> {
-  const registers = await emulation.target.registers();
+  const registers = await emulation.registers();
   const changes: Change[] = [];
   const overTheEnd: string[] = [];
   const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
@@ -55,8 +60,8 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   }
   changes.push(...(await findChanges(open, emulation)));
   return {
-    stopped: stopText(open, emulation, at), where: at && addressText(open, emulation, emulation.toProgram(at)),
-    result, instructions: emulation.steps, changes, overTheEnd,
+    stopped: await stopText(open, emulation, at), where: at && addressText(open, emulation, emulation.toProgram(at)),
+    output: outputText(emulation), result, instructions: emulation.steps, changes, overTheEnd,
   };
 }
 

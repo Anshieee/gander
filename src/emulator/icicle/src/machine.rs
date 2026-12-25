@@ -108,7 +108,12 @@ impl Machine {
 
     /// Goes back one instruction. At the start nothing changes.
     pub fn step_back(&mut self) -> &Stop {
-        let exit = self.go_back_to(self.vm.cpu.icount().saturating_sub(1));
+        self.back_to(self.vm.cpu.icount().saturating_sub(1))
+    }
+
+    /// Goes back to where the program was after so many steps.
+    pub fn back_to(&mut self, steps: u64) -> &Stop {
+        let exit = self.go_back_to(steps.min(self.vm.cpu.icount()));
         self.stopped(exit)
     }
 

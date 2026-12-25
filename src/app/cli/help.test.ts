@@ -44,7 +44,7 @@ test("the help of a command has only its options, and examples", async () => {
   expect(help).toStartWith("gander emulate <file> <function> [argument ...]\n");
   expect(help).toContain("--returns <name>=<number>");
   expect(help).toContain("  gander emulate ./a.out checksum text:hello 5\n");
-  expect(help).not.toContain("--stdin");
+  expect(help).not.toContain("--record");
 });
 
 test("each option is for some command", () => {

@@ -55,7 +55,8 @@ bun src/app/main.ts skill setup
 bun src/app/main.ts function ./a.out main    # all about one function, in one answer
 ```
 
-The emulator is a small program in Rust that uses [Icicle](https://github.com/icicle-emu/icicle-emu). Build it once:
+The emulator is a small program in Rust that uses [Icicle](https://github.com/icicle-emu/icicle-emu). The functions of
+libc that a program calls are those of [musl](https://musl.libc.org), which are here already (`src/emulator/libc`). Build the emulator once:
 
 ```sh
 (cd src/emulator/icicle && cargo build --release)

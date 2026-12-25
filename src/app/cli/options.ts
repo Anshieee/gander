@@ -37,7 +37,7 @@ export const OPTIONS = {
   env: { type: "string", multiple: true, value: "<name>=<value>", summary: "a variable of the environment, such as LANG=C" },
   record: { type: "string", value: "<file>", summary: "writes which code ran, and the system calls, for the commands ran and syscalls" },
   get: { type: "string", multiple: true, value: "<path>=<file>", summary: "copies here a file that the program wrote, such as /tmp/out=out.bin" },
-  returns: { type: "string", multiple: true, value: "<name>=<number>", summary: "what an import gives back, such as getpid=5" },
+  returns: { type: "string", multiple: true, value: "<name>=<number>", summary: "what a function or a system call gives back, without running it, such as getpid=5" },
   set: { type: "string", multiple: true, value: "<address>=<value>", summary: "what a global variable has before it runs, such as count=3 or 0x4020=bytes:00ff" },
 } as const satisfies Record<string, Option>;
 

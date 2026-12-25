@@ -19,7 +19,8 @@ import { type EmulatedCall, readEmulatedCalls } from "./calls.ts";
 import { type Argument, parseArgument, splitArguments } from "./argument.ts";
 import { addressText, findPlace, meaningOf, stopText } from "./describe.ts";
 import { Emulation } from "./emulation.ts";
-import { resultText } from "./report.ts";
+import { systemCallOf } from "./outsideCalls.ts";
+import { outputText, resultText } from "./report.ts";
 
 /** A function that the screen emulates. */
 export class EmulationSession implements Run {
@@ -160,7 +161,7 @@ export class EmulationSession implements Run {
   private async describe(): Promise<RunView> {
     const { open, emulation, start } = this;
     const { target, stop, steps } = emulation;
-    const registers = await target.registers();
+    const registers = await emulation.registers();
     this.live.stopped(new PageMemory(target));
     const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
     this.calls = stop.kind === "returned" ? [] : await readEmulatedCalls(open, emulation, registers, this.files);
@@ -169,12 +170,12 @@ export class EmulationSession implements Run {
     return {
       kind: "emulator",
       at: at && { path: this.path, address: at },
-      stopped: stopText(open, emulation, at),
+      stopped: await stopText(open, emulation, at),
       isBad: !isPaused && stop.kind !== "returned",
-      waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : null,
+      waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : stop.kind === "systemCall" ? systemCallOf(await target.registers()).name : null,
       ended: stop.kind === "returned",
       result: stop.kind === "returned" ? await resultText(open, start, emulation, registers) : null,
-      steps, output: "", threads: [],
+      steps, output: outputText(emulation) ?? "", threads: [],
       calls: this.calls.map(({ at }) => ({ at: { path: this.path, address: at }, module: null, where: codePlaceText(open, at) })),
       ...(await this.values.describe(registers, (top) => target.read(top, STACK_SIZE))),
     };

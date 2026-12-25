@@ -1,4 +1,4 @@
-import { type Argument, describeEmulation, Emulation, parseArgument, parseSetting, replacedFunctions, type Setting } from "../../engine/index.ts";
+import { type Argument, describeEmulation, Emulation, parseArgument, parseResult, parseSetting, type Setting } from "../../engine/index.ts";
 import { Item } from "../output.ts";
 import type { RunCommand } from "./command.ts";
 import { findFunctionByText } from "./findFunction.ts";
@@ -8,8 +8,8 @@ export const emulateCommands: Record<string, RunCommand> = {
     needs: "emulator",
     summary: "Run one function in an emulator, away from the system: its result and what it changed",
     args: "<function> [argument ...]",
-    options: ["set", "returns", "seconds"],
-    run: async (opened, [name, ...texts], { seconds, results: resultTexts, settings: settingTexts }) => {
+    options: ["set", "returns", "stdin", "seconds"],
+    run: async (opened, [name, ...texts], { seconds, input: inputPath, results: resultTexts, settings: settingTexts }) => {
       const entry = findFunctionByText(opened, name!);
       if ("problem" in entry) return entry;
       const given: Argument[] = [];
@@ -18,16 +18,11 @@ export const emulateCommands: Record<string, RunCommand> = {
         if ("problem" in argument) return argument;
         given.push(argument);
       }
-      const imports = [...opened.image.imports, ...replacedFunctions(opened, entry.address).values()];
       const results = new Map<string, bigint>();
       for (const text of resultTexts) {
-        const [, importName, value] = /^([^=]+)=(-?\d+|0x[0-9a-f]+)$/i.exec(text) ?? [];
-        if (importName === undefined) return { problem: `${text} is not a result. It can be getpid=5` };
-        const [imported, ...others] = imports.filter((entry) => entry.name === importName || entry.sourceName === importName);
-        if (others.length > 0) return { problem: `${importName} can be ${[imported!, ...others].map(({ name }) => name).join(", ")}` };
-        if (!imported) return { problem: `there is no import ${importName}` };
-        if (imported.kind === "data") return { problem: `${importName} is data and not a function, so it gives nothing back` };
-        results.set(imported.name, BigInt(value!));
+        const result = parseResult(opened, text);
+        if ("problem" in result) return result;
+        results.set(result.name, result.value);
       }
       const settings: Setting[] = [];
       for (const text of settingTexts) {
@@ -35,7 +30,8 @@ export const emulateCommands: Record<string, RunCommand> = {
         if ("problem" in setting) return setting;
         settings.push(setting);
       }
-      const emulation = await Emulation.start(opened, entry.address, given, { results, settings });
+      const input = inputPath === null ? null : await Bun.file(inputPath).bytes();
+      const emulation = await Emulation.start(opened, entry.address, given, { results, settings, input });
       if ("problem" in emulation) return { problem: `${name}: ${emulation.problem}` };
       try {
         await emulation.run(seconds);

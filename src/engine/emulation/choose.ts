@@ -29,7 +29,7 @@ async function runResolvers(open: OpenImage, base: bigint): Promise<ReadonlyMap<
   if ("problem" in channel) return chosen; // the caller needs one too, and says it
   const target = await Target.connect(channel);
   try {
-    if (!(await loadProgram(open, target, base, chosen))) return chosen;
+    if (!(await loadProgram(open, target, base, chosen, null))) return chosen;
     const top = address(STACK + STACK_SIZE - 0x1000n - 8n);
     for (const resolver of resolvers) {
       await target.write(top, integerBytes(RETURN));

@@ -13,7 +13,7 @@ import { ElfFile } from "./elfFile.ts";
 import { readGoFunctions } from "./goFunctions.ts";
 import { type ElfHeader, readHeader } from "./header.ts";
 import { describeDebugSections } from "./debugSections.ts";
-import { describeImports, describePointers } from "./imports.ts";
+import { describeCopies, describeImports, describePointers } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { linkObject } from "./object/linkObject.ts";
 import { readRelocations } from "./relocations.ts";
@@ -84,6 +84,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     conventions: go.conventions,
     pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections),
     choices,
+    copies: describeCopies(dynamicSymbols, relocations),
     threadData,
     threadSlots: describeThreadSlots(threadData, dynamicSymbols, relocations),
     debugSections: describeDebugSections(file, elfSections),

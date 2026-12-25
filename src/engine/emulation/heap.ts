@@ -23,11 +23,11 @@ export class Heap {
 
   constructor(private readonly target: Target) {}
 
-  /** 0: it is too much. */
-  async allocate(size: bigint): Promise<bigint> {
-    if (size > MAX_SIZE) return 0n;
+  /** `alignment`: a power of 2. 0: it is too much. */
+  async allocate(size: bigint, alignment = ALIGNMENT): Promise<bigint> {
+    if (size > MAX_SIZE || alignment > PAGE) return 0n;
     const start = await readInteger(this.target, HEAP_END);
-    const used = roundUp(size || 1n, ALIGNMENT);
+    const used = roundUp(size || 1n, alignment > ALIGNMENT ? alignment : ALIGNMENT);
     const pages = roundUp(used, PAGE);
     await Promise.all([
       this.target.map(address(start), pages, { read: true, write: true, execute: false }),

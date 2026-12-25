@@ -1,4 +1,4 @@
-import { type Stop as TargetStop, type StopReason, Target } from "../../debugger/index.ts";
+import { type RegisterValues, type Stop as TargetStop, type StopReason, Target } from "../../debugger/index.ts";
 import { startEmulator } from "../../emulator/index.ts";
 import type { Import } from "../../loaders/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
@@ -7,32 +7,37 @@ import type { Argument } from "./argument.ts";
 import { conventionAt } from "../inference/convention.ts";
 import { prepareCall } from "./call.ts";
 import { chooseFunctions } from "./choose.ts";
-import { Heap, WrittenAfter } from "./heap.ts";
+import { Heap } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
-import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE, startOfThreadData, THREAD } from "./layout.ts";
-import { simulate, type Tools } from "./libc.ts";
+import { registerValue } from "../run/liveValues.ts";
+import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, isInLibc, RETURN, STACK, STACK_SIZE, startOfThreadData, THREAD } from "./layout.ts";
+import type { Tools } from "./libc.ts";
 import { addGoroutine, loadProgram } from "./loadProgram.ts";
+import { type Continuation, type LibcCall, OutsideCalls } from "./outsideCalls.ts";
+import { loadLibc, type OwnLibc } from "./ownLibc.ts";
 import { replacedFunctions } from "./replaced.ts";
 import type { Setting } from "./setting.ts";
-import { BadAccess, ProgramMemory } from "./programMemory.ts";
+import { ProgramMemory } from "./programMemory.ts";
 
 /** Why an emulated function does not run now. */
 export type EmulationStop =
   | { kind: "returned" }
   /** It needs something from another library, which is not here. */
-  | { kind: "import"; import: Import; how: "call" | "data" }
+  | { kind: "import"; import: Import; how: "call" | "data"; by?: string }
   /** `by` finds that the function wrote over the end of `size` bytes of malloc, at `address`. */
   | { kind: "writtenAfter"; address: Address; size: bigint; by: string }
-  /** `by`: the function of libc that gander does in the place of the real one. */
+  /** `by`: the function of libc that the program called, and that did it. */
   | (StopReason & { by?: string });
 
 /** Memory that the user gave as an argument. */
 export interface GivenMemory { index: number; at: Address; bytes: Uint8Array }
 
 export interface EmulationOptions {
-  /** The results that the user gives to the imports, by their name. */
+  /** The results that the user gives to functions and to system calls, by their name. */
   results?: ReadonlyMap<string, bigint>;
   settings?: readonly Setting[];
+  /** What the function reads from the standard input. */
+  input?: Uint8Array | null;
 }
 
 /** The longest time that a timer takes, 24 days. */
@@ -45,6 +50,9 @@ export class Emulation {
   private isInterrupted = false;
   stop: EmulationStop = { kind: "step" };
   readonly tools: Tools;
+  /** What the program can ask for, in the order of `importAddress`. The last ones are those of our libc. */
+  readonly imports: readonly Import[];
+  private readonly outside: OutsideCalls;
   private readonly breakpoints = new Set<Address>();
 
   private constructor(
@@ -53,17 +61,19 @@ export class Emulation {
     readonly memory: readonly GivenMemory[],
     /** The bytes that the function can change in the image and in the thread variables, before it runs. */
     readonly writable: readonly { at: Address; bytes: Uint8Array }[],
-    /** The results that the user gives to the imports, by their name. */
-    private readonly results: ReadonlyMap<string, bigint>,
+    results: ReadonlyMap<string, bigint>,
+    libc: OwnLibc, input: Uint8Array | null,
     /** The functions of the file that gander does itself. The target has a breakpoint at each one. */
     readonly replaced: ReadonlyMap<Address, Import>,
   ) {
     const isReadOnly = (at: Address) => open.image.mappings.some(({ address: first, size, permissions }) => !permissions.write && at >= first + base && at < first + base + size);
     this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target), threadStart: startOfThreadData(open.image) };
+    this.imports = [...open.image.imports, ...libc.image.imports];
+    this.outside = new OutsideCalls(target, this.tools, libc, results, input);
   }
 
   /** Gets a function ready to run its first instruction. For one that chooses, such as `strlen` in a static program, that is the first one of the chosen function. */
-  static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [] }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
+  static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [], input = null }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
     const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index, argument.bytes.length), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
     const convention = conventionAt(open, start);
@@ -77,7 +87,8 @@ export class Emulation {
     if ("problem" in channel) return channel;
     const target = await Target.connect(channel);
     const threadStart = startOfThreadData(open.image);
-    if (!(await loadProgram(open, target, base, chosen))) {
+    const libc = await loadLibc();
+    if (!(await loadProgram(open, target, base, chosen, libc))) {
       target.close();
       return { problem: "the parts of the file cannot be in memory together" };
     }
@@ -100,9 +111,9 @@ export class Emulation {
     const ranges = open.image.mappings.filter(({ permissions }) => permissions.write).map(({ address: at, size }) => ({ at: address(at + base), size }));
     if (threadStart !== null) ranges.push({ at: threadStart, size: THREAD - threadStart });
     const writable = ranges.map(async ({ at, size }) => ({ at, bytes: (await target.read(at, Number(size)))! }));
-    const replaced = replacedFunctions(open, start);
+    const replaced = replacedFunctions(open, start, results.keys());
     for (const at of replaced.keys()) await target.setBreakpoint(address(at + base), true);
-    return new Emulation(open, target, base, memory, await Promise.all(writable), results, replaced);
+    return new Emulation(open, target, base, memory, await Promise.all(writable), results, libc, input, replaced);
   }
 
   /** The address in the file. null: it is not in the image. */
@@ -120,11 +131,11 @@ export class Emulation {
     this.isInterrupted = false;
     const timer = setTimeout(() => this.interrupt(), Math.min(seconds * 1000, MAX_TIMER));
     try {
-      if ((await this.stopAtReplaced()) && !(await this.finishImport())) return; // it stopped there at a breakpoint of the user
+      if ((await this.stopAtReplaced()) && !(await this.goOn())) return; // it stopped there at a breakpoint of the user
       do {
         this.record(await this.target.run());
         if (this.stop.kind === "breakpoint" && !(await this.isAtBreakpoint())) await this.stopAtReplaced();
-        if (!(await this.finishImport())) return;
+        if (!(await this.goOn())) return;
       } while (!this.isInterrupted);
       this.stop = { kind: "interrupted" };
     } finally {
@@ -137,13 +148,24 @@ export class Emulation {
     this.target.interrupt();
   }
 
-  /** Runs one instruction. A call to a function of libc that gander knows is one too. */
+  /** Runs one instruction. A call to a function of libc is one too. */
   async step(): Promise<void> {
-    if (!(await this.stopAtReplaced())) {
+    if (!(await this.runningCall()) && !(await this.stopAtReplaced())) {
       await this.recordStep(await this.target.step());
       if (!(await this.isAtBreakpoint())) await this.stopAtReplaced();
     }
-    if (await this.finishImport()) this.stop = { kind: "step" };
+    if (await this.goOn()) this.stop = { kind: "step" };
+    await this.finishCall();
+  }
+
+  /** Runs until the function of our libc returns, when one runs. */
+  private async finishCall(): Promise<void> {
+    const call = await this.runningCall();
+    if (!call) return;
+    const caller = this.toImage(await readInteger(this.target, address(call.stack)));
+    if (caller === null) return this.run(Infinity); // the first function ended with a jump there
+    await this.runTo(caller, call.stack + 1n);
+    if (this.stop.kind === "breakpoint" && (await this.place()).at === caller) this.stop = { kind: "step" };
   }
 
   /** Runs one instruction, and all that it calls. */
@@ -179,21 +201,39 @@ export class Emulation {
     if (!this.replaced.has(at)) await this.target.setBreakpoint(this.toProgram(at), isOn);
   }
 
-  /** Goes back one instruction. */
+  /** Goes back one instruction, or one call to a function of libc. */
   async stepBack(): Promise<void> {
     await this.recordStep(await this.target.stepBack());
+    while ((await this.place()).isInLibc) await this.recordStep(await this.target.goBackTo(this.outside.lastStart(this.steps)! - 1));
   }
 
-  /** Gives the result of the import that stopped the function, in the place of the import. */
+  /** Gives the result of the import or the system call that stopped the function. */
   async giveResult(result: bigint): Promise<void> {
-    await this.returnFromImport(result, integerOf((await this.target.registers()).get("rsp")!));
+    await this.setRegisters(await this.outside.giveResult(this.stop, result));
     this.stop = { kind: "step" };
+    await this.finishCall();
+  }
+
+  /** What the program wrote for the user to read. */
+  get output(): Uint8Array {
+    return this.outside.output(this.steps);
+  }
+
+  /** The function of our libc that runs. null: the program runs its own code. */
+  async runningCall(): Promise<LibcCall | null> {
+    return this.outside.runningCall(await this.target.registers(), this.steps);
+  }
+
+  /** The registers for who looks at the code of the program: when a function of our libc runs, those that the program had when it called it. */
+  async registers(): Promise<RegisterValues> {
+    return (await this.runningCall())?.registers ?? this.target.registers();
   }
 
   /** The next instruction, in the file. null: it is not in the image. */
-  private async place(): Promise<{ at: Address | null; stack: bigint }> {
+  private async place(): Promise<{ at: Address | null; stack: bigint; isInLibc: boolean }> {
     const registers = await this.target.registers();
-    return { at: this.toImage(integerOf(registers.get("rip")!)), stack: integerOf(registers.get("rsp")!) };
+    const at = registerValue(registers, "rip");
+    return { at: this.toImage(at), stack: registerValue(registers, "rsp"), isInLibc: isInLibc(at) };
   }
 
   /** Whether the user wants to stop at the next instruction. */
@@ -210,31 +250,21 @@ export class Emulation {
     return found !== undefined;
   }
 
-  private async returnFromImport(result: bigint, stack: bigint): Promise<void> {
-    const to = await readInteger(this.target, address(stack));
-    await Promise.all(([["rax", result], ["rsp", stack + 8n], ["rip", to]] as const).map(([register, value]) => this.target.setRegister(register, integerBytes(value))));
+  private async setRegisters(values: Continuation): Promise<void> {
+    await Promise.all(values.map(([register, value]) => this.target.setRegister(register, integerBytes(value))));
   }
 
-  /** Does what the import where the function is would do, and goes back to its caller. false: gander cannot, or the function is not at one. */
-  private async finishImport(): Promise<boolean> {
-    if (this.stop.kind !== "import" || this.stop.how !== "call") return false;
-    const { name } = this.stop.import;
-    const registers = await this.target.registers();
-    const [a, b, c, d, stack] = ["rdi", "rsi", "rdx", "rcx", "rsp"].map((register) => integerOf(registers.get(register)!)) as [bigint, bigint, bigint, bigint, bigint];
-    try {
-      const result = this.results.get(name) ?? (await simulate(name, this.tools, [a, b, c, d]));
-      if (result === null) return false;
-      await this.returnFromImport(result, stack);
+  /** Does what the program asked for when it stopped. false: gander cannot, or the program did not ask for anything. */
+  private async goOn(): Promise<boolean> {
+    const answer = await this.outside.answer(this.stop, this.steps);
+    if (answer && !("kind" in answer)) {
+      await this.setRegisters(answer);
       return true;
-    } catch (error) {
-      if (error instanceof WrittenAfter) {
-        this.stop = { kind: "writtenAfter", address: error.address, size: error.size, by: name };
-        return false;
-      }
-      if (!(error instanceof BadAccess)) throw error;
-      this.stop = { kind: "badAccess", how: error.how, address: error.address, by: name };
-      return false;
     }
+    if (answer) this.stop = answer;
+    const by = this.stop.kind === "breakpoint" ? undefined : (await this.runningCall())?.import.sourceName;
+    if (by !== undefined) this.stop = { by, ...this.stop } as EmulationStop;
+    return false;
   }
 
   private record({ reason, steps }: Pick<TargetStop, "reason" | "steps">): void {
@@ -252,7 +282,7 @@ export class Emulation {
     if (reason.kind !== "badAccess") return reason;
     if (reason.how === "execute" && reason.address === RETURN) return { kind: "returned" };
     const index = importIndex(reason.address);
-    const found = index === null ? undefined : this.open.image.imports[index];
+    const found = index === null ? undefined : this.imports[index];
     return found ? { kind: "import", import: found, how: reason.how === "execute" ? "call" : "data" } : reason;
   }
 }

@@ -1,6 +1,7 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { EncodedImport, ImportLibrary } from "../image/import.ts";
 import { type ElfRelocation, RELATIVE } from "./details.ts";
+import type { Copy } from "../image/copy.ts";
 import type { Pointer } from "../image/pointer.ts";
 import type { ElfSection } from "./sections.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
@@ -10,6 +11,9 @@ const WRITES_ADDRESS = new Set([1, 6, 7]);
 
 /** The ones for the places that only the code uses: GLOB_DAT and JUMP_SLOT. */
 const WRITES_SLOT = new Set([6, 7]);
+
+/** The relocation of x86-64 that copies the data of a symbol. */
+const COPIES = 5;
 
 /** The sections that the linker makes for those places. When nothing outside can replace the symbol, a place there has the same relocation as any other pointer. */
 const SLOTS = new Set([".got", ".got.plt"]);
@@ -22,6 +26,13 @@ export function describePointers(symbols: readonly ElfSymbol[], relocations: rea
     if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)), slot: isSlot(at) }];
     if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)), slot: WRITES_SLOT.has(type) || isSlot(at) }];
     return [];
+  });
+}
+
+export function describeCopies(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Copy[] {
+  return relocations.flatMap(({ address: at, type, symbol: index }) => {
+    const symbol = symbols[index];
+    return type === COPIES && symbol ? [{ at, name: symbol.name, size: symbol.size }] : [];
   });
 }
 

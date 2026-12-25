@@ -36,7 +36,7 @@ export async function ask(command: Command, path: string, args: readonly string[
       at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds, input: values.stdin ?? null, variables: values.env ?? [],
       serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
     });
-    case "emulator": return command.run(file.image, args, { seconds, results: values.returns ?? [], settings: values.set ?? [] });
+    case "emulator": return command.run(file.image, args, { seconds, input: values.stdin ?? null, results: values.returns ?? [], settings: values.set ?? [] });
     case "code": {
       const answer = await command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
       const problem = await file.saveTexts();

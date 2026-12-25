@@ -148,7 +148,8 @@ A core dump needs the libraries of the computer that crashed. Without one, the c
 gander emulate ./a.out checksum text:hello 5
 gander emulate ./a.out parse_header bytes:7f454c46 4
 gander emulate ./a.out fill zeros:64 100              # does it write over the end of 64 bytes?
-gander emulate ./a.out session --returns getpid=5
+gander emulate ./a.out session --returns getpid=5     # what a function or a system call gives back, without running it
+gander emulate ./a.out read_name --stdin input.txt     # what it reads from stdin
 gander emulate ./a.out next_token --set position=3 --set 0x4020=text:hello    # global variables
 ```
 
@@ -158,15 +159,19 @@ when it goes over that, and `over the end` tells when it wrote in the bytes betw
 `malloc` gives, and `free` also stops when something wrote after the end. Memory cannot be used after `free`. gander does not see one member of a struct written over another: compare
 the offsets that changed with the members. The answer has only the parts of an argument that changed, such as
 `argument 1+0x48`. In a static program, `strlen` and others choose the best code for the processor: `emulate` runs the chosen one.
+The functions of libc that it imports run too, with the code of musl, and `output` has what the program prints.
 gander also does the `malloc`, `calloc`, `realloc` and `free` of the file itself, except when you emulate one of them. The answer says why the function stopped:
 
 - `it returned`, with the result and what it changed.
 - `it reads 0x0, and it cannot`: a bad access, and `where` says where.
 - `free finds that it wrote ...`: it wrote after the end of memory of `malloc`, some time before.
-- `it uses the import stderr`: data of another library, which is not here.
-- `it calls the import getpid`: gander does not know that function. Give its result with `--returns`.
+- `it uses the import _rtld_global_ro`: data of another library, which is not here.
+- `it calls the import EVP_sha256`: a function of a library that is not libc. Give its result with `--returns`.
   The function then only gets the number: an import that also writes memory did not write it.
-- `it makes a system call`: the emulator does not do them.
+- `it calls the import abort`, `exit` or `__chk_fail`: the program ends itself. `__chk_fail` is a write over the end that the compiler checks.
+- `fopen calls open("notes.txt", 0x8000) of the system`: `fopen` is what the function called. Give the result of the system call:
+  `--returns open=-2` says that there is no such file, and `--returns open=0 --stdin notes.txt` gives it your file.
+- `it was stopped while it ran`: the time of `--seconds` ended.
 - `the emulator does not know this instruction`: most of AVX-512.
 
 A bad access with arguments that no caller gives is not a bug in the program. Look at the callers
@@ -344,6 +349,5 @@ says so.
 
 ## What gander does not do yet
 
-It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
 It does not read PE or Mach-O. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.
