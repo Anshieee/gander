@@ -81,6 +81,12 @@ test("a record is also the one that it starts with", () => {
   expect(members("put")).toEqual(["object->kind from release"]);
 });
 
+test("in C, the type of a record on the stack goes to the other functions that get its address", () => {
+  const { incoming, members } = declare("number_of");
+  expect(incoming("second")).toEqual(["rdi: request *, from number_of through run_request"]);
+  expect(members("second")).toEqual(["request->number from number_of"]);
+});
+
 test("a parameter that a function only puts in a record on the stack is still one", () => {
   expect(declare("parse").incoming("queue")).toEqual(["rdi: conn *, from parse through parse_later"]);
 });

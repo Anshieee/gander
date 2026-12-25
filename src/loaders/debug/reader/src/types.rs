@@ -2,7 +2,6 @@ use crate::attributes::{Entry, flag, number, signed};
 use crate::entities::Entities;
 use crate::output::{Child, NONE, NO_SIZE, Output, Type};
 use gimli::{AttributeValue, DwTag};
-use std::collections::HashMap;
 
 /// The numbers are the kinds in ../../readTypes.ts.
 fn kind_of(tag: DwTag) -> Option<u32> {
@@ -43,7 +42,11 @@ struct Part { at: usize, kind: ChildKind, value: i64, bit_offset: u32, bit_size:
 
 /// The types of all units, in the order of the file.
 #[derive(Default)]
-pub struct Types { all: Vec<Open>, by_place: HashMap<usize, u32> }
+pub struct Types {
+    all: Vec<Open>,
+    /// The place of each one and its number, in order of place.
+    by_place: Vec<(u32, u32)>,
+}
 
 impl Types {
     pub fn add(&mut self, at: usize, entry: &Entry) -> usize {
@@ -53,7 +56,6 @@ impl Types {
             _ => 0,
         };
         let size = if flag(entry, gimli::DW_AT_declaration) { None } else { number(entry, gimli::DW_AT_byte_size) };
-        self.by_place.insert(at, self.all.len() as u32);
         self.all.push(Open { at, tag: entry.tag(), size: size.unwrap_or(NO_SIZE), extra, children: Vec::new() });
         self.all.len() - 1
     }
@@ -86,23 +88,27 @@ impl Types {
     /// Leaves out the entries that only point to a type in a unit of its own.
     pub fn keep_whole(&mut self, entities: &Entities) {
         self.all.retain(|open| entities.whole(open.at).is_none());
-        self.by_place = self.all.iter().enumerate().map(|(index, open)| (open.at, index as u32)).collect();
+        self.by_place = self.all.iter().enumerate().map(|(index, open)| (open.at as u32, index as u32)).collect();
+        self.by_place.sort_unstable();
     }
 
-    pub fn index_of(&self, place: Option<usize>) -> u32 { place.and_then(|at| self.by_place.get(&at)).copied().unwrap_or(NONE) }
+    pub fn index_of(&self, place: Option<usize>) -> u32 {
+        let found = place.and_then(|at| self.by_place.binary_search_by_key(&(at as u32), |&(at, _)| at).ok());
+        found.map_or(NONE, |found| self.by_place[found].1)
+    }
 
-    pub fn finish(&self, entities: &Entities, output: &mut Output) {
-        for Open { at, tag, size, extra, children } in &self.all {
+    pub fn finish(&mut self, entities: &Entities, output: &mut Output) {
+        for Open { at, tag, size, extra, children } in std::mem::take(&mut self.all) {
             let first_child = output.children.len() as u32;
-            for Part { at, kind, value, bit_offset, bit_size } in children {
+            for Part { at, kind, value, bit_offset, bit_size } in &children {
                 let name = entities.own_name(*at, output);
                 let of = self.index_of(entities.type_of(*at));
                 output.children.push(Child { name, of, value: *value, bit_offset: *bit_offset, bit_size: *bit_size, kind: *kind as u32 });
             }
-            let name = entities.full_name(*at, output);
-            let (file, line) = entities.declared_at(*at);
+            let name = entities.full_name(at, output);
+            let (file, line) = entities.declared_at(at);
             output.types.push(Type {
-                kind: kind_of(*tag).unwrap_or(OTHER), name, size: *size, of: self.index_of(entities.type_of(*at)), first_child, children: children.len() as u32, extra: *extra, file, line,
+                kind: kind_of(tag).unwrap_or(OTHER), name, size, of: self.index_of(entities.type_of(at)), first_child, children: children.len() as u32, extra, file, line,
             });
         }
     }

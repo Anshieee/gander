@@ -53,6 +53,11 @@ export class Spread {
   private returned = new Map<string, Decision<Arrival>>();
   /** The functions that always give back one of their parameters, as `memcpy` does. */
   private readonly returnedParameter = new Map<Address, Register>();
+  /**
+   * The language makes objects that only live for one line, as C++ and Rust do. The compiler puts one after the other at the same place
+   * of the stack, and what a call says about the first is not true for the second. In C this is rare.
+   */
+  private readonly hasTemporaries: boolean;
   /** What the names of functions of C++ say about their parameters. */
   private named: NamedRecords | null = null;
   private readonly parameters = new Parameters((start) => {
@@ -63,6 +68,9 @@ export class Spread {
   /** `declared`: the functions with a declaration, and the places of imports that have one. The types start there. */
   constructor(private readonly open: OpenImage, private readonly declared: readonly Address[]) {
     this.callers = new CallerIndex(open);
+    const { image: { guardedCode, imports, symbols }, classes } = open;
+    // Not all the code of these languages has something to do after an exception, and not all the files have names.
+    this.hasTemporaries = guardedCode.length > 0 || classes.all.length > 0 || [...imports, ...symbols].some(({ name }) => /^_[ZR]/.test(name));
   }
 
   /** Works in small steps. */
@@ -146,8 +154,7 @@ export class Spread {
       const isNew = convention.arguments.map((register) => {
         const place = placeOf(callee, register);
         const value = registers[register]!;
-        // The compiler can use one place of the stack for two variables, and what a call says about the first is not true for the second.
-        const arrival = value.source.kind === "stackAddress" ? null : arrivalOf(value, address);
+        const arrival = value.source.kind === "stackAddress" && this.hasTemporaries ? null : arrivalOf(value, address);
         const known = this.given.get(place) ?? new Map<Address, Arrival>();
         const before = known.get(at) ?? null;
         if (isSameArrival(before, arrival) || (arrival && !this.parameters.has(callee, register))) return false;

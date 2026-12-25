@@ -75,24 +75,25 @@ impl Output {
 
     /// The tables, in the order of `Tables` in ../../tables.ts.
     pub fn finish(mut self) -> *const u32 {
+        self.known = HashMap::new();
         self.starts.push(self.text.len() as u32);
         self.calls.sort_by_key(|call| call.returns_to);
         let tables = [
-            words(&self.functions, |f| [f.name, f.file, f.line, f.first_range, f.ranges, f.returns, f.variadic]),
-            words(&self.ranges, |&(start, end)| [low(start), high(start), low(end), high(end)]),
-            words(&self.rows, |row| [low(row.address), high(row.address), row.file, row.line]),
-            words(&self.types, |t| [t.kind, t.name, low(t.size), high(t.size), t.of, t.first_child, t.children, t.extra, t.file, t.line]),
-            words(&self.children, |c| [c.name, c.of, low(c.value as u64), high(c.value as u64), c.bit_offset, c.bit_size, c.kind]),
-            words(&self.variables, |v| [v.function, v.name, v.of, v.role, v.first_location, v.locations, v.first_range, v.ranges]),
-            words(&self.locations, |l| [low(l.start), high(l.start), low(l.end), high(l.end), low(l.place.value as u64), high(l.place.value as u64), l.place.kind, l.place.register]),
-            words(&self.pieces, |p| [p.size, 0, 0, 0, low(p.place.value as u64), high(p.place.value as u64), p.place.kind, p.place.register]),
-            words(&self.calls, |c| [low(c.returns_to), high(c.returns_to), c.first_argument, c.arguments]),
-            words(&self.arguments, |a| [a.register, a.parameter, 0, 0, low(a.place.value as u64), high(a.place.value as u64), a.place.kind, a.place.register]),
+            words(self.functions, |f| [f.name, f.file, f.line, f.first_range, f.ranges, f.returns, f.variadic]),
+            words(self.ranges, |&(start, end)| [low(start), high(start), low(end), high(end)]),
+            words(self.rows, |row| [low(row.address), high(row.address), row.file, row.line]),
+            words(self.types, |t| [t.kind, t.name, low(t.size), high(t.size), t.of, t.first_child, t.children, t.extra, t.file, t.line]),
+            words(self.children, |c| [c.name, c.of, low(c.value as u64), high(c.value as u64), c.bit_offset, c.bit_size, c.kind]),
+            words(self.variables, |v| [v.function, v.name, v.of, v.role, v.first_location, v.locations, v.first_range, v.ranges]),
+            words(self.locations, |l| [low(l.start), high(l.start), low(l.end), high(l.end), low(l.place.value as u64), high(l.place.value as u64), l.place.kind, l.place.register]),
+            words(self.pieces, |p| [p.size, 0, 0, 0, low(p.place.value as u64), high(p.place.value as u64), p.place.kind, p.place.register]),
+            words(self.calls, |c| [low(c.returns_to), high(c.returns_to), c.first_argument, c.arguments]),
+            words(self.arguments, |a| [a.register, a.parameter, 0, 0, low(a.place.value as u64), high(a.place.value as u64), a.place.kind, a.place.register]),
             self.bytes,
             self.text,
-            words(&self.starts, |&start| [start]),
-            words(&self.problems, |&problem| [problem]),
-            words(&self.split_files, |&(folder, name)| [folder, name]),
+            words(self.starts, |&start| [start]),
+            words(self.problems, |&problem| [problem]),
+            words(self.split_files, |&(folder, name)| [folder, name]),
         ];
         let places = tables.map(|table| { let table = table.leak(); [table.as_ptr() as u32, table.len() as u32] });
         Box::leak(Box::new(places)).as_flattened().as_ptr()
@@ -102,8 +103,9 @@ impl Output {
 fn low(value: u64) -> u32 { value as u32 }
 fn high(value: u64) -> u32 { (value >> 32) as u32 }
 
-fn words<T, const N: usize>(rows: &[T], fields: impl Fn(&T) -> [u32; N]) -> Vec<u8> {
+/// It takes the rows, so that only one table at a time is in the memory twice.
+fn words<T, const N: usize>(rows: Vec<T>, fields: impl Fn(&T) -> [u32; N]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(rows.len() * N * 4);
-    for row in rows { for field in fields(row) { bytes.extend(field.to_le_bytes()) } }
+    for row in &rows { for field in fields(row) { bytes.extend(field.to_le_bytes()) } }
     bytes
 }

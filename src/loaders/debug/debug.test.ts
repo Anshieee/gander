@@ -39,6 +39,13 @@ test.each(["shapes-zlib.so", "shapes-zlib-gnu.so", "shapes.debug"])("the debug i
   expect(other!.lines.at(address(0x1375n))).toEqual({ file: "/src/shapes.cpp", line: 9 });
 });
 
+// Built from shared.c with GCC, and then `dwz` put its types in a partial unit. The number comes from llvm-dwarfdump.
+test("a partial unit does not repeat the lines of the unit that it points to", async () => {
+  const { lines } = (await read(await fixture("shared.so")))!;
+  expect(lines.count).toBe(7);
+  expect([0x1021n, 0x1031n].map((at) => lines.at(address(at)))).toEqual([{ file: "/src/shared.c", line: 5 }, { file: "/src/shared.c", line: 9 }]);
+});
+
 test("damaged debug information gives a result or a problem, and never throws", async () => {
   let seed = 1;
   const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;

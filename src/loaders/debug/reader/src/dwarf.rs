@@ -34,7 +34,7 @@ pub fn read(program: &File, split: &[File], code: &[u64], output: &mut Output) {
         let mut files = Files::new(&dwarf, &unit);
         // A mistake in the entries does not affect the lines.
         let entries = contents.read(&Source { dwarf: &dwarf, unit: &unit, before: Before::default() }, code, &mut files, output);
-        lines.read(&unit, code, &mut files, output)?;
+        lines.read(&dwarf, &unit, code, &mut files, output)?;
         entries?;
         skeletons.add(&dwarf, unit)
     });
