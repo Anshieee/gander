@@ -7,10 +7,14 @@ import { GOROUTINE, GOROUTINE_SIZE, HEAP, HEAP_END, importAddress, STACK, STACK_
 const POINTER_SIZE = 8;
 const DATA = { read: true, write: true, execute: false };
 
-/** Puts the image in the memory of the target, `base` after its own addresses, with a stack. false: the image is damaged. */
-export async function loadProgram({ image, memory }: OpenImage, target: Target, base: bigint): Promise<boolean> {
+/** Puts the image in the memory of the target, `base` after its own addresses, with a stack. `chosen`: what each function that chooses gives back. false: the image is damaged. */
+export async function loadProgram({ image, memory }: OpenImage, target: Target, base: bigint, chosen: ReadonlyMap<Address, Address>): Promise<boolean> {
   // The system writes these when it loads the image.
   const written = new Map(image.pointers.map(({ at, to }) => [at, to + base]));
+  for (const { slot, resolver } of image.choices) {
+    const found = chosen.get(resolver);
+    if (found !== undefined) written.set(slot, found + base);
+  }
   for (const [i, { slots, optional }] of image.imports.entries()) {
     // The code asks if an optional import exists. Here it does not.
     for (const slot of slots) written.set(slot, optional ? 0n : importAddress(i));

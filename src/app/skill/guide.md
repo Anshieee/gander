@@ -157,7 +157,8 @@ before negative numbers. Each piece of memory is alone, and its size is rounded 
 when it goes over that, and `over the end` tells when it wrote in the bytes between. The same is true for what
 `malloc` gives, and `free` also stops when something wrote after the end. Memory cannot be used after `free`. gander does not see one member of a struct written over another: compare
 the offsets that changed with the members. The answer has only the parts of an argument that changed, such as
-`argument 1+0x48`. It says why the function stopped:
+`argument 1+0x48`. In a static program, `strlen` and others choose the best code for the processor: `emulate` runs the chosen one.
+`malloc` of a static program is the real one, and it stops because nothing started libc. The answer says why the function stopped:
 
 - `it returned`, with the result and what it changed.
 - `it reads 0x0, and it cannot`: a bad access, and `where` says where.

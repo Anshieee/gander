@@ -6,6 +6,7 @@ import type { OpenImage } from "../openImage.ts";
 import type { Argument } from "./argument.ts";
 import { conventionAt } from "../inference/convention.ts";
 import { prepareCall } from "./call.ts";
+import { chooseFunctions } from "./choose.ts";
 import { Heap, WrittenAfter } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
 import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
@@ -58,7 +59,7 @@ export class Emulation {
     this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target) };
   }
 
-  /** Gets a function ready to run its first instruction. */
+  /** Gets a function ready to run its first instruction. For one that chooses, such as `strlen` in a static program, that is the first one of the chosen function. */
   static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [] }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
     const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index, argument.bytes.length), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
@@ -68,10 +69,11 @@ export class Emulation {
       return argument.kind === "address" ? argument.at + base : memory.find(({ index }) => index === i)!.at;
     });
     if ("problem" in call) return call;
+    const chosen = await chooseFunctions(open, base);
     const channel = startEmulator();
     if ("problem" in channel) return channel;
     const target = await Target.connect(channel);
-    if (!(await loadProgram(open, target, base))) {
+    if (!(await loadProgram(open, target, base, chosen))) {
       target.close();
       return { problem: "the parts of the file cannot be in memory together" };
     }
@@ -90,7 +92,7 @@ export class Emulation {
     const entries = [RETURN, ...call.stack];
     const top = address(STACK + STACK_SIZE - 0x1000n - BigInt(Math.ceil(entries.length / 2) * 16 + Math.ceil(call.resultSize / 16) * 16) - 8n);
     await target.write(top, Buffer.concat(entries.map(integerBytes)));
-    for (const [name, value] of [...call.registers, ["rsp", integerBytes(top)], ["rip", integerBytes(start + base)]] as const) await target.setRegister(name, value);
+    for (const [name, value] of [...call.registers, ["rsp", integerBytes(top)], ["rip", integerBytes((chosen.get(start) ?? start) + base)]] as const) await target.setRegister(name, value);
     const writable = open.image.mappings.filter(({ permissions }) => permissions.write).map(async ({ address: at, size }) => (
       { address: at, bytes: (await target.read(address(at + base), Number(size)))! }
     ));
