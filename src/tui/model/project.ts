@@ -139,7 +139,14 @@ export class Project {
   /** Shows the edits that have no sure place in the new version of the file. */
   askUnplaced(): void {
     if (this.active.unplaced.length > 0) this.active.update({ omnibox: { text: "?" } });
-    else this.active.editor.say("No edit needs a place here. After a new build, a compares it with the version before");
+    else this.active.editor.say(this.waitingText(this.active.path) ?? "No edit needs a place here. After a new build, a compares it with the version before");
+  }
+
+  /** What to do with the edits of earlier versions that a file does not have. null: it has them all. */
+  private waitingText(path: string): string | null {
+    const count = this.own?.countWaiting(path) ?? 0;
+    if (count === 0) return null;
+    return count === 1 ? "1 edit of an earlier version is not here. a looks for its place" : `${count} edits of earlier versions are not here. a looks for their place`;
   }
 
   /** Adds the file on the screen to the project with its edits. When it is there already, takes its new version and the edits that wait for a place. */
@@ -193,7 +200,7 @@ export class Project {
     void this.own?.addLibraries(place).then((failed) => failed && this.active.editor.say(failed.problem));
   }
 
-  /** Keeps the project, and says when the file is not the one of the last time. */
+  /** Keeps the project, and says when the file is not the one of the last time or does not have all its edits. */
   fileOpened(file: Workspace, { hash, refusal }: { hash: string; refusal: string | null }): void {
     const before = this.hashes[file.path];
     this.hashes = { ...this.hashes, [file.path]: hash };
@@ -202,6 +209,8 @@ export class Project {
     this.server = null;
     if (server !== null) void this.runner.debug(server);
     if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version, and moves the names and comments to it`);
+    const waiting = refusal === null && file.unplaced.length === 0 ? this.waitingText(file.path) : null; // after a, the user knows it already
+    if (waiting !== null) file.editor.say(waiting);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 

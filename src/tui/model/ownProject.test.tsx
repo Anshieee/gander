@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addFiles, comment, makeProject, NO_OPTIONS, openFile, openProject, rename } from "../../engine/index.ts";
+import { addFiles, comment, makeProject, NO_OPTIONS, openFile, openProject, rename, updateFile } from "../../engine/index.ts";
 import { address } from "../../shared/index.ts";
 import { openScreen } from "../testScreen.tsx";
 
@@ -88,7 +88,8 @@ test("a adds the file on the screen with its edits, and then they can change", a
   await screen.until("is in the project already");
 });
 
-test("a file that changed says so, and a moves the edits to the new version", async () => {
+/** A project where a new build took the place of a file with three edits, and only the place of one is sure. */
+async function startRebuilt() {
   const { folder, read } = await start("rebuilt-old.so");
   const path = join(folder, "rebuilt-old.so");
   const folders = { data: join(temporary, "data"), cache: join(temporary, "cache") };
@@ -99,7 +100,11 @@ test("a file that changed says so, and a moves the edits to the new version", as
   good(rename(image, address(0x12c0n), "close_new", user));
   good(comment(image, address(0x12c0n), "about it", user));
   await copyFile(join(FIXTURES, "rebuilt-new.so"), path);
+  return { path, folders, read };
+}
 
+test("a file that changed says so, and a moves the edits to the new version", async () => {
+  const { path, read } = await startRebuilt();
   screen = await openScreen(path, SIZE, null, { own: read() });
   await screen.until("rebuilt-old.so changed after it was added");
   await screen.until("changed after it was added, a takes the new version");
@@ -120,6 +125,21 @@ test("a file that changed says so, and a moves the edits to the new version", as
   await screen.until("is in the project already");
   await screen.type("?");
   await screen.until("No edit needs a place here");
+});
+
+test("a file says when it opens that some edits still wait for a place", async () => {
+  const { path, folders, read } = await startRebuilt();
+  const project = read();
+  good(await updateFile(project, project.files[0]!, path, folders));
+  screen = await openScreen(path, SIZE, null, { own: read() });
+  await screen.until("2 edits of earlier versions are not here. a looks for their place");
+  await screen.type("g"); // another key takes the message away
+  await screen.escape();
+  await screen.until((text) => !text.includes("are not here"));
+  await screen.type("?");
+  await screen.until("2 edits of earlier versions are not here");
+  await screen.type("a");
+  await screen.until((text) => text.includes("0 edits moved, 2 without a sure place") && text.includes("name close_new: its code changed"));
 });
 
 test("a file that a added is a library of the others", async () => {
