@@ -119,6 +119,12 @@ test("a jump into the middle of a function that the file describes does not star
   expect(discover("eb03 cc c3 cc c3", { functionHints }).map(({ address }) => address)).toEqual([at(0), at(3), at(5)]);
 });
 
+test("a stub whose function is chosen when the program starts goes to the one that chooses", () => {
+  // 0: call 8; 5: ret; 8: jmp [0x2000]; 14: ret
+  const found = discover("e803000000 c3 cccc ff25f20f0000 c3", { choices: [{ slot: address(0x2000n), resolver: at(14) }] }, new BigUint64Array(1));
+  expect(found).toMatchObject([{ calls: [{ to: { kind: "function", address: at(14) } }] }, { kind: "stub", to: { kind: "function", address: at(14) } }, { address: at(14) }]);
+});
+
 test("a jump to a stub finds it, also when the file describes all the stubs as one function", () => {
   // 0: jmp 8; 2: jmp [0x2000]; 8: jmp [0x2008]
   const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];

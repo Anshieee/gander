@@ -942,6 +942,7 @@
     "codeExtents": "a5a8908f3b",
     "guardedCode": "baf6494c4f",
     "pointers": "66896aea22",
+    "choices": "8085be9f2f",
     "debugSections": "e7bf0638f0",
     "coverage": "a64c472376",
     "relocations": "20eed1b618",
@@ -5250,6 +5251,7 @@
     "functionHints": "05dd6e5d01",
     "codeExtents": "535718cd78",
     "guardedCode": "fd32a6956d",
+    "choices": "21946a9f34",
     "coverage": "44d562b70b",
     "relocations": "ee2c6233f9",
     "callFrames": "f9a4616c40"
@@ -6286,6 +6288,7 @@
     "sections": "885502d1fa",
     "functionHints": "4bb2d344d3",
     "pointers": "0d2d33f027",
+    "choices": "94b6304021",
     "coverage": "e7cfb8515f",
     "relocations": "47d81cd51c",
     "callFrames": "7f202d3aaa"

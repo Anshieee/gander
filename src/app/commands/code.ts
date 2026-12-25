@@ -1,5 +1,5 @@
 import { codePlaceText, describeValues, findBlocks, findUses, locate, search } from "../../engine/index.ts";
-import { hex, signedHex } from "../../shared/index.ts";
+import { type Address, hex, signedHex } from "../../shared/index.ts";
 import { codeCommand } from "./codeAt.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
@@ -10,12 +10,15 @@ import { functionCommand } from "./function.ts";
 export const codeCommands: Record<string, CodeCommand> = {
   functions: {
     needs: "code", inProject: "eachFile",
+    options: ["own"],
     summary: "The functions that gander found",
-    run: (opened) => {
-      const { functions, names, debugFunctions, signatures } = opened;
+    run: (opened, _, __, { own }) => {
+      const { functions, names, debugFunctions, signatures, known } = opened;
+      const libraryOf = (address: Address) => known.at(functions.realStart(address))?.library?.name ?? null;
+      const chosen = own ? functions.addresses(0, functions.count).filter((address) => libraryOf(address) === null) : null;
       return {
-      length: functions.count,
-      slice: (start, end) => functions.addresses(start, end - start).map((address) => {
+      length: chosen?.length ?? functions.count,
+      slice: (start, end) => (chosen?.slice(start, end) ?? functions.addresses(start, end - start)).map((address) => {
         const entry = functions.at(address)!;
         const uses = findUses(opened, locate(opened, entry.address)!);
         const debug = debugFunctions.get(entry.address);
@@ -23,6 +26,7 @@ export const codeCommands: Record<string, CodeCommand> = {
           address: hex(entry.address),
           name: names.ofFunction(entry.address),
           kind: entry.kind,
+          library: libraryOf(entry.address),
           entry: uses.map(({ from, kind }) => (kind === "pointer" ? opened.entries.at(from)?.name : null)).find((name) => name) ?? null,
           size: entry.kind === "code" ? entry.ranges.reduce((sum, { size }) => sum + size, 0) : entry.size,
           uses: uses.length,
@@ -34,6 +38,17 @@ export const codeCommands: Record<string, CodeCommand> = {
         };
       }),
       };
+    },
+  },
+  inside: {
+    needs: "code", inProject: "eachFile",
+    summary: "The libraries that the linker copied into the program, found by their code. The version is the one with the most similar code",
+    run: ({ known }) => {
+      const rows = [...Map.groupBy(known.all.values(), ({ library }) => library)].flatMap(([library, all]) => {
+        const functions = all.filter(({ kind }) => kind === "code").length;
+        return library ? [{ library: library.name, version: library.version, functions, data: all.length - functions }] : [];
+      });
+      return Object.assign(rows.sort((a, b) => b.functions - a.functions), { ifEmpty: "gander knows no library that is in it. gander libraries shows the ones that the system loads, and gander learn libfoo.a teaches another one" });
     },
   },
   function: functionCommand,

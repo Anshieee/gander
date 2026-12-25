@@ -39,7 +39,11 @@ export const runCommands: Record<string, ProcessCommand> = {
         if (typeof found === "object") return found;
         if (isExact) stopAt.push({ text, address: found, isImport: false });
         else if (opened.functions.startOf(found) === null) stopAt.push({ text, address: null, isImport: true }); // only the place of its address, which is not code
-        else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
+        else if (opened.image.choices.some(({ resolver }) => resolver === found)) {
+          // The code of `memcpy` in a static program only runs once, to choose the best one for the processor. The calls go through a stub.
+          const stubs = opened.functions.stubsOf(found);
+          stopAt.push(...(stubs.length > 0 ? stubs : [found]).map((address) => ({ text, address, isImport: false })));
+        } else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
       const wants = condition === null ? null : parseCondition(condition);
       if (wants !== null && "problem" in wants) return wants;

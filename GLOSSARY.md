@@ -147,6 +147,11 @@ _Avoid_: conflict, error
 Types and **Signatures** for one library, platform and version, such as libc on
 macOS ARM64.
 
+**Known library**:
+A library whose functions gander knows by their bytes, to name them in a program that has them inside. The usual ones come with gander, and
+the user teaches it others with `gander learn`.
+_Avoid_: signature file, pattern, FLIRT
+
 **Review mark**:
 What the user or an agent thinks of a function while auditing: reviewed or suspicious,
 with an optional note. A function without a mark is not reviewed.

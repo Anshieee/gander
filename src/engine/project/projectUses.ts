@@ -41,7 +41,8 @@ export async function findProjectUses(project: Project, paths: readonly string[]
   for (const path of everywhere) {
     const file = await open(path);
     if (!file) continue;
-    const { names, functions, memory } = file.image;
+    const { names, functions, memory, image } = file.image;
+    if (image.imports.length === 0) for (const _ of functions.discover()); // a static program has the functions of its libraries without a name
     const own = names.find(name).filter((at) => memory.mappingOf(at) && !functions.importAt(at) && !functions.importInSlot(at));
     for (const at of own) defined.add(keyOf(path, at));
     if (own.length === 0 || !paths.includes(path)) continue;

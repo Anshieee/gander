@@ -8,6 +8,8 @@ import { NamedEntries } from "./entries/namedEntries.ts";
 import type { AnalysisResult } from "./discovery/result.ts";
 import { Edits } from "./edits/edits.ts";
 import { Functions } from "./discovery/functions.ts";
+import { KnownParts } from "./known/knownParts.ts";
+import type { Shelf } from "./known/shelf.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
 import { Signatures } from "./signatures/signatures.ts";
@@ -24,6 +26,8 @@ export interface OpenImage {
   memory: Memory;
   code: Code;
   names: Names;
+  /** What comes from libraries that the linker copied into the program. */
+  known: KnownParts;
   /** Those of C++ with virtual functions. */
   classes: Classes;
   variables: Variables;
@@ -45,10 +49,10 @@ export interface OpenImage {
 }
 
 /** What is known from outside the file. */
-interface Outside { edits?: Edits; libc?: DebugInfo | null }
+interface Outside { edits?: Edits; libc?: DebugInfo | null; shelves?: readonly Shelf[] }
 
 /** Opens an image with the functions that the file names. `functions.discover` finds the others. */
-export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, { edits = new Edits(), libc = null }: Outside = {}): OpenImage {
+export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, { edits = new Edits(), libc = null, shelves = [] }: Outside = {}): OpenImage {
   const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
   let callFrames: CallFrames | undefined;
@@ -57,14 +61,15 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const pointers = new PointerIndex(image, memory);
   const entries = new NamedEntries(memory, pointers, functions);
   const classes = new Classes(image, memory, pointers, functions);
-  const names = new Names(debug, image, functions, edits, classes);
+  const known = new KnownParts(image, memory, functions, shelves);
+  const names = new Names(debug, image, functions, edits, known, classes);
   const debugFunctions = new Map(debug.functions.map((entry) => [entry.ranges[0]!.start, entry]));
   const declarations = new Declarations();
   return {
     get callFrames() { return readCallFrames(); },
-    image, debug, declarations, memory, code, functions, names, classes, pointers, entries, edits, debugFunctions, libc,
+    image, debug, declarations, memory, code, functions, names, known, classes, pointers, entries, edits, debugFunctions, libc,
     codeTexts: new CodeTexts(code, functions),
-    signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, declarations),
+    signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, known, declarations),
     variables: new Variables(debug, memory, names),
   };
 }

@@ -2,6 +2,7 @@ import type { Address, Diagnostic } from "../../shared/index.ts";
 import type { Coverage } from "../coverage/coverage.ts";
 import type { ElfDetails } from "../elf/details.ts";
 import type { CallingConvention } from "./callingConvention.ts";
+import type { Choice } from "./choice.ts";
 import type { CodeExtent, GuardedCode } from "./codeExtent.ts";
 import type { DebugSection } from "./debugSection.ts";
 import type { FunctionHint } from "./functionHint.ts";
@@ -31,6 +32,7 @@ export interface Image {
   /** In the same function as its landing pad. */
   guardedCode: readonly GuardedCode[];
   pointers: readonly Pointer[];
+  choices: readonly Choice[];
   /** What `readDebugInfo` reads. */
   debugSections: readonly DebugSection[];
   coverage: Coverage;

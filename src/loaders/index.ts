@@ -1,3 +1,4 @@
+export { type ArchiveMember, isArchive, readArchive } from "./archive/archive.ts";
 export type { Coverage, CoverageKind, CoverageRange } from "./coverage/coverage.ts";
 export type { DebugFunction, DebugInfo, SplitFile } from "./debug/debugInfo.ts";
 export { readCrashLog, type Stack } from "./crash/crashLog.ts";
@@ -12,8 +13,10 @@ export type { CallArgument } from "./debug/callSites.ts";
 export type { DebugVariable, Place } from "./debug/variables.ts";
 export { readLoadedFile } from "./elf/loadedFile.ts";
 export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";
+export { type LinkTarget, type ObjectLink, type ObjectName, type ObjectPart, readObjectParts } from "./elf/object/objectParts.ts";
 export { type CodeRange, findCodeRanges } from "./image/codeRanges.ts";
 export type { CallingConvention } from "./image/callingConvention.ts";
+export type { Choice } from "./image/choice.ts";
 export type { CodeExtent, GuardedCode } from "./image/codeExtent.ts";
 export type { FunctionHint, FunctionHintOrigin } from "./image/functionHint.ts";
 export type { FormatDetails, Image } from "./image/image.ts";

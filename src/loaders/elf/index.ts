@@ -1,6 +1,7 @@
 import { type Address, address } from "../../shared/index.ts";
 import { computeCoverage } from "../coverage/coverage.ts";
 import type { FunctionHint } from "../image/functionHint.ts";
+import type { Image } from "../image/image.ts";
 import type { Mapping } from "../image/mapping.ts";
 import type { EncodedSymbol } from "../image/symbol.ts";
 import { withSourceNames } from "../names/sourceNames.ts";
@@ -63,6 +64,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const go = readGoFunctions(file, elfSections, mappings, relocations);
   const symbols = [...written, ...go.symbols.filter(({ address }) => !known.has(address))];
   const { starts, extents, guardedCode } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
+  const choices = relocations.flatMap(({ address: slot, type, addend }) => (type === CHOSEN ? [{ slot, resolver: address(BigInt.asUintN(64, addend)) }] : []));
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -74,11 +76,12 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     sections,
     symbols: withSourceNames(symbols),
     imports: withSourceNames(linked?.imports ?? describeImports(dynamicSymbols, relocations, versions.libraryOf)),
-    functionHints: collectHints(entry, dynamic, symbols, type === "object" ? labelsOfCode(symbols, mappings) : [], relocations, starts),
+    functionHints: collectHints(entry, dynamic, symbols, type === "object" ? labelsOfCode(symbols, mappings) : [], choices, starts),
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     guardedCode,
     conventions: go.conventions,
     pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections),
+    choices,
     debugSections: describeDebugSections(file, elfSections),
     details: { format: "elf", elf: {
       type,
@@ -107,7 +110,7 @@ function readInterpreter(file: ElfFile, segments: readonly Segment[]): string | 
   return segment ? file.strings("interpreter", segment.offset, segment.fileSize).at(0) : null;
 }
 
-function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly EncodedSymbol[], labels: readonly EncodedSymbol[], relocations: readonly ElfRelocation[], unwindStarts: readonly Address[]): FunctionHint[] {
+function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly EncodedSymbol[], labels: readonly EncodedSymbol[], choices: Image["choices"], unwindStarts: readonly Address[]): FunctionHint[] {
   const initializer = dynamic.value(DynamicTag.initializer);
   const finalizer = dynamic.value(DynamicTag.finalizer);
   const hints: FunctionHint[] = [];
@@ -118,7 +121,7 @@ function collectHints(entry: Address | null, dynamic: Dynamic, symbols: readonly
     if (symbol.kind === "function" || symbol.kind === "resolver") hints.push({ address: symbol.address, origin: "symbol" });
   }
   for (const label of labels) hints.push({ address: label.address, origin: "symbol" });
-  for (const { type, addend } of relocations) if (type === CHOSEN) hints.push({ address: address(BigInt.asUintN(64, addend)), origin: "resolver" });
+  for (const { resolver } of choices) hints.push({ address: resolver, origin: "resolver" });
   for (const start of unwindStarts) hints.push({ address: start, origin: "unwindTable" });
   return hints;
 }

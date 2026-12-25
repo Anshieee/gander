@@ -34,6 +34,8 @@ export { declare, include, loadDeclarations, undeclare } from "./declarations/de
 export { setField } from "./declarations/field.ts";
 export { describeIncoming, type IncomingText } from "./spread/describeIncoming.ts";
 export { spreadDeclarations } from "./spread/spread.ts";
+export { forgetLibrary, learnedLibraries, type LearnedLibrary, learnLibraries, nameOfLibrary } from "./known/learn.ts";
+export type { KnownPart } from "./known/knownParts.ts";
 export type { Edit, Editor } from "./edits/editFile.ts";
 export type { Edits } from "./edits/edits.ts";
 export { type OpenFile, openFile, readEdits } from "./storage/openFile.ts";

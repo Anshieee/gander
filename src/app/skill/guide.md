@@ -77,6 +77,7 @@ Use `--limit` with commands that can give many rows. The answer says how many ar
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
+In a static program, the functions of the usual libraries have their names too.
 `main` works as a name also without symbols, and in a static program with glibc or musl. In Rust, that `main` only starts the program:
 the one of the source is the function whose address it passes to the next call.
 In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions
@@ -94,6 +95,25 @@ not mean that nothing gets there: calls through a register are missing, and `(po
 
 To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`,
 and read each function that has one.
+
+### A program with its libraries inside
+
+A static program has the code of its libraries, and without symbols that is most of it. gander knows thousands of versions of the usual ones (glibc,
+musl, OpenSSL, zlib, libstdc++, Rust and others) and names their functions, so `call sub_44b0a0` is `call strcpy`, with its parameters:
+
+```sh
+gander inside ./a.out               # which libraries, their versions, and how many functions of each one
+gander functions ./a.out --own      # only the functions that are not of a library: read these
+gander uses ./a.out strcpy          # these names work in all the commands
+gander learn libfoo.a               # teach it one more. --name foo changes how gander calls it
+gander learn ./sdk/lib/*.a          # each file is a library. With --name sdk, all are one
+gander learn                        # what it learned
+gander learn foo --remove
+```
+
+`library` in `function` and in `functions` says where the name comes from. "which has the same code" is sure. "because of what uses it" means that the code is
+of another version, and known code calls it at that place. `--own` can still have functions of a library that changed, so `main` and the functions near it are the
+best start. When `inside` does not have a library that the strings of the program name, get its archive (`libfoo.a`, of a version that is near) and `learn` it: a `.so` does not work.
 
 ## Follow a call into a library
 

@@ -135,9 +135,10 @@ test("the zeros of the variables of a thread have no address, because the next s
 });
 
 test("a static program says which function chooses another one", async () => {
-  const { functionHints, details } = load(await fixture("relocations-static"));
+  const { functionHints, choices, details } = load(await fixture("relocations-static"));
   expect(details.elf.relocations).toEqual([{ address: address(0x203568n), type: 37, symbol: 0, addend: 0x2012c0n }]);
   expect(functionHints).toContainEqual({ address: address(0x2012c0n), origin: "resolver" });
+  expect(choices).toEqual([{ slot: address(0x203568n), resolver: address(0x2012c0n) }]);
 });
 
 test("a file with only debug information has the addresses of the code, and does not take other bytes for it", async () => {
