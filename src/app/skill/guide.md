@@ -67,6 +67,7 @@ gander bytes ./a.out 0x4020 64              # instead of any name or address: a 
 `search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
 the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. In Rust and Go a string has no end in the file,
 so gander ends it where the next one starts. A string can have more text than the program uses.
+`strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares letter by letter is not in the data, so it is not there.
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
@@ -159,7 +160,7 @@ gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this fil
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
-gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. The file can have many requests for one connection
 gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
@@ -272,5 +273,5 @@ says so.
 ## What gander does not do yet
 
 It cannot give a file to `fread` when it emulates. Emulate the function that reads the bytes, with the bytes as an argument or with `--set`.
-It does not read PE or Mach-O, or list strings. Calls through a
+It does not read PE or Mach-O. Calls through a
 register have no target. With optimized code, a function can be missing because the compiler copied it into another one.
