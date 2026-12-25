@@ -12,7 +12,7 @@ import type { Folders } from "../storage/folders.ts";
 import { openFile } from "../storage/openFile.ts";
 import { addFiles } from "./addFiles.ts";
 import { makeProject, NO_OPTIONS, openProject } from "./project.ts";
-import { updateFile } from "./updateFile.ts";
+import { candidateTexts, type UnplacedEdit, updateFile } from "./updateFile.ts";
 
 const temporary = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(temporary, { recursive: true }));
@@ -43,7 +43,7 @@ async function start(name: string) {
   };
   const update = async (to = file) => {
     const { moved, left, diagnostics } = good(await updateFile(project(), project().files[0]!, to, folders));
-    return { moved, diagnostics, left: left.map(({ edit, why, candidates }) => [edit.kind, edit.value, why, ...candidates.map(hex)]) };
+    return { moved, diagnostics, left: left.map(({ edit, why, candidates }) => [edit.kind, edit.value, why, ...candidates.map(({ address }) => hex(address))]) };
   };
   return { folder, folders, build, add, open, update, project };
 }
@@ -158,4 +158,9 @@ test.skipIf(!Bun.which("zig"))("the declarations go too, and the next command do
     if (compiler === undefined) delete process.env.GANDER_CC;
     else process.env.GANDER_CC = compiler;
   }
+});
+
+test("candidates with the same name also say their addresses", () => {
+  const candidates = [{ address: at("0x10"), where: "init" }, { address: at("0x20"), where: "init" }, { address: at("0x30"), where: "main" }];
+  expect(candidateTexts({ candidates } as unknown as UnplacedEdit)).toEqual(["init 0x10", "init 0x20", "main"]);
 });

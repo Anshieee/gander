@@ -107,9 +107,9 @@ test("a file that changed says so, and a moves the edits to the new version", as
   await screen.until((text) => text.includes("rebuilt-old.so: 1 edit moved, 2 without a sure place") && text.includes("checksum") && !text.includes("a takes the new version"));
   expect(read().files[0]!.earlier).toHaveLength(1);
 
-  await screen.type("g");
-  await screen.typeAndEnter("0x1310");
-  await screen.until((text) => title(text).includes("sub_1310"));
+  await screen.until((text) => /name close_new: its code changed +sub_1310/.test(text) && text.includes("comment about it"));
+  await screen.typeAndEnter("close"); // the list is open already
+  await screen.until((text) => title(text).includes("sub_1310") && text.includes("If this is close_new, give it the name with n"));
   await screen.type("n");
   await screen.until("Name of 0x1310");
   await screen.typeAndEnter(`${"\x7f".repeat(20)}close_new`);
@@ -118,6 +118,8 @@ test("a file that changed says so, and a moves the edits to the new version", as
   await screen.until((text) => text.includes("rebuilt-old.so: 1 edit moved") && text.includes("about it"));
   await screen.type("a");
   await screen.until("is in the project already");
+  await screen.type("?");
+  await screen.until("No edit needs a place here");
 });
 
 test("a file that a added is a library of the others", async () => {

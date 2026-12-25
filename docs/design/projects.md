@@ -10,7 +10,7 @@
 - **A file outside of it** says so at the bottom. `a` adds it with the edits that it had, or takes the new version of a file that changed and moves the edits to it.
 - **A new build.** `gander project update` takes the new version and moves the edits to it where the place is sure. It lists the others, with where to look,
   and `gander project` says how many still wait. On the screen, `a` does the same in another
-  thread and says how many it moved. After a `rename` by hand, `a` moves the rest.
+  thread. Then a list shows the others, which `?` opens again: `Enter` goes to a candidate, `n` gives it the old name, and `a` moves the rest.
 - **Questions about all its files.** `gander uses . parse_packet` finds the calls in all of them, also through imports. A folder in the place of the file means
   the files there. The files of a project are libraries of each other.
 - **Libraries.** When gander asks where a library is, the folder or the file of the answer stays in the project if the library was there.

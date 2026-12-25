@@ -1,5 +1,5 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FramePage, FrameRow, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { DataLine, Engine, EngineEvent, FramePage, FrameRow, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Target, UnplacedEdit, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
 import type { OmniboxStart } from "../omnibox/FindBox.tsx";
@@ -30,6 +30,8 @@ export class Workspace {
   usesShown: boolean | null = null;
   /** null: it is not open. */
   omnibox: OmniboxStart | null = null;
+  /** The edits of the version before that need the user, since the last comparison. */
+  unplaced: readonly UnplacedEdit[] = [];
   /** The register to show in all the instructions, as `splitOperands` calls it. */
   register: string | null = null;
   readonly engine: Engine;
