@@ -53,8 +53,10 @@ void fill(q) { ... }                // q is a conn too, because loop gives one
   A name that does not prove where the parameters are can still refuse a type: `WeldJoint::WeldJoint(WeldDef const *)` never takes the `WheelDef` of
   a caller. The first part of a class can go there, because it is at the same address.
 - **Only one member of a union is there at a time.** When its members have other types at one place, the listing shows a name and the type does not go on.
-- The type of a variable on the stack does not go to the functions that get its address. The compiler uses one place for two variables,
-  and then the type of the first would go to the second. This costs 1% of the right types, and takes away 30% of the wrong ones.
+- The type of a variable on the stack goes to the functions that get its address only in a program of C. C++ and Rust make objects that live for one
+  line, and the compiler puts several at one place, so the type of the first would go to the second. In 115 packages of Debian, the type that another
+  call gave was true for about 60% of the calls in C++ and for 87% in C. It does not help to ask that two callers agree: that brings back 900 right
+  members and 100 wrong ones. The rule takes away 9% of the right members of C++ without names, and more than nine of ten wrong ones.
 - Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
   middle of 40 random ones, and 0.7 seconds in the worst one.
 
