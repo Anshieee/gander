@@ -23,6 +23,17 @@ It is small because it has only what is slow to find: where functions start, wha
 who uses what. The instructions, the blocks and the calls of a function come from its code again, when
 somebody looks at it.
 
+## The debug information too
+
+`~/.cache/gander/<SHA-256>.debug` has the tables that [the reader of DWARF](0011-read-debug-information-with-libraries.md) gives, in the same kind
+of file. For V8 (`libnode115`), with 2.4 GB of DWARF, it has 266 MB. `gander type` takes 66 seconds the first time and 2 seconds after that. Without this
+file, it took 48 seconds each time.
+
+- Its version is a hash of the module that reads DWARF, of the ranges of code, and of the .dwo and .dwp files. Nobody has to change a number by hand.
+- A program with .dwo files has two: one without them, which says which files are missing, and `<SHA-256>.split.debug` with them.
+- Less than 32 MB of debug information has no file, because to read it takes less than half a second.
+- When a compressed section is damaged, nothing is saved.
+
 ## Rules
 
 - The name has the hash of the file, so an analysis is never used for a file that changed.

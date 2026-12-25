@@ -1,13 +1,13 @@
 import { stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { type DebugInfo, type Image, readDebugInfo, type SplitFile } from "../../loaders/index.ts";
+import { type DebugInfo, type Image, readDebugInfo, type SavedTables, type SplitFile } from "../../loaders/index.ts";
 
-/** Reads the debug information of a program, also what is in its .dwp file or in its .dwo files. */
-export async function readAllDebugInfo(program: string, image: Image, bytes: Uint8Array): Promise<DebugInfo> {
-  const debug = await readDebugInfo(image, bytes);
+/** Reads the debug information of a program, also what is in its .dwp file or in its .dwo files. `saved`: without those files, and with them. */
+export async function readAllDebugInfo(program: string, image: Image, bytes: Uint8Array, saved: { alone: SavedTables; whole: SavedTables } | null = null): Promise<DebugInfo> {
+  const debug = await readDebugInfo(image, bytes, [], saved?.alone);
   if (debug.missingFiles.length === 0) return debug;
   const files = await findSplitFiles(program, debug.missingFiles);
-  return files.length === 0 ? debug : readDebugInfo(image, bytes, files);
+  return files.length === 0 ? debug : readDebugInfo(image, bytes, files, saved?.whole);
 }
 
 /**

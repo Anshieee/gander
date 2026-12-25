@@ -1,11 +1,14 @@
 import { join } from "node:path";
+import type { Diagnostic } from "../../shared/index.ts";
 import type { CodeRange } from "../image/codeRanges.ts";
+import type { DebugSection } from "../image/debugSection.ts";
 import { CallSites } from "./callSites.ts";
 import type { DebugInfo } from "./debugInfo.ts";
 import { LineTable, type SourceLine } from "./lineTable.ts";
 import { readTypes } from "./readTypes.ts";
 import { readVariables } from "./readVariables.ts";
-import { Table, Tables } from "./tables.ts";
+import { copyTables, Table, type TableBytes, Tables } from "./tables.ts";
+import { unpackedSize, unpackInParts } from "./unpack.ts";
 import type { TypeId } from "./types.ts";
 
 /** Only for .dwp files. Nothing reads the macros, but the index of the file has them, and gimli looks for all that it has. */
@@ -25,27 +28,52 @@ interface Exports {
   read(): number;
 }
 
+const readReader = () => Bun.file(join(import.meta.dir, "reader/debug-reader.wasm")).bytes();
 let compiled: Promise<WebAssembly.Module> | undefined;
 
-/** The bytes of each section of a file, by its name. */
-export type Sections = ReadonlyMap<string, Uint8Array>;
+/** A file, and the sections of it that the reader needs. */
+export interface DebugFile { bytes: Uint8Array; sections: readonly DebugSection[] }
+
+/** Changes when the reader can give something else for the same program. */
+export async function versionOf(code: readonly CodeRange[], splitFiles: readonly Uint8Array[]): Promise<string> {
+  const hash = new Bun.CryptoHasher("sha256").update(await readReader()).update(toBytes(code));
+  for (const file of splitFiles) hash.update(new Bun.CryptoHasher("sha256").update(file).digest());
+  return hash.digest("hex");
+}
 
 /**
  * Runs the reader on the sections of the program, and of its .dwo and .dwp files. It throws a WebAssembly.RuntimeError when the module fails, for
- * example because damaged data makes it use too much memory.
+ * example because damaged data makes it use too much memory. A section whose compressed bytes are damaged is left out.
  */
-export async function readModule(files: readonly Sections[], code: readonly CodeRange[]): Promise<DebugInfo> {
-  compiled ??= Bun.file(join(import.meta.dir, "reader/debug-reader.wasm")).arrayBuffer().then((bytes) => WebAssembly.compile(bytes));
+export async function readModule(files: readonly DebugFile[], code: readonly CodeRange[], diagnostics: Diagnostic[]): Promise<TableBytes> {
+  compiled ??= readReader().then((bytes) => WebAssembly.compile(bytes));
   const { memory, allocate, allocate_code, read } = (await WebAssembly.instantiate(await compiled, {})).exports as unknown as Exports;
   // `allocate` can move the memory, so `at` must exist before `memory.buffer` is read.
   // JavaScript gets the places after 2 GB as negative numbers.
   const write = (at: number, bytes: Uint8Array) => new Uint8Array(memory.buffer).set(bytes, at >>> 0);
-  for (const [i, sections] of files.entries()) for (const [name, bytes] of sections) write(allocate(i, SECTIONS.indexOf(name), bytes.length), bytes);
-  const codeBytes = new Uint8Array(BigUint64Array.from(code.flatMap(({ start, end }) => [start, end])).buffer);
+  for (const [i, { bytes, sections }] of files.entries()) for (const section of sections) {
+    const place = (size: number) => allocate(i, SECTIONS.indexOf(section.name), size) >>> 0;
+    let at = place(unpackedSize(section, bytes));
+    try {
+      for await (const part of unpackInParts(section, bytes)) {
+        write(at, part);
+        at += part.length;
+      }
+    } catch (error) {
+      place(0);
+      diagnostics.push({ part: section.name, problem: `the compressed bytes cannot be read: ${(error as Error).message}` });
+    }
+  }
+  const codeBytes = toBytes(code);
   write(allocate_code(codeBytes.length), codeBytes);
-
   const result = read() >>> 0; // it can move the memory too
-  const tables = new Tables(memory.buffer, result);
+  return copyTables(memory.buffer, result);
+}
+
+const toBytes = (code: readonly CodeRange[]) => new Uint8Array(BigUint64Array.from(code.flatMap(({ start, end }) => [start, end])).buffer);
+
+export function describeTables(bytes: TableBytes): DebugInfo {
+  const tables = new Tables(bytes);
   const { functions, ranges, rows, problems, splitFiles } = tables;
   const line = (file: number | null, line: number): SourceLine | null => (file === null ? null : { file: tables.string(file), line });
   const variables = readVariables(tables);
