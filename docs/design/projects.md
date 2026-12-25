@@ -1,6 +1,7 @@
 # Projects
 
-[ADR 0008](../adr/0008-projects-with-many-images.md) has the reasons for the model.
+[ADR 0008](../adr/0008-projects-with-many-images.md) has the reasons for the model. This page says what gander does now.
+[ADR 0017](../adr/0017-a-project-is-a-folder.md) says what a project will be, and in which steps.
 
 - **Opening.** `gander ./a.out` opens a temporary project. It is saved when the user
   opens a library or says where the libraries are, and `gander ./a.out` opens it again. A
