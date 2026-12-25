@@ -41,3 +41,20 @@ test("a search looks at the names in the source, and at those of symbols only wh
   expect(found("EPKS")).toEqual([]);
   expect(found("_ZN6Square4growEPKS_")).toEqual(["_ZN6Square4growEPKS_", "_ZN6Square4growEPKS_.cold"]);
 });
+
+test("main has its name without symbols, until something else has it", async () => {
+  const bytes = await Bun.file(join(import.meta.dir, "../../tests/fixtures/elf/crash")).bytes();
+  const loaded = loadImage(bytes);
+  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
+  const main = loaded.image.symbols.find(({ name }) => name === "main")!.address;
+  const stripped = { ...loaded.image, symbols: [], debugSections: [], functionHints: loaded.image.functionHints.filter(({ origin }) => origin !== "symbol") };
+  const opened = analyzeImage(await openDecoder(), stripped, await readDebugInfo(stripped, new Uint8Array()), bytes);
+  expect(opened.names.find("main")).toEqual([main]);
+  expect(opened.names.ofFunction(main)).toBe("main");
+  expect(search(opened, "main", 1).hits).toMatchObject([{ name: "main", place: { at: main } }]);
+
+  const other = [...opened.functions].find(({ address }) => address !== main)!.address;
+  opened.edits.add({ kind: "name", address: other, value: "main", by: "user", reason: null });
+  expect(opened.names.find("main")).toEqual([other]);
+  expect(opened.names.ofFunction(main)).toBe(`sub_${main.toString(16)}`);
+});

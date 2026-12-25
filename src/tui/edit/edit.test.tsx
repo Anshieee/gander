@@ -12,11 +12,11 @@ const clear = "\x7f".repeat(40);
 test("n renames the function on screen, or the one that the row calls, and ctrl+z goes back", async () => {
   screen = await openScreen("hello");
   await screen.until("7 functions");
-  await screen.click("sub_1001690");
-  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.click("main");
+  await screen.until((text) => title(text).startsWith("main"));
   await screen.type("n");
   await screen.until("Name of 0x1001690");
-  await screen.typeAndEnter("quit_main"); // the letters are not keys
+  await screen.typeAndEnter(`${clear}quit_main`); // the letters are not keys
   await screen.until((text) => title(text).startsWith("quit_main") && text.split("quit_main").length > 2); // also in the list
   await screen.click("call     sub_1001700", "main");
   await screen.type("n");
@@ -26,7 +26,7 @@ test("n renames the function on screen, or the one that the row calls, and ctrl+
   await screen.control("z");
   await screen.until("call     sub_1001700");
   await screen.control("z");
-  await screen.until((text) => title(text).startsWith("sub_1001690") && text.includes("Undid: name of 0x1001690, quit_main"));
+  await screen.until((text) => title(text).startsWith("main") && text.includes("Undid: name of 0x1001690, quit_main"));
   await screen.control("y");
   await screen.until((text) => title(text).startsWith("quit_main"));
   expect(screen.quits()).toBe(0);

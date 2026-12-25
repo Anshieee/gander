@@ -10,11 +10,14 @@ export async function readThreads(connection: Connection): Promise<Thread[]> {
   return [...text.matchAll(/<thread\s[^>]*>/g)].map(([tag]) => ({ id: /\sid="([^"]*)"/.exec(tag)?.[1] ?? "", name: unescape(/\sname="([^"]*)"/.exec(tag)?.[1] ?? "") }));
 }
 
+/** QEMU says it of each thread of a program, also of those that wait. */
+const OF_QEMU = /^CPU#\d+ \[running\]$/;
+
 /** The older way, for a target that does not have the list as a file. */
 async function askThreads(connection: Connection): Promise<Thread[]> {
   const ids: string[] = [];
   for (let answer = await connection.ask("qfThreadInfo"); answer.startsWith("m"); answer = await connection.ask("qsThreadInfo")) ids.push(...answer.slice(1).split(","));
-  return Promise.all(ids.map(async (id) => ({ id, name: Buffer.from(await connection.ask(`qThreadExtraInfo,${id}`), "hex").toString() })));
+  return Promise.all(ids.map(async (id) => ({ id, name: Buffer.from(await connection.ask(`qThreadExtraInfo,${id}`), "hex").toString().replace(OF_QEMU, "") })));
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };

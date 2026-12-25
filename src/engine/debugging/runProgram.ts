@@ -9,6 +9,8 @@ import type { Condition } from "./condition.ts";
 import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
+import type { MemoryQuestion } from "./readMemory.ts";
+import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
 
 /** A moment when the program did not run. */
@@ -23,7 +25,7 @@ export interface ProgramStop {
   /** The arguments and local variables of the first call with debug information. */
   variables: string[];
   registers: string[];
-  /** Each text of `reads`, with its bytes. */
+  /** Each one of `reads`, with its bytes or its instructions. */
   memory: string[];
   /** The calls of the other threads, when a signal or the time stopped the program. */
   threads: string[];
@@ -40,8 +42,8 @@ export interface RunLimits {
   systemCalls?: readonly number[];
   /** Which stops at `places` and `systemCalls` to give. null: all of them. */
   condition: Condition | null;
-  /** What to read at each stop, such as `rsi:32` or `rsp+0x20:8`. */
-  reads: readonly { text: string; size: number }[];
+  /** What to read at each stop. */
+  reads: readonly MemoryQuestion[];
   stops: number;
   seconds: number;
 }
@@ -107,9 +109,9 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       } else if (isLate) {
         // All of them stop now. One has the place of a stop, and the others have one line each.
         const others = await Promise.race([processes.others(), silent.promise]);
-        const all = [{ process, stop: found.stop }, ...(others === "silent" ? [] : others).flatMap(({ process, stop }) => ("stop" in stop && !stop.view.ended ? [{ process, stop: stop.stop }] : []))];
+        const all = [{ process, stop: found.stop, where: found.where }, ...(others === "silent" ? [] : others).flatMap(({ process, stop }) => ("stop" in stop && !stop.view.ended ? [{ process, stop: stop.stop, where: stop.where }] : []))];
         const main = all.find(({ process }) => process === run) ?? all[0]!;
-        const lines = all.filter((each) => each !== main).map(({ process, stop }) => `process ${process.number}: ${stop.calls.slice(0, THREAD_CALLS).join(" < ")}`);
+        const lines = all.filter((each) => each !== main).map(({ process, stop, where }) => `process ${process.number}${after(where)}: ${stop.calls.slice(0, THREAD_CALLS).join(" < ")}`);
         stops.push({ ...numbered(main.stop, main.process), threads: [...main.stop.threads, ...lines] });
         end = "late";
       } else {
@@ -145,17 +147,22 @@ function startedNotes(all: readonly DebugSession[]): string[] {
 
 const numbered = (stop: ProgramStop, process: DebugSession): ProgramStop => ({ ...stop, process: process.number });
 
-/** `view` null: the server is gone. */
-type NextStop = { view: null } | { view: RunView; stop: ProgramStop } | { problem: string };
+/** `view` null: the server is gone. `where`: what `inSystemText` says of a process that the time stopped. */
+type NextStop = { view: null } | { view: RunView; stop: ProgramStop; where?: string | null } | { problem: string };
 
 /** Runs until the next stop. `view` null: the server is gone. */
 async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits): Promise<NextStop> {
   const view = await run.resume({ kind: "run" });
   if (view === null) return { view };
   if ("problem" in view) return view;
-  const stop = await describe(run, await withNames(run, view, findFile), limits);
-  if (!view.ended && (view.isBad || run.reason.kind === "interrupted")) stop.threads = await otherThreads(run, view);
-  return { view, stop };
+  const named = await withNames(run, view, findFile);
+  const stop = await describe(run, named, limits);
+  if (view.ended) return { view, stop };
+  const { kind } = run.reason;
+  const where = kind === "interrupted" ? inSystemText(await run.inSystem(named.calls)) : null;
+  if (where !== null) stop.stopped = `it was stopped, and it ${where}`;
+  if (view.isBad || kind === "interrupted") stop.threads = await otherThreads(run, view);
+  return { view, stop, where };
 }
 
 const callKey = (call: number) => `system call ${call}`;
@@ -168,10 +175,16 @@ async function otherThreads(run: DebugSession, { threads }: RunView): Promise<st
   const lines: string[] = [];
   for (const { id, name } of others.slice(0, MAX_THREADS)) {
     const view = await run.selectThread(id);
-    if (view !== null && !("problem" in view)) lines.push(`${name}: ${view.calls.slice(0, THREAD_CALLS).map(({ where }) => where).join(" < ")}`);
+    if (view === null || "problem" in view) continue;
+    const where = inSystemText(await run.inSystem(view.calls));
+    lines.push(`${/^\d+$/.test(name) ? `thread ${name}` : name}${after(where)}: ${view.calls.slice(0, THREAD_CALLS).map(({ where }) => where).join(" < ")}`);
   }
   return others.length > MAX_THREADS ? [...lines, `(${others.length - MAX_THREADS} more threads)`] : lines;
 }
+
+const after = (where: string | null | undefined) => (where ? ` ${where}` : "");
+
+const inSystemText = (found: InSystem) => found && ("waitsFor" in found ? `waits for ${found.waitsFor}` : `is in the call ${found.call} of the system`);
 
 /** Gets the files of the libraries that have a call, for the names of their functions. */
 async function withNames(run: DebugSession, view: RunView, findFile: FindFile): Promise<RunView> {
@@ -190,7 +203,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     calls: withoutMiddle(view.calls.map(({ where, at }) => (at === null || where === hex(at.address) ? where : `${where}  ${hex(at.address)}`))),
     variables: variables.map(({ text }) => text.map(({ text }) => text).join("")),
     registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => `${label} = ${value}${meaning === null ? "" : `  ${meaning}`}`),
-    memory: view.ended ? [] : await Promise.all(reads.map((read) => readAt(run, read))),
+    memory: view.ended ? [] : (await Promise.all(reads.map((read) => run.read(read)))).flat(),
     threads: [],
     output: [],
     notes: [],
@@ -203,11 +216,4 @@ const withoutMiddle = (calls: string[]) =>
 async function firstWithVariables(run: DebugSession, { calls }: RunView): Promise<number> {
   for (const call of calls.keys()) if (await run.variables({ call, opened: [], columns: COLUMNS })) return call;
   return -1;
-}
-
-async function readAt(run: DebugSession, { text, size }: RunLimits["reads"][number]): Promise<string> {
-  const bytes = await run.read(text, size);
-  if ("problem" in bytes) return `${text}: ${bytes.problem}`;
-  const letters = Buffer.from(bytes.bytes).toString("latin1").replace(/[^ -~]/g, ".");
-  return `${text} = ${hex(bytes.at)}: ${bytes.bytes.toHex().replace(/(..)(?=.)/g, "$1 ")}  ${letters}`;
 }

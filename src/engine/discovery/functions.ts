@@ -20,6 +20,7 @@ import { Walker } from "./walker.ts";
 export class Functions {
   private readonly finder: StubFinder;
   private readonly walker: Walker;
+  private knownMain: Address | null | undefined;
   private byPad: ReadonlyMap<Address, GuardedCode[]> | undefined;
 
   constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], callFrames: () => CallFrames) {
@@ -40,6 +41,14 @@ export class Functions {
   /** Finds functions from the hints of the file, and then from calls, jumps and pointers, in small steps. */
   discover(): Generator<void, void> {
     return this.walker.run();
+  }
+
+  /** The function that the start of the program gives to the libc. null: there is none, or gander does not know how the libc starts. */
+  get main(): Address | null {
+    if (this.knownMain !== undefined) return this.knownMain;
+    const { main } = this.walker;
+    if (this.walker.result) this.knownMain = main; // before that, the walk of the start can change
+    return main;
   }
 
   get count(): number {

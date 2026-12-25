@@ -25,6 +25,12 @@
 | `"usage` | strings |
 | `:todo` | comments |
 
+## Code outside of a function
+
+`gander code ./a.out 0x601310 40` shows 40 instructions from any address. The other commands need a function, and code in the data has none.
+It reads one instruction after the other and does not make a function, so the analysis stays the same. When the address is in the
+middle of an instruction, the first ones are wrong. `disassemble` of gdb also needs a function there, and `x/20i` does not.
+
 ## The screen
 
 Functions are on the left and the listing is in the centre. What uses the function is at the
@@ -46,6 +52,10 @@ parameters, as the names in the debug information. Commands and the omnibox also
 copy that the compiler made keeps its ending, as in `Shape::area.cold`, because it is not the whole function. A part is at the end
 of the listing of its function, below its name, and not in the list of functions. The types of
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
+
+`main` has its name also without symbols: it is the function that the start of the program gives to `__libc_start_main`. A static program
+does not have that name, so gander knows the call by its other arguments. They come from what the system gives to each program: rdx,
+or the number of arguments at rsp. This works for glibc, uClibc and musl. A program that starts in another way, as with diet libc, has no name for `main`.
 
 A program of C++ without symbols still has the names of its classes. gander reads them with their bases and their tables, and
 names each virtual function by its class and place, as in `HttpServerState::virtual_6`. `gander classes` lists them.
@@ -231,10 +241,19 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
+`--read rip:20i` shows 20 instructions of the memory in the place of the bytes, as `x/20i $rip` of gdb. That is how to read code that the program unpacked.
 A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
 leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
 static program without names. When a signal or the time stops the program, `threads` has the calls of the other
-threads, which shows who waits for whom.
+threads, which shows who waits for whom:
+
+```
+stopped  it was stopped, and it waits for 0x4040c0, which thread 13 has
+threads  thread 13 waits for 0x404100, which thread 10 has: libc.so.6 < pthread_mutex_lock < sub_401520+0x3d
+```
+
+The address comes from the call `futex`, so it is there with any libc. Who has it is written inside the mutex, and gander only knows the one of
+glibc. Another call has its name, as in `it is in the call read of the system`.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
 `--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
@@ -260,7 +279,7 @@ The recording also has the system calls, and `gander syscalls` lists them as str
 result. A call that never came back has no result. When its 128 MB are full, the list says how many are missing. It does not say which function
 made the call, because that is most times one of libc: `--at syscall:` gives all the callers.
 
-The image has QEMU 10.0.13 with eleven changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+The image has QEMU 10.0.13 with twelve changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
 Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
 The connection stays when a daemon closes all its descriptors. gander can ask for
 memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own

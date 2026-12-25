@@ -23,6 +23,7 @@ data and its code in one answer. `leftOut` says what did not fit and which comma
 ```sh
 gander function ./a.out parse_header
 gander function ./a.out 0x401a20        # any address inside it works too
+gander code ./a.out 0x601310 40         # 40 instructions from any address, also in data where gander sees no function
 ```
 
 A line of code has the address, the instruction and notes after `;`:
@@ -66,6 +67,7 @@ Use `--limit` with commands that can give many rows. The answer says how many ar
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such
 as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many addresses: `symbols` and `imports` show both.
+`main` works as a name also without symbols, and in a static program with glibc or musl.
 In C++ without symbols, start with `gander classes ./a.out`: the names of the classes, what they come from, and their virtual functions
 in order. `Shape::virtual_2` is the function at place 2 of the table of `Shape`, which the code calls with `call qword ptr [rax + 0x10]`.
 Two classes with the same base have the same function at the same place, so when you know one, `rename` the others too.
@@ -147,6 +149,7 @@ so ask the user first when you do not know where the file comes from.
 gander run ./a.out -- argument                              # does it crash, and where? What does it write?
 gander run ./a.out --at parse_header --stdin input.bin      # its variables and registers each time
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
+gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
@@ -165,7 +168,7 @@ Use it for what the listing does not say: a value, where a call through a regist
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
 and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
 Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
-and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `threads` has one line for each other process. The program can read its own folder and the
+and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `stopped` and `threads` say what each thread waits for: `thread 13 waits for 0x404100, which thread 10 has`. Two threads that wait for each other are a deadlock. `threads` also has one line for each other process. The program can read its own folder and the
 current one, so a relative file in its arguments works, and it can only write in `/tmp`.
 
 ### Which code ran

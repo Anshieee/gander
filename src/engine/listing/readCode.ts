@@ -1,0 +1,18 @@
+import type { Address } from "../../shared/index.ts";
+import { type DecodedInstruction, decodeFrom, sizeOfCode } from "../code/decodeFrom.ts";
+import { numberReference } from "../discovery/numberReference.ts";
+import type { OpenImage } from "../openImage.ts";
+import { describeAddress, type Reference } from "./reference.ts";
+
+/** Up to `count` instructions from an address, also in data or in the middle of a function. There are fewer when the bytes of the file end. */
+export function readCode(open: OpenImage, start: Address, count: number): (DecodedInstruction & { reference: Reference | null })[] {
+  const { code, memory } = open;
+  return decodeFrom(code.decoder, start, memory.read(start, sizeOfCode(count)), count).map((row) => {
+    const { instruction } = row;
+    const target = "to" in instruction.flow ? instruction.flow.to : null;
+    const to = target ?? instruction.memory ?? numberReference(instruction, code, memory);
+    const reference = to === null ? null : describeAddress(open, to);
+    // Code in the data can look like text, and a jump never goes to text.
+    return { ...row, reference: target !== null && reference?.kind === "string" ? { kind: "address", address: target } : reference };
+  });
+}

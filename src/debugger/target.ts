@@ -99,6 +99,13 @@ export class Target {
     return new Map(this.places.map(({ name, offset, size }) => [name, bytes.subarray(offset, offset + size)]));
   }
 
+  /** One that is empty in `registers`, because QEMU does not send all of them together. null: the target does not give it. */
+  async register(name: string): Promise<Uint8Array | null> {
+    const place = this.places.find((place) => place.name === name);
+    const answer = place ? await this.connection.ask(`p${place.number.toString(16)}`) : "";
+    return place && answer.length === 2 * place.size ? Uint8Array.fromHex(answer) : null;
+  }
+
   /** `name` is one of `registers`. false: the target does not change it. */
   async setRegister(name: string, value: Uint8Array): Promise<boolean> {
     const { number } = this.places.find((place) => place.name === name)!;

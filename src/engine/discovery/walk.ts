@@ -31,6 +31,8 @@ export interface Walk {
   /** The jump tables without an exact size, and the data that ended each one. undefined: it was too early to say. */
   openTables: { table: Address; end: Address | null | undefined }[];
   invalid: number[];
+  /** The function that it gives to the libc to run as `main`, if it is part of the start of the program. */
+  main: Address | null;
   /** It returns, or nothing says how one of its paths ends. The jumps that leave it are only in `exits`. */
   canReturn: boolean;
 }
@@ -49,9 +51,15 @@ export interface Surroundings {
   neverReturns(call: Instruction): boolean;
 }
 
+/** What the analysis needs to remember of a walk. A large program has a million functions, so the rest is worked out again. */
+export type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "canReturn" | "codeNumbers"> & {
+  /** Where the jumps that leave it go. */
+  jumps: readonly number[];
+};
+
 /** Follows the code of one function from its start. `pieces`: what it owns until the next function starts, and then the same for its parts. */
 export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntries, dataAfter, importOf, neverReturns }: Surroundings): Walk {
-  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, codeNumbers: [], openTables: [], invalid: [], canReturn: false };
+  const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, codeNumbers: [], openTables: [], invalid: [], main: null, canReturn: false };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
     const to = memory.offsetOf(at);
@@ -61,6 +69,13 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
   const numbers = new Map<bigint, number>(); // a plain number -> the last instruction that has it
   // Paths can share their values here: each one copies them when it starts.
   const queue = [...otherEntries, pieces[0]!.start].map((position) => ({ position, values: PathValues.atStart() }));
+
+  const findMain = (called: Import | null, values: PathValues): number | null => {
+    const main = mainOf(called, values, memory);
+    if (main === null || code.isData(main) || code.positionOf(main) === null) return null;
+    walk.main = main;
+    return code.positionOf(main);
+  };
 
   /** The piece that has a position. */
   const pieceOf = (position: number) => pieces.find(({ start, end }) => position >= start && position < end);
@@ -134,14 +149,15 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
           walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
           if (flow.to !== null) refer(offset, flow.to);
           const called = importOf(instruction);
-          const main = called && mainOf(called, values);
-          const mainAt = main && !code.isData(main) ? code.positionOf(main)! : null;
-          if (mainAt !== null && !walk.codeReferences.includes(mainAt)) {
+          const mainAt = findMain(called, values);
+          const { main } = walk;
+          if (called && mainAt !== null && !walk.codeReferences.includes(mainAt)) {
             walk.codeReferences.push(mainAt);
             refer(numbers.get(main!) ?? offset, main!);
           }
           if (called ? importNeverReturns(called) : neverReturns(instruction)) break;
         } else if (flow.kind === "jump") {
+          findMain(null, values);
           const known = knownTarget(instruction, code, values);
           if (flow.to !== null) jump(offset, flow.to, values.fork());
           else if (known !== null) jump(offset, known, values.fork());

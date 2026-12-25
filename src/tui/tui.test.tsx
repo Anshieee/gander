@@ -33,12 +33,12 @@ test("the omnibox goes to a function by its name or address, and escape goes bac
 test("a click follows a reference in the listing, and a function in the list", async () => {
   screen = await openScreen("hello");
   await screen.until("7 functions");
-  await screen.click("sub_1001690");
-  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.click("main");
+  await screen.until((text) => title(text).startsWith("main"));
   await screen.click("sub_1001700", "main");
   await screen.until((text) => title(text).startsWith("sub_1001700"));
   await screen.escape();
-  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.until((text) => title(text).startsWith("main"));
   await screen.type("f");
   await screen.until((text) => title(text).startsWith("sub_1001700"));
 });
@@ -70,14 +70,14 @@ test("a click on a register highlights it in all the instructions", async () => 
 test("a click on a string shows its bytes, and a click on a byte selects it", async () => {
   screen = await openScreen("hello");
   await screen.until("7 functions");
-  await screen.click("sub_1001690");
+  await screen.click("main");
   await screen.click('"%d\\n"', "main");
   await screen.until((text) => title(text).startsWith("10005b8  .rodata"));
   expect((await screen.withBackground(theme.highlight)).join("")).toBe("25 64 0a 00%d..");
   await screen.click("64 0a", "main");
   expect(await screen.withBackground(theme.highlight)).toEqual(["64", "d"]);
   await screen.escape();
-  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.until((text) => title(text).startsWith("main"));
 });
 
 test("a click selects the right byte in a row that starts in the middle", async () => {
@@ -169,10 +169,10 @@ test("a wide screen shows the uses from the start", async () => {
   screen = await openScreen("hello", { width: 160, height: 20 });
   await screen.until("7 functions");
   await screen.click("sub_1001700");
-  await screen.until((text) => text.includes("Used by 1") && text.includes("call     sub_1001690+0x31"));
+  await screen.until((text) => text.includes("Used by 1") && text.includes("call     main+0x31"));
   await screen.type("\t\t\t\t");
   await screen.enter();
-  await screen.until((text) => title(text).startsWith("sub_1001690"));
+  await screen.until((text) => title(text).startsWith("main"));
 });
 
 test("ctrl+k shows the stack of the function, and enter goes to the next use of a place", async () => {

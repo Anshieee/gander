@@ -5,7 +5,6 @@ import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
-import { findAddress } from "../run/findAddress.ts";
 import { Turns } from "../run/turns.ts";
 import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
@@ -20,8 +19,10 @@ import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
 import { Process } from "./process.ts";
+import { type MemoryQuestion, readMemory } from "./readMemory.ts";
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
+import { type InSystem, inSystem } from "./waits.ts";
 import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
@@ -123,12 +124,12 @@ export class DebugSession implements Run {
     return this.turns.add(async () => this.places.find(what, await this.process.registers(), this.live)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
   }
 
-  /** `what`: text such as "rsi" or "rsp+0x20". */
-  async read(what: string, size: number): Promise<{ at: Address; bytes: Uint8Array } | { problem: string }> {
-    const at = findAddress(what, await this.process.registers());
-    if (at === null) return { problem: "it is not a register or an address" };
-    const bytes = await this.process.target.read(address(at), size);
-    return bytes ? { at: address(at), bytes } : { problem: `the process does not have these bytes at ${hex(address(at))}` };
+  read(question: MemoryQuestion): Promise<string[]> {
+    return readMemory(question, this.process, this.live, this.places, this.process.decoder);
+  }
+
+  inSystem(calls: RunView["calls"]): Promise<InSystem> {
+    return this.whenStopped(() => inSystem(this.process, this.places, calls), null);
   }
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
@@ -284,10 +285,9 @@ export class DebugSession implements Run {
     this.caller = second ? address(second.pc!) : null;
     const calls = frames.map((frame) => this.places.callOf(frame));
     const first = calls[0]!;
-    const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
-      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...values,
-      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
+      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...(await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE))),
+      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`.trim(), isActive: id === process.thread })),
       stopped: stoppedText(stopped, first), calls,
     };
   }

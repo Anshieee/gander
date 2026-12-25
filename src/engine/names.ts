@@ -36,11 +36,17 @@ export class Names {
   /**
    * The name of an address. The one that the user or an agent gave comes first, then the name in the source,
    * as in `Shape::area`, then the one of a global symbol, and then the one that a class gives, as in
-   * `Shape::virtual_2`. A stub has the name of what it jumps to.
+   * `Shape::virtual_2`. `main` has its name also without symbols. A stub has the name of what it jumps to.
    */
   at(at: Address): string | null {
     const real = this.functions.realStart(at);
-    return this.given(real) ?? this.byAddress.get(real) ?? (this.functions.importAt(at) ?? this.functions.importInSlot(at))?.sourceName ?? this.classes.nameAt(real);
+    return this.given(real) ?? this.byAddress.get(real) ?? (this.functions.importAt(at) ?? this.functions.importInSlot(at))?.sourceName ?? this.classes.nameAt(real) ?? (this.unnamedMain === real ? "main" : null);
+  }
+
+  /** `main`, when nothing else has that name. */
+  private get unnamedMain(): Address | null {
+    const { main } = this.functions;
+    return main === null || this.byAddress.has(main) || this.byName.has("main") || this.givenTo("main").length > 0 ? null : main;
   }
 
   /** The name that the user or an agent gave to an address. */
@@ -63,7 +69,7 @@ export class Names {
 
   /** The addresses that text such as `main`, `0x401000` or `sub_401000` can mean. */
   find(text: string): Address[] {
-    const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.classes.byName.get(text) ?? [])];
+    const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.classes.byName.get(text) ?? (text === "main" && this.unnamedMain !== null ? [this.unnamedMain] : []))];
     const isMeant = ([name]: [string, unknown]) => name === text || this.sourceNames.get(name) === text;
     let stubs = [...this.functions.stubs()].filter(isMeant).flatMap(([, addresses]) => addresses);
     // The code can call an import without a stub, and then only the place of its address is known.
@@ -88,6 +94,7 @@ export class Names {
       const unnamed = addresses.filter((at) => !this.byAddress.has(at));
       if (unnamed.length > 0) yield [name, unnamed];
     }
+    if (this.unnamedMain !== null) yield ["main", [this.unnamedMain]];
     const stubs = new Map(this.functions.stubs());
     for (const [name, addresses] of stubs) yield [this.sourceNames.get(name)!, addresses];
     for (const [name, slots] of this.slots) if (!stubs.has(name) && !this.byName.has(this.sourceNames.get(name)!)) yield [this.sourceNames.get(name)!, slots.slice(0, 1)];

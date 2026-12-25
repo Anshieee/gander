@@ -147,6 +147,39 @@ test("main is the first argument of __libc_start_main, at any address", () => {
   }, new BigUint64Array(1)).map(({ address }) => address);
   expect(found("__libc_start_main")).toEqual([at(0), at(15)]);
   expect(found("puts")).toEqual([at(0)]); // the number can be anything
+  // 0: mov rdi, [0x2008]; 7: call [0x2000]; 13: int3; 14: int3; 15: ret
+  expect(discover("488b3d01100000 ff15f30f0000 cc cc c3", {
+    imports: [{ name: "__libc_start_main", sourceName: "__libc_start_main", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
+    pointers: [{ at: address(0x2008n), to: at(15), slot: true }],
+  }, new BigUint64Array(2)).map(({ address }) => address)).toEqual([at(0), at(15)]);
+});
+
+test("main is found in a static program, by what the start of the program does with rdx and rsp", () => {
+  const mainIn = (hex: string) => {
+    const starts = discover(hex, { fixedAddress: true, functionHints: [{ address: at(0), origin: "entry" }] }).map(({ address }) => address);
+    return starts.filter((start) => start === at(41));
+  };
+  // glibc. 0: mov r9, rdx; 3: pop rsi; 4: mov rdx, rsp; 7: mov rdi, 0x1029; 14: call 32; 19: hlt; 32: ret; 41: ret
+  const glibc = (first: string) => `${first} 5e 4889e2 48c7c729100000 e80d000000 f4 ${"cc".repeat(12)} c3 ${"cc".repeat(8)} c3`;
+  expect(mainIn(glibc("4989d1"))).toEqual([at(41)]);
+  expect(mainIn(glibc("4989c1"))).toEqual([]); // mov r9, rax
+  // uClibc. 0: mov r9, rdx; 3: mov rdi, 0x1011; 10: call [0x2000]; 16: int3; 17: ret
+  expect(discover("4989d1 48c7c711100000 ff15f00f0000 cc c3", {
+    fixedAddress: true, imports: [{ name: "__uClibc_main", sourceName: "__uClibc_main", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2000n)] }],
+  }, new BigUint64Array(1)).map(({ address }) => address)).toEqual([at(0), at(17)]);
+  // musl. 0: mov rdi, rsp; 3: call 8; 8: mov esi, [rdi]; 10: lea rdx, [rdi + 8]; 14: mov rdi, 0x1029; 21: jmp 32; 32: ret; 41: ret
+  const musl = (count: string) => `4889e7 e800000000 ${count} 488d5708 48c7c729100000 eb09 ${"cc".repeat(9)} c3 ${"cc".repeat(8)} c3`;
+  expect(mainIn(musl("8b37"))).toEqual([at(41)]);
+  expect(mainIn(musl("8b33"))).toEqual([]); // mov esi, [rbx]
+});
+
+test("a stub that nothing uses is found by the rest of its table, and the last jump of a function is not one", () => {
+  const imports = ["puts", "exit"].map((name, i) => ({ name, sourceName: name, kind: "function" as const, optional: false, from: { kind: "any" as const }, slots: [address(0x2010n + 8n * BigInt(i))] }));
+  // 0: ret; 16: push [0x2000]; jmp [0x2008]; 32: jmp [0x2010]; push 0; jmp 16; 48: jmp [0x2018]; push 1; jmp 16
+  const table = `c3 ${"06".repeat(15)} ff35ea0f0000 ff25ec0f0000 0f1f4000 ff25ea0f0000 6800000000 e9e0ffffff ff25e20f0000 6801000000 e9d0ffffff`;
+  expect(discover(table, { imports }, new BigUint64Array(4)).map(({ address, kind }) => [address, kind])).toEqual([[at(0), "code"], [at(32), "stub"], [at(48), "stub"]]);
+  // 0: ret; 16: jmp [0x2010]; 22: ret
+  expect(discover(`c3 ${"06".repeat(15)} ff25fa0f0000 c3`, { imports }, new BigUint64Array(4)).map(({ address }) => address)).toEqual([at(0)]);
 });
 
 test("a jump to a register goes to the address that the function put there", () => {
