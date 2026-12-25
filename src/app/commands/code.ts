@@ -17,13 +17,15 @@ export const codeCommands: Record<string, CodeCommand> = {
       length: functions.count,
       slice: (start, end) => functions.addresses(start, end - start).map((address) => {
         const entry = functions.at(address)!;
+        const uses = findUses(opened, locate(opened, entry.address)!);
         const debug = debugFunctions.get(entry.address);
         return {
           address: hex(entry.address),
           name: names.ofFunction(entry.address),
           kind: entry.kind,
+          entry: uses.map(({ from, kind }) => (kind === "pointer" ? opened.entries.at(from)?.name : null)).find((name) => name) ?? null,
           size: entry.kind === "code" ? entry.ranges.reduce((sum, { size }) => sum + size, 0) : entry.size,
-          uses: findUses(opened, locate(opened, entry.address)!).length,
+          uses: uses.length,
           calls: entry.kind === "code" ? entry.calls.length : 0,
           switches: entry.kind === "code" ? entry.switches.length : 0,
           computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,

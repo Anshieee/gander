@@ -26,7 +26,7 @@ test("one command has what is needed to understand a function", async () => {
   const [dial] = [JSON.parse(out).answer];
   expect(dial).toMatchObject({
     signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
-    usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0" }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00" }], strings: [],
+    usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0", entry: null }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00", entry: null }], strings: [],
   });
   expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)" });
   expect(dial.code).toContainEqual({ address: "0x1869", instruction: "mov edi, dword ptr [r14 + 4]", note: "addrinfo->ai_family; domain" });
@@ -48,7 +48,7 @@ test("data without a name is there too", async () => {
 
 test("a text leads to the code that uses it", async () => {
   const { answer: strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
-  expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [{ how: "address", where: expect.stringMatching(/^main\+0x/), address: expect.any(String) }] }]);
+  expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [{ how: "address", where: expect.stringMatching(/^main\+0x/), address: expect.any(String), entry: null }] }]);
 });
 
 test("an answer with nothing says where else to look, and a long text is only whole in JSON", async () => {
@@ -68,6 +68,13 @@ test("code goes on to the end of the function, and an address inside of an instr
 test("functions counts the rows that uses gives", async () => {
   const [{ answer: functions }, { answer: uses }] = await Promise.all([gander("functions", NETWORK, "--json"), gander("uses", NETWORK, "dial", "--json")].map(async (run) => JSON.parse((await run).out)));
   expect(functions.find(({ name }: { name: string }) => name === "dial").uses).toBe(uses.length);
+});
+
+test("a function in a table of records has the name of its record", async () => {
+  const entries = join(NETWORK, "../entries.so");
+  const [uses, strings] = await Promise.all([gander("uses", entries, "echo", "--json"), gander("strings", entries, "echo")]);
+  expect(JSON.parse(uses.out).answer).toMatchObject([{ how: "pointer", entry: { name: "echo", function: "0x1bf0" } }]);
+  expect(strings.out).toContain("(name of echo)");
 });
 
 test("what the user wrote goes away only with --remove", async () => {

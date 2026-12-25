@@ -1,4 +1,4 @@
-import { createDataRow, describeUse, FileValues, findStrings, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
+import { createDataRow, describeUse, entryText, FileValues, findStrings, findUses, locate, placeOfRow, placeText, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
@@ -19,7 +19,7 @@ export const dataCommands: Record<string, CodeCommand> = {
       if (typeof at === "object") return at;
       return findUses(opened, locate(opened, at)!).map((use) => {
         const described = describeUse(opened, use);
-        return { address: hex(use.from), how: described.how, where: placeText(described), to: hex(use.to) };
+        return { address: hex(use.from), how: described.how, where: placeText(described), entry: described.entry && new Item({ name: described.entry.name, function: hex(described.entry.function) }, entryText(opened, described.entry)), to: hex(use.to) };
       });
     },
   },

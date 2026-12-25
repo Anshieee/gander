@@ -64,4 +64,4 @@ export interface ValuePage extends Rows<ValueRow> {
 }
 
 /** `goesTo`: the place that has the use. */
-export interface UseRow extends UseText { address: Address; goesTo: Place }
+export interface UseRow extends UseText { address: Address; goesTo: Place; entryText: string | null }

@@ -39,6 +39,10 @@ and its place there, as in `Shape::virtual_2`.
 **Class table**:
 The addresses of the **Virtual functions** of a class, in the order that its base classes have. gander shows it as `vtable for Shape`.
 
+**Entry**:
+A record of a table that has a name and a function, such as `echo` in the commands of a server. gander finds these tables in the data.
+_Avoid_: command, handler
+
 **Import link**:
 The connection between an **Import** and the function or data in another **Image** of
 the **Project**.

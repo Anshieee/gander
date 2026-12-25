@@ -1,4 +1,4 @@
-import { codePlaceText, describeUse, type OpenImage, placeText, type Use } from "../../engine/index.ts";
+import { codePlaceText, describeUse, entryText, type OpenImage, placeText, type Use } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import { Item } from "../output.ts";
 
@@ -9,7 +9,7 @@ export const namedItem = (at: Address, name: string) => new Item({ address: hex(
 export function useItem(opened: OpenImage, use: Use): Item {
   const described = describeUse(opened, use);
   const where = placeText(described);
-  return new Item({ how: described.how, where, address: hex(use.from) }, `${described.how} ${where}`);
+  return new Item({ how: described.how, where, address: hex(use.from), entry: described.entry && { name: described.entry.name, function: hex(described.entry.function) } }, `${described.how} ${where}${described.entry ? ` (${entryText(opened, described.entry)})` : ""}`);
 }
 
 /** Such as `main+0x12`, or `main+0x12 (address)` when the code there only takes the address of the next one. */
