@@ -1,6 +1,6 @@
 import { type Address, type Diagnostic, hex } from "../../shared/index.ts";
 import { loadDeclarations } from "../declarations/declare.ts";
-import { type Edit, EditFile } from "../edits/editFile.ts";
+import { type Edit, EditFile, subjectOf } from "../edits/editFile.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
 import { openFile } from "../storage/openFile.ts";
@@ -70,10 +70,9 @@ function takePlace(files: readonly ProjectFile[], old: ProjectFile, path: string
   return files.filter((file) => file !== next).map((file) => (file.path === old.path ? { ...next, earlier } : file));
 }
 
-/** Writes the edits about what the version has none for. Gives how many. */
+/** Writes the edits about what the version has none for, because another gander can write meanwhile. Gives how many. */
 function write({ folder }: Project, hash: string, edits: readonly Edit[]): number {
   const file = new EditFile(editsOf(folder), hash);
-  const subjectOf = (edit: Edit) => `${edit.kind} ${edit.kind === "type" ? edit.name : edit.address}`;
   return file.write(() => {
     const taken = new Set(file.all().map(subjectOf));
     const free = edits.filter((edit) => !taken.has(subjectOf(edit)));

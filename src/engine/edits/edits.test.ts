@@ -147,8 +147,8 @@ test("a mark that a part of a function had before is the one of the function", a
 test("a file of the first version gets marks too", () => {
   const path = join(folder, "old.db");
   new Edits(new EditFile(path, "a")).add({ ...USER, kind: "name", address: TWICE, value: "old" });
-  new Database(path).run("ALTER TABLE edit DROP COLUMN name; ALTER TABLE edit DROP COLUMN image; DROP TABLE compiled; PRAGMA user_version = 1");
+  new Database(path).run("ALTER TABLE edit DROP COLUMN name; ALTER TABLE edit DROP COLUMN image; ALTER TABLE edit DROP COLUMN discarded; DROP TABLE compiled; PRAGMA user_version = 1");
   const edits = new Edits(new EditFile(path, "a"));
   expect(edits.names.get(TWICE)!.value).toBe("old");
-  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 4 });
+  expect(new Database(path).query("PRAGMA user_version").get()).toEqual({ user_version: 5 });
 });

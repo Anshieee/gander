@@ -34,6 +34,8 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 - **A file outside of the project can be read, and not edited.** The error says how to add it, so an agent does not fill the project in silence.
 - **A file that changed keeps its old edits.** `gander project update` takes them to the new one only where it is sure, and lists
   the others with their candidates. `gander.json` has the hashes of the earlier versions, and `edits.db` has their edits.
+- **The user can give up on an edit.** A function can be gone, so nothing would ever take its name. `gander project discard` marks the edit in its own version, so
+  nothing is lost, and `gander project restore` takes back those of a file.
 - **It remembers** `--libraries`, `-I` and `-D`, when they are in `project new` or `project add`. A command adds its own ones to them.
 - **A header inside the folder has a relative path**, also in the edits. So the declarations work after the folder moves, and without the compiler.
 - **It never has something to run.** A project can come from another person, so `gander.json` and `edits.db` are input that can be damaged or hostile.
@@ -46,6 +48,8 @@ gander project new [folder]       makes it
 gander project add [file ...]     adds files or options. --copy puts the files inside
 gander project remove <file>      takes a file out of the list, and keeps its edits
 gander project update [file] [new file]     takes the new version of a file, and the edits to it
+gander project discard <edit ...>  stops looking for a place for edits of earlier versions
+gander project restore <file>     takes back what was discarded of a file
 gander project                    the files, which ones changed or are not there, and how many edits wait for update
 ```
 

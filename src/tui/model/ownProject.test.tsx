@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addFiles, comment, makeProject, NO_OPTIONS, openFile, openProject, rename, updateFile } from "../../engine/index.ts";
+import { addFiles, comment, countWaiting, makeProject, NO_OPTIONS, openFile, openProject, rename, updateFile } from "../../engine/index.ts";
 import { address } from "../../shared/index.ts";
 import { openScreen } from "../testScreen.tsx";
 
@@ -139,7 +139,14 @@ test("a file says when it opens that some edits still wait for a place", async (
   await screen.type("?");
   await screen.until("2 edits of earlier versions are not here");
   await screen.type("a");
-  await screen.until((text) => text.includes("0 edits moved, 2 without a sure place") && text.includes("name close_new: its code changed"));
+  await screen.until((text) => text.includes("0 edits moved, 2 without a sure place") && text.includes("name close_new: its code changed") && text.includes("^X discards the edit"));
+  await screen.control("x");
+  await screen.until((text) => text.includes("Discarded. To take it back: gander project restore rebuilt-old.so") && !text.includes("name close_new:") && text.includes("comment about it:"));
+  await screen.control("x"); // the last one closes the list
+  await screen.until((text) => !text.includes("comment about it:"));
+  await screen.type("?");
+  await screen.until("No edit needs a place here");
+  expect(read().files.map((file) => countWaiting(read(), file))).toEqual([0]);
 });
 
 test("a file that a added is a library of the others", async () => {

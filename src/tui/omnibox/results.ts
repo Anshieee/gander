@@ -13,6 +13,8 @@ export interface Result {
   /** Why it cannot be chosen. */
   problem?: string;
   choose(): void;
+  /** Takes away what it is about, and not only the result. */
+  discard?(): void;
 }
 
 export interface Results { items: readonly Result[]; more: number }
@@ -59,7 +61,7 @@ function findUnplaced(text: string, workspace: Workspace): Result[] {
     const label = `${what}: ${why}`;
     const match = fuzzyMatch(text, label);
     if (!match) return [];
-    const shared = { label, positions: match.positions, score: match.score };
+    const shared = { label, positions: match.positions, score: match.score, discard: () => workspace.project.discard(unplaced) };
     if (candidates.length === 0) return [{ ...shared, key: `${i}`, detail: "no candidate", problem: `It was at ${hex(old)}${kind === "name" ? "" : ` ${before}`}. gander has no candidate for it now`, choose() {} }];
     return candidateTexts(unplaced).map((detail, at) => ({
       ...shared, key: `${i} ${detail}`, detail,

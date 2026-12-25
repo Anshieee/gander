@@ -69,7 +69,7 @@ export class Edits {
       const refused = problems.find((problem) => problem?.kind === "refused") ?? (problems.includes(null) ? null : problems[0]);
       if (refused) return { problem: refused.problem };
       return edits.filter((_, i) => problems[i] === null).map((edit) => {
-        const added: Edit = this.file?.add(edit) ?? { ...edit, id: this.all.length + 1, time: Date.now(), undone: false };
+        const added: Edit = this.file?.add(edit) ?? { ...edit, id: this.all.length + 1, time: Date.now(), undone: false, discarded: false };
         this.all.push(added);
         this.apply(added);
         return added;

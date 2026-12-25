@@ -1,5 +1,5 @@
 import type { Address } from "../../shared/index.ts";
-import type { AddressEdit, Edit } from "../edits/editFile.ts";
+import { type AddressEdit, type Edit, subjectOf } from "../edits/editFile.ts";
 import type { Edits } from "../edits/edits.ts";
 import type { OpenImage } from "../openImage.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
@@ -17,6 +17,7 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
   const moved: Edit[] = [];
   const left: LeftEdit[] = [];
   const places = new NewPlaces(old, next, matchVersions(old, next));
+  const taken = new Set(next.edits.history.map(subjectOf));
   for (const edit of edits) {
     if (edit.kind === "type") {
       moved.push(edit);
@@ -28,6 +29,7 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
     if (other !== undefined) left.push({ edit, before, why: "something else has that name now", candidates: [other] });
     else if (place.kind === "doubtful") left.push({ edit, before, why: place.why, candidates: place.candidates });
     else if (edit.kind === "mark" && edit.value === "reviewed" && !place.isEqual && !next.edits.marks.has(place.at)) left.push({ edit, before, why: "the code changed after somebody read it", candidates: [place.at] });
+    else if (taken.has(subjectOf({ ...edit, address: place.at }))) left.push({ edit, before, why: `the new version has another ${edit.kind} there, or had one`, candidates: [place.at] });
     else moved.push({ ...edit, address: place.at });
   }
   return { moved, left };
