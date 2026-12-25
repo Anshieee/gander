@@ -67,6 +67,19 @@ clang. The switch says `inferred` when this can happen.
 learned to follow more switches (202 to 208 in the file). They are in code that something jumps to. We did not look for
 the cause.
 
+### 27. Without `.eh_frame`, a program that does not move loses the functions that only a pointer uses
+
+gander misses 308139 of the 2752767 bytes of code of `debian-bookworm/usr/bin/python3.11` (11%). In the other files of the corpus it misses 0.3%.
+There are two causes:
+
+- **A pointer to a function without alignment.** A number in the data counts as a function only when it is a multiple of 16 after some
+  padding, because it can also be a case of a switch, or no address at all. gcc puts functions that run rarely one after the other, as
+  `{"getpid", 0x49c388, ...}` has them. Of the numbers there that lead to code that gander did not reach, 1230 are functions without alignment, 333 are
+  inside one, and 500 are not code. An image that moves does not have this problem, because its relocations say which numbers are pointers.
+- **A table whose first case is in another part of the function.** The loop that runs Python code (`0x501f40`) jumps through a table with 256
+  entries that no instruction checks. gander ends such a table at the first target outside the function, and entry 0 goes to the part that gcc
+  moved away (`0x42f683`). So it finds no case at all, and reaches 3283 of the 69122 bytes.
+
 ## Object files
 
 ### 9. CREL relocations are not read

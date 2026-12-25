@@ -19,6 +19,9 @@ bun tools/corpus/main.ts engine-update  # write the numbers of now
 ```
 
 `wrong` counts the starts in the middle of a real function. `real` also has functions that nothing in the program uses.
+`missed` counts the bytes of code that gander does not reach any more, and `extra` those that it did not take for code before.
+They also work for a program that has no symbols. Code that only runs after an exception is not in `code`, because the tables that
+say how to get there are the ones that we hide.
 
 `types` compares the types that gander deduces with the debug information. For each instruction that uses memory through a
 pointer, the debug information says which variable is in the register, and gander must say the same type without looking

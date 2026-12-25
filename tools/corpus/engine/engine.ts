@@ -38,6 +38,8 @@ function worseIn(before: Result, now: Result): string[] {
   if (!old || !hidden) return [];
   return (["stripped", "withoutUnwind"] as const).flatMap((how) => [
     ...(hidden[how].found < old[how].found ? [`${how}: it found ${old[how].found} of ${old.real} functions, and now ${hidden[how].found}`] : []),
+    ...(hidden[how].missed > old[how].missed ? [`${how}: it missed ${old[how].missed} bytes of code, and now ${hidden[how].missed}`] : []),
+    ...(hidden[how].extra > old[how].extra ? [`${how}: ${old[how].extra} bytes were not code, and now ${hidden[how].extra}`] : []),
     ...(hidden[how].wrong > old[how].wrong ? [`${how}: ${old[how].wrong} starts were wrong, and now ${hidden[how].wrong}`] : []),
   ]);
 }
@@ -45,10 +47,12 @@ function worseIn(before: Result, now: Result): string[] {
 function report(results: readonly Result[]): void {
   const hidden = results.flatMap((result) => (result.kind === "analyzed" && result.hidden ? [result.hidden] : []));
   const real = hidden.reduce((sum, file) => sum + file.real, 0);
-  if (real === 0) return;
+  const code = hidden.reduce((sum, file) => sum + file.code, 0);
+  if (code === 0) return;
   const line = (what: string, of: (file: (typeof hidden)[number]) => Found) => {
     const total = (field: keyof Found) => hidden.reduce((sum, file) => sum + of(file)[field], 0);
-    console.log(`${what}: ${total("found")} of ${real} functions (${((100 * total("found")) / real).toFixed(1)}%), and ${total("wrong")} wrong starts`);
+    if (real > 0) console.log(`${what}: ${total("found")} of ${real} functions (${((100 * total("found")) / real).toFixed(1)}%), and ${total("wrong")} wrong starts`);
+    console.log(`${what}: it misses ${total("missed")} of ${code} bytes of code (${((100 * total("missed")) / code).toFixed(1)}%), and has ${total("extra")} bytes that are not code`);
   };
   line("without symbols", ({ stripped }) => stripped);
   line("also without .eh_frame", ({ withoutUnwind }) => withoutUnwind);
