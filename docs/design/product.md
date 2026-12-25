@@ -189,8 +189,8 @@ Calls through a register or a table are in no route, and `(pointer)` says where 
 the function. On the screen, `i` shows the routes at the right.
 
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
-what uses it, what it calls, its strings, its data and its code. A long part is cut, and `leftOut` says which command
-has the rest. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
+what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has
+all of it. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
 `gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it.
 
 `gander emulate <file> <function> [arguments]` runs one function in an emulator. The function never touches the

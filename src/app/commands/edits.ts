@@ -7,12 +7,12 @@ import { findAddress } from "./findAddress.ts";
 
 export const editCommands: Record<string, CodeCommand | EditCommand> = {
   rename: editCommand(rename, "name", "Gives a name to a function or data. With --remove, it has the name of the file again"),
-  comment: editCommand(comment, "text ...", "Writes a comment at an instruction or data"),
+  comment: editCommand(comment, "text", "Writes a comment at an instruction or data"),
   comments: {
     needs: "code",
     summary: "The comments, or only the ones with the letters of the text",
-    args: "[text ...]",
-    run: (opened, words) => searchComments(opened, words.join(" "), Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), comment: name })),
+    args: "[text]",
+    run: (opened, [text = ""]) => searchComments(opened, text, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), comment: name })),
   },
   edits: {
     needs: "edits",
@@ -23,14 +23,14 @@ export const editCommands: Record<string, CodeCommand | EditCommand> = {
   redo: { needs: "edits", options: ["agent"], summary: "Does the last undone edit again", run: (edits, { by }) => rowOf(edits.redo(by), "redo", by) },
 };
 
-function editCommand(change: typeof rename, value: string, summary: string): CodeCommand {
+function editCommand(change: typeof rename, what: string, summary: string): CodeCommand {
   return {
-    needs: "code", options: ["remove", ...AUTHOR], summary, args: `<address> [${value}]`,
-    run: (opened, [text, ...words], author, { remove }) => {
-      if (remove !== (words.length === 0)) return { problem: `write the ${value.split(" ")[0]}, or --remove to take it away, and not both` };
-      const at = findAddress(opened, text!);
+    needs: "code", options: ["remove", ...AUTHOR], summary, args: `<address> [${what}]`,
+    run: (opened, [place, value], author, { remove }) => {
+      if (remove !== (value === undefined)) return { problem: `write the ${what}, or --remove to take it away, and not both` };
+      const at = findAddress(opened, place!);
       if (typeof at === "object") return at;
-      const edit = change(opened, at, words.join(" "), author);
+      const edit = change(opened, at, value ?? "", author);
       return "problem" in edit ? edit : [describeEdit(edit)];
     },
   };

@@ -7,7 +7,6 @@ import { Item, type Row } from "../output.ts";
 import { findFunctionByText } from "./findFunction.ts";
 import { uniqueItems, useItem } from "./items.ts";
 
-const MAX_ENTRIES = 40;
 /** How many lines of code are printed without --limit. */
 const USUAL_CODE = 400;
 
@@ -23,29 +22,22 @@ export const functionCommand: CodeCommand = {
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
-    const leftOut: string[] = [];
-    const cut = (what: string, lines: readonly Item[], max: number, command: string) => {
-      const unique = uniqueItems(lines);
-      if (unique.length > max) leftOut.push(`${unique.length - max} more of ${what}, in the command ${command}`);
-      return unique.slice(0, max);
-    };
     const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened) || null }, `${hex(row.address)}  ${instructionText(row, opened)}`));
     const name = opened.names.ofFunction(address);
     // Who asks for the next lines has the rest already.
-    return { length: rows.length, usual: USUAL_CODE, report: (start, end): Row => (start > 0 ? { address: hex(address), name, code: codeBetween(start, end) } : {
+    return { length: rows.length, usual: USUAL_CODE, short: ["usedBy", "calls", "strings", "data"], report: (start, end): Row => (start > 0 ? { address: hex(address), name, code: codeBetween(start, end) } : {
       address: hex(address),
       name,
       signature: opened.signatures.textAt(address),
       fromOthers: describeIncoming(opened, address).map(({ place, text, isDisagreement }) => `${place}: ${text}${isDisagreement ? " (they disagree, so gander uses none)" : ""}`),
       returns: opened.functions.neverReturns({ kind: "function", address }) ? "never" : null,
-      mark: mark && `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`,
+      mark: mark && new Item({ ...mark }, `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`),
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
-      usedBy: cut("usedBy", findUses(opened, locate(opened, address)!).map((use) => useItem(opened, use)), MAX_ENTRIES, "uses"),
-      calls: cut("calls", targets.map((to) => targetItem(opened, to)), MAX_ENTRIES, "code"),
-      strings: cut("strings", references.flatMap((reference) => (reference.kind === "string" ? [new Item({ address: hex(reference.address), text: reference.text }, `${hex(reference.address)} ${referenceText(reference)}`)] : [])), MAX_ENTRIES, "code"),
-      data: cut("data", references.flatMap((reference) => (isData(opened, reference) ? [dataItem(opened, reference)] : [])), MAX_ENTRIES, "code"),
+      usedBy: uniqueItems(findUses(opened, locate(opened, address)!).map((use) => useItem(opened, use))),
+      calls: uniqueItems(targets.map((to) => targetItem(opened, to))),
+      strings: uniqueItems(references.flatMap((reference) => (reference.kind === "string" ? [new Item({ address: hex(reference.address), text: reference.text }, `${hex(reference.address)} ${referenceText(reference)}`)] : []))),
+      data: uniqueItems(references.flatMap((reference) => (isData(opened, reference) ? [dataItem(opened, reference)] : []))),
       code: codeBetween(start, end),
-      leftOut,
     }) };
   },
 };

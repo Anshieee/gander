@@ -19,8 +19,7 @@ gander gives it some, from 0x100000. gander reads `.dwo` and `.dwp` files when t
 ## Understand a function
 
 Start with `function`. It gives the signature, what uses it, what it calls, its strings, its
-data and its code in one answer. `leftOut` says what did not fit and which command has it. It gives 400 lines of code, or as many
-as `--limit` says, and `--skip 400` gives the next ones:
+data and its code in one answer. It gives 400 lines of code, or as many as `--limit` says, and `--skip 400` gives the next ones:
 
 ```sh
 gander function ./a.out parse_header
@@ -71,6 +70,7 @@ gander bytes ./a.out 0x4020 64              # instead of any name or address: a 
 the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. A pointer in `.data.rel.ro` is often part of a longer text or of a table: `gander uses ./a.out .data.rel.ro+0x138` says which code uses it.
 In Rust and Go a string has no end in the file,
 so gander ends it where the next one starts. A string can have more text than the program uses.
+To find the functions that many others use, look at the column `uses` of `functions`. `gander uses` has the rows that it counts.
 `strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses. A text that the code compares or writes letter by letter is not in the data, so it is not there. The code has it in its notes.
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON and in stderr with text.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.

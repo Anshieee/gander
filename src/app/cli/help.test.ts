@@ -41,7 +41,7 @@ test("each option is for some command", () => {
 
 test("the text of the arguments says how many there are", () => {
   expect(countOf("")).toEqual({ least: 0, most: 0 });
-  expect(countOf("<function> [mark] [why ...]")).toEqual({ least: 1, most: Infinity });
+  expect(countOf("<function> [argument ...]")).toEqual({ least: 1, most: Infinity });
   expect(countOf("[function] <text in C>")).toEqual({ least: 1, most: 2 });
 });
 

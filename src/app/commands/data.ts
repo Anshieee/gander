@@ -8,8 +8,6 @@ import { namedItem, uniqueItems, useItem } from "./items.ts";
 const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
 const WIDTH = 16;
-/** Rows that a person can read. `uses` gives all of them. */
-const MAX_USES = 8;
 
 export const dataCommands: Record<string, CodeCommand> = {
   uses: {
@@ -21,20 +19,20 @@ export const dataCommands: Record<string, CodeCommand> = {
       if (typeof at === "object") return at;
       return findUses(opened, locate(opened, at)!).map((use) => {
         const described = describeUse(opened, use);
-        return { from: hex(use.from), how: described.how, where: placeText(described), to: hex(use.to) };
+        return { address: hex(use.from), how: described.how, where: placeText(described), to: hex(use.to) };
       });
     },
   },
   strings: {
     needs: "code",
     summary: "The strings in the data, and what uses each one. With a text, only those that have it. Without one, short ones that nothing uses are left out",
-    args: "[text ...]",
-    run: (opened, words) => {
-      const found = findStrings(opened, words.join(" "));
+    args: "[text]",
+    run: (opened, [text = ""]) => {
+      const found = findStrings(opened, text);
       // There can be a hundred thousand, and most times only some are printed.
       return { length: found.length, ifEmpty: "A text that the code writes or compares as numbers is only in the notes of function", slice: (start, end) => found.slice(start, end).map((string) => {
         const uses = uniqueItems(usesOfString(opened, string).map((use) => useItem(opened, use)));
-        return { address: hex(string.address), text: string.text, usedBy: uses.length > MAX_USES ? [...uses.slice(0, MAX_USES), `${uses.length - MAX_USES} more`] : uses };
+        return { address: hex(string.address), text: string.text, usedBy: uses };
       }) };
     },
   },

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { toText } from "./output.ts";
+import { toList, toText } from "./output.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -26,7 +26,7 @@ test("one command has what is needed to understand a function", async () => {
   const [dial] = [JSON.parse(out).answer];
   expect(dial).toMatchObject({
     signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
-    usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0" }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00" }], strings: [], leftOut: [],
+    usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0" }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00" }], strings: [],
   });
   expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)" });
   expect(dial.code).toContainEqual({ address: "0x1869", instruction: "mov edi, dword ptr [r14 + 4]", note: "addrinfo->ai_family; domain" });
@@ -54,6 +54,7 @@ test("a text leads to the code that uses it", async () => {
 test("an answer with nothing says where else to look, and a long text is only whole in JSON", async () => {
   expect((await gander("strings", RECORDS, "KRT2")).out).toContain("(nothing. A text that the code writes");
   expect(toText([{ text: "a".repeat(400), none: null }])).toBe(`text\n${"a".repeat(300)}... (400 letters. --json has all)`);
+  expect(toList({ usedBy: Array.from({ length: 42 }, (_, i) => `call ${i}`) }, ["usedBy"])).toEndWith("  call 39\n  (2 more. --json has all)");
 });
 
 test("code goes on to the end of the function, and an address inside of an instruction says it", async () => {
@@ -64,9 +65,14 @@ test("code goes on to the end of the function, and an address inside of an instr
   expect(inside).toMatchObject({ more: null, answer: [{ address: "0x1812", note: "inside of the instruction at 0x1811" }, { address: "0x1814", note: null }] });
 });
 
+test("functions counts the rows that uses gives", async () => {
+  const [{ answer: functions }, { answer: uses }] = await Promise.all([gander("functions", NETWORK, "--json"), gander("uses", NETWORK, "dial", "--json")].map(async (run) => JSON.parse((await run).out)));
+  expect(functions.find(({ name }: { name: string }) => name === "dial").uses).toBe(uses.length);
+});
+
 test("what the user wrote goes away only with --remove", async () => {
   expect((await gander("comment", CRASH, "main")).error).toContain("write the text, or --remove");
-  expect((await gander("comment", CRASH, "main", "a", "text")).code).toBe(0);
+  expect((await gander("comment", CRASH, "main", "a text")).code).toBe(0);
   expect((await gander("comment", CRASH, "main", "b", "--remove")).code).toBe(1);
   expect((await gander("mark", CRASH, "main")).error).toContain("write the mark, or --remove");
   expect((await gander("comment", CRASH, "main", "--remove")).code).toBe(0);

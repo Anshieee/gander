@@ -1,4 +1,4 @@
-import { codePlaceText, describeValues, findBlocks, search } from "../../engine/index.ts";
+import { codePlaceText, describeValues, findBlocks, findUses, locate, search } from "../../engine/index.ts";
 import { hex, signedHex } from "../../shared/index.ts";
 import { codeCommand } from "./codeAt.ts";
 import type { CodeCommand } from "./command.ts";
@@ -11,7 +11,9 @@ export const codeCommands: Record<string, CodeCommand> = {
   functions: {
     needs: "code",
     summary: "The functions that gander found",
-    run: ({ functions, names, debugFunctions, signatures }) => ({
+    run: (opened) => {
+      const { functions, names, debugFunctions, signatures } = opened;
+      return {
       length: functions.count,
       slice: (start, end) => functions.addresses(start, end - start).map((address) => {
         const entry = functions.at(address)!;
@@ -21,6 +23,7 @@ export const codeCommands: Record<string, CodeCommand> = {
           name: names.ofFunction(entry.address),
           kind: entry.kind,
           size: entry.kind === "code" ? entry.ranges.reduce((sum, { size }) => sum + size, 0) : entry.size,
+          uses: findUses(opened, locate(opened, entry.address)!).length,
           calls: entry.kind === "code" ? entry.calls.length : 0,
           switches: entry.kind === "code" ? entry.switches.length : 0,
           computedJumps: entry.kind === "code" ? entry.computedJumps.length : 0,
@@ -28,7 +31,8 @@ export const codeCommands: Record<string, CodeCommand> = {
           signature: signatures.textAt(entry.address),
         };
       }),
-    }),
+      };
+    },
   },
   function: functionCommand,
   code: codeCommand,
@@ -43,8 +47,8 @@ export const codeCommands: Record<string, CodeCommand> = {
   search: {
     needs: "code",
     summary: "The functions and data whose name has the letters of the text, best first",
-    args: "<text ...>",
-    run: (opened, words) => search(opened, words.join(" "), Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind === "code" ? "code" : "data", name })),
+    args: "<text>",
+    run: (opened, [text]) => search(opened, text!, Infinity).hits.map(({ place, name }) => ({ address: hex(place.at), kind: place.kind === "code" ? "code" : "data", name })),
   },
   switches: {
     needs: "code",

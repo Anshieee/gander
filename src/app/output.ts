@@ -18,8 +18,8 @@ export type Row = Record<string, Value>;
  */
 export interface Rows { length: number | null; usual?: number; ifEmpty?: string; slice(start: number, end: number): readonly Row[] }
 
-/** One thing with a long part, such as the code of a function. `length` and the range are about the lines of that part, `usual` is how many are printed without a limit. */
-export interface Report { length: number; usual?: number; report(start: number, end: number): Row }
+/** One thing with a long part, such as the code of a function. `length` and the range are about the lines of that part, `usual` is how many are printed without a limit. `short`: the other lists that can be long, which the text cuts. */
+export interface Report { length: number; usual?: number; short?: readonly string[]; report(start: number, end: number): Row }
 
 /** Longer cells, such as the names of C++ templates, move only their own row. */
 const MAX_WIDTH = 60;
@@ -43,10 +43,15 @@ export function toText(rows: readonly Row[]): string {
   return [header, ...cells].map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd()).join("\n");
 }
 
+const MAX_LINES = 40;
+
 /** One row reads better from top to bottom. What is empty is not there. */
-export function toList(row: Row): string {
+export function toList(row: Row, short: readonly string[] = []): string {
   return Object.entries(row).filter(([, value]) => !isEmpty(value)).map(([title, value]) => {
-    if (Array.isArray(value) && value.length > 1) return [title, ...value.map((line) => `  ${line}`)].join("\n");
+    if (Array.isArray(value) && value.length > 1) {
+      const lines = short.includes(title) && value.length > MAX_LINES ? [...value.slice(0, MAX_LINES), `(${value.length - MAX_LINES} more. --json has all)`] : value;
+      return [title, ...lines.map((line) => `  ${line}`)].join("\n");
+    }
     return `${title.padEnd(14)}${value}`;
   }).join("\n");
 }
