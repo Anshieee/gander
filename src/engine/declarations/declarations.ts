@@ -13,9 +13,11 @@ export interface Described {
   headers: ReadonlyMap<string, DebugFunction>;
   /** null: nobody declared anything. */
   types: TypeTable | null;
+  /** The names of the types that the user and agents wrote themselves. The others are of headers. */
+  written: ReadonlySet<string>;
 }
 
-export const NOTHING: Described = { functions: new Map(), headers: new Map(), types: null };
+export const NOTHING: Described = { functions: new Map(), headers: new Map(), types: null, written: new Set() };
 
 /** What the user and agents declared about an image, as the compiler describes it. It changes with each edit. */
 export class Declarations {

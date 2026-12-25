@@ -36,6 +36,7 @@ class Follower {
   private readonly calls = new Map<Address, { registers: readonly Node[]; result: Node | null }>();
   private readonly results = new Map<Address, Node>();
   private readonly read = new Set<Node>();
+  private readonly kept = new Set<Node>();
   private readonly saved = new Map<number, Register>();
   private readonly beforeCall = new Map<Node, Node>();
 
@@ -74,9 +75,9 @@ class Follower {
       waiting = new Set(order.filter((i, place) => [...blocks[i]!.before, ...blocks[i]!.throwing].some((block) => changed.has(block) && places.get(block)! >= place)));
     }
     for (const [at, step] of this.steps) for (const { type, value } of step.arguments) if (type) value.claims.push({ ...type, origin: this.signatures.get(at)!.origin });
-    const { steps, nodes, stackAddresses, frame, start, read, calls, beforeCall, results, saved } = this;
+    const { steps, nodes, stackAddresses, frame, start, read, kept, calls, beforeCall, results, saved } = this;
     const claimedPlaces = new Map([...stackAddresses].filter(([, { claims }]) => claims.length > 0));
-    return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, calls, beforeCall, results, saved, isSettled: waiting.size === 0 };
+    return { steps, nodes: [...nodes.values()], stackAddresses, claimedPlaces, frame, start, read, kept, calls, beforeCall, results, saved, isSettled: waiting.size === 0 };
   }
 
   private atStart(): State {
@@ -133,8 +134,9 @@ class Follower {
       arguments: signature ? this.argumentsAt(state, convention.argumentsOf(signature)) : [],
     };
     this.steps.set(address, step);
-    const isSaved = operation.kind === "store" && this.slotOf(state, operation.at) !== null;
-    for (const register of registersRead(isSaved ? { ...operation, from: null } : operation, operand)) this.read.add(state.registers[register]!);
+    const isKept = operation.kind === "store" && operation.from !== null && this.slotOf(state, operation.at) !== null;
+    if (isKept) this.kept.add(state.registers[operation.from!]!);
+    for (const register of registersRead(isKept ? { ...operation, from: null } : operation, operand)) this.read.add(state.registers[register]!);
     const { result: own } = this.convention;
     if (flow.kind === "return") own !== null && this.results.set(address, state.registers[own]!);
     else if (flow.kind !== "next") this.calls.set(address, { registers: [...state.registers], result: null });

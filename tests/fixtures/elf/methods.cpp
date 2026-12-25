@@ -17,6 +17,7 @@ struct Shape {
   KEEP static long trace(const char *text);
   KEEP Text copy() const;
   KEEP static Text parse(const Text &from);
+  KEEP Text title() const;
 };
 Shape::Shape(long size) : width(size), height(size), next(nullptr) {}
 long Shape::area() const { return width * height; }
@@ -66,6 +67,9 @@ __attribute__((naked)) gfx::Text gfx::Shape::parse(const Text &from) {
   asm("sub $24, %rsp\n xor %ecx, %ecx\n mov %rdi, 8(%rsp,%rcx,8)\n mov 32(%rsi), %rdx\n mov %rdx, 32(%rdi)\n mov 8(%rsp), %rax\n add $24, %rsp\n ret");
 }
 
+/* As GCC does it: `memcpy` gives back its first argument, so rax has the place for the result. */
+__attribute__((naked)) gfx::Text gfx::Shape::title() const { asm("sub $8, %rsp\n mov 16(%rsi), %rsi\n mov $40, %edx\n call memcpy@PLT\n add $8, %rsp\n ret"); }
+
 /* The two variables have the same place in the stack. */
 KEEP void write(gfx::Text *text) { text->size = 1; }
 extern "C" KEEP void clear(void *bytes) { *(char *)bytes = 0; }
@@ -81,6 +85,13 @@ struct Round : gfx::Shape { long radius; KEEP long turn() const; };
 long Round::turn() const { return radius; }
 extern "C" KEEP long peek(const gfx::Shape *shape) { return shape->height; }
 KEEP long choose(const gfx::Shape *shape, int kind) { return kind == 1 ? ((const Round *)shape)->turn() + 1 : peek(shape) + 2; }
+
+/* The name does not prove that it is a method, but its class starts with a `Shape`. */
+struct Ring : gfx::Shape { long inside; KEEP Ring &open(); };
+Ring &Ring::open() { inside = area(); return *this; }
+
+/* `gfx` could be a class, so the name does not prove where the shape is. But it says that there is no `Round`. */
+namespace gfx { KEEP long weigh(const Shape *shape) { return shape->next ? ((const Round *)shape)->turn() + 1 : 2; } }
 
 /* It gives the address of a member. */
 extern "C" KEEP long read_long(const long *number) { return *number; }

@@ -18,7 +18,7 @@ async function read(fixture: string) {
 const methods = await read("methods.so"); // built from methods.cpp
 
 /** What the functions get when somebody declares only some records, as C does it: with no namespace. `rename`: other names for symbols. `known`: how many members to declare. */
-function incomingOf({ image, bytes, debug }: typeof methods, records: readonly string[], { rename = {}, known = Infinity }: { rename?: Record<string, string>; known?: number } = {}) {
+function incomingOf({ image, bytes, debug }: typeof methods, records: readonly string[], { rename = {}, known = Infinity, isWritten = true }: { rename?: Record<string, string>; known?: number; isWritten?: boolean } = {}) {
   const { types } = debug;
   const plain = (name: string | null) => name && name.replace(/^gfx::|<.*/g, "");
   const declared: TypeTable = {
@@ -27,7 +27,7 @@ function incomingOf({ image, bytes, debug }: typeof methods, records: readonly s
   };
   const symbols = image.symbols.map((symbol) => ({ ...symbol, name: rename[symbol.name] ?? symbol.name }));
   const open = analyzeImage(decoder, { ...image, symbols, debugSections: [] }, { ...debug, functions: [], globals: [] }, bytes);
-  open.declarations.replace("test", { functions: new Map(), headers: new Map(), types: declared });
+  open.declarations.replace("test", { functions: new Map(), headers: new Map(), types: declared, written: new Set(isWritten ? records : []) });
   for (const _ of spreadDeclarations(open));
   return (name: string) => describeIncoming(open, open.names.find(name)[0]!).map(({ place, text }) => `${place}: ${text}`);
 }
@@ -45,6 +45,7 @@ test("a hidden place for the result moves the others, and a method that could be
   const incoming = incomingOf(methods, ["Shape", "Text"]);
   expect(incoming("gfx::Shape::describe")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("gfx::Shape::copy")).toEqual(["rsi: Shape *, from its name"]);
+  expect(incoming("_ZNK3gfx5Shape5titleEv")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("label")).toEqual(["rsi: Shape *, from its name"]);
   expect(incoming("jump")).toEqual(["rsi: Shape *, from label"]);
   for (const name of ["gfx::Shape::smallest", "gfx::Shape::title", "gfx::Shape::chain", "gfx::Shape::trace", "gfx::Shape::parse"]) expect(incoming(name)).toEqual([]);
@@ -64,6 +65,24 @@ test("a record is not the one of a template, or of one of two classes with its n
   const other = "_ZNK2ui5Shape4areaEv"; // ui::Shape::area
   const incoming = incomingOf(methods, ["Shape"], { rename: { _ZNK3gfx5Shape4areaEv: other } });
   expect([incoming("ui::Shape::area"), incoming("gfx::Shape::grow")]).toEqual([[], []]);
+  // The other class can have only functions that the linker made local, and they get no types themselves.
+  const symbols = methods.image.symbols.map((symbol) => (symbol.name === "_ZNK3gfx5Shape4areaEv" ? { ...symbol, binding: "local" as const, name: other } : symbol));
+  expect(incomingOf({ ...methods, image: { ...methods.image, symbols } }, ["Shape"])("gfx::Shape::grow")).toEqual([]);
+});
+
+test("a record of a header is not a class of the program that only ends with its name", () => {
+  expect(incomingOf(methods, ["Shape"], { isWritten: false })("gfx::Shape::area")).toEqual([]);
+  expect(incomingOf(methods, ["Round"], { isWritten: false })("Round::turn")).toEqual(["rdi: Round *, from its name"]);
+});
+
+test("a class in a namespace without a name can be another one in each file", () => {
+  const incoming = incomingOf(methods, ["Round"], { rename: { _ZNK5Round4turnEv: "_ZNK12_GLOBAL__N_15Round4turnEv" } });
+  expect(incoming("(anonymous namespace)::Round::turn")).toEqual([]);
+});
+
+test("a function gets no record that its name does not have, but it can get the first part of one", () => {
+  expect(incomingOf(methods, ["Shape", "Round"])("gfx::weigh")).toEqual([]);
+  expect(incomingOf(methods, ["Shape", "Ring"])("Ring::open")).toEqual(["rdi: Shape *, from gfx::Shape::area", "result: Shape *, from gfx::Shape::area"]);
 });
 
 test("the parameters after one of two registers are not known", () => {
@@ -82,7 +101,7 @@ test("the address of a member that nobody declared is not one of the record", ()
 });
 
 test("two names at one address must say the same", () => {
-  for (const [own, other] of [["_ZNK3gfx5Shape4areaEv", "_ZNK3gfx6Circle4areaEv"], ["_Z5labelPN3gfx5ShapeE", "_Z5otherPN3gfx4TextE"]] as const) {
+  for (const [own, other] of [["_ZNK3gfx5Shape4areaEv", "_ZNK3gfx6Circle4areaEv"], ["_Z5labelPN3gfx5ShapeE", "_Z5otherPN3gfx4TextE"], ["_ZNK3gfx5Shape4areaEv", "in_c"]] as const) {
     const symbol = methods.image.symbols.find(({ name }) => name === own)!;
     const image = { ...methods.image, symbols: [...methods.image.symbols, { ...symbol, name: other }] };
     expect(incomingOf({ ...methods, image }, ["Shape", "Text"])(own)).toEqual([]);

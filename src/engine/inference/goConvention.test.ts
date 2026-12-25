@@ -25,7 +25,7 @@ const startOf = (name: string): Address => known(name).ranges[0]!.start;
 function declare(names: readonly string[], convention: CallingConvention) {
   const conventions = new Map(debug.functions.map(({ ranges }) => [ranges[0]!.start, convention]));
   const open = analyzeImage(decoder, { ...image, conventions }, { ...debug, functions: [], globals: [] }, bytes);
-  open.declarations.replace("test", { functions: new Map(names.map((name) => [startOf(name), { by: "user", function: known(`${name}_as_c`) }])), headers: new Map(), types: debug.types });
+  open.declarations.replace("test", { functions: new Map(names.map((name) => [startOf(name), { by: "user", function: known(`${name}_as_c`) }])), headers: new Map(), types: debug.types, written: new Set() });
   for (const _ of spreadDeclarations(open));
   return open;
 }

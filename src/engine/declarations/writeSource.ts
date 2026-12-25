@@ -24,6 +24,9 @@ export function writeTypes(types: ReadonlyMap<string, string>): string {
   return lines.join("\n");
 }
 
+/** The names of the types that the text has itself, and not its headers: `Shape` for `struct Shape`. */
+export const writtenIn = ({ types }: DeclaredText) => new Set([...types.keys()].filter((name) => !isInclude(name)).flatMap((name) => name.split(", ").map((each) => each.replace(/^(?:struct|union|enum) /, ""))));
+
 /** The address of the function that a name of the source means. null: it is not one of ours, but one of a header. */
 export function addressIn(name: string | null): Address | null {
   return name?.startsWith(PREFIX) ? BigInt(`0x${name.slice(PREFIX.length)}`) as Address : null;

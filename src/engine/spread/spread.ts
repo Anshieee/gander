@@ -11,7 +11,7 @@ import type { ValueFlow } from "../inference/valueFlow.ts";
 import { LocalVariables } from "../inference/variables.ts";
 import type { OpenImage } from "../openImage.ts";
 import { CallerIndex } from "../routes/callers.ts";
-import { findNamedRecords, type NamedRecord } from "./namedRecords.ts";
+import { NamedRecords } from "./namedRecords.ts";
 import { Parameters } from "./parameters.ts";
 
 /** In bytes, as in `describeValues.ts`. */
@@ -54,10 +54,10 @@ export class Spread {
   /** The functions that always give back one of their parameters, as `memcpy` does. */
   private readonly returnedParameter = new Map<Address, Register>();
   /** What the names of functions of C++ say about their parameters. */
-  private named: ReadonlyMap<Address, readonly NamedRecord[]> = new Map();
+  private named: NamedRecords | null = null;
   private readonly parameters = new Parameters((start) => {
     const visited = this.visit(start);
-    return visited && { flow: visited.flow, calls: this.callsOf(visited.entry.calls, visited.flow) };
+    return visited && { flow: visited.flow, registers: conventionAt(this.open, start).arguments, calls: this.callsOf(visited.entry.calls, visited.flow) };
   });
 
   /** `declared`: the functions with a declaration, and the places of imports that have one. The types start there. */
@@ -67,8 +67,8 @@ export class Spread {
 
   /** Works in small steps. */
   *run(): Generator<void, void> {
-    const { types } = this.open.declarations;
-    if (types) this.named = yield* findNamedRecords(this.open, types, (start) => this.visit(start)?.flow ?? null, this.parameters);
+    const { types, written } = this.open.declarations.described;
+    if (types) yield* (this.named = new NamedRecords(this.open, { types, written }, (start) => this.visit(start)?.flow ?? null)).find(this.parameters);
     // A type can go on before another one comes and disagrees. So it starts again without the places that disagree,
     // until there are no more of them.
     for (let before = -1; before < this.disagreements.size;) {
@@ -101,7 +101,11 @@ export class Spread {
       if (named || !this.disagreements.has(place)) add(flow.start[register]!, named ? "named" : "fromCaller", named ?? valueOf(this.decisionAt(address, register)));
     }
     for (const { callee, convention, registers, result } of this.callsOf(calls, flow)) {
-      for (const register of convention.arguments) if (!this.disagreements.has(placeOf(callee, register))) add(registers[register]!, "needed", valueOf(this.needed.get(placeOf(callee, register))));
+      for (const register of convention.arguments) {
+        const needed = this.disagreements.has(placeOf(callee, register)) ? null : valueOf(this.needed.get(placeOf(callee, register)));
+        const own = flow.start.indexOf(registers[register]!);
+        if (needed && !(own >= 0 && this.named?.refuses(address, own as Register, needed.target))) add(registers[register]!, "needed", needed);
+      }
       if (!this.disagreements.has(placeOf(callee, null))) add(result, "returned", valueOf(this.returned.get(placeOf(callee, null))));
       const parameter = this.returnedParameter.get(callee);
       if (result && parameter !== undefined) same.set(result, registers[parameter]!);
@@ -117,7 +121,7 @@ export class Spread {
       for (const step of this.callers.of(start).steps) waiting.add(step.function);
     };
     this.declared.forEach(addWithCallers);
-    for (const start of this.named.keys()) waiting.add(start); // its callers come when it says something to them
+    for (const start of this.named?.functions ?? []) waiting.add(start); // its callers come when it says something to them
     for (const start of waiting) {
       waiting.delete(start); // the set goes on with what is added again, so a function comes back when it has news
       const visited = this.visit(start);
@@ -193,13 +197,14 @@ export class Spread {
     if (register === null) return this.returned.get(place) ?? UNKNOWN;
     const named = this.namedAt(start, register);
     if (named) return { kind: "decided", value: named };
-    return decideParameter(this.needed.get(place) ?? UNKNOWN, decideGiven([...(this.given.get(place)?.values() ?? [])]));
+    const decision = decideParameter(this.needed.get(place) ?? UNKNOWN, decideGiven([...(this.given.get(place)?.values() ?? [])]));
+    return decision.kind === "decided" && this.named?.refuses(start, register, decision.value.target) ? UNKNOWN : decision;
   }
 
   /** What the name of a function says about a parameter. It is what the source says, as a declaration of the user, which goes before it. */
   private namedAt(start: Address, register: Register): Arrival | null {
-    const found = this.open.signatures.at(start) ? undefined : this.named.get(start)?.find((each) => each.register === register);
-    return found ? { target: found.target, origin: { kind: "name", at: start }, through: start } : null;
+    const target = this.open.signatures.at(start) ? null : this.named?.at(start, register);
+    return target ? { target, origin: { kind: "name", at: start }, through: start } : null;
   }
 
   private checkAgreement(start: Address, register: Register | null): void {

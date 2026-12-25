@@ -11,7 +11,7 @@ import { type HeaderOptions, includeText, objectKey } from "./compiler.ts";
 import { type DeclaredFunction, NOTHING } from "./declarations.ts";
 import { compileWithHeaders, headerFunctionIn } from "./headers.ts";
 import { readText } from "./readText.ts";
-import { addressIn, type DeclaredText, writeSource } from "./writeSource.ts";
+import { addressIn, type DeclaredText, writeSource, writtenIn } from "./writeSource.ts";
 
 export interface Problem { problem: string }
 
@@ -89,7 +89,7 @@ export async function loadDeclarations(open: OpenImage): Promise<Problem | null>
     const edit = address === null ? undefined : open.edits.prototypes.get(address);
     if (edit) functions.set(edit.address, { by: edit.by, function: entry });
   }
-  open.declarations.replace(withNames(source, headers, open.edits), { functions, headers, types: compiled?.types ?? null });
+  open.declarations.replace(withNames(source, headers, open.edits), { functions, headers, types: compiled?.types ?? null, written: writtenIn(text) });
   return null;
 }
 

@@ -63,7 +63,7 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
   // Only the chosen records are declared, so the names of C++ functions say nothing about the others.
   const ids = [...debug.types.ids].filter((id) => chosen.includes(nameOfType({ types: debug.types, id })));
   const types: TypeTable = { ids, get: (id) => debug.types.get(id) };
-  open.declarations.replace("measure", { functions: declared, headers: new Map(), types });
+  open.declarations.replace("measure", { functions: declared, headers: new Map(), types, written: new Set() });
   for (const _ of spreadDeclarations(open));
 
   const result: SpreadMeasure = { pointers: 0, declared: declared.size, right: 0, firstMember: 0, wrong: 0, problems: [] };

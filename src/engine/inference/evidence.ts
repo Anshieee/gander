@@ -44,7 +44,7 @@ function firstRecords(record: Typed): Typed[] {
 }
 
 /** A pointer to the first record can go where the other one is wanted: `struct conn { struct object base; }` is an object too. */
-const startsWith = (record: Typed, first: Typed) => firstRecords(record).some((each) => isSameRecord(each, first));
+export const startsWith = (record: Typed, first: Typed) => firstRecords(record).some((each) => isSameRecord(each, first));
 
 export const isRelated = (a: Typed, b: Typed) => startsWith(a, b) || startsWith(b, a);
 

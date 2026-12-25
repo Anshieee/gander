@@ -34,6 +34,8 @@ export interface ValueFlow {
    * keeps on the stack: a function with `...` starts so with all the registers that can have one.
    */
   read: ReadonlySet<Node>;
+  /** The values that it keeps on the stack. */
+  kept: ReadonlySet<Node>;
   /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
   calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
   /**

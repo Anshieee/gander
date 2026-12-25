@@ -13,12 +13,14 @@ declarations give 10375 of 37203 pointers their type (28%).
 
 - What only libc or the debug information knows stays in its function. `struct tm *t = localtime(&now); print_date(t);`
   says nothing about `print_date`.
-- `spread` counts 71 wrong types and 379 where one record starts with the other. Declaring a function that takes `void *` as
+- `spread` counts 71 wrong types and 378 where one record starts with the other. Declaring a function that takes `void *` as
   one that takes `struct conn *` gives a wrong type to all its callers.
 - The name of a C++ function gives its types only when the code proves that it is a method. `Shape &Shape::add()`, which gives back
   `this`, looks like a static function with a place for its result, so it has no type. Neither do methods of templates and of
   other libraries. `draw::line(Shape *)` has none when `draw` is a namespace, because it could be a static method.
   GNU ld takes the mark of hidden symbols away, so methods that it makes local have no type either.
+- A record of a header gets only the functions of a class with its whole name: after `include shapes.h`, `struct Shape` is not `gfx::Shape`.
+  Declaring `struct Shape` with its members works for both.
 - Global variables do not take part. They would give less than 1% more.
 - A disagreement stays until the declarations change, also when one of the two sides was a mistake that a later step corrects.
 

@@ -56,6 +56,13 @@ APART static void finish(void *any) { release(any); use_client(any); sink = ((in
 APART static void put(void *any) { sink = ((int *)any)[1]; release(any); sink = 2; }
 APART static void close_client(struct client *client) { put(client); sink = client->port; }
 
+// It only puts its parameter in a record on the stack.
+struct request { struct conn *conn; long number; };
+APART static long submit(void *any) { return *(long *)any; }
+APART static long queue(struct conn *c, long number) { struct request r = {c, number}; return submit(&r) + 1; }
+APART static long parse_later(struct conn *c) { return parse(c) + queue(c, 5); }
+__attribute__((visibility("default"))) long run_later(struct conn *c) { return parse_later(c); }
+
 // Nothing says if the message has a connection or a server now.
 struct message { int kind; union { struct conn *conn; struct server *server; } about; struct server *from; };
 APART static void about(void *any) { sink = ((int *)any)[0]; sink = 3; }

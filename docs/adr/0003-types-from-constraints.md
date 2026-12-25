@@ -50,6 +50,9 @@ void fill(q) { ... }                // q is a conn too, because loop gives one
   reads itself one register more than its parameters. A function with a place for its result gives it back. When nothing proves it, the name is not used.
   A symbol that is local without the mark of a hidden one is left out too, unless it is virtual: the compiler knows all its callers, so
   clang can give it `shape->width` in the place of `shape` and keep the name. For the parameter, the name goes before what one branch does with it.
+  A name that does not prove where the parameters are can still refuse a type: `WeldJoint::WeldJoint(WeldDef const *)` never takes the `WheelDef` of
+  a caller. The first part of a class can go there, because it is at the same address.
+- **Only one member of a union is there at a time.** When its members have other types at one place, the listing shows a name and the type does not go on.
 - The type of a variable on the stack does not go to the functions that get its address. The compiler uses one place for two variables,
   and then the type of the first would go to the second. This costs 1% of the right types, and takes away 30% of the wrong ones.
 - Only functions that a declared type can get to are looked at. In a program with 68,114 functions, one declaration takes 19 ms in the
