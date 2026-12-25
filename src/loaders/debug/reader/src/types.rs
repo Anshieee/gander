@@ -1,6 +1,7 @@
 use crate::attributes::{Entry, flag, number, signed};
 use crate::entities::Entities;
 use crate::output::{Child, NONE, NO_SIZE, Output, Type};
+use crate::shared::Shared;
 use gimli::{AttributeValue, DwTag};
 
 /// The numbers are the kinds in ../../readTypes.ts.
@@ -40,12 +41,14 @@ struct Open { at: usize, tag: DwTag, size: u64, extra: u32, children: Vec<Part> 
 /// A child, with the place of its entry in .debug_info. Its name and its type are looked up at the end.
 struct Part { at: usize, kind: ChildKind, value: i64, bit_offset: u32, bit_size: u32 }
 
-/// The types of all units, in the order of the file.
+/// The types of the units that were read, in the order of the file.
 #[derive(Default)]
 pub struct Types {
     all: Vec<Open>,
-    /// The place of each one and its number, in order of place.
+    /// The place of each one and its position in `all`, in order of place.
     by_place: Vec<(u32, u32)>,
+    /// The number of each one in the result, by its position. Equal types have the same.
+    numbers: Vec<u32>,
 }
 
 impl Types {
@@ -92,25 +95,29 @@ impl Types {
         self.by_place.sort_unstable();
     }
 
-    pub fn index_of(&self, place: Option<usize>) -> u32 {
-        let found = place.and_then(|at| self.by_place.binary_search_by_key(&(at as u32), |&(at, _)| at).ok());
-        found.map_or(NONE, |found| self.by_place[found].1)
+    /// The number of a type in the result.
+    pub fn index_of(&self, place: Option<usize>) -> u32 { self.position(place).map_or(NONE, |position| self.numbers[position as usize]) }
+
+    fn position(&self, place: Option<usize>) -> Option<u32> {
+        let at = place? as u32;
+        self.by_place.binary_search_by_key(&at, |&(at, _)| at).ok().map(|found| self.by_place[found].1)
     }
 
-    pub fn finish(&mut self, entities: &Entities, output: &mut Output) {
+    pub fn finish(&mut self, entities: &Entities, shared: &mut Shared, output: &mut Output) {
+        let (mut types, mut all_children) = (Vec::with_capacity(self.all.len()), Vec::new());
         for Open { at, tag, size, extra, children } in std::mem::take(&mut self.all) {
-            let first_child = output.children.len() as u32;
+            let first_child = all_children.len() as u32;
             for Part { at, kind, value, bit_offset, bit_size } in &children {
                 let name = entities.own_name(*at, output);
-                let of = self.index_of(entities.type_of(*at));
-                output.children.push(Child { name, of, value: *value, bit_offset: *bit_offset, bit_size: *bit_size, kind: *kind as u32 });
+                let of = self.position(entities.type_of(*at)).unwrap_or(NONE);
+                all_children.push(Child { name, of, value: *value, bit_offset: *bit_offset, bit_size: *bit_size, kind: *kind as u32 });
             }
             let name = entities.full_name(at, output);
             let (file, line) = entities.declared_at(at);
-            output.types.push(Type {
-                kind: kind_of(tag).unwrap_or(OTHER), name, size, of: self.index_of(entities.type_of(at)), first_child, children: children.len() as u32, extra, file, line,
-            });
+            let of = self.position(entities.type_of(at)).unwrap_or(NONE);
+            types.push(Type { kind: kind_of(tag).unwrap_or(OTHER), name, size, of, first_child, children: children.len() as u32, extra, file, line });
         }
+        self.numbers = shared.add(&types, &all_children, output);
     }
 }
 

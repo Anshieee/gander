@@ -15,7 +15,7 @@ import { readSplitSections } from "../elf/debugSections.ts";
 const NO_TYPES: TypeTable = { ids: [], get: () => { throw new Error("there are no types"); } };
 
 /** More than this does not fit in the memory of the reader. */
-const MAX_SIZE = 2n ** 31n;
+const MAX_SIZE = 3n * 2n ** 30n;
 
 /**
  * Reads the DWARF of an image. An image without it gives an empty result. `splitFiles`: the bytes of its .dwo

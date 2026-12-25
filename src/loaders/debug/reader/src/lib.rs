@@ -8,6 +8,7 @@ mod functions;
 mod lines;
 mod output;
 mod places;
+mod shared;
 mod split;
 mod types;
 mod unit;
