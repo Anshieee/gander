@@ -92,10 +92,10 @@ test("an edit that would confuse the user is refused, and nothing is written", a
   const main = address(0x1001690n);
   const stub = image.functions.stubs().next().value![1][0]!;
   const problems = [
-    rename(image, main, "sub_401000", USER), rename(image, main, "a\x1b[2J", USER), rename(image, stub, "mine", USER),
+    rename(image, main, "sub_401000", USER), rename(image, main, "two words", USER), rename(image, main, "5th", USER), rename(image, main, "a\x1b[2J", USER), rename(image, stub, "mine", USER),
     rename(image, address(1n), "nothing", USER), comment(image, address(main + 2n), "inside an instruction", USER),
   ].map((edit) => "problem" in edit);
-  expect(problems).toEqual([true, true, true, true, true]);
+  expect(problems).toEqual(problems.map(() => true));
   expect(await readdir(folder)).not.toContain("refused");
 });
 

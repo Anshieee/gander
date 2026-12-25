@@ -4,8 +4,8 @@ import type { Classes } from "./classes/classes.ts";
 import type { Edits } from "./edits/edits.ts";
 import type { Functions } from "./discovery/functions.ts";
 
-/** Such as `main+0x12`. */
-const PLACE = /^(.+)\+(0x[0-9a-f]+|\d+)$/i;
+/** Such as `main+0x12`, or `0x4020-8`. */
+const PLACE = /^(.+)([+-])(0x[0-9a-f]+|\d+)$/i;
 const PREFERENCE = { global: 0, weak: 1, local: 2 };
 
 /** The names of addresses, and the addresses of names. */
@@ -73,7 +73,7 @@ export class Names {
 
   /**
    * The addresses that text such as `main`, `0x401000` or `sub_401000` can mean, or a place as the answers have it, such as
-   * `main+0x12` or `.data+0x40`. As everywhere, a number without `0x` is decimal.
+   * `main+0x12` or `.data+0x40`. A section is where it starts. As everywhere, a number without `0x` is decimal.
    */
   find(text: string): Address[] {
     const named = [...this.givenTo(text), ...(this.byName.get(text) ?? this.byEncodedName.get(text) ?? this.classes.byName.get(text) ?? (text === "main" && this.unnamedMain !== null ? [this.unnamedMain] : []))];
@@ -84,10 +84,11 @@ export class Names {
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
     const number = /^(?:0x|sub_|.*\.cold_)([0-9a-f]+)$/i.exec(text);
     if (number) return [address(BigInt(`0x${number[1]}`))];
-    const [, start, distance] = PLACE.exec(text) ?? [];
+    const sections = this.sections.flatMap(({ name, address }) => (name === text && address !== null ? [address] : []));
+    if (sections.length > 0) return sections;
+    const [, start, sign, distance] = PLACE.exec(text) ?? [];
     if (start === undefined) return [];
-    const sections = this.sections.flatMap(({ name, address }) => (name === start && address !== null ? [address] : []));
-    return [...this.find(start), ...sections].map((at) => address(at + BigInt(distance!)));
+    return this.find(start).map((at) => at + BigInt(distance!) * (sign === "-" ? -1n : 1n)).filter((at) => at >= 0n).map(address);
   }
 
   /** The names of symbols that are not like the ones in the source, such as `_ZNK5Shape4areaEv`. */
