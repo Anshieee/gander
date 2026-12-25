@@ -22,6 +22,7 @@ import { Process } from "./process.ts";
 import { type MemoryQuestion, readMemory } from "./readMemory.ts";
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
+import { type InSystem, inSystem } from "./waits.ts";
 import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
@@ -125,6 +126,10 @@ export class DebugSession implements Run {
 
   read(question: MemoryQuestion): Promise<string[]> {
     return readMemory(question, this.process, this.live, this.places, this.process.decoder);
+  }
+
+  inSystem(calls: RunView["calls"]): Promise<InSystem> {
+    return this.whenStopped(() => inSystem(this.process, this.places, calls), null);
   }
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
@@ -280,10 +285,9 @@ export class DebugSession implements Run {
     this.caller = second ? address(second.pc!) : null;
     const calls = frames.map((frame) => this.places.callOf(frame));
     const first = calls[0]!;
-    const values = await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE));
     return {
-      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...values,
-      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`, isActive: id === process.thread })),
+      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...(await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE))),
+      threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`.trim(), isActive: id === process.thread })),
       stopped: stoppedText(stopped, first), calls,
     };
   }

@@ -244,7 +244,15 @@ name stops after the first instructions of the function, when it has its argumen
 A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
 leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
 static program without names. When a signal or the time stops the program, `threads` has the calls of the other
-threads, which shows who waits for whom.
+threads, which shows who waits for whom:
+
+```
+stopped  it was stopped, and it waits for 0x4040c0, which thread 13 has
+threads  thread 13 waits for 0x404100, which thread 10 has: libc.so.6 < pthread_mutex_lock < sub_401520+0x3d
+```
+
+The address comes from the call `futex`, so it is there with any libc. Who has it is written inside the mutex, and gander only knows the one of
+glibc. Another call has its name, as in `it is in the call read of the system`.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
 `--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.

@@ -47,10 +47,10 @@ test.skipIf(!hasQemu)("a process goes on after the one that made it, and the tim
   const late = "gander ended it after 2 s. --seconds gives it more";
   const [daemon, both] = await Promise.all([run("d", 9, 2), run("w", 9, 2)]);
   expect(daemon).toMatchObject([
-    { process: 0, stopped: "it ended with 0" }, { process: 1, variables: ["number = 4"] }, { process: 1, stopped: "it was stopped while it ran", threads: 0, notes: [late] },
+    { process: 0, stopped: "it ended with 0" }, { process: 1, variables: ["number = 4"] }, { process: 1, stopped: "it was stopped, and it is in the call pause of the system", threads: 0, notes: [late] },
   ]);
   expect(both).toHaveLength(3); // both stop at `work`, and at the end there is one line for the other
-  expect(both[2]).toMatchObject({ stopped: "it was stopped while it ran", threads: 1, notes: [late] });
+  expect(both[2]).toMatchObject({ stopped: "it was stopped, and it is in the call pause of the system", threads: 1, notes: [late] });
 }, 30_000);
 
 test.skipIf(!hasQemu)("the debugger stays when a program closes all descriptors, or ends all the other processes", async () => {
