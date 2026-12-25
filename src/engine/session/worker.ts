@@ -31,7 +31,7 @@ self.onmessage = async ({ data }: MessageEvent<Start>) => {
     send({ kind: "answer", id, answer });
     if (CHANGE_DECLARATIONS.includes(topic)) await useDeclarations(opened.image, session);
   };
-  send({ kind: "opened", hash: opened.hash, start: session.start(), diagnostics: opened.diagnostics });
+  send({ kind: "opened", hash: opened.hash, refusal: opened.image.edits.refusal, start: session.start(), diagnostics: opened.diagnostics });
   setInterval(() => {
     if (!opened.image.edits.refresh()) return;
     session.refresh();

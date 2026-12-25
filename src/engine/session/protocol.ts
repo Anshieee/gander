@@ -25,8 +25,8 @@ export interface Question { id: number; topic: Topic; ask: unknown[] }
 export interface Progress { functions: number; done: boolean }
 
 export type EngineEvent =
-  /** `start` is null when the file has nothing in memory. */
-  | { kind: "opened"; hash: string; start: Place | null; diagnostics: readonly Diagnostic[] }
+  /** `start` is null when the file has nothing in memory. `refusal`: why its edits cannot change, when it is not in the project. */
+  | { kind: "opened"; hash: string; refusal: string | null; start: Place | null; diagnostics: readonly Diagnostic[] }
   | { kind: "progress"; progress: Progress }
   /** It needs something from the engine that has the process. The answer goes to `shared`. */
   | { kind: "asksRun"; id: number; question: ShareQuestion }

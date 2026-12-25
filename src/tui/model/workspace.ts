@@ -1,7 +1,9 @@
 import { splitOperands } from "../../decoder/index.ts";
-import type { DataLine, Engine, EngineEvent, FramePage, FrameRow, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Progress, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
-import type { Address, Diagnostic } from "../../shared/index.ts";
+import type { DataLine, Engine, EngineEvent, FramePage, FrameRow, FunctionFilter, FunctionListing, FunctionRow, ListingLine, Place, Target, UseRow, ValuePage, ValueRow } from "../../engine/index.ts";
+import type { Address } from "../../shared/index.ts";
 import { Editor } from "../edit/editor.ts";
+import type { OmniboxStart } from "../omnibox/FindBox.tsx";
+import type { FileState } from "./fileState.ts";
 import type { Layout, Panel, RightPanel } from "./layout.ts";
 import type { Project } from "./project.ts";
 import { listingOf } from "./listingOf.ts";
@@ -16,12 +18,6 @@ const WIDTH_BEFORE_VALUE = 16;
 
 const FILTERS: readonly FunctionFilter[] = ["all", "unmarked", "suspicious", "reviewed"];
 
-export type FileState =
-  | { kind: "opening" }
-  | { kind: "failed"; problem: string }
-  /** `start`: the entry point. null: the file has nothing in memory. */
-  | { kind: "open"; start: Place | null; diagnostics: readonly Diagnostic[]; progress: Progress };
-
 /** One file on the screen: a function or data in the centre, and the panel that gets the keys. */
 export class Workspace {
   file: FileState = { kind: "opening" };
@@ -32,7 +28,8 @@ export class Workspace {
   /** What the panel at the right has, and if it is on the screen. null: only when the screen is wide enough. */
   right: RightPanel = "uses";
   usesShown: boolean | null = null;
-  omniboxOpen = false;
+  /** null: it is not open. */
+  omnibox: OmniboxStart | null = null;
   /** The register to show in all the instructions, as `splitOperands` calls it. */
   register: string | null = null;
   readonly engine: Engine;
@@ -72,7 +69,7 @@ export class Workspace {
   }
 
   /** Changes what this object shows, and draws it. */
-  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "usesShown" | "omniboxOpen" | "register">>): void {
+  update(change: Partial<Pick<Workspace, "panel" | "functionsShown" | "usesShown" | "omnibox" | "register">>): void {
     Object.assign(this, change);
     this.changed();
   }
@@ -271,7 +268,7 @@ export class Workspace {
         this.file = { ...event, kind: "open", progress: { functions: 0, done: false } };
         if (this.openAt !== null) void this.arrive(this.openAt);
         else if (event.start) this.show(event.start);
-        this.project.fileOpened(this, event.hash);
+        this.project.fileOpened(this, event);
         void this.project.runner.variables.refresh(); // the selected call can be in this file
         break;
       case "edited": return this.reload();

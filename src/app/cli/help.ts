@@ -12,6 +12,7 @@ export function generalHelp(): string {
   const width = Math.max(...Object.entries(COMMANDS).map(([name, { args = "" }]) => `${name} ${args}`.length)) + 2;
   const groups = Object.entries(GROUPS).map(([title, commands]) => `${title}:\n${Object.entries(commands).map(([name, { args = "", summary }]) => `  ${`${name} ${args}`.padEnd(width)}${summary}`).join("\n")}`);
   return `gander <file>                       read the file on the screen
+gander                              in a project, choose one of its files to read
 gander <command> <file> [arguments] one answer, as text or with --json
 gander help <command>               its options, with examples
 gander project                      the project of this folder: its files, and what you wrote about them. gander help project says more

@@ -1,6 +1,6 @@
 # A project is a folder with the work of the user
 
-Steps 1 and 2 of the plan are done.
+Steps 1, 2 and 3 of the plan are done.
 
 A **Project** is a folder that the user makes with `gander project new`. It has what the user cannot compute again:
 
@@ -47,7 +47,8 @@ gander project update [file]      takes the edits to the new version of a file
 gander project                    the files, and which ones changed or are not there
 ```
 
-On the screen, `gander` without a file shows the files of the project, and a library that the user adds stays in it.
+On the screen, `gander` without a file shows the files of the project, and `@` goes to another one. The place of a library that the user gives stays in the
+project. A file that is not in it says so, and `a` adds it.
 
 ## Plan
 

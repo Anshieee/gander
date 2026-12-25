@@ -4,9 +4,13 @@
 [ADR 0017](../adr/0017-a-project-is-a-folder.md) says what a project will be, and in which steps.
 
 - **With a project.** `gander project new` makes a folder a project, and `gander project add` gives it files. The commands and the screen
-  then use its edits and its libraries, and know its files by name. The screen does not show the list of files yet, and does not add the libraries that the user opens.
+  then use its edits and its libraries, and know its files by name.
+- **Its files on the screen.** `gander` without a file shows them, and `@` in the omnibox goes to another one. That file is then the program:
+  `ctrl+d` runs it, and its imports go to its own libraries. `Esc` goes back to the file before.
+- **A file outside of it** says so at the bottom. `a` adds it with the edits that it had, or takes the new version of a file that changed.
+- **Libraries.** When gander asks where a library is, the folder or the file of the answer stays in the project if the library was there.
 
-Without one, and on the screen:
+Without one, and for the rest:
 
 - **Opening.** `gander ./a.out` opens a temporary project. It is saved when the user
   opens a library or says where the libraries are, and `gander ./a.out` opens it again. A
