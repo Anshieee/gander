@@ -15,7 +15,7 @@ export const MAX_MEMORY = 2 ** 31;
 /** The longest time that a process can take to end when the user quits. */
 const END_MS = 5000;
 
-const NO_PROJECT = "There is no project here. gander project new makes one";
+export const NO_PROJECT = "There is no project here. gander project new makes one";
 
 /** A place in one of the files. */
 interface Visit { path: string; place: Place }
@@ -196,7 +196,7 @@ export class Project {
       if (this.runner.isActiveIn(old)) return this.active.editor.say(`${message}. To see them, end the code that runs with d, and press a again`);
       old.engine.stop();
       this.files.delete(path);
-      if (this.stacks.shown?.file === old) this.stacks.shown = null;
+      if (this.stacks.shown?.file === old) this.stacks.close();
       const wasActive = this.active === old;
       const next = this.fileAt(path);
       if (here) next.goTo(here.at);
