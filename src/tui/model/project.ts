@@ -54,6 +54,8 @@ export class Project {
   private readonly history = new History<Visit>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
+  /** The name of the file whose versions gander compares now. */
+  private updating: string | null = null;
   /** null: the program started already, or nobody asked for it. */
   private server: string | null;
 
@@ -134,25 +136,46 @@ export class Project {
     else this.active.editor.say(NO_PROJECT);
   }
 
-  /** Adds the file on the screen to the project, and opens it again with the edits that it has there. */
+  /** Adds the file on the screen to the project with its edits. When it is there already, takes its new version and the edits that wait for a place. */
   async addActive(): Promise<void> {
     const { active, own } = this;
-    const { editor, file, here, path } = active;
+    const { editor, file, path } = active;
+    const name = basename(path);
     if (!own) return editor.say(NO_PROJECT);
     if (file.kind !== "open") return;
-    if (file.refusal === null) return editor.say(`${basename(path)} is in the project already`);
+    if (this.updating !== null) return editor.say(`gander compares the versions of ${this.updating} now`);
+    const isUpdate = own.has(path);
+    if (file.refusal === null && (!isUpdate || own.countWaiting(path) === 0)) return editor.say(`${name} is in the project already`);
     if (this.runner.isActiveIn(active)) return editor.say("End the code that runs first, with d");
-    const added = await own.addFile(path);
-    if ("problem" in added) return editor.say(added.problem);
-    if (this.files.get(path) !== active) return; // it was closed meanwhile
-    this.libraries.places = [...new Set([path, ...this.libraries.places])]; // the files of a project are libraries of each other
-    active.engine.stop();
-    this.files.delete(path);
-    if (this.stacks.shown?.file === active) this.stacks.shown = null;
-    const next = this.fileAt(path);
-    if (here) next.goTo(here.at);
-    if (this.active === active) this.activate(next);
-    next.editor.say(`${basename(path)} is in the project now${added.copied > 0 ? `, with ${added.copied === 1 ? "its edit" : `its ${added.copied} edits`}` : ""}`);
+    if (!isUpdate) {
+      const added = await own.addFile(path);
+      if ("problem" in added) return editor.say(added.problem);
+      this.libraries.places = [...new Set([path, ...this.libraries.places])]; // the files of a project are libraries of each other
+      return this.openAgain(active, `${name} is in the project now${added.copied > 0 ? `, with ${added.copied === 1 ? "its edit" : `its ${added.copied} edits`}` : ""}`);
+    }
+    this.updating = name;
+    editor.say(`Comparing ${name} with the version before...`);
+    const updated = await own.updateFile(path).finally(() => { this.updating = null; });
+    if ("problem" in updated) return this.active.editor.say(`${name}: ${updated.problem}`);
+    const { moved, left, diagnostics } = updated;
+    const result = `${name}: ${moved} ${moved === 1 ? "edit" : "edits"} moved${left.length > 0 ? `, ${left.length} without a sure place. gander project update lists them` : ""}`;
+    this.openAgain(active, [result, ...diagnostics.map(({ problem }) => problem)].join(". "));
+  }
+
+  /** Opens a file again when its edits could not change, because now they can. The user can be in another file meanwhile. */
+  private openAgain(old: Workspace, message: string): void {
+    const { path, here, file } = old;
+    if (this.files.get(path) === old && file.kind === "open" && file.refusal !== null) {
+      if (this.runner.isActiveIn(old)) return this.active.editor.say(`${message}. To see them, end the code that runs with d, and press a again`);
+      old.engine.stop();
+      this.files.delete(path);
+      if (this.stacks.shown?.file === old) this.stacks.shown = null;
+      const wasActive = this.active === old;
+      const next = this.fileAt(path);
+      if (here) next.goTo(here.at);
+      if (wasActive) this.activate(next);
+    }
+    this.active.editor.say(message);
   }
 
   /** The user said where a library is. */
@@ -168,7 +191,7 @@ export class Project {
     const { server } = this;
     this.server = null;
     if (server !== null) void this.runner.debug(server);
-    if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version. The command gander project update also takes the names and comments to it`);
+    if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version, and moves the names and comments to it`);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 

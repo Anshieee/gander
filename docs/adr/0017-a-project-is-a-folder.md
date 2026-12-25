@@ -50,7 +50,7 @@ gander project                    the files, which ones changed or are not there
 ```
 
 On the screen, `gander` without a file shows the files of the project, and `@` goes to another one. The place of a library that the user gives stays in the
-project. A file that is not in it says so, and `a` adds it.
+project. A file that is not in it says so, and `a` adds it. For a file that changed, `a` does the same as `gander project update`.
 
 ## Questions about all the files
 

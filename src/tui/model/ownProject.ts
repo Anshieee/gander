@@ -1,4 +1,4 @@
-import { type AddedFile, addFiles, type Folders, type ListedFile, listFiles, NO_OPTIONS, openProject, type Project, realPath } from "../../engine/index.ts";
+import { type AddedFile, addFiles, countWaiting, type Folders, type ListedFile, listFiles, NO_OPTIONS, openProject, type Project, realPath, startUpdate, type UpdateAnswer } from "../../engine/index.ts";
 
 /** The project of the user on the disk, which other ganders can change too. */
 export class OwnProject {
@@ -20,10 +20,25 @@ export class OwnProject {
   }
 
   has(path: string): boolean {
-    return this.last.files.some((file) => file.path === realPath(path));
+    return this.fileAt(path) !== undefined;
   }
 
-  /** Adds a file with its edits, or its new version. */
+  private fileAt(path: string) {
+    return this.now.files.find((file) => file.path === realPath(path));
+  }
+
+  /** How many edits of earlier versions of a file did not go to this one. */
+  countWaiting(path: string): number {
+    const file = this.fileAt(path);
+    return file ? countWaiting(this.last, file) : 0;
+  }
+
+  /** Takes the new version of a file, and gives it the edits of the ones before where the place is sure. */
+  updateFile(path: string): Promise<UpdateAnswer> {
+    return startUpdate(this.last, this.fileAt(path)!, this.folders);
+  }
+
+  /** Adds a file with its edits. */
   async addFile(path: string): Promise<AddedFile | { problem: string }> {
     const result = await addFiles(this.last, [path], NO_OPTIONS, false, this.folders);
     if ("problem" in result) return result;

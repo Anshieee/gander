@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addFiles, makeProject, NO_OPTIONS, openProject } from "../../engine/index.ts";
+import { addFiles, comment, makeProject, NO_OPTIONS, openFile, openProject, rename } from "../../engine/index.ts";
+import { address } from "../../shared/index.ts";
 import { openScreen } from "../testScreen.tsx";
 
 const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf");
@@ -87,15 +88,36 @@ test("a adds the file on the screen with its edits, and then they can change", a
   await screen.until("is in the project already");
 });
 
-test("a file that changed says so, and a takes the new version", async () => {
-  const { folder, read } = await start("values.so");
-  await copyFile(join(FIXTURES, "network.so"), join(folder, "values.so"));
-  screen = await openScreen(join(folder, "values.so"), SIZE, null, { own: read() });
-  await screen.until("values.so changed after it was added");
+test("a file that changed says so, and a moves the edits to the new version", async () => {
+  const { folder, read } = await start("rebuilt-old.so");
+  const path = join(folder, "rebuilt-old.so");
+  const folders = { data: join(temporary, "data"), cache: join(temporary, "cache") };
+  const { image } = good(await openFile(path, folders, read()));
+  for (const _ of image.functions.discover());
+  const user = { by: "user", reason: null } as const;
+  good(rename(image, address(0x1110n), "checksum", user));
+  good(rename(image, address(0x12c0n), "close_new", user));
+  good(comment(image, address(0x12c0n), "about it", user));
+  await copyFile(join(FIXTURES, "rebuilt-new.so"), path);
+
+  screen = await openScreen(path, SIZE, null, { own: read() });
+  await screen.until("rebuilt-old.so changed after it was added");
   await screen.until("changed after it was added, a takes the new version");
   await screen.type("a");
-  await screen.until("values.so is in the project now");
+  await screen.until((text) => text.includes("rebuilt-old.so: 1 edit moved, 2 without a sure place") && text.includes("checksum") && !text.includes("a takes the new version"));
   expect(read().files[0]!.earlier).toHaveLength(1);
+
+  await screen.type("g");
+  await screen.typeAndEnter("0x1310");
+  await screen.until((text) => title(text).includes("sub_1310"));
+  await screen.type("n");
+  await screen.until("Name of 0x1310");
+  await screen.typeAndEnter(`${"\x7f".repeat(20)}close_new`);
+  await screen.until((text) => title(text).includes("close_new"));
+  await screen.type("a");
+  await screen.until((text) => text.includes("rebuilt-old.so: 1 edit moved") && text.includes("about it"));
+  await screen.type("a");
+  await screen.until("is in the project already");
 });
 
 test("a file that a added is a library of the others", async () => {

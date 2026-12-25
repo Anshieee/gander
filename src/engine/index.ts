@@ -5,6 +5,8 @@ export { type ImportLink, type Library, LinkScope, type Location, type ModuleLin
 export { addFiles, type AddedFile } from "./project/addFiles.ts";
 export { type FileUses, findProjectUses } from "./project/projectUses.ts";
 export { updateFile, type UpdatedFile } from "./project/updateFile.ts";
+export { startUpdate } from "./project/startUpdate.ts";
+export type { UpdateAnswer } from "./project/updateWorker.ts";
 export type { LeftEdit } from "./versions/moveEdits.ts";
 export { countWaiting, fileStates, type FileState, type ListedFile, listFiles } from "./project/fileStates.ts";
 export { filesNamed, findProject, libraryPlaces, makeProject, NO_OPTIONS, NOT_THERE, openProject, type Project, type ProjectFile, type ProjectOptions, realPath, removeFile } from "./project/project.ts";
