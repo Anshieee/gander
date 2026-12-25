@@ -50,6 +50,14 @@ test("a text leads to the code that uses it", async () => {
   expect(strings).toEqual([{ address: "0x100068c", text: '"%s: %d items\\n"', usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
 });
 
+test("a place of an answer works as an address", async () => {
+  const [at, place, section] = await Promise.all(["0x187c", "dial+108", ".text+0x6c"].map(async (where) => (await gander("bytes", NETWORK, where, "4")).out));
+  expect(place).toContain("0x1870");
+  expect(place).toBe(at!);
+  expect(section).toBe(at!);
+  expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
+});
+
 test("a limit says how many rows are left", async () => {
   const all = JSON.parse((await gander("functions", NETWORK, "--json")).out);
   expect(all.more).toBe(0);

@@ -20,13 +20,15 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
-        if (!/^0x/i.test(text) && opened.names.find(text).length === 0) {
+        const isName = opened.names.find(text).length > 0;
+        const isExact = /^0x/i.test(text) || (!isName && /\+(0x[0-9a-f]+|\d+)$/i.test(text)); // such as `main+0x12`
+        if (!isExact && !isName) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
         }
         const found = findAddress(opened, text);
         if (typeof found === "object") return found;
-        if (/^0x/i.test(text)) stopAt.push({ text, address: found, isImport: false });
+        if (isExact) stopAt.push({ text, address: found, isImport: false });
         else if (opened.functions.startOf(found) === null) stopAt.push({ text, address: null, isImport: true }); // only the place of its address, which is not code
         else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
