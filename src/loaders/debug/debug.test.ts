@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { address } from "../../shared/index.ts";
 import { loadElf } from "../elf/index.ts";
 import { readDebugInfo } from "./index.ts";
@@ -47,22 +48,11 @@ test("a partial unit does not repeat the lines of the unit that it points to", a
 });
 
 test("damaged debug information gives a result or a problem, and never throws", async () => {
-  let seed = 1;
-  const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;
-  const sections = loadElf(shapes);
-  if (sections.kind !== "loaded") throw new Error(sections.reason);
-  const debug = sections.image.debugSections;
-  let withProblems = 0;
-  for (let run = 0; run < 1000; run++) {
-    const bytes = shapes.slice();
-    for (let i = 0; i < 4; i++) {
-      const { offset, size } = debug[random(debug.length)]!;
-      bytes[Number(offset) + random(Number(size))] = random(256);
-    }
-    if ((await read(bytes))!.diagnostics.length > 0) withProblems++;
-  }
-  expect(withProblems).toBeGreaterThan(0);
-}, 30_000); // Bun frees the memory of old WebAssembly modules slowly when the other tests use a lot
+  const run = Bun.spawn([process.execPath, join(import.meta.dir, "testDamaged.ts")], { stdout: "pipe", stderr: "pipe" });
+  const [out, error] = await Promise.all([text(run.stdout), text(run.stderr)]);
+  expect(error).toBe("");
+  expect(Number(out)).toBeGreaterThan(0);
+}, 30_000);
 
 test("a variable has its block, and its place when the optimizer moved it", async () => {
   const locals = async (level: number) => (await read(await Bun.file(join(import.meta.dir, `../../../tests/fixtures/core/locals-o${level}`)).bytes()))!;
