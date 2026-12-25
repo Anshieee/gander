@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { codePlaceText, findRan, findRecorded, type OpenImage, Ran, type RanFunction, readRecording } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
-import type { Row } from "../output.ts";
+import { Item, type Row } from "../output.ts";
 
 /** How many letters of a call the text has. The arguments can have a whole file. */
 const MAX_CALL = 200;
@@ -13,7 +13,6 @@ export const ranCommands: Record<string, CodeCommand> = {
     summary: "The functions that ran in a recording of run --record. With two recordings, only what is not the same",
     args: "<recording> [recording]",
     run: async (opened, paths, _author, { path }) => {
-      if (paths.length < 1 || paths.length > 2) return { problem: "say which recording, or which two to compare. gander run --record makes them" };
       const bytes = await Bun.file(path).bytes();
       const recordings: Ran[] = [];
       for (const each of paths) {
@@ -32,8 +31,7 @@ export const ranCommands: Record<string, CodeCommand> = {
     summary: "The system calls in a recording of run --record, with what each one gave back: the files, the network and the other processes",
     args: "<recording>",
     run: async (_opened, [recording], _author, { path }) => {
-      if (recording === undefined) return { problem: "say which recording. gander run --record makes them" };
-      const read = await readRecording(recording);
+      const read = await readRecording(recording!);
       if ("problem" in read) return read;
       if ((await findRecorded(read, await Bun.file(path).bytes())) === null) return { problem: `${recording} is not of this file` };
       const rows: Row[] = read.calls.map(({ process, thread, text, result }) => ({ process, thread, call: text.length > MAX_CALL ? `${text.slice(0, MAX_CALL)}...` : text, result }));
@@ -48,9 +46,11 @@ function describe({ names }: OpenImage, { function: { address }, blocks }: RanFu
     address: hex(address),
     name: names.ofFunction(address),
     times: blocks.find(({ block }) => block.first === address)?.times[0] ?? 0,
-    blocks: `${blocks.filter(({ times }) => times[0]! > 0).length} of ${blocks.length}`,
+    blocks: partOf(blocks.filter(({ times }) => times[0]! > 0).length, blocks.length),
   };
 }
+
+const partOf = (ran: number, all: number) => new Item({ ran, all }, `${ran} of ${all}`);
 
 /** First the code that ran in only one of them, and then one place of each function that ran another number of times. */
 function compare(opened: OpenImage, all: readonly RanFunction[], paths: readonly string[]): Row[] {

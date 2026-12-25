@@ -8,11 +8,13 @@ export const imageCommands: Record<string, ImageCommand> = {
   info: {
     needs: "image",
     summary: "What the file is, and what it needs",
-    run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => [{
+    run: ({ architecture, entry, symbols, imports, coverage, details: { elf } }) => ({ length: 0, report: () => ({
       format: "elf",
       type: elf.type,
       architecture,
       entry: entry === null ? null : hex(entry),
+      // Nothing loads it, so it has all its libraries inside.
+      static: elf.type !== "object" && entry !== null && elf.interpreter === null && elf.needed.length === 0 && elf.soname === null ? true : null,
       interpreter: elf.interpreter,
       needed: elf.needed,
       soname: elf.soname,
@@ -20,7 +22,7 @@ export const imageCommands: Record<string, ImageCommand> = {
       symbols: symbols.length,
       imports: imports.length,
       unknownBytes: coverage.reduce((sum, { kind, size }) => sum + (kind === "unknown" ? Number(size) : 0), 0),
-    }],
+    }) }),
   },
   mappings: {
     needs: "image",
@@ -60,7 +62,7 @@ export const imageCommands: Record<string, ImageCommand> = {
   hints: {
     needs: "image",
     summary: "Where the file says that functions start",
-    run: ({ functionHints }) => functionHints.map(({ address, origin }) => ({ address: hex(address), origin })),
+    run: ({ functionHints }) => [...Map.groupBy(functionHints, ({ address }) => address)].map(([address, hints]) => ({ address: hex(address), origins: [...new Set(hints.map(({ origin }) => origin))] })),
   },
   coverage: {
     needs: "image",

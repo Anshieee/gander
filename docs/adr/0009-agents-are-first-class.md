@@ -22,8 +22,9 @@ gander rename ./a.out 0x401a20 parse_chunk --agent --reason "reads the length an
 - **An agent has its own Origin, `agent`**, and gives a reason. The user can accept or reject
   each change, or undo a whole agent session. An agent never replaces a user's claim.
 - **Answers can have a limit** (`--limit`), and they say how much was left out and how to get it.
-  There is none without the option, because a pipe to `grep` would lose rows. `gander function`
-  always has one. It gives what is needed to understand a function: code, types, strings, callers and callees.
+  There is none without the option, because a pipe to `grep` would lose rows. Only `function` and `code`
+  always have one, because one function can have a hundred thousand instructions. What is left goes to stderr, where `grep`
+  does not hide it. `function` gives what is needed to understand a function: code, types, strings, callers and callees.
   An error says what to do next.
 - **Reading, annotating and emulating are free**, because the emulator never touches the system.
   **Running code in a real process needs permission**, which the user gives for one target.

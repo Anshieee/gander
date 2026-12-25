@@ -17,11 +17,10 @@ export const typeCommands: Record<string, CodeCommand> = {
     summary: "What a declared type, or one of the program or of libc, has inside, and where",
     args: "<name>",
     run: ({ debug, libc, declarations }, [name]) => {
-      if (name === undefined) return { problem: "say which type, by name" };
       // What the user says first, and then the program, because it can be for another version of libc.
-      const types = [...(declarations.types ? [declarations.types] : []), debug.types, ...(libc ? [libc.types] : [])].find((types) => findTypes(types, name).length > 0);
+      const types = [...(declarations.types ? [declarations.types] : []), debug.types, ...(libc ? [libc.types] : [])].find((types) => findTypes(types, name!).length > 0);
       if (!types) return { problem: `there is no type ${name}` };
-      const found = findTypes(types, name);
+      const found = findTypes(types, name!);
       // `findTypes` gives one of these only when the image has nothing better.
       if (found.every((type) => type.kind !== "alias" && type.size === null)) return { problem: `${name} is only announced, and the file does not say what it has inside` };
       // Two files of the source can have different types with the same name.
@@ -42,7 +41,7 @@ export const typeCommands: Record<string, CodeCommand> = {
       const found = findFunctionByText(opened, text);
       if ("problem" in found) return found;
       const debug = debugFunctions.get(found.address);
-      if (!debug) return { problem: `there is no debug information for ${text}` };
+      if (!debug) return { problem: `there is no debug information for ${text}. The command frame has the places of the stack that it uses` };
       return [...debug.parameters.map(describe("parameter")), ...debug.results.map(describe("result")), ...debug.locals.map(describe("local"))];
     },
   },

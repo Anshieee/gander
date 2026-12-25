@@ -15,7 +15,8 @@ it reads files, emulates one function, and debugs programs on Linux.
 bun src/app/main.ts info ./a.out
 bun src/app/main.ts imports ./a.out --json
 bun src/app/main.ts functions ./a.out
-bun src/app/main.ts listing ./a.out main
+bun src/app/main.ts function ./a.out main
+bun src/app/main.ts help function                              # each command has its own help
 bun src/app/main.ts switches ./a.out
 bun src/app/main.ts type ./a.out "std::string"
 bun src/app/main.ts variables ./a.out main

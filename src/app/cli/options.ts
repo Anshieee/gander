@@ -1,0 +1,47 @@
+export interface Option {
+  type: "boolean" | "string";
+  summary: string;
+  /** What comes after it, such as `<file>`. */
+  value?: string;
+  short?: string;
+  /** It can be there many times. */
+  multiple?: boolean;
+}
+
+/** All the options, once. Each command says which ones it has. */
+export const OPTIONS = {
+  help: { type: "boolean", short: "h", summary: "shows this" },
+  json: { type: "boolean", summary: "prints JSON" },
+  limit: { type: "string", value: "<number>", summary: "how many rows to print at most, or lines of code in function. The answer says how many are left" },
+  skip: { type: "string", value: "<number>", summary: "how many of them to leave out at the start" },
+  libraries: { type: "string", multiple: true, value: "<path>", summary: "a folder to search for libraries, such as the root of a firmware image, or one library" },
+  crash: { type: "string", value: "<log>", summary: "reads the file next to a crash log" },
+  debug: { type: "string", value: "<server>", summary: "runs the program there: qemu, host:port, or a command such as \"ssh box gdbserver - ./a.out\"" },
+  headers: { type: "string", multiple: true, short: "I", value: "<folder>", summary: "a folder to search for headers" },
+  define: { type: "string", multiple: true, short: "D", value: "<name>=<value>", summary: "a macro that the header needs" },
+  agent: { type: "boolean", summary: "the edit is by an agent and not by the user. undo and redo then change those edits" },
+  remove: { type: "boolean", summary: "takes it away" },
+  reason: { type: "string", value: "<text>", summary: "why the edit is right" },
+  seconds: { type: "string", value: "<number>", summary: "how long it can take. Without it, 5" },
+  at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, or a system call such as syscall:connect" },
+  if: { type: "string", value: "<condition>", summary: "only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello" },
+  stops: { type: "string", value: "<number>", summary: "how many times to stop at most. Without it, 10" },
+  read: { type: "string", multiple: true, value: "<address>:<size>", summary: "memory to show at each stop, such as rsi:32, rsi:rdx or rsp+0x20:8, or instructions, such as rip:20i" },
+  stdin: { type: "string", value: "<file>", summary: "what the program reads from stdin" },
+  serve: { type: "string", multiple: true, value: "<port>=<file>", summary: "answers with the file when the program connects to the port of 127.0.0.1" },
+  send: { type: "string", multiple: true, value: "<port>=<file>", summary: "sends the file when the program listens at the port, and shows its answer" },
+  env: { type: "string", multiple: true, value: "<name>=<value>", summary: "a variable of the environment, such as LANG=C" },
+  record: { type: "string", value: "<file>", summary: "writes which code ran, and the system calls, for the commands ran and syscalls" },
+  get: { type: "string", multiple: true, value: "<path>=<file>", summary: "copies here a file that the program wrote, such as /tmp/out=out.bin" },
+  returns: { type: "string", multiple: true, value: "<name>=<number>", summary: "what an import gives back, such as getpid=5" },
+  set: { type: "string", multiple: true, value: "<address>=<value>", summary: "what a global variable has before it runs, such as count=3 or 0x4020=bytes:00ff" },
+} as const satisfies Record<string, Option>;
+
+export type OptionName = keyof typeof OPTIONS;
+
+/** What every command has. */
+export const COMMON: readonly OptionName[] = ["json", "limit", "skip", "help"];
+/** What the screen has, which opens without a command. */
+export const SCREEN: readonly OptionName[] = ["crash", "debug", "libraries", "help"];
+/** What a command that writes something has. */
+export const AUTHOR: readonly OptionName[] = ["agent", "reason"];

@@ -18,6 +18,7 @@ export function rename(open: OpenImage, at: Address, name: string, author: Autho
   if (imported) return { problem: `${imported.sourceName} is an import, and its name is the one that the library has` };
   if (CONTROL.test(name)) return { problem: "a name cannot have control characters" };
   if (/^(0x|sub_|.*\.cold_)[0-9a-f]+$/i.test(name)) return { problem: `${name} is how gander writes an address` };
+  if (/^\d|\s/.test(name)) return { problem: `${JSON.stringify(name)} is not a name. It has no spaces, and it starts with a letter` };
   const other = names.find(name).find((named) => named !== address);
   if (other !== undefined) return { problem: `0x${other.toString(16)} already has the name ${name}` };
   return problemAt(open, address) ?? edits.add({ ...author, kind: "name", address, value: name || null });

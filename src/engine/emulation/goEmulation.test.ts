@@ -34,9 +34,9 @@ async function emulate(name: string, texts: readonly string[], convention: Calli
   const emulation = await Emulation.start(open, start, given);
   if ("problem" in emulation) return emulation.problem;
   await emulation.run(20);
-  const effects = await describeEmulation(open, start, emulation);
+  const { stopped, result } = await describeEmulation(open, start, emulation);
   emulation.target.close();
-  return effects.flatMap(({ what, value }) => (what === "stopped" || what === "result" ? [value] : []));
+  return result === null ? [stopped] : [stopped, result];
 }
 
 emulatorTest("a function of Go gets its arguments and its goroutine, and gives all its results", async () => {

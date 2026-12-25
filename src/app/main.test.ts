@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { toList, toText } from "./output.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-app-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -22,32 +23,60 @@ async function gander(...args: string[]) {
 test("one command has what is needed to understand a function", async () => {
   await gander("comment", NETWORK, "0x187c", "no socket", "--agent", "--reason", "a test");
   const { out } = await gander("function", NETWORK, "dial", "--json");
-  const [dial] = JSON.parse(out).function;
+  const [dial] = [JSON.parse(out).answer];
   expect(dial).toMatchObject({
     signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
-    usedBy: ["call main+0x10", "pointer .got.plt+0x18"], strings: [], leftOut: [],
+    usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0" }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00" }], strings: [],
   });
-  expect(dial.calls).toContain("import int socket(int domain, int type, int protocol)");
-  expect(dial.code).toContain("0x1869  mov edi, dword ptr [r14 + 4]                ; addrinfo->ai_family; domain");
-  expect(dial.code).toContain(`0x187c  test eax, eax                               ; comment: "no socket"`);
+  expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)" });
+  expect(dial.code).toContainEqual({ address: "0x1869", instruction: "mov edi, dword ptr [r14 + 4]", note: "addrinfo->ai_family; domain" });
+  expect((await gander("function", NETWORK, "dial")).out).toContain(`\n  0x187c  test eax, eax                               ; comment: "no socket"\n`);
 });
 
 test("a function that never returns says so, and so does each call to one", async () => {
-  const [tell] = JSON.parse((await gander("function", CRASH, "tell", "--json")).out).function;
+  const [tell] = [JSON.parse((await gander("function", CRASH, "tell", "--json")).out).answer];
   expect(tell.returns).toBe("never");
-  expect(tell.code.filter((line: string) => line.includes("never returns"))).toEqual([tell.code.at(-1)]);
-  expect(JSON.parse((await gander("function", CRASH, "put", "--json")).out).function[0].returns).toBeNull();
+  expect(tell.code.filter(({ note }: { note: string | null }) => note?.includes("never returns"))).toEqual([tell.code.at(-1)]);
+  expect(JSON.parse((await gander("function", CRASH, "put", "--json")).out).answer.returns).toBeNull();
 });
 
 test("data without a name is there too", async () => {
-  const [main] = JSON.parse((await gander("function", RECORDS, "0x1001850", "--json")).out).function;
-  expect(main.data).toEqual(["0x1003db0 (no name)"]);
-  expect(main.code).toContain("0x100188e  lea rdi, [rip + 0x251b]                     ; 0x1003db0; ptr");
+  const [main] = [JSON.parse((await gander("function", RECORDS, "0x1001850", "--json")).out).answer];
+  expect(main.data).toEqual([{ address: "0x1003db0", name: null, type: null }]);
+  expect(main.code).toContainEqual({ address: "0x100188e", instruction: "lea rdi, [rip + 0x251b]", note: "0x1003db0; ptr" });
 });
 
 test("a text leads to the code that uses it", async () => {
-  const { strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
-  expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
+  const { answer: strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
+  expect(strings).toEqual([{ address: "0x100068c", text: "%s: %d items\n", usedBy: [{ how: "address", where: expect.stringMatching(/^main\+0x/), address: expect.any(String) }] }]);
+});
+
+test("an answer with nothing says where else to look, and a long text is only whole in JSON", async () => {
+  expect((await gander("strings", RECORDS, "KRT2")).out).toContain("(nothing. A text that the code writes");
+  expect(toText([{ text: "a".repeat(400), none: null }])).toBe(`text\n${"a".repeat(300)}... (400 letters. --json has all)`);
+  expect(toList({ usedBy: Array.from({ length: 42 }, (_, i) => `call ${i}`) }, ["usedBy"])).toEndWith("  call 39\n  (2 more. --json has all)");
+});
+
+test("code goes on to the end of the function, and an address inside of an instruction says it", async () => {
+  const code = async (...args: string[]) => JSON.parse((await gander("code", NETWORK, ...args, "--json")).out);
+  const [whole, end, inside] = await Promise.all([code("dial", "--limit", "999"), code("dial", "--skip", "49"), code("dial+0x2", "--limit", "2")]);
+  expect(whole).toMatchObject({ more: 0, answer: { length: 51, 5: { address: "0x181b", stack: "0x58", bytes: "48c745e800000000", instruction: "mov qword ptr [rbp - 0x18], 0", note: "list", source: "/src/network.c:14" } } });
+  expect(end.answer).toEqual(whole.answer.slice(49));
+  expect(inside).toMatchObject({ more: null, answer: [{ address: "0x1812", note: "inside of the instruction at 0x1811" }, { address: "0x1814", note: null }] });
+});
+
+test("functions counts the rows that uses gives", async () => {
+  const [{ answer: functions }, { answer: uses }] = await Promise.all([gander("functions", NETWORK, "--json"), gander("uses", NETWORK, "dial", "--json")].map(async (run) => JSON.parse((await run).out)));
+  expect(functions.find(({ name }: { name: string }) => name === "dial").uses).toBe(uses.length);
+});
+
+test("what the user wrote goes away only with --remove", async () => {
+  expect((await gander("comment", CRASH, "main")).error).toContain("write the text, or --remove");
+  expect((await gander("comment", CRASH, "main", "a text")).code).toBe(0);
+  expect((await gander("comment", CRASH, "main", "b", "--remove")).code).toBe(1);
+  expect((await gander("mark", CRASH, "main")).error).toContain("write the mark, or --remove");
+  expect((await gander("comment", CRASH, "main", "--remove")).code).toBe(0);
+  expect((await gander("comments", CRASH)).out).toBe("(nothing)\n");
 });
 
 test("a place of an answer works as an address", async () => {
@@ -55,7 +84,9 @@ test("a place of an answer works as an address", async () => {
   expect(place).toContain("0x1870");
   expect(place).toBe(at!);
   expect(section).toBe(at!);
-  expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).function[0].name).toBe("dial");
+  expect((await gander("code", NETWORK, "dial+110-2")).out).toBe((await gander("code", NETWORK, "0x187c")).out);
+  expect((await gander("bytes", NETWORK, ".got.plt", "8")).out).toBe((await gander("bytes", NETWORK, ".got.plt+0", "8")).out);
+  expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).answer.name).toBe("dial");
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
 });
 
@@ -63,8 +94,30 @@ test("a limit says how many rows are left", async () => {
   const all = JSON.parse((await gander("functions", NETWORK, "--json")).out);
   expect(all.more).toBe(0);
   const { out } = await gander("functions", NETWORK, "--limit", "3", "--skip", "2", "--json");
-  expect(JSON.parse(out)).toMatchObject({ functions: all.functions.slice(2, 5), more: all.functions.length - 5 });
-  expect((await gander("imports", NETWORK, "--limit", "4")).out).toEndWith("(6 more. --skip 4 shows them)\n");
+  expect(JSON.parse(out)).toMatchObject({ answer: all.answer.slice(2, 5), more: all.answer.length - 5 });
+  expect((await gander("imports", NETWORK, "--limit", "4")).error).toBe("(6 more. --skip 4 shows them)\n");
+  expect((await gander("imports", NETWORK, "--limit", "2.5")).error).toContain("--limit needs a whole number over 0");
+});
+
+test("the code of a function comes in parts, and the rest of the answer only with the first one", async () => {
+  const read = async (...args: string[]) => JSON.parse((await gander("function", NETWORK, "dial", "--json", ...args)).out);
+  const [all, first, next] = await Promise.all([read(), read("--limit", "5"), read("--skip", "5", "--limit", "3")]);
+  expect(first.more).toBe(all.answer.code.length - 5);
+  expect(first.answer).toEqual({ ...all.answer, code: all.answer.code.slice(0, 5) });
+  expect(next.answer).toEqual({ address: "0x1810", name: "dial", code: all.answer.code.slice(5, 8) });
+});
+
+test("what a command does not use is an error, and says what to do", async () => {
+  const problem = async (...args: string[]) => (await gander(...args)).error;
+  expect(await Promise.all([
+    problem("functions", NETWORK, "--at", "main"), problem("function", NETWORK, "dial", "5"), problem("function", NETWORK), problem(NETWORK, "function", "dial"),
+    problem("function", "dial", NETWORK), problem("crash", NETWORK, "nothing.txt"), problem("functions", folder), problem("strngs", NETWORK),
+  ])).toEqual([
+    expect.stringContaining("functions has no option --at. It is for run."), expect.stringContaining("5 is too much for function: gander function <file> <function>"),
+    expect.stringContaining("function needs more: gander function <file> <function>"), `the command goes first: gander function ${NETWORK} dial\n`,
+    `there is no file dial. The file goes first: gander function ${NETWORK} dial\n`, "there is no file nothing.txt\n", expect.stringContaining("it is a folder"),
+    "there is no command or file strngs. Did you mean strings?\n",
+  ]);
 });
 
 test("the skill leads to the guide and does not touch the skills of others", async () => {
@@ -83,21 +136,21 @@ test("the skill leads to the guide and does not touch the skills of others", asy
 });
 
 test("marks say what is left to read", async () => {
-  await gander("mark", RECORDS, "0x1001a7b", "suspicious", "the", "count", "can", "be", "8");
+  await gander("mark", RECORDS, "0x1001a7b", "suspicious", "--reason", "the count can be 8");
   await gander("mark", RECORDS, "0x1001a20", "reviewed", "--agent", "--reason", "less than 32");
-  expect(JSON.parse((await gander("marks", RECORDS, "--json")).out).marks).toEqual([
+  expect(JSON.parse((await gander("marks", RECORDS, "--json")).out).answer).toEqual([
     { address: "0x1001a20", name: "sub_1001a20", mark: "reviewed", by: "agent", why: "less than 32" },
     { address: "0x1001a60", name: "sub_1001a60", mark: "suspicious", by: "user", why: "the count can be 8" },
   ]);
-  expect(JSON.parse((await gander("marks", RECORDS, "unmarked", "--json")).out).marks).toHaveLength(5);
+  expect(JSON.parse((await gander("marks", RECORDS, "unmarked", "--json")).out).answer).toHaveLength(5);
   expect((await gander("mark", RECORDS, "0x1001a20", "good")).error).toContain("good is not a mark");
 });
 
 test("two recordings show only what is not the same", async () => {
   const bytes = await Bun.file(CRASH).bytes();
-  const functions: { address: string; name: string }[] = JSON.parse((await gander("functions", CRASH, "--json")).out).functions;
+  const functions: { address: string; name: string }[] = JSON.parse((await gander("functions", CRASH, "--json")).out).answer;
   const offsetOf = (wanted: string) => Number(BigInt(functions.find(({ name }) => name === wanted)!.address) - code.address) + code.offset;
-  const [mapping] = JSON.parse((await gander("mappings", CRASH, "--json")).out).mappings.filter(({ permissions }: { permissions: string }) => permissions.includes("x"));
+  const [mapping] = JSON.parse((await gander("mappings", CRASH, "--json")).out).answer.filter(({ permissions }: { permissions: string }) => permissions.includes("x"));
   const code = { address: BigInt(mapping.address), offset: Number(mapping.fileOffset) };
   const write = async (name: string, blocks: number[][]) => {
     const head = new Bun.CryptoHasher("sha256").update(bytes.subarray(0, 4096)).digest("hex");
@@ -106,7 +159,7 @@ test("two recordings show only what is not the same", async () => {
   };
   const good = await write("good.run", [[offsetOf("main"), 1, 1], [offsetOf("put"), 1, 7], [offsetOf("tell"), 1, 1]]);
   const bad = await write("bad.run", [[offsetOf("main"), 1, 1], [offsetOf("put"), 1, 2]]);
-  expect(JSON.parse((await gander("ran", CRASH, good, bad, "--json")).out).ran).toMatchObject([
+  expect(JSON.parse((await gander("ran", CRASH, good, bad, "--json")).out).answer).toMatchObject([
     { difference: `function only in ${good}`, where: "tell", first: 1, second: 0 },
     { difference: "other number of times", where: "put", first: 7, second: 2 },
   ]);

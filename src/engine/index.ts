@@ -4,6 +4,7 @@ export type { CallTarget, CodeFunction, DiscoveredFunction, SlotTarget, Stub } f
 export { type ImportLink, type Library, LinkScope, type Location, type ModuleLink } from "./project/linkScope.ts";
 export { readCode } from "./listing/readCode.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
+export { lettersIn } from "./listing/letters.ts";
 export { createListing, type ListingRow } from "./listing/listing.ts";
 export { ENDS_OF_LISTING, findRow, orderInListing } from "./listing/rowOrder.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
@@ -43,7 +44,7 @@ export { LibraryStore } from "./debugging/libraryStore.ts";
 export { qemuProgram } from "./debugging/qemuServer.ts";
 export { type Condition, parseCondition } from "./debugging/condition.ts";
 export { systemCallNumber } from "./debugging/systemCalls.ts";
-export { type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
+export { type MemoryAnswer, type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
 export { type ProgramStop, runProgram } from "./debugging/runProgram.ts";
 export { findRan, Ran, type RanFunction } from "./recording/ran.ts";
 export { findRecorded, isRecording, readRecording, writeRecording } from "./recording/recordingFile.ts";

@@ -4,29 +4,32 @@ import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
-import type { RunView } from "../run/run.ts";
+import type { LiveValue, RunView } from "../run/run.ts";
 import type { Condition } from "./condition.ts";
 import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
-import type { MemoryQuestion } from "./readMemory.ts";
+import type { MemoryAnswer, MemoryQuestion } from "./readMemory.ts";
 import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
+
+/** `address` null: gander does not have its file. */
+export interface StopCall { where: string; address: Address | null }
 
 /** A moment when the program did not run. */
 export interface ProgramStop {
   /** The number of the process that stopped. null: the program has only one. */
   process: number | null;
   stopped: string;
-  /** The address in the open file. null: it is in another file, or the program ended. */
-  at: string | null;
+  /** Where it is in the open file. null: it is in another file, or the program ended. */
+  address: Address | null;
   /** The first one is where the program is. */
-  calls: string[];
+  calls: StopCall[];
   /** The arguments and local variables of the first call with debug information. */
   variables: string[];
-  registers: string[];
-  /** Each one of `reads`, with its bytes or its instructions. */
-  memory: string[];
+  registers: Pick<LiveValue, "label" | "value" | "meaning">[];
+  /** The answer to each one of `reads`. */
+  memory: MemoryAnswer[];
   /** The calls of the other threads, when a signal or the time stopped the program. */
   threads: string[];
   /** What the program wrote, in the last stop. */
@@ -74,6 +77,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const silent = Promise.withResolvers<"silent">();
   const timers: Timer[] = [];
   const missing = new Map<string, string>();
+  const places = new Map<string, string>();
   try {
     for (const { text, address, isImport = false } of limits.places) {
       const [, library, name] = /^([^:]+):([^:].*)$/.exec(text) ?? [];
@@ -82,6 +86,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       const at = address !== null && (inLibrary === null || "problem" in inLibrary) ? { path, address } : inLibrary!;
       if ("problem" in at) return at;
       missing.set(keyOf(at), text);
+      places.set(keyOf(at), text);
       await run.setBreakpoint(at, true);
     }
     const { systemCalls = [] } = limits;
@@ -99,6 +104,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if ("problem" in found) return found;
       const { view } = found;
       if (view?.at) missing.delete(keyOf(view.at));
+      if (found.view?.at && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? hex(found.view.at.address)}`;
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
@@ -111,7 +117,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
         const others = await Promise.race([processes.others(), silent.promise]);
         const all = [{ process, stop: found.stop, where: found.where }, ...(others === "silent" ? [] : others).flatMap(({ process, stop }) => ("stop" in stop && !stop.view.ended ? [{ process, stop: stop.stop, where: stop.where }] : []))];
         const main = all.find(({ process }) => process === run) ?? all[0]!;
-        const lines = all.filter((each) => each !== main).map(({ process, stop, where }) => `process ${process.number}${after(where)}: ${stop.calls.slice(0, THREAD_CALLS).join(" < ")}`);
+        const lines = all.filter((each) => each !== main).map(({ process, stop, where }) => `process ${process.number}${after(where)}: ${stop.calls.slice(0, THREAD_CALLS).map(({ where }) => where).join(" < ")}`);
         stops.push({ ...numbered(main.stop, main.process), threads: [...main.stop.threads, ...lines] });
         end = "late";
       } else {
@@ -199,19 +205,19 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
   return {
     process: null,
     stopped: view.stopped,
-    at: view.at && view.at.path === run.path ? hex(view.at.address) : null,
-    calls: withoutMiddle(view.calls.map(({ where, at }) => (at === null || where === hex(at.address) ? where : `${where}  ${hex(at.address)}`))),
+    address: view.at && view.at.path === run.path ? view.at.address : null,
+    calls: withoutMiddle(view.calls.map(({ where, at }) => ({ where, address: at && at.address }))),
     variables: variables.map(({ text }) => text.map(({ text }) => text).join("")),
-    registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => `${label} = ${value}${meaning === null ? "" : `  ${meaning}`}`),
-    memory: view.ended ? [] : (await Promise.all(reads.map((read) => run.read(read)))).flat(),
+    registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => ({ label, value, meaning })),
+    memory: view.ended ? [] : await Promise.all(reads.map((read) => run.read(read))),
     threads: [],
     output: [],
     notes: [],
   };
 }
 
-const withoutMiddle = (calls: string[]) =>
-  calls.length <= FIRST_CALLS + LAST_CALLS + 1 ? calls : [...calls.slice(0, FIRST_CALLS), `(${calls.length - FIRST_CALLS - LAST_CALLS} more calls)`, ...calls.slice(-LAST_CALLS)];
+const withoutMiddle = (calls: StopCall[]) =>
+  calls.length <= FIRST_CALLS + LAST_CALLS + 1 ? calls : [...calls.slice(0, FIRST_CALLS), { where: `(${calls.length - FIRST_CALLS - LAST_CALLS} more calls)`, address: null }, ...calls.slice(-LAST_CALLS)];
 
 async function firstWithVariables(run: DebugSession, { calls }: RunView): Promise<number> {
   for (const call of calls.keys()) if (await run.variables({ call, opened: [], columns: COLUMNS })) return call;

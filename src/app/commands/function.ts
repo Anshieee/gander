@@ -1,58 +1,61 @@
-import { type CallTarget, createListing, describeIncoming, describeUse, findUses, type ListingRow, locate, markAt, type OpenImage, placeText, type Reference, referenceText, typeText } from "../../engine/index.ts";
-import { hex } from "../../shared/index.ts";
+import { type CallTarget, createListing, describeIncoming, findUses, locate, markAt, type OpenImage, type Reference, referenceText, typeText } from "../../engine/index.ts";
+import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
+import { instructionOf, instructionText, notesOf } from "./codeLine.ts";
 import { describeLine } from "./describeLine.ts";
+import { Item, type Row } from "../output.ts";
 import { findFunctionByText } from "./findFunction.ts";
+import { uniqueItems, useItem } from "./items.ts";
 
-const MAX_CODE = 400;
-const MAX_ENTRIES = 40;
-/** Where the notes start. A longer instruction moves only its own. */
-const INSTRUCTION_WIDTH = 44;
+/** How many lines of code are printed without --limit. */
+const USUAL_CODE = 400;
 
 export const functionCommand: CodeCommand = {
   needs: "code",
   summary: "All about one function: its code, what it calls, what uses it, its strings and its data",
   args: "<function>",
   run: (opened, [text]) => {
-    const found = findFunctionByText(opened, text);
+    const found = findFunctionByText(opened, text!);
     if ("problem" in found) return found;
     const { address } = found;
     const mark = markAt(opened, address);
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
-    const leftOut: string[] = [];
-    /** The same thing can be used many times, and it is there once. */
-    const cut = (what: string, lines: readonly string[], max: number, command: string) => {
-      const unique = [...new Set(lines)];
-      if (unique.length > max) leftOut.push(`${unique.length - max} more of ${what}, in the command ${command}`);
-      return unique.slice(0, max);
-    };
-    return [{
+    const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened) || null }, `${hex(row.address)}  ${instructionText(row, opened)}`));
+    const name = opened.names.ofFunction(address);
+    // Who asks for the next lines has the rest already.
+    return { length: rows.length, usual: USUAL_CODE, short: ["usedBy", "calls", "strings", "data"], report: (start, end): Row => (start > 0 ? { address: hex(address), name, code: codeBetween(start, end) } : {
       address: hex(address),
-      name: opened.names.ofFunction(address),
+      name,
       signature: opened.signatures.textAt(address),
       fromOthers: describeIncoming(opened, address).map(({ place, text, isDisagreement }) => `${place}: ${text}${isDisagreement ? " (they disagree, so gander uses none)" : ""}`),
       returns: opened.functions.neverReturns({ kind: "function", address }) ? "never" : null,
-      mark: mark && `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`,
+      mark: mark && new Item({ ...mark }, `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`),
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
-      usedBy: cut("usedBy", findUses(opened, locate(opened, address)!).map((use) => describeUse(opened, use)).map((use) => `${use.how} ${placeText(use)}`), MAX_ENTRIES, "uses"),
-      calls: cut("calls", targets.map((to) => targetText(opened, to)), MAX_ENTRIES, "listing"),
-      strings: cut("strings", references.flatMap((reference) => (reference.kind === "string" ? [`${hex(reference.address)} ${referenceText(reference)}`] : [])), MAX_ENTRIES, "listing"),
-      data: cut("data", references.flatMap((reference) => (isData(opened, reference) ? [dataText(opened, reference)] : [])), MAX_ENTRIES, "listing"),
-      code: cut("code", rows.map((row) => `${hex(row.address)}  ${instructionText(row, opened)}`), MAX_CODE, "listing"),
-      leftOut,
-    }];
+      usedBy: uniqueItems(findUses(opened, locate(opened, address)!).map((use) => useItem(opened, use))),
+      calls: uniqueItems(targets.map((to) => targetItem(opened, to))),
+      strings: uniqueItems(references.flatMap((reference) => (reference.kind === "string" ? [new Item({ address: hex(reference.address), text: reference.text }, `${hex(reference.address)} ${referenceText(reference)}`)] : []))),
+      data: uniqueItems(references.flatMap((reference) => (isData(opened, reference) ? [dataItem(opened, reference)] : []))),
+      code: codeBetween(start, end),
+    }) };
   },
 };
 
-function targetText({ names, signatures }: OpenImage, to: CallTarget): string {
+function targetItem({ names, signatures }: OpenImage, to: CallTarget): Item {
+  const itemOf = (at: Address | null, name: string, signature: string | null, text: string) => new Item({ kind: to.kind, address: at === null ? null : hex(at), name, signature }, text);
   switch (to.kind) {
-    case "function": return `${hex(to.address)} ${signatures.textAt(to.address) ?? names.ofFunction(to.address)}`;
-    case "insideFunction": return `${hex(to.address)} inside ${names.ofFunction(to.function)}`;
-    case "import": return `import ${signatures.textOfImport(to.import) ?? to.import.sourceName}`;
-    case "computed": return "(an address that the program computes)";
-    case "outside": return `${hex(to.address)} (there is no code)`;
+    case "function": {
+      const [name, signature] = [names.ofFunction(to.address), signatures.textAt(to.address)];
+      return itemOf(to.address, name, signature, `${hex(to.address)} ${signature ?? name}`);
+    }
+    case "insideFunction": return itemOf(to.address, names.ofFunction(to.function), null, `${hex(to.address)} inside ${names.ofFunction(to.function)}`);
+    case "import": {
+      const signature = signatures.textOfImport(to.import);
+      return itemOf(null, to.import.sourceName, signature, `import ${signature ?? to.import.sourceName}`);
+    }
+    case "computed": return new Item({ kind: to.kind }, "(an address that the program computes)");
+    case "outside": return new Item({ kind: to.kind, address: hex(to.address) }, `${hex(to.address)} (there is no code)`);
   }
 }
 
@@ -62,24 +65,10 @@ const isData = ({ functions, memory }: OpenImage, reference: Reference): referen
   reference.kind === "symbol" || (reference.kind === "address" && functions.startOf(reference.address) === null && memory.mappingOf(reference.address) !== null)
 );
 
-function dataText({ variables, debug }: OpenImage, reference: DataReference): string {
+function dataItem({ variables, debug }: OpenImage, reference: DataReference): Item {
   const { address } = reference;
-  const name = reference.kind === "symbol" ? reference.name : "(no name)";
+  const name = reference.kind === "symbol" ? reference.name : null;
   const variable = variables.at(address);
-  return `${hex(address)} ${name}${variable ? `: ${typeText(debug.types, variable.type)}` : ""}`;
-}
-
-/** Such as `mov edi, dword ptr [r14 + 4]    ; addrinfo->ai_family; domain`. */
-export function instructionText(row: ListingRow, { names }: OpenImage): string {
-  if (row.kind === "part") return `${row.name}:`;
-  const [instruction, ...notes] = row.kind === "gap" ? [`(${row.size} bytes not reached)`] : [
-    `${row.text.mnemonic} ${row.text.operands}`.trim(),
-    // A jump has its address in the operands, and what is relative to `rip` does not.
-    row.reference && !row.text.operands.includes(referenceText(row.reference)) && referenceText(row.reference),
-    row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${names.ofFunction(row.meaning.from)})`}`,
-    row.meaning?.argument,
-    row.neverReturns && "never returns",
-  ];
-  const comment = [...notes, row.comment && `comment: ${JSON.stringify(row.comment)}`].filter(Boolean).join("; ");
-  return comment ? `${instruction!.padEnd(INSTRUCTION_WIDTH)}; ${comment}` : instruction!;
+  const type = variable ? typeText(debug.types, variable.type) : null;
+  return new Item({ address: hex(address), name, type }, `${hex(address)} ${name ?? "(no name)"}${type ? `: ${type}` : ""}`);
 }
