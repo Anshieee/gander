@@ -27,6 +27,7 @@ test("what is not a condition says so", () => {
 
 test("the size can be a register, as in write(fd, rsi, rdx)", () => {
   expect(parseMemoryQuestion("rsi:rdx")).toEqual({ text: "rsi", size: "rdx", isCode: false });
+  expect(parseMemoryQuestion("rip-2:20i")).toEqual({ text: "rip-2", size: "20", isCode: true });
 });
 
 test("a number is decimal without 0x, in places and in sizes", async () => {

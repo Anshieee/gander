@@ -3,7 +3,7 @@ import { integerOf } from "./integers.ts";
 import { REGISTERS } from "./liveValues.ts";
 
 const PART = /([+-]?)\s*(\w+)\s*/y;
-const NO_VALUES: RegisterValues = new Map(REGISTERS.map((name) => [name, new Uint8Array(8)]));
+const NO_VALUES: RegisterValues = new Map([...REGISTERS, "rip"].map((name) => [name, new Uint8Array(8)]));
 
 /** Says if `findAddress` can read it, before there is a process. */
 export const isAddressText = (text: string): boolean => findAddress(text, NO_VALUES) !== null;
