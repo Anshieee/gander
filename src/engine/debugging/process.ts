@@ -44,7 +44,7 @@ export class Process {
   private threadList: Promise<readonly Thread[]> | null = null;
 
   private constructor(
-    readonly target: Target, public modules: ProcessModules, private readonly decoder: Decoder, private readonly connected: Connected,
+    readonly target: Target, public modules: ProcessModules, readonly decoder: Decoder, private readonly connected: Connected,
     /** The process ran before gander, so gander must not end it. */
     readonly wasRunning: boolean, public stop: Stop, readonly interruption = new Interruption(target, connected),
   ) {}

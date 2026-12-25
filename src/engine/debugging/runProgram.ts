@@ -9,6 +9,7 @@ import type { Condition } from "./condition.ts";
 import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
+import type { MemoryQuestion } from "./readMemory.ts";
 import { systemCallName } from "./systemCalls.ts";
 
 /** A moment when the program did not run. */
@@ -23,7 +24,7 @@ export interface ProgramStop {
   /** The arguments and local variables of the first call with debug information. */
   variables: string[];
   registers: string[];
-  /** Each text of `reads`, with its bytes. */
+  /** Each one of `reads`, with its bytes or its instructions. */
   memory: string[];
   /** The calls of the other threads, when a signal or the time stopped the program. */
   threads: string[];
@@ -40,8 +41,8 @@ export interface RunLimits {
   systemCalls?: readonly number[];
   /** Which stops at `places` and `systemCalls` to give. null: all of them. */
   condition: Condition | null;
-  /** What to read at each stop, such as `rsi:32` or `rsp+0x20:8`. */
-  reads: readonly { text: string; size: number }[];
+  /** What to read at each stop. */
+  reads: readonly MemoryQuestion[];
   stops: number;
   seconds: number;
 }
@@ -190,7 +191,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     calls: withoutMiddle(view.calls.map(({ where, at }) => (at === null || where === hex(at.address) ? where : `${where}  ${hex(at.address)}`))),
     variables: variables.map(({ text }) => text.map(({ text }) => text).join("")),
     registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => `${label} = ${value}${meaning === null ? "" : `  ${meaning}`}`),
-    memory: view.ended ? [] : await Promise.all(reads.map((read) => readAt(run, read))),
+    memory: view.ended ? [] : (await Promise.all(reads.map((read) => run.read(read)))).flat(),
     threads: [],
     output: [],
     notes: [],
@@ -203,11 +204,4 @@ const withoutMiddle = (calls: string[]) =>
 async function firstWithVariables(run: DebugSession, { calls }: RunView): Promise<number> {
   for (const call of calls.keys()) if (await run.variables({ call, opened: [], columns: COLUMNS })) return call;
   return -1;
-}
-
-async function readAt(run: DebugSession, { text, size }: RunLimits["reads"][number]): Promise<string> {
-  const bytes = await run.read(text, size);
-  if ("problem" in bytes) return `${text}: ${bytes.problem}`;
-  const letters = Buffer.from(bytes.bytes).toString("latin1").replace(/[^ -~]/g, ".");
-  return `${text} = ${hex(bytes.at)}: ${bytes.bytes.toHex().replace(/(..)(?=.)/g, "$1 ")}  ${letters}`;
 }

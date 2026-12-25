@@ -47,7 +47,7 @@ ${Object.entries(COMMANDS).map(([name, { summary, args = "" }]) => `  ${`${name}
   --at <place>                      where run stops: a name, an address, a function of a library such as malloc or libc:malloc, or a system call such as syscall:connect. It can be there many times
   --if <condition>                  only stop there when it is true, such as rdi=5, esi>0x100, rsp+8:4!=0 or rdi=text:hello
   --stops <number>                  how many times run stops at most. Without it, 10
-  --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8. It can be there many times
+  --read <address>:<bytes>          memory that run shows at each stop, such as rsi:32 or rsp+0x20:8, or instructions, such as rip:20i. It can be there many times
   --stdin <file>                    what the program of run reads from stdin
   --serve <port>=<file>             answers the program of run with the file when it connects to the port of 127.0.0.1. It can be there many times
   --send <port>=<file>              sends the file to the program of run when it listens at the port, and shows its answer. It can be there many times

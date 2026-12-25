@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
-import { address } from "../../shared/index.ts";
+import { address, hex } from "../../shared/index.ts";
 import { analyzeImage, type OpenImage } from "../openImage.ts";
 import { createListing } from "./listing.ts";
+import { readCode } from "./readCode.ts";
 import { describeAddress, referenceText } from "./reference.ts";
 
 const decoder = await openDecoder();
@@ -22,6 +23,21 @@ test("the listing of main names what each instruction points to", async () => {
   expect(references.map(referenceText)).toEqual([
     "import missing", "0x10016af", "import missing", "import stderr", "sub_1001700", '"%d\\n"', "import fprintf", "import strtol",
   ]);
+});
+
+test("code can be read from any address, also in data, and a byte that is not code counts as one", async () => {
+  const opened = (await open(hello))!;
+  const read = (file: OpenImage, at: bigint, count: number) => readCode(file, address(at), count).map(({ address, text, reference }) => [hex(address), text, reference && referenceText(reference)]);
+  const main = createListing(opened, opened.functions.at(address(0x1001690n))!).flatMap((row) => (row.kind === "instruction" ? [`${row.text.mnemonic} ${row.text.operands}`.trim()] : []));
+  expect(read(opened, 0x1001690n, main.length).map(([, text]) => text!)).toEqual(main);
+
+  // In .data: jmp to itself + 4, a byte that is not code, and ret. The jump goes to something that looks like text.
+  const bytes = hello.slice();
+  bytes.set(Uint8Array.fromHex("eb02 06 c3 41420000".replaceAll(" ", "")), 0x780);
+  expect(read((await open(bytes))!, 0x1002780n, 4)).toEqual([
+    ["0x1002780", "jmp 0x1002784", "0x1002784"], ["0x1002782", null, null], ["0x1002783", "ret", null], ["0x1002784", "add byte ptr [rax], al", null],
+  ]);
+  expect(read(opened, 0x1n, 4)).toEqual([]);
 });
 
 test("a number that is the address of a string shows it", async () => {

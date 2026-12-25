@@ -25,6 +25,12 @@
 | `"usage` | strings |
 | `:todo` | comments |
 
+## Code outside of a function
+
+`gander code ./a.out 0x601310 40` shows 40 instructions from any address. The other commands need a function, and code in the data has none.
+It reads one instruction after the other and does not make a function, so the analysis stays the same. When the address is in the
+middle of an instruction, the first ones are wrong. `disassemble` of gdb also needs a function there, and `x/20i` does not.
+
 ## The screen
 
 Functions are on the left and the listing is in the centre. What uses the function is at the
@@ -234,6 +240,7 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
+`--read rip:20i` shows 20 instructions of the memory in the place of the bytes, as `x/20i $rip` of gdb. That is how to read code that the program unpacked.
 A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
 leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
 static program without names. When a signal or the time stops the program, `threads` has the calls of the other

@@ -17,7 +17,7 @@ export class Code {
   private readonly regions: Region[] = [];
   private readonly ranges: readonly CodeRange[];
 
-  constructor(decoder: Decoder, image: Image, bytes: Uint8Array) {
+  constructor(readonly decoder: Decoder, image: Image, bytes: Uint8Array) {
     let first = 0;
     for (const { address: start, source, permissions } of image.mappings) {
       if (!permissions.execute || !source) continue;

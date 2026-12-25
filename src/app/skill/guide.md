@@ -23,6 +23,7 @@ data and its code in one answer. `leftOut` says what did not fit and which comma
 ```sh
 gander function ./a.out parse_header
 gander function ./a.out 0x401a20        # any address inside it works too
+gander code ./a.out 0x601310 40         # 40 instructions from any address, also in data where gander sees no function
 ```
 
 A line of code has the address, the instruction and notes after `;`:
@@ -148,6 +149,7 @@ so ask the user first when you do not know where the file comes from.
 gander run ./a.out -- argument                              # does it crash, and where? What does it write?
 gander run ./a.out --at parse_header --stdin input.bin      # its variables and registers each time
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
+gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
 gander run ./a.out --at malloc --if 'rdi>0x10000'            # who asks for so much? malloc is in libc
 gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names

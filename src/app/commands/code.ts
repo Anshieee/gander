@@ -1,7 +1,8 @@
-import { createListing, describeValues, findBlocks, type ListingRow, type OpenImage, referenceText, search } from "../../engine/index.ts";
+import { createListing, describeValues, findBlocks, type ListingRow, type OpenImage, readCode, referenceText, search } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
+import { findAddress } from "./findAddress.ts";
 import { findFunctionByText } from "./findFunction.ts";
 import { functionCommand } from "./function.ts";
 
@@ -80,6 +81,20 @@ export const codeCommands: Record<string, CodeCommand> = {
       const { frame } = describeValues(opened, found);
       if (!frame) return { problem: `${args[0]} has more than 100 KB of code, and gander does not follow the stack of such a large function` };
       return frame.map(({ offset, uses, ...place }) => ({ offset: signedHex(offset), ...place, uses: uses.length }));
+    },
+  },
+  code: {
+    needs: "code",
+    summary: "The instructions from any address, also where gander found no function. Without a count, 20 of them",
+    args: "<address> [count]",
+    run: (opened, [text, countText = "20"]) => {
+      const at = findAddress(opened, text);
+      if (typeof at === "object") return at;
+      const count = Number(countText);
+      if (!Number.isInteger(count) || count < 1) return { problem: `${countText} is not a number of instructions` };
+      const rows = readCode(opened, at, count);
+      if (rows.length === 0) return { problem: `the file has no bytes at ${hex(at)}` };
+      return rows.map(({ address, bytes, text, reference }) => ({ address: hex(address), bytes: bytes.toHex(), instruction: text ?? "(not code)", reference: reference ? referenceText(reference) : "" }));
     },
   },
   listing: {

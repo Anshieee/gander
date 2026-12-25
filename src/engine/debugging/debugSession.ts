@@ -5,7 +5,6 @@ import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import { type FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
-import { findAddress } from "../run/findAddress.ts";
 import { Turns } from "../run/turns.ts";
 import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
@@ -20,6 +19,7 @@ import type { Condition } from "./condition.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
 import { Process } from "./process.ts";
+import { type MemoryQuestion, readMemory } from "./readMemory.ts";
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
 import { whenEnded } from "./whenEnded.ts";
@@ -123,12 +123,8 @@ export class DebugSession implements Run {
     return this.turns.add(async () => this.places.find(what, await this.process.registers(), this.live)).catch(whenEnded({ problem: "The connection with gdbserver ended" }));
   }
 
-  /** `what`: text such as "rsi" or "rsp+0x20". */
-  async read(what: string, size: number): Promise<{ at: Address; bytes: Uint8Array } | { problem: string }> {
-    const at = findAddress(what, await this.process.registers());
-    if (at === null) return { problem: "it is not a register or an address" };
-    const bytes = await this.process.target.read(address(at), size);
-    return bytes ? { at: address(at), bytes } : { problem: `the process does not have these bytes at ${hex(address(at))}` };
+  read(question: MemoryQuestion): Promise<string[]> {
+    return readMemory(question, this.process, this.live, this.places, this.process.decoder);
   }
 
   memory(inside: Address, around: Address, margin: number, width: number): Promise<MemoryView | null> {
