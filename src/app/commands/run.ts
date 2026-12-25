@@ -9,7 +9,7 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- arguments]",
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record }) => {
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       for (const text of at) {
@@ -53,16 +53,29 @@ export const runCommands: Record<string, ProcessCommand> = {
         if (peers.some((peer) => peer.port === Number(port) && peer.kind === kind)) return { problem: `there can only be one --${kind} for the port ${port}` };
         peers.push({ kind, port: Number(port), file });
       }
+      const wantedFiles = new Map<string, string>();
+      for (const text of gets) {
+        const [, from, to] = /^([^=\n]+)=(.+)$/s.exec(text) ?? [];
+        if (from === undefined || to === undefined) return { problem: `${text} is not a file of the program and a file to write, such as /tmp/out=out.bin` };
+        wantedFiles.set(from, to);
+      }
+      if (server !== null && gets.length > 0) return { problem: "only the QEMU of gander can give the files of the program, so --get does not go with --debug" };
       const scope = await LinkScope.open(path, places);
       const findFile = async (module: Parameters<LinkScope["findModule"]>[0]) => {
         const link = "problem" in scope ? null : await scope.findModule(module);
         return link?.kind === "found" ? link.path : null;
       };
       let recorded: Recorded | null = null;
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; } });
+      let left: ReadonlyMap<string, Uint8Array> = new Map();
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
       if (record !== null) answer.at(-1)!.notes.push(await save(record, recorded, path));
+      for (const [from, to] of wantedFiles) {
+        const bytes = left.get(from);
+        if (bytes) await Bun.write(to, bytes);
+        answer.at(-1)!.notes.push(bytes ? `${to} has the ${bytes.length} bytes of ${from}` : `the program left no file ${from}, so gander did not write ${to}`);
+      }
       return answer.map((stop) => ({ ...stop }));
     },
   },

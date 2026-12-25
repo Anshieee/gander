@@ -28,6 +28,8 @@ export interface QemuProgram {
   temporary: string;
   /** Gets what the program did, when all ended. null: nobody wants it, and the program is a bit faster. */
   record: ((recorded: Recorded) => void) | null;
+  /** The files that the program writes and somebody wants, by their paths there. `give` gets those that it left, when all ended. null: none. */
+  results: { paths: readonly string[]; give: (files: ReadonlyMap<string, Uint8Array>) => void } | null;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";
@@ -42,11 +44,12 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, variables, peers, loader, system, temporary, record }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, peers, loader, system, temporary, record, results }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
     if (record !== null) return { problem: "to record what the program runs, gander needs Docker or Podman" };
+    if (results !== null) return { problem: "to get a file of the program, gander needs Docker or Podman. Without them, the program writes its files on this computer" };
     if (process.platform !== "linux" || !Bun.which("qemu-x86_64") || !Bun.which("socat")) return { problem: "QEMU needs Docker or Podman. On Linux, qemu-user and socat are enough" };
     return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", linesOf(peers), path, path, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   }
@@ -54,11 +57,11 @@ export async function startQemu({ path, words, input, variables, peers, loader, 
   if (typeof image !== "string") return image;
   const given = await copyGiven(temporary, input, peers);
   const { options, command } = inContainer({ path, input, peers, system }, given, process.cwd());
-  const started = start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...(record === null ? [] : ["--env=GANDER_RECORD=1"]), ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
+  const started = start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...(record === null ? [] : ["--env=GANDER_RECORD=1"]), ...(results === null ? [] : [`--env=GANDER_GET=${results.paths.join("\n")}`]), ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   const clean = () => rmSync(given, { recursive: true, force: true });
   process.once("exit", clean); // gander can end before the container
   started.ended.then(() => { process.off("exit", clean); clean(); });
-  return splitProcesses(started, record);
+  return splitProcesses(started, record, results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))));
 }
 
 /**
