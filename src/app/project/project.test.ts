@@ -48,3 +48,23 @@ test("inside a project, a command knows the files and the options", async () => 
   expect((await gander("router", "project", "delete")).error).toContain("there is no action delete");
   expect((await gander("router", "project", "--copy")).error).toContain("project has no option --copy");
 });
+
+test("update moves the edits to the new version, and says what to do with the others", async () => {
+  await mkdir(join(temporary, "rebuilt"));
+  const tool = join(temporary, "rebuilt/tool.so");
+  await copyFile(join(FIXTURES, "rebuilt-old.so"), tool);
+  await gander("rebuilt", "project", "new");
+  await gander("rebuilt", "project", "add", "tool.so");
+  await gander("rebuilt", "rename", "tool.so", "0x1110", "checksum");
+  await gander("rebuilt", "rename", "tool.so", "0x12c0", "close_new");
+  await gander("rebuilt", "comment", "tool.so", "0x12c0", "about it");
+  await copyFile(join(FIXTURES, "rebuilt-new.so"), tool);
+  expect((await gander("rebuilt", "rename", "tool.so", "0x1160", "checksum")).error).toContain("gander project update 'tool.so'");
+  const { out, code } = await gander("rebuilt", "project", "update");
+  expect(code).toBe(0);
+  expect(out).toContain('tool.so  1 edit moved, 2 without a sure place\n');
+  expect(out).toContain('tool.so  name "close_new", which was at 0x12c0: its code changed. Look at sub_1310\n');
+  expect(out).toContain('tool.so  comment "about it", which was at 0x12c0 close_new: its code changed. Look at sub_1310\n');
+  expect(JSON.parse((await gander("rebuilt", "project", "update", "tool.so", "--json")).out).answer).toMatchObject({ files: [{ path: "tool.so", moved: 0, left: 2 }], left: [{ kind: "name", candidates: [{ address: "0x1310" }] }, { kind: "comment" }] });
+  expect((await gander("rebuilt", "project", "update", "nothing")).error).toContain("there is no nothing in the project");
+});

@@ -1,0 +1,153 @@
+import { afterAll, expect, test } from "bun:test";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { address, hex } from "../../shared/index.ts";
+import { type Author, comment, rename } from "../edits/edit.ts";
+import type { Edit } from "../edits/editFile.ts";
+import { markFunction } from "../edits/mark.ts";
+import { declare, loadDeclarations } from "../declarations/declare.ts";
+import type { OpenImage } from "../openImage.ts";
+import type { Folders } from "../storage/folders.ts";
+import { openFile } from "../storage/openFile.ts";
+import { addFiles } from "./addFiles.ts";
+import { makeProject, openProject } from "./project.ts";
+import { updateFile } from "./updateFile.ts";
+
+const temporary = await mkdtemp(join(tmpdir(), "gander-"));
+afterAll(() => rm(temporary, { recursive: true }));
+const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf");
+const NOTHING = { libraries: [], headers: [], macros: [] };
+const USER: Author = { by: "user", reason: null };
+const at = (text: string) => address(BigInt(text));
+
+const good = <T>(result: T | { problem: string }): T => {
+  if (typeof result === "object" && result !== null && "problem" in result) throw new Error(result.problem);
+  return result as T;
+};
+
+/** A project with the old version of a program. `build` puts another file in its place. */
+async function start(name: string) {
+  const folder = join(temporary, name, "project");
+  const folders: Folders = { data: join(temporary, name, "data"), cache: join(temporary, name, "cache") };
+  good(makeProject(folder, NOTHING));
+  const file = join(folder, "tool.so");
+  const build = (version: string) => copyFile(join(FIXTURES, version), file);
+  const project = () => good(openProject(folder));
+  const add = async () => good(await addFiles(project(), [file], NOTHING, false, folders));
+  await build("rebuilt-old.so");
+  await add();
+  const open = async () => {
+    const { image } = good(await openFile(file, folders, project()));
+    for (const _ of image.functions.discover());
+    return image;
+  };
+  const update = async (to = file) => {
+    const { moved, left, diagnostics } = good(await updateFile(project(), project().files[0]!, to, folders));
+    return { moved, diagnostics, left: left.map(({ edit, why, candidates }) => [edit.kind, edit.value, why, ...candidates.map(hex)]) };
+  };
+  return { folder, folders, build, add, open, update, project };
+}
+
+const texts = (edits: readonly Edit[]) => edits.map((edit) => `${edit.kind === "type" ? edit.name : hex(edit.address)} ${edit.value}`);
+
+function edit(image: OpenImage, names: Record<string, string>, comments: Record<string, string> = {}) {
+  for (const [place, name] of Object.entries(names)) good(rename(image, at(place), name, USER));
+  for (const [place, text] of Object.entries(comments)) good(comment(image, at(place), text, USER));
+}
+
+test("the edits go to the same function of the new version, and the others say where to look", async () => {
+  const { build, open, update } = await start("moves");
+  const old = await open();
+  edit(old,
+    { "0x1110": "checksum", "0x1150": "first_limit", "0x1170": "other_limit", "0x1190": "parse", "0x1290": "close_old", "0x4060": "total" },
+    { "0x1114": "in equal code", "0x11be": "in changed code", "0x119e": "at the change", "0x2000": "a text" });
+  good(markFunction(old, at("0x1110"), "reviewed", USER));
+  good(markFunction(old, at("0x1190"), "reviewed", { by: "agent", reason: "read it all" }));
+  good(rename(old, at("0x12c0"), "undone", USER));
+  old.edits.undo("user");
+
+  await build("rebuilt-new.so");
+  expect(await update()).toEqual({
+    moved: 8, diagnostics: [],
+    left: [
+      ["name", "other_limit", "another function had the same code", "0x11c0"],
+      ["name", "close_old", "its code changed", "0x1310"], // it is gone, and that is one like it
+      ["comment", "at the change", "the code around it changed", "0x11e0"],
+      ["mark", "reviewed", "the code changed after somebody read it", "0x11e0"],
+    ],
+  });
+  const next = await open();
+  expect(texts(next.edits.history)).toEqual(["0x1160 checksum", "0x11a0 first_limit", "0x11e0 parse", "0x4060 total", "0x1164 in equal code", "0x1217 in changed code", "0x200e a text", "0x1160 reviewed"]);
+  expect(next.edits.history[0]!.time).toBe(old.edits.history[0]!.time);
+});
+
+test("a name that the user gives to a function brings its other edits", async () => {
+  const { build, open, update } = await start("again");
+  edit(await open(), { "0x12c0": "close_new" }, { "0x12c0": "about it" });
+  await build("rebuilt-new.so");
+  expect(await update()).toMatchObject({ moved: 0, left: [["name", "close_new", "its code changed", "0x1310"], ["comment", "about it", "its code changed", "0x1310"]] });
+  edit(await open(), { "0x1310": "close_new" });
+  expect(await update()).toMatchObject({ moved: 1, left: [] });
+  expect((await open()).edits.comments.get(at("0x1310"))!.value).toBe("about it");
+});
+
+test("what the user did in a newer version stays as it is", async () => {
+  const { build, add, open, update } = await start("newer");
+  edit(await open(), { "0x1110": "checksum", "0x1190": "parse" });
+  await build("rebuilt-new.so");
+  await add();
+  edit(await open(), { "0x11e0": "parse_header" });
+  expect(await update()).toMatchObject({ moved: 1, left: [] });
+  const { edits } = await open();
+  expect([...edits.names.values()].map(({ value }) => value).toSorted()).toEqual(["checksum", "parse_header"]);
+  edits.undo("user");
+  expect(await update()).toMatchObject({ moved: 0 });
+  expect((await open()).edits.names.size).toBe(1);
+
+  await build("rebuilt-old.so"); // the version before is the new one now
+  await update();
+  expect(texts([...(await open()).edits.names.values()])).toEqual(["0x1110 checksum", "0x1190 parse"]);
+});
+
+test("the new version can be at another path, and takes the place of the old one", async () => {
+  const { folder, folders, open, update, project } = await start("elsewhere");
+  edit(await open(), { "0x1110": "checksum" });
+  const next = join(project().folder, "next.so");
+  await writeFile(next, "not a program");
+  await expect(update(next)).rejects.toThrow();
+  await copyFile(join(FIXTURES, "rebuilt-new.so"), next);
+  await addFiles(project(), [next], NOTHING, false, folders); // it can be in the list already
+  expect(await update(next)).toMatchObject({ moved: 1 });
+  expect(project().files).toMatchObject([{ path: next, earlier: [expect.any(String)] }]);
+  expect([...new Bun.Glob("versions/*.zst").scanSync(folder)]).toHaveLength(2);
+});
+
+test("without a copy of the old version there is nothing to compare", async () => {
+  const { folder, build, open, update } = await start("noCopy");
+  const image = await open();
+  edit(image, { "0x1110": "checksum" });
+  const [version] = [...new Bun.Glob("versions/*.zst").scanSync(folder)];
+  await writeFile(join(folder, version!), "damaged");
+  await build("rebuilt-new.so");
+  expect(await update()).toMatchObject({ moved: 0, left: [], diagnostics: [{ problem: expect.stringContaining("no copy of it") }] });
+});
+
+test.skipIf(!Bun.which("zig"))("the declarations go too, and the next command does not need the compiler", async () => {
+  const { build, open, update } = await start("declarations");
+  const old = await open();
+  good(await declare(old, "struct packet { unsigned char kind[2]; };", null, USER));
+  good(await declare(old, "int parse(struct packet *p, int n)", at("0x1190"), USER));
+  await build("rebuilt-new.so");
+  expect(await update()).toMatchObject({ moved: 2, left: [], diagnostics: [] });
+  const compiler = process.env.GANDER_CC;
+  process.env.GANDER_CC = "/nothing";
+  try {
+    const next = await open();
+    expect(await loadDeclarations(next)).toBeNull();
+    expect(next.signatures.textAt(at("0x11e0"))).toBe("int sub_11e0(packet *p, int n)");
+  } finally {
+    if (compiler === undefined) delete process.env.GANDER_CC;
+    else process.env.GANDER_CC = compiler;
+  }
+});

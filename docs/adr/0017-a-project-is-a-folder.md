@@ -1,6 +1,6 @@
 # A project is a folder with the work of the user
 
-Steps 1, 2 and 3 of the plan are done.
+Steps 1 to 4 of the plan are done.
 
 A **Project** is a folder that the user makes with `gander project new`. It has what the user cannot compute again:
 
@@ -8,6 +8,7 @@ A **Project** is a folder that the user makes with `gander project new`. It has 
 router/
   gander.json     the files of the project, by path and hash, and the options that the commands repeat
   edits.db        the names, comments, marks and declarations for all the files
+  versions/       each version of each file, small, to compare it with the next one
   recordings/     and other folders, only when there is something to put in them
 ```
 
@@ -26,12 +27,12 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 - **Many programs, and none is the main one.** Inside a project, `httpd` means `rootfs/usr/sbin/httpd`. With two of them, gander shows both and asks for the path.
   A file in the current folder with that name goes first.
 - **The files are not copied**, unless `--copy` says so. A path inside the folder is relative. When a file is not there, `gander project add` with its new
-  path knows it by its hash.
+  path knows it by its hash. But a new build takes the place of the old file, and then there is nothing to compare. So `versions/` has each version without
+  its debug information and compressed with zstd.
 - **Edits are only for this project.** A name in `libc` does not appear in the others. `project add` copies the edits that the file had, and the old ones stay.
 - **A file outside of the project can be read, and not edited.** The error says how to add it, so an agent does not fill the project in silence.
-- **A file that changed keeps its old edits.** `gander project update` takes them to the new one only where it is sure: the same symbol, or the same code. It lists
-  the others with their candidates. Before that command exists, `project add` takes the new version without the edits. `gander.json` has the hashes of the
-  earlier versions, and `edits.db` has their edits.
+- **A file that changed keeps its old edits.** `gander project update` takes them to the new one only where it is sure, and lists
+  the others with their candidates. `gander.json` has the hashes of the earlier versions, and `edits.db` has their edits.
 - **It remembers** `--libraries`, `-I` and `-D`, when they are in `project new` or `project add`. A command adds its own ones to them.
 - **A header inside the folder has a relative path**, also in the edits. So the declarations work after the folder moves, and without the compiler.
 - **It never has something to run.** A project can come from another person, so `gander.json` and `edits.db` are input that can be damaged or hostile.
@@ -43,23 +44,62 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 gander project new [folder]       makes it
 gander project add <file>...      adds files. --copy puts them inside
 gander project remove <file>      takes a file out of the list, and keeps its edits
-gander project update [file]      takes the edits to the new version of a file
+gander project update [file [new file]]    takes the edits to the new version of a file
 gander project                    the files, and which ones changed or are not there
 ```
 
 On the screen, `gander` without a file shows the files of the project, and `@` goes to another one. The place of a library that the user gives stays in the
 project. A file that is not in it says so, and `a` adds it.
 
+## How `update` finds a function again
+
+A name on the wrong function is worse than none, so these are the only reasons. They are in this order, and each one can give more of the last kind:
+
+1. Somebody gave both the same name. So the user can solve a doubtful function with `rename`, and then its comments, its mark and its types go too.
+2. The files give both the same symbol, and nothing else has it.
+3. Their code is equal, without the addresses, and nothing else has it. The texts of the strings and the names of the imports count. A function with fewer
+   than 8 instructions needs reason 4.
+4. A function that is the same uses both at the same place. They must also have code in common, and no other free function can be more alike. Dropbear 2024
+   does not have `buf_put_dss_pub_key` any more, and its caller uses `buf_put_rsa_pub_key` there.
+
+A comment in code that changed goes to an instruction only when the two before it and the two after it are the same too. A `reviewed` mark goes only with equal
+code, because nobody read the new one.
+
+Measured with programs built twice with GCC 12 `-O2`. Their static symbols were hidden from gander, and then used to check:
+
+| Program | Functions in both | Found | Wrong |
+| --- | --- | --- | --- |
+| Lua 5.4.6, 5.4.7 | 696 | 664 | 0 |
+| SQLite 3.45.1, 3.45.3 | 2137 | 1893 | 0 |
+| SQLite 3.45.3, 3.46.0 | 2140 | 1870 | 0 |
+| Redis 7.2.4, 7.2.5 (most have a dynamic symbol) | 4186 | 4138 | 0 |
+| nginx 1.24.0, 1.26.1 | 1531 | 1225 | 0 |
+| nginx 1.26.1, 1.26.2 | 1551 | 1399 | 0 |
+| BusyBox 1.36.0, 1.36.1 | 2941 | 2859 | 0 |
+| Dropbear 2022.83, 2024.85 | 587 | 518 | 0 |
+| Ninja 1.11.1, 1.12.1 (C++) | 450 | 222 | 0 |
+
+- The others are doubtful, also those that really changed. The user sees only the ones that have edits.
+- Two functions had another name and were right: one of Lua that the authors renamed, and one of the C++ library that returns something else now.
+- In code that changed, the source line of the instruction was another one for 0.3% of the places or less. Most were lines that the compiler had mixed.
+- With another level of optimization (`-O2` and then `-O3`), it finds less, and 3 of 6,150 functions were wrong. One of them was a small function that is now
+  inside of its caller, and another one with almost the same code was called there.
+
+This is what [Version Tracking](https://github.com/NationalSecurityAgency/ghidra/blob/master/Ghidra/Features/VersionTracking/src/main/help/help/topics/VersionTrackingPlugin/VT_Workflow.html)
+of Ghidra does: first the exact matches, and then the references from them. [BinDiff](https://www.zynamics.com/bindiff/manual/) also matches by the shape of the
+code and of the graph of calls, with a confidence for each match. That finds more, and some are wrong, so here such a function is only a candidate.
+
 ## Plan
 
 1. The debug information in the cache, so that a second command on a large program is fast.
 2. `new`, `add` and `remove`, with the edits and the options, for the commands.
 3. The screen.
-4. `update`. Measure it with programs that were built twice, because a name on the wrong function is worse than none.
+4. `update`.
 5. Questions about all the files, such as who uses `parse_packet`.
 
 ## Considered options
 
+- **Keep only the hashes of the functions, and not the file**: smaller. But a better way to compare would not work for the versions from before.
 - **One SQLite file for all**: easy to copy. But the tables of a large program have hundreds of megabytes, and SQLite is slower than a file for more than about
   [100 KB](https://www.sqlite.org/intern-v-extern-blob.html).
 - **One file that opens into many**, as [IDA](https://github.com/nlitsme/idbutil/blob/master/IDB-FORMAT.md) does: after a crash, the parts stay and

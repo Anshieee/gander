@@ -1,13 +1,14 @@
 # Projects
 
 [ADR 0008](../adr/0008-projects-with-many-images.md) has the reasons for the model. This page says what gander does now.
-[ADR 0017](../adr/0017-a-project-is-a-folder.md) says what a project will be, and in which steps.
+[ADR 0017](../adr/0017-a-project-is-a-folder.md) says what a project is, and what comes next.
 
 - **With a project.** `gander project new` makes a folder a project, and `gander project add` gives it files. The commands and the screen
   then use its edits and its libraries, and know its files by name.
 - **Its files on the screen.** `gander` without a file shows them, and `@` in the omnibox goes to another one. That file is then the program:
   `ctrl+d` runs it, and its imports go to its own libraries. `Esc` goes back to the file before.
 - **A file outside of it** says so at the bottom. `a` adds it with the edits that it had, or takes the new version of a file that changed.
+- **A new build.** `gander project update` moves the edits to the new version where the place is sure. It lists the others, with where to look.
 - **Libraries.** When gander asks where a library is, the folder or the file of the answer stays in the project if the library was there.
 
 Without one, and for the rest:

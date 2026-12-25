@@ -167,7 +167,7 @@ export class Project {
     const { server } = this;
     this.server = null;
     if (server !== null) void this.runner.debug(server);
-    if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version, without the names and comments of the old one`);
+    if (refusal !== null && this.own?.has(file.path)) file.editor.say(`${basename(file.path)} changed after it was added. a takes the new version. The command gander project update also takes the names and comments to it`);
     if (before !== undefined && before !== hash) file.editor.say(`${basename(file.path)} changed, so it does not have your names and comments for the old file`);
   }
 

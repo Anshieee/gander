@@ -6,6 +6,7 @@ import type { Diagnostic } from "../../shared/index.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { editsOutside, type Folders } from "../storage/folders.ts";
 import { hashOf } from "../storage/hash.ts";
+import { keepVersion } from "./keptVersions.ts";
 import { pathFrom } from "./pathFrom.ts";
 import { changeProject, editsOf, type Project, type ProjectFile, type ProjectOptions, realPath } from "./project.ts";
 
@@ -18,12 +19,13 @@ export interface AddedFile { path: string; as: AddedAs; edits: number; copied: n
 /**
  * Adds files and options to a project. What gander cannot read is left out, and `diagnostics` says why. The edits that a file had
  * outside are copied, when the project has none about it. `copy`: puts the files inside.
+ * The project also keeps each version, small, for `updateFile`.
  */
 export async function addFiles({ folder }: Project, paths: readonly string[], options: ProjectOptions, copy: boolean, folders: Folders): Promise<{ project: Project; added: readonly AddedFile[]; diagnostics: readonly Diagnostic[] } | { problem: string }> {
   const diagnostics: Diagnostic[] = [];
   const found: { given: string; path: string; hash: string; copied: number }[] = [];
   for (const given of paths) { // one at a time, because each can have gigabytes
-    const read = await readFile(given).catch((error: Error) => ({ problem: error.message }));
+    const read = await readFile(folder, given).catch((error: Error) => ({ problem: error.message }));
     const path = "problem" in read ? read : copy ? await copyInside(folder, given, read.hash) : realPath(given);
     if ("problem" in read || typeof path === "object") {
       diagnostics.push({ part: given, problem: ("problem" in read ? read : path as { problem: string }).problem });
@@ -61,10 +63,13 @@ function addFile(files: ProjectFile[], given: string, path: string, hash: string
   return "added";
 }
 
-async function readFile(path: string): Promise<{ hash: string } | { problem: string }> {
+async function readFile(folder: string, path: string): Promise<{ hash: string } | { problem: string }> {
   const bytes = await Bun.file(path).bytes();
   const loaded = loadImage(bytes);
-  return loaded.kind === "unsupported" ? { problem: loaded.reason } : { hash: await hashOf(bytes) };
+  if (loaded.kind === "unsupported") return { problem: loaded.reason };
+  const hash = await hashOf(bytes);
+  await keepVersion(folder, hash, bytes);
+  return { hash };
 }
 
 /** A file that is inside already stays where it is. */

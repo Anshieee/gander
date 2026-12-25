@@ -96,6 +96,7 @@ export const removeFile = ({ folder }: Project, { path }: ProjectFile) => change
 
 /** Why the edits of a file that is not in the project cannot change, and what to do. */
 export function whyOutside({ folder, files }: Project, path: string): string {
-  const why = files.some((file) => file.path === realPath(path)) ? `it changed after it was added to the project ${folder}, so its names and comments from before are not here. To work with this version` : `it is not in the project ${folder}. To write about it`;
-  return `${why}: gander project add ${quoteWord(path)} --project ${quoteWord(folder)}`;
+  const command = (action: string) => `gander project ${action} ${quoteWord(path)} --project ${quoteWord(folder)}`;
+  if (files.some((file) => file.path === realPath(path))) return `it changed after it was added to the project ${folder}, so its names and comments from before are not here. To give them to this version: ${command("update")}`;
+  return `it is not in the project ${folder}. To write about it: ${command("add")}`;
 }

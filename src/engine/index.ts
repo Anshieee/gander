@@ -3,6 +3,8 @@ export { analyzeImage, openImage, type OpenImage } from "./openImage.ts";
 export type { CallTarget, CodeFunction, DiscoveredFunction, SlotTarget, Stub } from "./discovery/function.ts";
 export { type ImportLink, type Library, LinkScope, type Location, type ModuleLink } from "./project/linkScope.ts";
 export { addFiles, type AddedFile } from "./project/addFiles.ts";
+export { updateFile, type UpdatedFile } from "./project/updateFile.ts";
+export type { LeftEdit } from "./versions/moveEdits.ts";
 export { fileStates, type FileState, type ListedFile, listFiles } from "./project/fileStates.ts";
 export { filesNamed, findProject, makeProject, openProject, type Project, type ProjectFile, type ProjectOptions, realPath, removeFile } from "./project/project.ts";
 export { pathFrom } from "./project/pathFrom.ts";
