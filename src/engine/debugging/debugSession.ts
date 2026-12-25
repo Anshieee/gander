@@ -167,7 +167,7 @@ export class DebugSession implements Run {
       if (symbol?.kind === "resolver") return { problem: `${basename(module.path)} has many versions of ${name}, and chooses one for the processor. Stop where the program calls it` };
       if (symbol) return { path: file!.path, address: symbol.address };
     }
-    return { problem: modules.length === 0 ? `the program has no library ${library ?? ""}`.trim() : `there is no function ${name} in ${modules.map(({ path }) => basename(path)).join(", ")}` };
+    return { problem: modules.length === 0 ? (library === null ? `there is no function ${name} in the program, and it has no libraries. The command search finds names, and an address works too` : `the program has no library ${library}`) : `there is no function ${name} in ${modules.map(({ path }) => basename(path)).join(", ")}` };
   }
 
   /** Also stops before these system calls. Those and the breakpoints only stop it when `condition` is true. false: the server cannot. */

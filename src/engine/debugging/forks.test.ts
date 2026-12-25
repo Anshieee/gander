@@ -34,11 +34,11 @@ test.skipIf(!hasQemu)("run stops in all the processes that a program makes, and 
   const open = await openProgram(FORKS);
   const code = readCode(open, afterPrologue(open, open.names.find("work")[0]!), 2).map(({ text }) => text!);
   expect(await run("c", 9, 20)).toMatchObject([
-    { ...stop, process: 0, stopped: "it is paused", variables: ["number = 1"], code },
-    { ...stop, process: 1, stopped: "it is paused", variables: ["number = 2"], code },
+    { ...stop, process: 0, stopped: "it got to work", variables: ["number = 1"], code },
+    { ...stop, process: 1, stopped: "it got to work", variables: ["number = 2"], code },
     { ...stop, process: 1, stopped: "SIGSEGV at 0x0" },
     { ...stop, process: 1, stopped: "SIGSEGV ended it" },
-    { ...stop, process: 2, stopped: "it is paused", variables: ["number = 3"] },
+    { ...stop, process: 2, stopped: "it got to work", variables: ["number = 3"] },
     { ...stop, process: 2, stopped: "it ended with 6" },
   ]);
 }, 30_000);
@@ -55,7 +55,7 @@ test.skipIf(!hasQemu)("a process goes on after the one that made it, and the tim
 
 test.skipIf(!hasQemu)("the debugger stays when a program closes all descriptors, or ends all the other processes", async () => {
   const [closes, kills] = await Promise.all([run("c", 9, 20, SERVICE), run("k", 9, 20, SERVICE)]);
-  expect(closes.filter(({ stopped }) => stopped === "it is paused").map(({ variables }) => variables[0]).sort()).toEqual(["number = 1", "number = 2", "number = 3"]);
+  expect(closes.filter(({ stopped }) => stopped === "it got to work").map(({ variables }) => variables[0]).sort()).toEqual(["number = 1", "number = 2", "number = 3"]);
   expect(closes.at(-1)).toMatchObject({ stopped: "it ended with 0", notes: [] });
   expect(kills.map(({ stopped, variables }) => variables[0] ?? stopped)).toEqual(["number = 0", "number = 1", "it ended with 0"]);
 }, 30_000);
@@ -77,7 +77,7 @@ test.skipIf(!hasQemu)("the places to stop wait until the program is there again 
   expect(script).toEqual({ stops: ["number = 2", "it ended with 7"], notes: ["it started sh", "it started starter"] });
   expect(shell).toEqual({ stops: ["number = 2", "number = 7", "it ended with 0"], notes: ["it started sh", "it started starter"] });
   const libraries = await run("c", 9, 20, STARTER, "libc:write");
-  expect(libraries.map(({ process, stopped }) => [process, stopped])).toEqual([[0, "it is paused"], [1, "it is paused"], [1, "it ended with 0"]]);
+  expect(libraries.map(({ process, stopped }) => [process, stopped])).toEqual([[0, "it got to libc:write"], [1, "it got to libc:write"], [1, "it ended with 0"]]);
   expect(hidden!.stops).toEqual(["number = 2", "it ended with 7"]); // only the memory has the file
 }, 60_000);
 

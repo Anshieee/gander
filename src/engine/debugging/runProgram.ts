@@ -74,6 +74,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const silent = Promise.withResolvers<"silent">();
   const timers: Timer[] = [];
   const missing = new Map<string, string>();
+  const places = new Map<string, string>();
   try {
     for (const { text, address, isImport = false } of limits.places) {
       const [, library, name] = /^([^:]+):([^:].*)$/.exec(text) ?? [];
@@ -82,6 +83,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       const at = address !== null && (inLibrary === null || "problem" in inLibrary) ? { path, address } : inLibrary!;
       if ("problem" in at) return at;
       missing.set(keyOf(at), text);
+      places.set(keyOf(at), text);
       await run.setBreakpoint(at, true);
     }
     const { systemCalls = [] } = limits;
@@ -99,6 +101,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if ("problem" in found) return found;
       const { view } = found;
       if (view?.at) missing.delete(keyOf(view.at));
+      if (found.view?.at && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? found.stop.at}`;
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
