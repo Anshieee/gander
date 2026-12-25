@@ -87,6 +87,14 @@ test("in C, the type of a record on the stack goes to the other functions that g
   expect(members("second")).toEqual(["request->number from number_of"]);
 });
 
+test("a record that is a part of another one on the stack does not take its place", () => {
+  const membersFrom = (...names: string[]) => declare(...names).members("run_machine").filter((member) => !member.startsWith("&"));
+  const ofMachine = ["machine.lanes[1].length from start", "machine.lanes[0].length from start", "machine.steps from start"];
+  expect(membersFrom("start")).toEqual(ofMachine);
+  expect(membersFrom("start", "push")).toEqual(ofMachine);
+  expect(membersFrom("push")).toEqual(["lane.length from push", "lane.length from push", "var_18"]);
+});
+
 test("a parameter that a function only puts in a record on the stack is still one", () => {
   expect(declare("parse").incoming("queue")).toEqual(["rdi: conn *, from parse through parse_later"]);
 });

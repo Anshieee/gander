@@ -89,3 +89,16 @@ __attribute__((visibility("default"))) long run(int fd, struct server *server, l
 APART static long number_of(struct request *request) { return request->number + (request->conn != 0); }
 APART static long second(void *any) { return ((long *)any)[1]; }
 __attribute__((visibility("default"))) long run_request(struct conn *c, long number) { struct request r = {c, number}; return number_of(&r) + second(&r); }
+
+// Both the whole machine and its lanes go to functions, which can use the machine first or last.
+struct lane { long head, length; };
+struct machine { struct lane lanes[2]; long steps; };
+APART static void push(struct lane *lane) { lane->length++; sink = lane->head; }
+APART static void start(struct machine *machine) { machine->steps = 0; machine->lanes[1].length = sink; }
+__attribute__((visibility("default"))) long run_machine(void) {
+  struct machine machine;
+  start(&machine);
+  push(&machine.lanes[0]);
+  push(&machine.lanes[1]);
+  return machine.lanes[0].length + machine.lanes[1].length + machine.steps;
+}

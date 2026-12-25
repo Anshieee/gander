@@ -76,5 +76,18 @@ export function partAt(type: Typed, offset: number, width: Width, depth = 0): Pa
   return offset === 0 ? { path: "", type, field: null } : null;
 }
 
+/** The type has another one at an offset, also deep inside, as the third `queue` of `struct vm { long pc; queue queues[4]; }`. */
+export function hasTypeAt(type: Typed, offset: number, name: string, depth = 0): boolean {
+  if (offset === 0 && depth > 0 && nameOfType(type) === name) return true;
+  const shape = shapeOfTyped(type);
+  const size = sizeOfTyped(type);
+  if (size === null || offset < 0 || offset >= size || depth > MAX_DEPTH) return false;
+  const isIn = (id: TypeId | null, start: number) => id !== null && hasTypeAt({ types: type.types, id }, offset - start, name, depth + 1);
+  if (isRecord(shape)) return shape.members.some((member) => member.kind !== "virtualBase" && !member.bits && isIn(member.type, Number(member.offset)));
+  if (shape?.kind !== "array" || shape.counts.length !== 1 || shape.of === null) return false;
+  const elementSize = sizeOf(type.types, shapeOf(type.types, shape.of));
+  return Boolean(elementSize) && isIn(shape.of, Math.floor(offset / elementSize!) * elementSize!);
+}
+
 /** C++ uses the members of a base without its name, and C those of a member without one. */
 const nameOf = ({ kind, name }: Member) => (kind === "base" || name === null ? "" : `.${name}`);
