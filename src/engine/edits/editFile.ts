@@ -28,15 +28,20 @@ export type Edit = NewEdit & {
   /** In milliseconds, as `Date.now` gives it. */
   time: number;
   undone: boolean;
+  /** The user does not want it in newer versions of the file. */
+  discarded: boolean;
 };
+
+/** What an edit is about, as a text. */
+export const subjectOf = (edit: Subject) => `${edit.kind} ${edit.kind === "type" ? edit.name : edit.address}`;
 
 /** An edit about something in the program. */
 export type AddressEdit = Extract<Edit, { address: Address }>;
 export type PrototypeEdit = Extract<Edit, { kind: "prototype" }>;
 export type TypeEdit = Extract<Edit, { kind: "type" }>;
 
-/** The version 1 had no marks, the version 2 no declarations, and the version 3 only one image. They cannot read the newer ones. */
-const VERSION = 4;
+/** The version 1 had no marks, the version 2 no declarations, the version 3 only one image, and the version 4 nothing discarded. They cannot read the newer ones. */
+const VERSION = 5;
 
 /** Nothing here is ever deleted. The last row of a subject that is not undone is the one that counts. */
 const DECLARATIONS = `
@@ -47,6 +52,7 @@ CREATE TABLE compiled ( -- the declarations as the compiler describes them, so t
 ) STRICT;
 `;
 const IMAGE = "ALTER TABLE edit ADD COLUMN image TEXT NOT NULL DEFAULT ''; -- the SHA-256 of its file\n";
+const DISCARDED = "ALTER TABLE edit ADD COLUMN discarded INTEGER NOT NULL DEFAULT 0; -- 1: it does not go to newer versions\n";
 const SCHEMA = `
 CREATE TABLE edit (
   id       INTEGER PRIMARY KEY,
@@ -60,20 +66,21 @@ CREATE TABLE edit (
 ) STRICT;
 ${DECLARATIONS}
 ${IMAGE}
+${DISCARDED}
 PRAGMA user_version = ${VERSION};
 `;
 
-interface Row { id: bigint; time: bigint; editor: Editor; reason: string | null; kind: Edit["kind"]; address: bigint; name: string | null; value: string | null; undone: bigint }
+interface Row { id: bigint; time: bigint; editor: Editor; reason: string | null; kind: Edit["kind"]; address: bigint; name: string | null; value: string | null; undone: bigint; discarded: bigint }
 
 const isText = (value: unknown) => value === null || typeof value === "string";
 
 /** A project can come from another person, so its file can have anything. */
-const isRow = ({ id, time, editor, reason, kind, address: at, name, value, undone }: Row) =>
-  [id, time, at, undone].every((number) => typeof number === "bigint") && ["user", "agent"].includes(editor) && [reason, name, value].every(isText)
+const isRow = ({ id, time, editor, reason, kind, address: at, name, value, undone, discarded }: Row) =>
+  [id, time, at, undone, discarded].every((number) => typeof number === "bigint") && ["user", "agent"].includes(editor) && [reason, name, value].every(isText)
   && (["name", "comment", "mark"].includes(kind) || (["prototype", "type"].includes(kind) && name !== null));
 
-function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, undone }: Row): Edit {
-  const edit = { id: Number(id), time: Number(time), by, reason, value, undone: undone === 1n };
+function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, undone, discarded }: Row): Edit {
+  const edit = { id: Number(id), time: Number(time), by, reason, value, undone: undone === 1n, discarded: discarded === 1n };
   const start = address(BigInt.asUintN(64, at));
   switch (kind) {
     case "type": return { ...edit, kind, name: name! };
@@ -146,6 +153,20 @@ export class EditFile {
     this.open().query("UPDATE edit SET undone = ? WHERE id = ?").run(undone ? 1 : 0, id);
   }
 
+  /** It goes inside `write`. */
+  discard(id: number): void {
+    this.open().query("UPDATE edit SET discarded = 1 WHERE id = ?").run(id);
+  }
+
+  /** Takes back all that was discarded in the image. Gives how many edits. */
+  restore(): number {
+    return this.open().query("UPDATE edit SET discarded = 0 WHERE discarded = 1 AND image = ?").run(this.image).changes;
+  }
+
+  countDiscarded(): number {
+    return Number(this.open().query<{ edits: bigint }, [string]>("SELECT count(*) AS edits FROM edit WHERE discarded = 1 AND image = ?").get(this.image)!.edits);
+  }
+
   private open(): Database {
     if (this.opened) return this.opened;
     const database = new Database(this.path, { create: true, readwrite: true, safeIntegers: true });
@@ -173,6 +194,7 @@ export class EditFile {
         database.run(IMAGE);
         database.run("UPDATE edit SET image = ?", [this.image]);
       }
+      if (now < 5) database.run(DISCARDED);
       database.run(`PRAGMA user_version = ${VERSION}`);
     }).immediate();
     return (this.opened = database);

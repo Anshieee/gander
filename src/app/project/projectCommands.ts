@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { addFiles, type AddedFile, candidateTexts, countWaiting, filesNamed, fileStates, type FileState, findProject, makeProject, NOT_THERE, openProject, type Project, type ProjectOptions, realPath, removeFile, shortPath, type UnplacedEdit, updateFile, userFolders } from "../../engine/index.ts";
+import { addFiles, type AddedFile, candidateTexts, countWaiting, discardEdits, filesNamed, fileStates, type FileState, findProject, makeProject, NOT_THERE, openProject, type Project, type ProjectOptions, realPath, removeFile, restoreEdits, shortPath, type UnplacedEdit, updateFile, userFolders } from "../../engine/index.ts";
 import { type Diagnostic, hex } from "../../shared/index.ts";
 import type { Values } from "../cli/arguments.ts";
 import type { OptionName } from "../cli/options.ts";
@@ -74,6 +74,26 @@ export const PROJECT_ACTIONS: Record<string, Action> = {
       return { project, answer: { length: left.length, report: (start, end) => ({ files, left: left.slice(start, end), next: left.length === 0 ? null : NEXT }) } };
     }),
   },
+  discard: {
+    args: "<edit ...>", options: [],
+    summary: "stops looking for a place for edits of earlier versions, by the numbers that update gives them. They stay in their versions",
+    run: (words, values) => withProject(values, async (project) => {
+      const wrong = words.find((word) => !/^[0-9]+$/.test(word));
+      if (wrong !== undefined) return { problem: `${wrong} is not the number of an edit. ${WHERE_NUMBERS}` };
+      const discarded = discardEdits(project, words.map(Number));
+      if ("problem" in discarded) return { problem: `${discarded.problem}. ${WHERE_NUMBERS}` };
+      return { project, answer: discarded.map(({ path, edit }) => ({ file: shortPath(project.folder, path), edit: edit.id, kind: edit.kind, value: edit.value, result: "discarded" })) };
+    }),
+  },
+  restore: {
+    args: "<file>", options: [],
+    summary: "takes back all that was discarded of a file, so that update looks for a place again",
+    run: ([name], values) => withProject(values, async (project) => {
+      const file = oneFile(project, name!);
+      if ("problem" in file) return file;
+      return { project, answer: [{ file: shortPath(project.folder, file.path), restored: restoreEdits(project, file) }] };
+    }),
+  },
   remove: {
     args: "<file>", options: [],
     summary: "takes a file out of the project. Its edits stay, and are there when you add it again",
@@ -112,9 +132,9 @@ async function withProject<T>(values: Values, work: (project: Project) => Promis
 function describe(project: Project, states: readonly FileState[]): Report {
   const { folder, libraries, headers, macros } = project;
   const short = (path: string) => shortPath(folder, path);
-  const files = states.map(({ file: { path, hash, earlier }, state, edits, waiting }) => new Item(
-    { file: short(path), state, edits, waiting, hash, earlier },
-    `${short(path)}  ${countText(edits)}${waiting > 0 ? `. ${countText(waiting)} of earlier versions: gander project update looks for the place` : ""}${STATES[state]}`,
+  const files = states.map(({ file: { path, hash, earlier }, state, edits, waiting, discarded }) => new Item(
+    { file: short(path), state, edits, waiting, discarded, hash, earlier },
+    `${short(path)}  ${countText(edits)}${waiting > 0 ? `. ${countText(waiting)} of earlier versions: gander project update looks for the place` : ""}${discarded > 0 ? `. ${discarded} discarded: gander project restore takes them back` : ""}${STATES[state]}`,
   ));
   return {
     length: files.length,
@@ -129,14 +149,15 @@ const STATES = {
   notFound: `. ${NOT_THERE[0]!.toUpperCase()}${NOT_THERE.slice(1)}`,
 } as const satisfies Record<FileState["state"], string>;
 
-const NEXT = "give a function or data its old name with gander rename, and update again. The rest of its edits then go with it";
+const NEXT = "give a function or data its old name with gander rename, and update again. The rest of its edits then go with it. For an edit that has no place now: gander project discard <its number>";
+const WHERE_NUMBERS = "gander project update shows the numbers of those that wait";
 
 function describeLeft(file: string, unplaced: UnplacedEdit): Item {
   const { edit, before, why, candidates } = unplaced;
   const places = candidates.map(({ address, where }) => ({ address: hex(address), where }));
   return new Item(
-    { file, kind: edit.kind, value: edit.value, by: edit.by, address: hex(edit.address), where: before, why, candidates: places },
-    `${file}  ${edit.kind} ${JSON.stringify(edit.value)}, which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${candidateTexts(unplaced).join(", ")}` : ""}`,
+    { file, edit: edit.id, kind: edit.kind, value: edit.value, by: edit.by, address: hex(edit.address), where: before, why, candidates: places },
+    `${file}  ${edit.kind} ${JSON.stringify(edit.value)} (edit ${edit.id}), which was at ${hex(edit.address)}${edit.kind === "name" ? "" : ` ${before}`}: ${why}${places.length > 0 ? `. Look at ${candidateTexts(unplaced).join(", ")}` : ""}`,
   );
 }
 

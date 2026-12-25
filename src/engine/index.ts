@@ -5,6 +5,7 @@ export { type ImportLink, type Library, LinkScope, type Location, type ModuleLin
 export { addFiles, type AddedFile } from "./project/addFiles.ts";
 export { type FileUses, findProjectUses } from "./project/projectUses.ts";
 export { candidateTexts, type UnplacedEdit, updateFile } from "./project/updateFile.ts";
+export { discardEdits, restoreEdits } from "./project/discardEdits.ts";
 export { startUpdate } from "./project/startUpdate.ts";
 export type { UpdateAnswer } from "./project/updateWorker.ts";
 export { countWaiting, fileStates, type FileState, type ListedFile, listFiles } from "./project/fileStates.ts";

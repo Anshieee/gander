@@ -11,6 +11,8 @@ import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
 import { openFile } from "../storage/openFile.ts";
 import { addFiles } from "./addFiles.ts";
+import { discardEdits, restoreEdits } from "./discardEdits.ts";
+import { earlierEdits } from "./earlierEdits.ts";
 import { makeProject, NO_OPTIONS, openProject } from "./project.ts";
 import { candidateTexts, type UnplacedEdit, updateFile } from "./updateFile.ts";
 
@@ -97,11 +99,12 @@ test("what the user did in a newer version stays as it is", async () => {
   await build("rebuilt-new.so");
   await add();
   edit(await open(), { "0x11e0": "parse_header" });
-  expect(await update()).toMatchObject({ moved: 1, left: [] });
+  const lost = ["name", "parse", "the new version has another name there, or had one", "0x11e0"];
+  expect(await update()).toMatchObject({ moved: 1, left: [lost] });
   const { edits } = await open();
   expect([...edits.names.values()].map(({ value }) => value).toSorted()).toEqual(["checksum", "parse_header"]);
   edits.undo("user");
-  expect(await update()).toMatchObject({ moved: 0 });
+  expect(await update()).toMatchObject({ moved: 0, left: [lost] });
   expect((await open()).edits.names.size).toBe(1);
 
   await build("rebuilt-old.so"); // the version before is the new one now
@@ -120,6 +123,26 @@ test("the new version can be at another path, and takes the place of the old one
   expect(await update(next)).toMatchObject({ moved: 1 });
   expect(project().files).toMatchObject([{ path: next, earlier: [expect.any(String)] }]);
   expect([...new Bun.Glob("versions/*.zst").scanSync(folder)]).toHaveLength(2);
+});
+
+test("a discarded edit waits no more, and stays in its version", async () => {
+  const { build, open, update, project } = await start("discard");
+  edit(await open(), { "0x12c0": "first" });
+  edit(await open(), { "0x12c0": "close_new" }, { "0x12c0": "about it" });
+  await build("rebuilt-new.so");
+  await update();
+  const waiting = () => earlierEdits(project(), project().files[0]!).flatMap(({ edits }) => edits);
+  const [name, about] = waiting();
+  expect(discardEdits(project(), [name!.id, 99])).toEqual({ problem: "no edit with the number 99 waits for a place" });
+  expect(waiting()).toHaveLength(2);
+  expect(discardEdits(project(), [name!.id])).toMatchObject([{ edit: { value: "close_new" } }]);
+  expect(await update()).toMatchObject({ moved: 0, left: [["comment", "about it", "its code changed", "0x1310"]] }); // and not the name before it
+  expect(restoreEdits(project(), project().files[0]!)).toBe(1);
+  expect(waiting()).toEqual([name!, about!]);
+  good(discardEdits(project(), [name!.id, about!.id]));
+  await build("rebuilt-old.so");
+  await update();
+  expect(texts([...(await open()).edits.names.values()])).toEqual(["0x12c0 close_new"]);
 });
 
 test("a file that only moved stays in the project", async () => {

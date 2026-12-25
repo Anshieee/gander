@@ -32,7 +32,7 @@ export function FindBox({ start, placeholder, find, onChoose, onClose, width, he
   // The results of the last text, which can arrive after the user presses Enter.
   const latest = useRef(Promise.resolve(NOTHING));
 
-  const type = (next: string) => {
+  const type = (next: string, at = 0) => {
     setText(next);
     setProblem(null);
     const search = find(next);
@@ -40,7 +40,7 @@ export function FindBox({ start, placeholder, find, onChoose, onClose, width, he
     void search.then((found) => {
       if (latest.current !== search) return;
       setResults(found);
-      setSelected(0);
+      setSelected(Math.max(0, Math.min(at, found.items.length - 1)));
     });
   };
 
@@ -66,12 +66,20 @@ export function FindBox({ start, placeholder, find, onChoose, onClose, width, he
         void latest.current.then((found) => choose(found.items[found === shown ? selected : 0]));
         break;
       }
+      case "ctrl+x": {
+        const discard = items[selected]?.discard;
+        if (!discard) return;
+        discard();
+        type(text, selected);
+        break;
+      }
       default: return;
     }
     key.preventDefault(); // the input has keys of its own
   });
 
-  const below = note(text, results);
+  const chosen = results.items[selected];
+  const below = note(text, results) ?? (chosen?.discard ? `${chosen.problem === undefined ? "Enter goes there   " : ""}^X discards the edit` : null);
   const boxWidth = Math.min(MAX_WIDTH, width - 4);
   return (
     <box position="absolute" top={0} left={0} width={width} height={height} zIndex={1} onMouseDown={onClose}>
@@ -81,7 +89,7 @@ export function FindBox({ start, placeholder, find, onChoose, onClose, width, he
         onMouseDown={(event) => event.stopPropagation()}
       >
         <input
-          focused value={text} onInput={type} placeholder={placeholder}
+          focused value={text} onInput={(next) => type(next)} placeholder={placeholder}
           backgroundColor={theme.overlay} focusedBackgroundColor={theme.overlay} textColor={theme.bright} placeholderColor={theme.dim}
         />
         {results.items.slice(first, first + rows).map((result, i) => (

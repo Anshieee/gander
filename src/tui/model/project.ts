@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Engine, EngineEvent, Location, Place, SavedProject } from "../../engine/index.ts";
+import type { Engine, EngineEvent, Location, Place, SavedProject, UnplacedEdit } from "../../engine/index.ts";
 import { Runner } from "../run/runner.ts";
 import { Stacks } from "../stacks/stacks.ts";
 import { History } from "./history.ts";
@@ -140,6 +140,16 @@ export class Project {
   askUnplaced(): void {
     if (this.active.unplaced.length > 0) this.active.update({ omnibox: { text: "?" } });
     else this.active.editor.say(this.waitingText(this.active.path) ?? "No edit needs a place here. After a new build, a compares it with the version before");
+  }
+
+  /** Takes an edit out of the list of the file on the screen. */
+  discard(unplaced: UnplacedEdit): void {
+    const { active } = this;
+    const failed = this.own!.discard(unplaced.edit.id);
+    if (failed) return active.editor.say(failed.problem);
+    active.unplaced = active.unplaced.filter((each) => each !== unplaced);
+    if (active.unplaced.length === 0) active.update({ omnibox: null });
+    active.editor.say(`Discarded. To take it back: gander project restore ${basename(active.path)}`);
   }
 
   /** What to do with the edits of earlier versions that a file does not have. null: it has them all. */
