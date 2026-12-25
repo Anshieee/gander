@@ -45,6 +45,11 @@ test("data without a name is there too", async () => {
   expect(main.code).toContain("0x100188e  lea rdi, [rip + 0x251b]                     ; 0x1003db0; ptr");
 });
 
+test("a text leads to the code that uses it", async () => {
+  const { strings } = JSON.parse((await gander("strings", RECORDS, "ITEMS", "--json")).out);
+  expect(strings).toEqual([{ address: "0x100068c", text: '"%s: %d items\\n"', usedBy: [expect.stringMatching(/^address main\+0x/)] }]);
+});
+
 test("a limit says how many rows are left", async () => {
   const all = JSON.parse((await gander("functions", NETWORK, "--json")).out);
   expect(all.more).toBe(0);

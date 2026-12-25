@@ -56,6 +56,7 @@ The column `stack` of `listing` says how many bytes the function has on the stac
 gander info ./a.out                         # what the file is, its entry and its libraries
 gander functions ./a.out --limit 50         # --skip 50 gives the next ones
 gander search ./a.out parse --limit 20      # names that have these letters, in order
+gander strings ./a.out "not found"         # the strings that have this text, with the code and the tables that use each one
 gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
@@ -63,6 +64,9 @@ gander value ./a.out table                  # a variable with its type
 gander bytes ./a.out 0x4020 64
 ```
 
+`search` only looks at names, and `strings` only at text. `pointer .data+0x2e2f8` in `usedBy` is a pointer in a table, such as the one with
+the commands of a server: `gander bytes` shows what is next to it, which is often the function for that name. In Rust and Go a string has no end in the file,
+so gander ends it where the next one starts. A string can have more text than the program uses.
 Use `--limit` with commands that can give many rows. The answer says how many are left, in `more` with JSON.
 A function has its real name, `sub_<address>` when nothing names it, `parse.cold` is a part of `parse` that the compiler moved away and is at the end of its listing, and an import has the name of the import.
 Names of C++ and Rust are those of the source, such as `Shape::area`. Every command also takes the name of the symbol, such

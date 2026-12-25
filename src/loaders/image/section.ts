@@ -4,7 +4,7 @@ import type { Address, FileOffset } from "../../shared/index.ts";
 export interface Section {
   name: string;
   size: bigint;
-  /** null: the section is not in memory when the program runs. */
+  /** null: the section is not in memory when the program runs, or only as a part of each thread. */
   address: Address | null;
   /** null: the section has no bytes in the file, such as .bss. */
   offset: FileOffset | null;

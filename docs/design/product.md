@@ -53,6 +53,10 @@ copy that the compiler made keeps its ending, as in `Shape::area.cold`, because 
 of the listing of its function, below its name, and not in the list of functions. The types of
 parameters are in the name of a symbol, so the search looks there only when the text starts with `_Z` or `_R`.
 
+`strings` finds text in the data, and says which code and which pointers use it. It has a string of C for each place that
+something uses, because the linker puts `open` inside of `reopen`. Rust and Go write one string after another without a zero,
+so gander ends each one where something uses the next.
+
 `main` has its name also without symbols: it is the function that the start of the program gives to `__libc_start_main`. A static program
 does not have that name, so gander knows the call by its other arguments. They come from what the system gives to each program: rdx,
 or the number of arguments at rsp. This works for glibc, uClibc and musl. A program that starts in another way, as with diet libc, has no name for `main`.
