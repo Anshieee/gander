@@ -37,8 +37,8 @@ export interface ProcessOptions { at: readonly string[]; condition: string | nul
 /** A command that runs the whole program. */
 export interface ProcessCommand extends Help { needs: "process"; run(opened: OpenImage, args: readonly string[], path: string, places: readonly string[], options: ProcessOptions): Promise<Row[] | Problem> }
 
-/** A command that needs the libraries of the file. */
-export interface LinkCommand extends Help { needs: "libraries"; run(image: Image, scope: LinkScope): Row[] }
+/** A command that needs the libraries of the file. `short`: a path as the answers of a project write it. */
+export interface LinkCommand extends Help { needs: "libraries"; run(image: Image, scope: LinkScope, short: (path: string) => string): Row[] }
 
 /** A command that only needs what the user and agents wrote. */
 export interface EditCommand extends Help { needs: "edits"; run(edits: Edits, author: Author): Row[] | Problem }

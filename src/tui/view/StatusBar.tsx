@@ -9,7 +9,7 @@ const PROCESS_HINTS = "s step   o over   w out   c continue   t to this row   p 
 
 const RUN_HINTS = { emulator: EMULATOR_HINTS, process: PROCESS_HINTS, core: CORE_HINTS } as const;
 
-export function StatusBar({ workspace: { path, file, editor: { message }, project: { runner } } }: { workspace: Workspace }) {
+export function StatusBar({ workspace: { path, file, editor: { message }, project: { runner, own } } }: { workspace: Workspace }) {
   return (
     <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between" backgroundColor={theme.bar} paddingX={1} overflow="hidden">
       <box flexDirection="row" flexShrink={0}>
@@ -19,7 +19,7 @@ export function StatusBar({ workspace: { path, file, editor: { message }, projec
             {`  ${file.progress.functions.toLocaleString("en-US")} functions${file.progress.done ? "" : ", looking for more..."}`}
           </text>
         ) : null}
-        {file.kind === "open" && file.refusal !== null ? <text fg={theme.data} wrapMode="none">{"  not in the project, a adds it"}</text> : null}
+        {file.kind === "open" && file.refusal !== null ? <text fg={theme.data} wrapMode="none">{own?.has(path) ? "  changed after it was added, a takes the new version" : "  not in the project, a adds it"}</text> : null}
         {file.kind === "open" && file.diagnostics.length > 0 ? <text fg={theme.problem} wrapMode="none">{`  problems in the file: ${file.diagnostics.length}`}</text> : null}
       </box>
       <text fg={message ? theme.accent : theme.dim} wrapMode="none" paddingLeft={3}>{message ?? (runner.view ? RUN_HINTS[runner.view.kind] : HINTS)}</text>

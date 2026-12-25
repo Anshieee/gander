@@ -11,12 +11,11 @@ import type { Folders } from "../storage/folders.ts";
 import { openFile, readEdits } from "../storage/openFile.ts";
 import { addFiles } from "./addFiles.ts";
 import { fileStates } from "./fileStates.ts";
-import { filesNamed, findProject, makeProject, openProject, type Project, removeFile } from "./project.ts";
+import { filesNamed, findProject, makeProject, NO_OPTIONS, openProject, type Project, removeFile } from "./project.ts";
 
 const temporary = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(temporary, { recursive: true }));
 const FIXTURES = join(import.meta.dir, "../../../tests/fixtures/elf");
-const NOTHING = { libraries: [], headers: [], macros: [] };
 const USER: Author = { by: "user", reason: null };
 const TWICE = address(0x15e0n);
 
@@ -32,8 +31,8 @@ async function start(name: string) {
   await mkdir(join(folder, "rootfs"), { recursive: true });
   const file = join(folder, "rootfs/values.so");
   await copyFile(join(FIXTURES, "values.so"), file);
-  const project = good(makeProject(folder, NOTHING));
-  const add = async (paths: readonly string[], copy = false) => good(await addFiles(project, paths, NOTHING, copy, folders));
+  const project = good(makeProject(folder, NO_OPTIONS));
+  const add = async (paths: readonly string[], copy = false) => good(await addFiles(project, paths, NO_OPTIONS, copy, folders));
   return { folder, folders, file, add, project: () => good(openProject(folder)) };
 }
 

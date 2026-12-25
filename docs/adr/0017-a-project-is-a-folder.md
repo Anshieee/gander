@@ -26,7 +26,7 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 - **gander finds it as git does**: `gander.json` in the current folder or in one above. `--project` says another one. The answer says which project it used.
 - **Many programs, and none is the main one.** Inside a project, `httpd` means `rootfs/usr/sbin/httpd`. With two of them, gander shows both and asks for the path.
   A file in the current folder with that name goes first.
-- **The files are not copied**, unless `--copy` says so. A path inside the folder is relative. For a file outside of it,
+- **The files that the user reads are not copied**, unless `--copy` says so. A path inside the folder is relative. For a file outside of it,
   `gander.json` has the whole path, and the answers have a short one such as `../rootfs/bin/httpd`. When a file is not there, `gander project add` with its new
   path knows it by its hash. But a new build takes the place of the old file, and then there is nothing to compare. So `versions/` has each version without
   its debug information and compressed with zstd.
@@ -43,14 +43,14 @@ What gander can compute again stays in `~/.cache/gander` ([ADR 0012](0012-the-an
 
 ```
 gander project new [folder]       makes it
-gander project add <file>...      adds files. --copy puts them inside
+gander project add [file ...]     adds files or options. --copy puts the files inside
 gander project remove <file>      takes a file out of the list, and keeps its edits
-gander project update [file [new file]]    takes the edits to the new version of a file
-gander project                    the files, and which ones changed or are not there
+gander project update [file] [new file]     takes the new version of a file, and the edits to it
+gander project                    the files, which ones changed or are not there, and how many edits wait for update
 ```
 
 On the screen, `gander` without a file shows the files of the project, and `@` goes to another one. The place of a library that the user gives stays in the
-project. A file that is not in it says so, and `a` adds it.
+project. A file that is not in it says so, and `a` adds it. For a file that changed, `a` does the same as `gander project update`.
 
 ## Questions about all the files
 

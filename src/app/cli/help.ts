@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { Command } from "../commands/command.ts";
 import { COMMANDS, GROUPS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
-import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
+import { actionUsage, PROJECT_ACTIONS } from "../project/projectCommands.ts";
 import { COMMON, type Option, type OptionName, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
 
@@ -34,9 +34,10 @@ ${optionLines(SCREEN.filter((name) => !COMMON.includes(name)))}`;
 /** What to do with projects. */
 export async function projectHelp(): Promise<string> {
   const actions = Object.values(PROJECT_ACTIONS);
-  const width = Math.max(...actions.map(({ usage }) => usage.length)) + 2;
+  const usages = Object.keys(PROJECT_ACTIONS).map(actionUsage);
+  const width = Math.max(...usages.map(({ length }) => length)) + 2;
   return [
-    actions.map(({ usage, summary }) => `${usage.padEnd(width)}${summary}`).join("\n"),
+    actions.map(({ summary }, i) => `${usages[i]!.padEnd(width)}${summary}`).join("\n"),
     `Options:\n${optionLines([...new Set(actions.flatMap(({ options }) => options)), ...COMMON])}`,
     `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander project")).map((line) => `  ${line}`).join("\n")}`,
   ].join("\n\n");

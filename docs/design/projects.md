@@ -7,20 +7,23 @@
   then use its edits and its libraries, and know its files by name.
 - **Its files on the screen.** `gander` without a file shows them, and `@` in the omnibox goes to another one. That file is then the program:
   `ctrl+d` runs it, and its imports go to its own libraries. `Esc` goes back to the file before.
-- **A file outside of it** says so at the bottom. `a` adds it with the edits that it had, or takes the new version of a file that changed.
-- **A new build.** `gander project update` moves the edits to the new version where the place is sure. It lists the others, with where to look.
+- **A file outside of it** says so at the bottom. `a` adds it with the edits that it had, or takes the new version of a file that changed and moves the edits to it.
+- **A new build.** `gander project update` takes the new version and moves the edits to it where the place is sure. It lists the others, with where to look,
+  and `gander project` says how many still wait. On the screen, `a` does the same in another
+  thread and says how many it moved. After a `rename` by hand, `a` moves the rest.
 - **Questions about all its files.** `gander uses . parse_packet` finds the calls in all of them, also through imports. A folder in the place of the file means
   the files there. The files of a project are libraries of each other.
 - **Libraries.** When gander asks where a library is, the folder or the file of the answer stays in the project if the library was there.
 
-Without one, and for the rest:
+Without one, gander uses a temporary project:
 
 - **Opening.** `gander ./a.out` opens a temporary project. It is saved when the user
-  opens a library or says where the libraries are, and `gander ./a.out` opens it again. A
-  project has no name of its own yet.
+  opens a library or says where the libraries are, and `gander ./a.out` opens it again.
 - **What is saved.** The path and hash of each binary and the search folders, never a copy, in
   `~/.local/share/gander/projects`. If a file changed
   on disk, gander says so and does not mix old data with the new file.
+For both:
+
 - **Following an import.** A click on it opens its library at the function, and `Esc` goes
   back to the program. When gander does not find the library, it asks for its folder or
   file. `gander a.out --libraries ./rootfs` gives the folder from the start.
@@ -46,4 +49,4 @@ Without one, and for the rest:
 - **Running code.** Modules of a process are matched to images by build ID, UUID or GUID,
   and not only by name. A module that is not in the project is listed and can be added with
   a click.
-- **Versions.** A project can hold two versions of the same binary.
+- **Versions.** A project has one version of each file, and a small copy of the earlier ones for `update`. Two versions at two paths are two files.

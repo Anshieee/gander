@@ -23,6 +23,8 @@ test("each example of the guide is one that gander takes", async () => {
     if (name === "project") {
       const action = PROJECT_ACTIONS[rest[0] ?? ""];
       expect([line, [...given.used].filter((option) => !action || ![...action.options, ...COMMON].includes(option))]).toEqual([line, []]);
+      const { least, most } = countOf(action!.args);
+      expect([line, rest.length - 1 <= most && Math.max(0, rest.length - 1) >= least]).toEqual([line, true]);
       continue;
     }
     if (name === "learn") {

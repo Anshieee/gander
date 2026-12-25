@@ -1,4 +1,4 @@
-import { fuzzyMatch, type ListedFile, shortPath } from "../../engine/index.ts";
+import { fuzzyMatch, type ListedFile, NOT_THERE, shortPath } from "../../engine/index.ts";
 import { ACTIONS } from "../actions.ts";
 import type { Workspace } from "../model/workspace.ts";
 
@@ -43,7 +43,7 @@ export function findFiles(text: string, folder: string, files: readonly ListedFi
     const label = shortPath(folder, path);
     const match = fuzzyMatch(text, label);
     const detail = !isThere ? "not there" : edits === 0 ? "" : `${edits} ${edits === 1 ? "edit" : "edits"}`;
-    const problem = isThere ? {} : { problem: `${label} is not there. When it is at another path: gander project add <path>` };
+    const problem = isThere ? {} : { problem: `${label}: ${NOT_THERE}` };
     return match ? [{ key: path, label, positions: match.positions, detail, ...problem, choose: () => open(path), score: match.score }] : [];
   });
   return { items: found.sort((a, b) => b.score - a.score), more: 0 };

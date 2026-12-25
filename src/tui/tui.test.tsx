@@ -30,6 +30,13 @@ test("the omnibox goes to a function by its name or address, and escape goes bac
   await screen.until((text) => title(text).includes("total"));
 });
 
+test("the omnibox answers what somebody writes before the file is open", async () => {
+  screen = await openScreen("shapes.so");
+  await screen.type("g");
+  await screen.type("tot");
+  await screen.until("1370");
+});
+
 test("a click follows a reference in the listing, and a function in the list", async () => {
   screen = await openScreen("hello");
   await screen.until("7 functions");

@@ -7,19 +7,19 @@ export const linkCommands: Record<string, LinkCommand> = {
     needs: "libraries", inProject: "eachFile",
     options: ["libraries"],
     summary: "The libraries that the system loads with the file, and where they are",
-    run: (_, { libraries }) => Object.assign(libraries.slice(1).map((library) => ({ // the first one is the file
+    run: (_, { libraries }, short) => Object.assign(libraries.slice(1).map((library) => ({ // the first one is the file
       library: library.name,
       status: library.kind,
-      paths: library.kind === "found" ? [library.path] : library.kind === "ambiguous" ? library.candidates : [],
+      paths: (library.kind === "found" ? [library.path] : library.kind === "ambiguous" ? library.candidates : []).map(short),
     })), { ifEmpty: "The file needs no other one. gander inside shows the libraries that are in it" }),
   },
   links: {
     needs: "libraries", inProject: "eachFile",
     options: ["libraries"],
     summary: "The function or the data in a library that each import is",
-    run: ({ imports }, scope) => imports.map((imported) => {
+    run: ({ imports }, scope, short) => imports.map((imported) => {
       const link = scope.link(imported);
-      return { name: imported.name, sourceName: imported.sourceName === imported.name ? null : imported.sourceName, status: link.kind, address: link.kind === "linked" ? hex(link.target.address) : null, paths: pathsOf(link), libraries: link.kind === "libraryNotFound" ? link.libraries : [] };
+      return { name: imported.name, sourceName: imported.sourceName === imported.name ? null : imported.sourceName, status: link.kind, address: link.kind === "linked" ? hex(link.target.address) : null, paths: pathsOf(link).map(short), libraries: link.kind === "libraryNotFound" ? link.libraries : [] };
     }),
   },
 };
