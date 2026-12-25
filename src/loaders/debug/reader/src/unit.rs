@@ -1,4 +1,4 @@
-use crate::attributes::{Entry, Source, number};
+use crate::attributes::{Entry, Source, flag, number};
 use crate::calls::{add_argument, add_call};
 use crate::entities::{Entities, Entity};
 use crate::functions::Functions;
@@ -29,6 +29,8 @@ struct Around {
     abstracted: Option<usize>,
     /// Where the places of the code count from. A function that was copied into another one uses those of the other one.
     base: Option<FrameBase>,
+    /// The function is only announced, as the methods in a class are.
+    announced: bool,
     /// The call that the entry describes.
     call: Option<usize>,
     /// The type that the entry is a part of.
@@ -40,11 +42,14 @@ impl<'a> Contents<'a> {
         if let UnitType::Type { type_signature, type_offset } | UnitType::SplitType { type_signature, type_offset } = source.unit.header.type_() {
             if let Some(at) = source.place(type_offset) { self.entities.add_signature(type_signature.0, at) }
         }
+        self.entities.start_unit();
         let mut open: Vec<(isize, Around)> = Vec::new();
         let mut entries = source.unit.entries();
         while let Some(entry) = entries.next_dfs()? {
             while open.last().is_some_and(|&(depth, _)| depth >= entry.depth()) { open.pop(); }
             let around = open.last().map_or(Around::default(), |&(_, around)| around);
+            // Nothing points to them: the function with the code has its own. They are half of the entries of a large program of C++.
+            if around.announced && entry.tag() == gimli::DW_TAG_formal_parameter { continue }
             let Some(at) = source.place(entry.offset()) else { continue };
             let inside = self.read_entry(source, at, entry, around, code, files, output)?;
             if entry.has_children() { open.push((entry.depth(), inside)) }
@@ -61,7 +66,7 @@ impl<'a> Contents<'a> {
         &mut self, source: &Source<'a, '_>, at: usize, entry: &Entry<'a>, around: Around, code: &[u64], files: &mut Files, output: &mut Output,
     ) -> gimli::Result<Around> {
         let tag = entry.tag();
-        let mut inside = Around { owner: None, ..around };
+        let mut inside = Around { owner: None, announced: tag == gimli::DW_TAG_subprogram && flag(entry, gimli::DW_AT_declaration), ..around };
         if is_scope(tag) { inside.scope = Some(at) }
         if is_type(tag) || is_scope(tag) || matches!(tag, gimli::DW_TAG_member | gimli::DW_TAG_inheritance | gimli::DW_TAG_enumerator | gimli::DW_TAG_formal_parameter | gimli::DW_TAG_variable) {
             self.entities.add(at, describe(source, entry, around.scope, files, output));
@@ -102,6 +107,7 @@ impl<'a> Contents<'a> {
 
     /// Names and types can be in any unit, so they are only known at the end.
     pub fn finish(mut self, output: &mut Output) {
+        self.entities.sort();
         self.types.keep_whole(&self.entities);
         self.types.finish(&self.entities, output);
         self.variables.share(&self.functions, &self.entities);

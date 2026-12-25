@@ -23,3 +23,6 @@ arrived as raw bytes. That is what [ADR 0005](0005-explain-every-byte.md) asks f
 - We keep our own list of names for kinds that the libraries do not know.
 - Sections that `gimli` does not read, such as `__apple_names`, are our work.
 - The module has a limit of time and memory. A failure in it is a result, and gander continues.
+- WebAssembly has at most 4 GB, so the module keeps little of each entry. It leaves out the parameters of functions that a class only announces, which are up to
+  40% of the entries of a large program. `libmozjs-128`, with 460 MB of DWARF, takes 1.3 GB and 6 seconds. V8 (`libnode115`) has 2.4 GB and does not fit: it
+  would need to read one unit at a time, and to keep only one copy of the types that many units repeat.

@@ -59,11 +59,13 @@ pub extern "C" fn allocate_code(size: usize) -> *mut u8 {
 /// Reads everything. The result is a list of tables, each one with its place and its size in bytes.
 #[unsafe(no_mangle)]
 pub extern "C" fn read() -> *const u32 {
-    INPUT.with_borrow(|Input { files, code }| {
-        let mut output = Output::default();
+    let Input { files, code } = INPUT.take();
+    let mut output = Output::default();
+    {
         let code = code.chunks_exact(8).map(|bytes| u64::from_le_bytes(bytes.try_into().unwrap())).collect::<Vec<_>>();
         let files = files.iter().map(|sections| dwarf::File { sections }).collect::<Vec<_>>();
         if let [program, split @ ..] = &files[..] { dwarf::read(program, split, &code, &mut output) }
-        output.finish()
-    })
+    }
+    drop(files); // the tables need its memory
+    output.finish()
 }
