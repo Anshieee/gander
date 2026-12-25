@@ -9,8 +9,8 @@ import type { ImportLink, Location } from "./linkScope.ts";
 import { libraryPlaces, NOT_THERE, type Project } from "./project.ts";
 import { type LinkedImport, ProjectReader } from "./projectReader.ts";
 
-/** The uses of one thing in a file. `target`: where the thing is, or why gander does not know. */
-export interface FileUses { path: string; image: OpenImage; target: ImportLink; uses: readonly Use[] }
+/** The uses of one thing in a file. `at`: where that file has it, such as the slot of an import. `target`: where the thing is, or why gander does not know. */
+export interface FileUses { path: string; image: OpenImage; at: Address; target: ImportLink; uses: readonly Use[] }
 
 export interface ProjectUses {
   /** How many things have the name, in all the files. */
@@ -44,7 +44,7 @@ export async function findProjectUses(project: Project, paths: readonly string[]
     for (const target of own) defined.add(keyOf(target));
     if (own.length === 0 || !paths.includes(path)) continue;
     await reader.analyze(file);
-    for (const target of own) take({ path, image: file.image, target: { kind: "linked", target }, uses: usesAt(file.image, target.address) });
+    for (const target of own) take({ path, image: file.image, at: target.address, target: { kind: "linked", target }, uses: usesAt(file.image, target.address) });
   }
   const isWanted = (imported: Import, link: ImportLink) => imported.name === name || imported.sourceName === name || (link.kind === "linked" && defined.has(keyOf(link.target)));
   const imports = await takeImports(reader, paths, ({ imported, links }) => links.filter((link) => isWanted(imported, link)), take);
@@ -70,7 +70,7 @@ export async function findLocationUses(project: Project, { path, address }: Loca
     const own = target.path === path ? file : await reader.open(target.path);
     if (!own) continue;
     await reader.analyze(own);
-    take({ path: target.path, image: own.image, target: { kind: "linked", target }, uses: usesAt(own.image, target.address) });
+    take({ path: target.path, image: own.image, at: target.address, target: { kind: "linked", target }, uses: usesAt(own.image, target.address) });
   }
   const keys = new Set(targets.map(keyOf));
   const scopes = await reader.scopes();
@@ -96,7 +96,7 @@ async function takeImports(reader: ProjectReader, paths: readonly string[], choo
     await reader.analyze(file);
     for (const { imported, link } of wanted) {
       const [at] = imported.slots.length > 0 ? imported.slots : file.image.names.find(imported.name);
-      take({ path, image: file.image, target: link, uses: at === undefined ? [] : usesAt(file.image, at) });
+      if (at !== undefined) take({ path, image: file.image, at, target: link, uses: usesAt(file.image, at) });
     }
   }
   return count;
