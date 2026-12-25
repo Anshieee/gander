@@ -31,6 +31,8 @@ export { findRoutes, type Route, type Routes } from "./routes/findRoutes.ts";
 export type { Step } from "./routes/callers.ts";
 export { locate } from "./session/place.ts";
 export { type Author, comment, rename } from "./edits/edit.ts";
+export { correctReturns, isReturns } from "./corrections/correct.ts";
+export { compareAnalyses } from "./corrections/compareAnalyses.ts";
 export { filterFunctions, type FunctionFilter, type FunctionMark, isMark, type Mark, markAt, markFunction, MARKS } from "./edits/mark.ts";
 export type { HeaderOptions } from "./declarations/compiler.ts";
 export { declare, include, loadDeclarations, undeclare } from "./declarations/declare.ts";

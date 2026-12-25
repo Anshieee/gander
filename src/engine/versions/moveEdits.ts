@@ -36,5 +36,5 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
 }
 
 /** The edits that count, in the order in which they were made. */
-export const currentEdits = ({ names, comments, marks, prototypes, types }: Edits): Edit[] =>
-  [names, comments, marks, prototypes, types].flatMap((each) => [...each.values()] as Edit[]).sort((a, b) => a.id - b.id);
+export const currentEdits = ({ names, comments, marks, returns, prototypes, types }: Edits): Edit[] =>
+  [names, comments, marks, returns, prototypes, types].flatMap((each) => [...each.values()] as Edit[]).sort((a, b) => a.id - b.id);

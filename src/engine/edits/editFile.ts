@@ -6,9 +6,9 @@ import { type Address, address } from "../../shared/index.ts";
 /** Who made an edit. */
 export type Editor = "user" | "agent";
 
-/** What an edit is about. A mark and a prototype are of the function that starts at the address. */
+/** What an edit is about. A mark and a prototype are of the function that starts at the address. `Corrections` says of what `returns` is. */
 export type Subject =
-  | { kind: "name" | "comment" | "mark"; address: Address }
+  | { kind: "name" | "comment" | "mark" | "returns"; address: Address }
   /** `name`: the one that the function has in the text in C. */
   | { kind: "prototype"; address: Address; name: string }
   /** A type in C, by its name, such as `struct conn`. An `#include` is one too. */
@@ -40,8 +40,8 @@ export type AddressEdit = Extract<Edit, { address: Address }>;
 export type PrototypeEdit = Extract<Edit, { kind: "prototype" }>;
 export type TypeEdit = Extract<Edit, { kind: "type" }>;
 
-/** The version 1 had no marks, the version 2 no declarations, the version 3 only one image, and the version 4 nothing discarded. They cannot read the newer ones. */
-const VERSION = 5;
+/** The version 1 had no marks, the version 2 no declarations, the version 3 only one image, the version 4 nothing discarded, and the version 5 no corrections. They cannot read the newer ones. */
+const VERSION = 6;
 
 /** Nothing here is ever deleted. The last row of a subject that is not undone is the one that counts. */
 const DECLARATIONS = `
@@ -77,7 +77,7 @@ const isText = (value: unknown) => value === null || typeof value === "string";
 /** A project can come from another person, so its file can have anything. */
 const isRow = ({ id, time, editor, reason, kind, address: at, name, value, undone, discarded }: Row) =>
   [id, time, at, undone, discarded].every((number) => typeof number === "bigint") && ["user", "agent"].includes(editor) && [reason, name, value].every(isText)
-  && (["name", "comment", "mark"].includes(kind) || (["prototype", "type"].includes(kind) && name !== null));
+  && (["name", "comment", "mark", "returns"].includes(kind) || (["prototype", "type"].includes(kind) && name !== null));
 
 function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, undone, discarded }: Row): Edit {
   const edit = { id: Number(id), time: Number(time), by, reason, value, undone: undone === 1n, discarded: discarded === 1n };
@@ -85,7 +85,7 @@ function toEdit({ id, time, editor: by, reason, kind, address: at, name, value, 
   switch (kind) {
     case "type": return { ...edit, kind, name: name! };
     case "prototype": return { ...edit, kind, address: start, name: name! };
-    case "name": case "comment": case "mark": return { ...edit, kind, address: start };
+    case "name": case "comment": case "mark": case "returns": return { ...edit, kind, address: start };
   }
 }
 

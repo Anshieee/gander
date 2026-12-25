@@ -3,6 +3,7 @@ import { loadImage } from "../../loaders/index.ts";
 import type { Diagnostic } from "../../shared/index.ts";
 import { analysisOf, type OpenImage, openImage, restoreAnalysis } from "../openImage.ts";
 import { readAnalysis, writeAnalysis } from "./analysisFile.ts";
+import { keyOfCorrections } from "../corrections/corrections.ts";
 import { debugFile } from "./debugFile.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
@@ -18,15 +19,21 @@ import { readTexts, writeTexts } from "./textsFile.ts";
 /** The analysis of less code than this takes less than half a second, so it is not worth a file. */
 const MIN_CODE = 2 ** 20;
 
-/** A file that gander opened. */
-export interface OpenFile {
-  hash: string;
+/** A file with what the analysis finds in it, for the corrections of that moment. */
+export interface Analysis {
   image: OpenImage;
-  diagnostics: readonly Diagnostic[];
   /** Keeps the analysis for the next time, when it ended. Gives the reason when it cannot. */
   saveAnalysis(): Promise<string | null>;
   /** The same for the texts in the code, when a search had to find them. */
   saveTexts(): Promise<string | null>;
+}
+
+/** A file that gander opened. */
+export interface OpenFile extends Analysis {
+  hash: string;
+  diagnostics: readonly Diagnostic[];
+  /** The same file for the corrections of now, because an analysis never changes. */
+  openAgain(): Analysis;
 }
 
 /** Opens a file with its edits, and with the functions that are known without an analysis, or with all of them when an earlier one is saved. */
@@ -40,29 +47,30 @@ export async function openFile(path: string, folders: Folders, project: Project 
   const saved = loaded.bytes === bytes ? { alone: debugFile(folders.cache, hash), whole: debugFile(folders.cache, `${hash}.split`) } : null;
   const debug = await readAllDebugInfo(path, loaded.image, loaded.bytes, saved);
   const decoder = await openDecoder();
-  const shelves = openShelves(folders);
-  const image = openImage(decoder, loaded.image, debug, loaded.bytes, {
-    edits: openEdits(path, hash, folders, project),
-    libc: await readLibc(),
-    shelves,
-  });
+  const outside = { edits: openEdits(path, hash, folders, project), libc: await readLibc(), shelves: openShelves(folders) };
+  const open = () => restoreSaved(openImage(decoder, loaded.image, debug, loaded.bytes, outside), outside.shelves, folders.cache, hash);
+  return { hash, diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics], ...open(), openAgain: open };
+}
+
+/** Uses what the cache has for a file with its corrections. */
+function restoreSaved(image: OpenImage, shelves: readonly Shelf[], cache: string, hash: string): Analysis {
+  const corrections = keyOfCorrections(image.edits.corrections);
   const isLarge = image.code.size >= MIN_CODE;
-  const analysis = isLarge ? readAnalysis(folders.cache, hash) : null;
+  const analysis = isLarge ? readAnalysis(cache, hash, corrections) : null;
   if (analysis) restoreAnalysis(image, analysis);
-  if (isLarge) image.codeTexts.restore(() => readTexts(folders.cache, hash));
-  if (isLarge) image.known.restore(() => readKnown(folders.cache, hash, shelves));
+  if (isLarge) image.codeTexts.restore(() => readTexts(cache, hash, corrections));
+  if (isLarge) image.known.restore(() => readKnown(cache, hash, shelves, corrections));
   return {
-    hash, image,
-    diagnostics: [...loaded.image.diagnostics, ...debug.diagnostics],
+    image,
     saveAnalysis: () => keep(async () => {
       const result = analysis || !isLarge ? null : analysisOf(image);
-      if (result) await writeAnalysis(folders.cache, hash, result);
+      if (result) await writeAnalysis(cache, hash, result, corrections);
       if (!isLarge) return;
       const known = image.known.all;
-      if (image.known.isNew) await writeKnown(folders.cache, hash, shelves, known);
+      if (image.known.isNew) await writeKnown(cache, hash, shelves, known, corrections);
     }),
     saveTexts: () => keep(async () => {
-      if (isLarge && image.codeTexts.isNew) await writeTexts(folders.cache, hash, image.codeTexts.all());
+      if (isLarge && image.codeTexts.isNew) await writeTexts(cache, hash, image.codeTexts.all(), corrections);
     }),
   };
 }

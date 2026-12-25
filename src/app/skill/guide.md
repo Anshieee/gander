@@ -268,6 +268,15 @@ gander comments ./a.out            # what is there already
 gander marks ./a.out unmarked      # the functions that nobody read. Without unmarked, the ones with a mark
 ```
 
+When the code goes on after a call that never comes back, or ends too early, correct it. The answer says which functions changed, are new or are gone. Look at
+these, because a function that is gone can have been right:
+
+```sh
+gander returns ./a.out fatal never --agent --reason "all its paths call exit"
+gander returns ./a.out main+0x40a never --agent --reason "error with a status that is not 0"    # only this call
+gander corrections ./a.out         # what is there already. --remove takes one away
+```
+
 When you know what a struct has inside, declare it in C, and say which functions take it. This is worth more than a
 comment, because gander takes the type to the callers and to the functions that they call:
 

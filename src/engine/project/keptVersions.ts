@@ -3,6 +3,7 @@ import { mkdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { keyOfCorrections } from "../corrections/corrections.ts";
 import { EditFile } from "../edits/editFile.ts";
 import { Edits } from "../edits/edits.ts";
 import { type OpenImage, openImage, restoreAnalysis } from "../openImage.ts";
@@ -35,7 +36,7 @@ export async function openVersion(folder: string, hash: string, { cache }: Folde
   if (!loaded || loaded.kind === "unsupported") return null;
   const image = { ...loaded.image, debugSections: [] };
   const open = openImage(await openDecoder(), image, await readDebugInfo(image, loaded.bytes), loaded.bytes, { edits: new Edits(new EditFile(editsOf(folder), hash)) });
-  const analysis = readAnalysis(cache, hash);
+  const analysis = readAnalysis(cache, hash, keyOfCorrections(open.edits.corrections));
   if (analysis) restoreAnalysis(open, analysis);
   for (const _ of open.functions.discover());
   return open;

@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findNext, isInRanges, sortAddresses } from "./closest.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
@@ -41,16 +42,15 @@ export class Walker {
   /** Data that code points to. It only grows, so the sizes of the tables cannot change forever. */
   private readonly data = new Set<Address>();
   private readonly codeReferences = new Set<number>();
-  /** The functions that never return, so far. */
-  private readonly endless: Endless;
+  readonly endless: Endless;
   private dataAfter: Surroundings["dataAfter"] = null;
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames) {
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames, corrections: Corrections) {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.entries = new Set(this.positions(image.guardedCode.map(({ landingPad }) => landingPad)));
     this.starts = SortedPositions.from(this.known);
-    this.endless = new Endless(code, memory, stubs, image.symbols);
+    this.endless = new Endless(code, memory, stubs, image.symbols, corrections);
     this.parts = new Parts(code, memory, image, stubs, callFrames);
     this.jumps = new Jumps(code, stubs, this.extents, this.parts);
   }
@@ -109,11 +109,6 @@ export class Walker {
   /** The function that the start of the program gives to the libc to run as `main`. */
   get main(): Address | null {
     return findMain(this.image.entry, this.code, (start) => (this.stubs.stubAt(start) ? null : this.walkOf(start)));
-  }
-
-  /** The function at an address never returns to its caller. */
-  neverReturns(start: Address): boolean {
-    return this.endless.isReachedBy(start, null);
   }
 
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `run` got to. */
@@ -250,7 +245,7 @@ export class Walker {
         const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
         return target?.kind === "import" ? target.import : null;
       },
-      neverReturns: ({ flow, memory: slot }) => flow.kind === "call" && this.endless.isReachedBy(flow.to, slot),
+      neverReturns: (call) => this.endless.endsAt(start, call),
     });
   }
 

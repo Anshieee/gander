@@ -1,8 +1,10 @@
-import type { ImageSymbol } from "../../loaders/index.ts";
+import type { Instruction } from "../../decoder/index.ts";
+import type { ImageSymbol, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import type { Memory } from "../memory.ts";
-import { nameNeverReturns } from "./noReturn.ts";
+import { importNeverReturns, nameNeverReturns } from "./noReturn.ts";
 import type { StubFinder } from "./stubs.ts";
 import type { Walk } from "./walk.ts";
 
@@ -15,14 +17,23 @@ type Walked = Pick<Walk, "references" | "canReturn"> & { jumps: readonly number[
  */
 export class Endless {
   private readonly all: Set<number>;
-  /** The ones whose name says it, whatever their code looks like. */
-  private readonly named: ReadonlySet<number>;
+  /** Whether functions and calls return, when their name or the user says it. Their code does not count then. */
+  private readonly told: ReadonlyMap<number, boolean>;
+  /** The same for imports, by name. */
+  private readonly imports = new Map<string, boolean>();
   /** The ones that were here once. They cannot come back, so this always ends. */
   private readonly removed = new Set<number>();
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly stubs: StubFinder, symbols: readonly ImageSymbol[]) {
-    this.named = new Set(symbols.filter(nameNeverReturns).map(({ address }) => code.positionOf(address)).filter((position) => position !== null));
-    this.all = new Set(this.named);
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly stubs: StubFinder, symbols: readonly ImageSymbol[], { returns }: Corrections) {
+    const told = new Map(symbols.filter(nameNeverReturns).map(({ address }) => [code.positionOf(address), false]));
+    for (const [at, does] of returns) {
+      const target = stubs.reachedBy(null, at);
+      if (target?.kind === "import") this.imports.set(target.import.name, does);
+      else told.set(code.positionOf(at), does);
+    }
+    told.delete(null); // an address without code
+    this.told = told as Map<number, boolean>;
+    this.all = new Set([...this.told].filter(([, does]) => !does).map(([position]) => position));
   }
 
   get sorted(): Int32Array {
@@ -35,9 +46,25 @@ export class Endless {
     for (const start of sorted) this.all.add(start);
   }
 
+  /** The code after a call in a function does not run. What the user says about the first instruction is about the function. */
+  endsAt(start: number, { offset, flow, memory: slot }: Instruction): boolean {
+    return this.toldOf(start, offset) ?? this.isReachedBy(flow.kind === "call" ? flow.to : null, slot);
+  }
+
+  /** The same, only when the user says it about that call. */
+  toldOf(start: number, call: number): boolean | null {
+    const does = call === start ? undefined : this.told.get(call);
+    return does === undefined ? null : !does;
+  }
+
+  importNeverReturns(imported: Import): boolean {
+    const does = this.imports.get(imported.name);
+    return does === undefined ? importNeverReturns(imported) : !does;
+  }
+
   isReachedBy(to: Address | null, slot: Address | null): boolean {
     const target = this.stubs.reachedBy(to, slot);
-    if (target?.kind === "import") return false;
+    if (target?.kind === "import") return this.importNeverReturns(target.import);
     const at = target?.address ?? to;
     const position = at === null ? null : this.code.positionOf(at);
     return position !== null && this.all.has(position);
@@ -50,7 +77,7 @@ export class Endless {
       size = changed.size;
       for (const [start, { canReturn, jumps }] of walks) {
         const isEndless = !canReturn && jumps.every((to) => this.all.has(to));
-        if (isEndless === this.all.has(start) || this.named.has(start) || this.removed.has(start)) continue;
+        if (isEndless === this.all.has(start) || this.told.has(start) || this.removed.has(start)) continue;
         if (isEndless) this.all.add(start);
         else {
           this.all.delete(start);

@@ -1,9 +1,9 @@
 import type { CallFrames, DebugFunction, GuardedCode, Image, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
+import { type Corrections, NO_CORRECTIONS } from "../corrections/corrections.ts";
 import type { Memory } from "../memory.ts";
-import type { CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
-import { importNeverReturns } from "./noReturn.ts";
+import type { Call, CallTarget, DiscoveredFunction, SlotTarget } from "./function.ts";
 import type { WalkResult } from "./result.ts";
 import type { Reference } from "./references.ts";
 import type { SortedPositions } from "./sorted.ts";
@@ -23,9 +23,9 @@ export class Functions {
   private knownMain: Address | null | undefined;
   private byPad: ReadonlyMap<Address, GuardedCode[]> | undefined;
 
-  constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], callFrames: () => CallFrames) {
+  constructor(private readonly code: Code, memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], callFrames: () => CallFrames, corrections: Corrections = NO_CORRECTIONS) {
     this.finder = new StubFinder(code, image);
-    this.walker = new Walker(code, memory, image, debugFunctions, this.finder, callFrames);
+    this.walker = new Walker(code, memory, image, debugFunctions, this.finder, callFrames, corrections);
   }
 
   /** What `discover` found, for `restore`. null: it did not end. */
@@ -90,7 +90,13 @@ export class Functions {
 
   /** The code after a call to it does not run. */
   neverReturns(target: CallTarget): boolean {
-    return target.kind === "import" ? importNeverReturns(target.import) : target.kind === "function" && this.walker.neverReturns(target.address);
+    const { endless } = this.walker;
+    return target.kind === "import" ? endless.importNeverReturns(target.import) : target.kind === "function" && endless.isReachedBy(target.address, null);
+  }
+
+  /** The code after a call of the function that starts at an address does not run. */
+  endsAt(start: Address, { from, to }: Call): boolean {
+    return this.walker.endless.toldOf(this.code.positionOf(start)!, this.code.positionOf(from)!) ?? this.neverReturns(to);
   }
 
   /** The import that the function at an address jumps to, when it is a stub. */

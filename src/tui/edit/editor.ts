@@ -8,7 +8,7 @@ import type { Asked } from "../view/TextInput.tsx";
  * For a mark, it asks why the function is suspicious, and the answer can be empty. A prototype is in C, and types can come with it.
  */
 export interface Question extends Asked {
-  subject: { kind: Exclude<Edit["kind"], "type">; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
+  subject: { kind: Exclude<Edit["kind"], "type" | "returns">; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
   /** The text is what gander proposes, and not what there is. */
   isGuess?: boolean;
 }

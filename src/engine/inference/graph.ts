@@ -35,7 +35,7 @@ export function readGraph(code: Code, functions: Functions, entry: CodeFunction)
 
   const byAddress = new Map(blocks.map(({ first }, i) => [first, i]));
   const switches = new Map(entry.switches.map(({ from, targets }) => [from, targets]));
-  const lastCalls = new Set(entry.calls.filter(({ to }) => functions.neverReturns(to)).map(({ from }) => from));
+  const lastCalls = new Set(entry.calls.filter((call) => functions.endsAt(entry.address, call)).map(({ from }) => from));
   blocks.forEach((block, i) => {
     const { address, instruction: { flow, size } } = block.instructions.at(-1)!;
     const next = flow.kind === "next" || (flow.kind === "call" && !lastCalls.has(address)) || flow.kind === "conditionalJump" ? [address + BigInt(size)] : [];

@@ -1,5 +1,9 @@
 import type { Address } from "../../shared/index.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import type { AddressEdit, Edit, EditFile, Editor, NewEdit, PrototypeEdit, TypeEdit } from "./editFile.ts";
+
+/** What the messages call it. */
+const wordOf = ({ kind }: NewEdit) => (kind === "returns" ? "correction" : kind);
 
 /** What the edit is about: an address, or the name of a type. */
 const keyOf = (edit: NewEdit) => (edit.kind === "type" ? edit.name : edit.address);
@@ -7,7 +11,7 @@ const keyOf = (edit: NewEdit) => (edit.kind === "type" ? edit.name : edit.addres
 /** What the user and agents wrote, and how to go back. */
 export class Edits {
   /** The edit that counts for each subject. */
-  private readonly current = { name: new Map<Address, AddressEdit>(), comment: new Map<Address, AddressEdit>(), mark: new Map<Address, AddressEdit>(), prototype: new Map<Address, PrototypeEdit>(), type: new Map<string, TypeEdit>() };
+  private readonly current = { name: new Map<Address, AddressEdit>(), comment: new Map<Address, AddressEdit>(), mark: new Map<Address, AddressEdit>(), returns: new Map<Address, AddressEdit>(), prototype: new Map<Address, PrototypeEdit>(), type: new Map<string, TypeEdit>() };
   private all: Edit[] = [];
   private readonly objects = new Map<string, Uint8Array<ArrayBuffer>>();
 
@@ -29,6 +33,16 @@ export class Edits {
 
   get marks(): ReadonlyMap<Address, AddressEdit> {
     return this.current.mark;
+  }
+
+  /** "never" or "always", for functions, imports and calls. */
+  get returns(): ReadonlyMap<Address, AddressEdit> {
+    return this.current.returns;
+  }
+
+  /** What an analysis that starts now has to use. */
+  get corrections(): Corrections {
+    return { returns: new Map([...this.returns].map(([at, { value }]) => [at, value === "always"])) };
   }
 
   /** What functions take and return, in C, in the order in which they were declared. */
@@ -113,9 +127,9 @@ export class Edits {
 
   private problemWith(edit: NewEdit): { kind: "refused" | "same"; problem: string } | null {
     const before = this.currentOf(edit.kind).get(keyOf(edit));
-    if (edit.by === "agent" && before?.by === "user") return { kind: "refused", problem: `the user already gave it the ${edit.kind} ${JSON.stringify(before.value)}` };
+    if (edit.by === "agent" && before?.by === "user") return { kind: "refused", problem: `the user already gave it the ${wordOf(edit)} ${JSON.stringify(before.value)}` };
     const isSame = (before?.value ?? null) === edit.value && (edit.kind !== "mark" || !before || before.reason === edit.reason);
-    return isSame ? { kind: "same", problem: edit.value === null ? `it has no ${edit.kind} to take away` : `it already has that ${edit.kind}` } : null;
+    return isSame ? { kind: "same", problem: edit.value === null ? `it has no ${wordOf(edit)} to take away` : `it already has that ${wordOf(edit)}` } : null;
   }
 
   private apply(edit: Edit): void {

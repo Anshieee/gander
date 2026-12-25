@@ -4,7 +4,6 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
-import { importNeverReturns } from "./noReturn.ts";
 import { numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import type { Piece } from "./gaps.ts";
@@ -47,7 +46,7 @@ export interface Surroundings {
   dataAfter: ((table: Address) => Address | null) | null;
   /** What a call reaches in another library. */
   importOf(call: Instruction): Import | null;
-  /** The function of this image that a call goes to is known to never return. */
+  /** The code after a call does not run. */
   neverReturns(call: Instruction): boolean;
 }
 
@@ -155,7 +154,7 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
             walk.codeReferences.push(mainAt);
             refer(numbers.get(main!) ?? offset, main!);
           }
-          if (called ? importNeverReturns(called) : neverReturns(instruction)) break;
+          if (neverReturns(instruction)) break;
         } else if (flow.kind === "jump") {
           findMain(null, values);
           const known = knownTarget(instruction, code, values);
