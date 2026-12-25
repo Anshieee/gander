@@ -63,7 +63,7 @@ export function segmentsOf(sections: readonly ElfSection[]): Segment[] {
       last.memorySize = address + size - last.address;
       if (!isEmpty) last.fileSize = last.memorySize;
     } else {
-      segments.push({ type: SegmentType.load, flags, offset: isEmpty ? 0n : offset, address, fileSize: isEmpty ? 0n : size, memorySize: size });
+      segments.push({ type: SegmentType.load, flags, offset: isEmpty ? 0n : offset, address, fileSize: isEmpty ? 0n : size, memorySize: size, alignment });
     }
   }
   return segments;

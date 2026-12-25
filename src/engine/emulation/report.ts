@@ -2,15 +2,15 @@ import { type Address, address } from "../../shared/index.ts";
 import { conventionAt } from "../inference/convention.ts";
 import { nameOfRegister } from "../inference/variables.ts";
 import { shapeOfTyped, sizeOfTyped } from "../inference/typed.ts";
-import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import { shapeOf } from "../values/shape.ts";
+import { type Shape, shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
 import { addressText, afterText, findPlace, meaningOf, offsetText, stopText } from "./describe.ts";
 import type { Emulation } from "./emulation.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue, textIn } from "../run/liveValues.ts";
 import { bytesAfter, findChangeAfter } from "./layout.ts";
+import { threadVariableAt } from "./threadVariables.ts";
 
 /** Memory with another value than before, such as `req->len`. */
 export interface Change { what: string; value: string }
@@ -55,7 +55,7 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   }
   changes.push(...(await findChanges(open, emulation)));
   return {
-    stopped: stopText(open, emulation, emulation.stop), where: at && addressText(open, emulation, emulation.toProgram(at)),
+    stopped: stopText(open, emulation, at), where: at && addressText(open, emulation, emulation.toProgram(at)),
     result, instructions: emulation.steps, changes, overTheEnd,
   };
 }
@@ -139,26 +139,36 @@ async function pointerText(open: OpenImage, emulation: Emulation, value: bigint)
 /** The variables of the image that have another value than when it was loaded. */
 async function findChanges(open: OpenImage, emulation: Emulation): Promise<Change[]> {
   const changes: Change[] = [];
-  for (const { address: first, bytes: before } of emulation.writable) {
-    const now = (await emulation.target.read(emulation.toProgram(first), before.length))!;
+  for (const { at: first, bytes: before } of emulation.writable) {
+    const now = (await emulation.target.read(first, before.length))!;
     for (let i = 0; i < now.length;) {
       if (now[i] === before[i]) {
         i++;
         continue;
       }
-      const at = address(first + BigInt(i));
-      const variable = open.variables.at(at);
+      const variable = variableAt(open, emulation, first + BigInt(i));
       const start = variable ? Math.max(0, Number(variable.address - first)) : i - (i % 8);
       const end = variable ? start + variable.size : start + 8;
       const bytes = now.slice(start, end);
-      const shape = variable && shapeOf(open.debug.types, variable.type);
-      const name = variable?.name ?? referenceText(describeAddress(open, address(first + BigInt(start))));
-      const value = shape?.kind === "number" ? numberText(shape, { bits: null }, bytes) : bytes.length === 8 ? addressText(open, emulation, integerOf(bytes)) : bytesText(bytes);
+      const shape = variable?.shape;
+      const name = variable?.name ?? addressText(open, emulation, first + BigInt(start));
+      const value = shape?.kind === "number" ? numberText(shape, { bits: null }, bytes) : [1, 2, 4, 8].includes(bytes.length) ? addressText(open, emulation, integerOf(bytes)) : bytesText(bytes);
       changes.push({ what: name, value });
       i = end;
     }
   }
   return changes;
+}
+
+/** A variable of the image or of the thread, at an address of the emulated program. null: nobody knows which one. */
+function variableAt(open: OpenImage, emulation: Emulation, at: bigint): { name: string | null; address: bigint; size: number; shape: Shape | null } | null {
+  const inImage = emulation.toImage(at);
+  if (inImage === null) {
+    const found = threadVariableAt(open.image, at);
+    return found && { ...found, shape: null };
+  }
+  const found = open.variables.at(inImage);
+  return found && { name: found.name, address: emulation.toProgram(found.address), size: found.size, shape: shapeOf(open.debug.types, found.type) };
 }
 
 /** Text when it is text, and the first bytes when it is not. */

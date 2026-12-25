@@ -8,12 +8,12 @@ const PAGE = 4096;
 /** Everything that gander reads in a file, in parts. */
 export function contentsOf(image: Image, info: DebugInfo | null, bytes: Uint8Array): Record<string, readonly unknown[]> {
   const { elf } = image.details;
-  const { architecture, entry, fixedAddress, conventions, details: _, ...lists } = image;
+  const { architecture, entry, fixedAddress, conventions, threadData, details: _, ...lists } = image;
   const { relocations, otherSymbols, needed, ...header } = elf;
   return {
     header: [{ architecture, entry, fixedAddress, needed, ...header, loaded: readLoadedFile(bytes.subarray(0, PAGE)) }],
     ...lists,
-    relocations, otherSymbols, conventions: [...conventions],
+    relocations, otherSymbols, conventions: [...conventions], threadData: threadData ? [threadData] : [],
     callFrames: callFrames(image, bytes),
     ...(info && { functions: info.functions, globals: info.globals, types: [...info.types.ids].map((id) => [id, info.types.get(id)]), lines: lines(info) }),
   };

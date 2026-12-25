@@ -9,7 +9,7 @@ import { prepareCall } from "./call.ts";
 import { chooseFunctions } from "./choose.ts";
 import { Heap, WrittenAfter } from "./heap.ts";
 import { integerBytes, integerOf, readInteger } from "../run/integers.ts";
-import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE } from "./layout.ts";
+import { ARGUMENT_SPACING, ARGUMENTS, bytesAfter, IMAGE, importIndex, RETURN, STACK, STACK_SIZE, startOfThreadData, THREAD } from "./layout.ts";
 import { simulate, type Tools } from "./libc.ts";
 import { addGoroutine, loadProgram } from "./loadProgram.ts";
 import { replacedFunctions } from "./replaced.ts";
@@ -51,15 +51,15 @@ export class Emulation {
     private readonly open: OpenImage, readonly target: Target, private readonly base: bigint,
     /** What the user gave. */
     readonly memory: readonly GivenMemory[],
-    /** The bytes that the function can change in the image, before it runs. */
-    readonly writable: readonly { address: Address; bytes: Uint8Array }[],
+    /** The bytes that the function can change in the image and in the thread variables, before it runs. */
+    readonly writable: readonly { at: Address; bytes: Uint8Array }[],
     /** The results that the user gives to the imports, by their name. */
     private readonly results: ReadonlyMap<string, bigint>,
     /** The functions of the file that gander does itself. The target has a breakpoint at each one. */
     readonly replaced: ReadonlyMap<Address, Import>,
   ) {
     const isReadOnly = (at: Address) => open.image.mappings.some(({ address: first, size, permissions }) => !permissions.write && at >= first + base && at < first + base + size);
-    this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target) };
+    this.tools = { memory: new ProgramMemory(target, isReadOnly), heap: new Heap(target), threadStart: startOfThreadData(open.image) };
   }
 
   /** Gets a function ready to run its first instruction. For one that chooses, such as `strlen` in a static program, that is the first one of the chosen function. */
@@ -76,6 +76,7 @@ export class Emulation {
     const channel = startEmulator();
     if ("problem" in channel) return channel;
     const target = await Target.connect(channel);
+    const threadStart = startOfThreadData(open.image);
     if (!(await loadProgram(open, target, base, chosen))) {
       target.close();
       return { problem: "the parts of the file cannot be in memory together" };
@@ -96,9 +97,9 @@ export class Emulation {
     const top = address(STACK + STACK_SIZE - 0x1000n - BigInt(Math.ceil(entries.length / 2) * 16 + Math.ceil(call.resultSize / 16) * 16) - 8n);
     await target.write(top, Buffer.concat(entries.map(integerBytes)));
     for (const [name, value] of [...call.registers, ["rsp", integerBytes(top)], ["rip", integerBytes((chosen.get(start) ?? start) + base)]] as const) await target.setRegister(name, value);
-    const writable = open.image.mappings.filter(({ permissions }) => permissions.write).map(async ({ address: at, size }) => (
-      { address: at, bytes: (await target.read(address(at + base), Number(size)))! }
-    ));
+    const ranges = open.image.mappings.filter(({ permissions }) => permissions.write).map(({ address: at, size }) => ({ at: address(at + base), size }));
+    if (threadStart !== null) ranges.push({ at: threadStart, size: THREAD - threadStart });
+    const writable = ranges.map(async ({ at, size }) => ({ at, bytes: (await target.read(at, Number(size)))! }));
     const replaced = replacedFunctions(open, start);
     for (const at of replaced.keys()) await target.setBreakpoint(address(at + base), true);
     return new Emulation(open, target, base, memory, await Promise.all(writable), results, replaced);
@@ -123,7 +124,9 @@ export class Emulation {
       do {
         this.record(await this.target.run());
         if (this.stop.kind === "breakpoint" && !(await this.isAtBreakpoint())) await this.stopAtReplaced();
-      } while (!this.isInterrupted && (await this.finishImport()));
+        if (!(await this.finishImport())) return;
+      } while (!this.isInterrupted);
+      this.stop = { kind: "interrupted" };
     } finally {
       clearTimeout(timer);
     }

@@ -1,9 +1,10 @@
-import { address } from "../../shared/index.ts";
+import { type Address, address } from "../../shared/index.ts";
 import type { Heap } from "./heap.ts";
-import { ERRNO } from "./layout.ts";
+import { integerOf } from "../run/integers.ts";
+import { ERRNO, THREAD } from "./layout.ts";
 import { BadAccess, partsOf, type ProgramMemory } from "./programMemory.ts";
 
-export interface Tools { memory: ProgramMemory; heap: Heap }
+export interface Tools { memory: ProgramMemory; heap: Heap; threadStart: Address | null }
 /** Does what a function of libc does, and gives its result. The arguments are those of the registers. */
 type Simulation = (tools: Tools, a: bigint, b: bigint, c: bigint) => Promise<bigint>;
 
@@ -77,6 +78,8 @@ const SIMULATIONS: Record<string, Simulation> = {
   },
   free: async (tools, at) => { if (at !== 0n) await release(tools, at); return 0n; },
   __errno_location: async () => ERRNO,
+  // It gets where to find the number of the image, which is the only one here, and the offset in its variables.
+  __tls_get_addr: async ({ memory, threadStart }, at) => (threadStart ?? THREAD) + integerOf(await memory.read(at + 8n, 8n)),
   // There is only one thread.
   pthread_mutex_lock: ok,
   pthread_mutex_unlock: ok,

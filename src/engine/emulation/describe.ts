@@ -1,9 +1,10 @@
 import { type Address, address, hex } from "../../shared/index.ts";
 import { describeAddress, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { Emulation, EmulationStop } from "./emulation.ts";
+import type { Emulation } from "./emulation.ts";
 import { readInteger } from "../run/integers.ts";
 import { argumentIndex, GOROUTINE, GOROUTINE_SIZE, HEAP, importIndex, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
+import { threadText } from "./threadVariables.ts";
 
 /** What a number means when it is an address: `main+0x12`, `argument 1+0x4` or `stack`. null: it is only a number. */
 export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint): string | null {
@@ -17,6 +18,8 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
   if (given) return `argument ${given.index + 1}${offsetText(value - given.at)}`;
   if (value === RETURN) return "the caller";
   if (value >= STACK && value < STACK + STACK_SIZE) return "stack";
+  const ofThread = threadText(open.image, value);
+  if (ofThread !== null) return ofThread;
   if (value >= HEAP && value < THREAD) return "malloc";
   if (value >= GOROUTINE && value < GOROUTINE + GOROUTINE_SIZE) return `goroutine${offsetText(value - GOROUTINE)}`;
   const index = importIndex(address(value));
@@ -44,7 +47,9 @@ export async function findPlace(open: OpenImage, emulation: Emulation, at: bigin
   return entry.calls.find(({ from }) => from + BigInt(code.block(code.positionOf(from)!)[0]!.size) === next)?.from ?? next;
 }
 
-export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationStop): string {
+/** `at`: where it stopped. null: it is not in the image. */
+export function stopText(open: OpenImage, emulation: Emulation, at: Address | null): string {
+  const { stop } = emulation;
   const text = (value: bigint) => addressText(open, emulation, value);
   const who = "by" in stop && stop.by ? stop.by : "it";
   switch (stop.kind) {
@@ -55,8 +60,11 @@ export function stopText(open: OpenImage, emulation: Emulation, stop: EmulationS
     case "division": return "it divides by zero, or the result does not fit";
     case "interrupted": return "it was stopped while it ran";
     case "systemCall": return "it makes a system call";
-    case "notInstruction": return "there is no instruction here";
-    case "notSupported": return "the emulator does not know this instruction";
+    case "notInstruction": case "notSupported": {
+      const position = at === null ? null : open.code.positionOf(at);
+      const flow = position === null ? undefined : open.code.block(position)[0]?.flow.kind;
+      return flow === undefined || flow === "invalid" ? "there is no instruction here" : flow === "stop" ? "it stops itself" : "the emulator does not know this instruction";
+    }
     case "step": case "breakpoint": return "it is paused";
     case "signal": case "exited": case "killed": case "exec": case "entersSystem": case "leavesSystem": case "writes": return stop.kind; // only a process has these
   }

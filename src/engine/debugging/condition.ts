@@ -26,7 +26,7 @@ export function parseCondition(text: string): Condition | { problem: string } {
     const value = BigInt.asUintN(64, findAddress(place, registers)!);
     if (bytes === undefined) return BigInt.asUintN(size * 8, value);
     const found = await read(address(value), size);
-    return found && integerOf(Uint8Array.from({ length: 8 }, (_, i) => found[i] ?? 0));
+    return found && integerOf(found);
   };
   if (right.startsWith("text:")) {
     if (comparison !== "=" && comparison !== "!=") return problem;

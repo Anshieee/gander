@@ -62,6 +62,7 @@
     "coverage": "c3bb4a9686",
     "relocations": "d12e665b78",
     "conventions": "820cd521e4",
+    "threadData": "8e0ebb0a92",
     "callFrames": "7516fe9698"
    }
   },
@@ -98,6 +99,7 @@
     "coverage": "97f6cc164e",
     "relocations": "db8e4ed83b",
     "conventions": "ba9d2b3b45",
+    "threadData": "8e0ebb0a92",
     "callFrames": "46b16e7bf3"
    }
   },
@@ -179,6 +181,7 @@
     "pointers": "fe974ea629",
     "coverage": "14dc4d53e9",
     "relocations": "610aa9b2c2",
+    "threadData": "4de17bbbe4",
     "callFrames": "108ab08b35"
    }
   },
@@ -502,6 +505,7 @@
     "coverage": "0e3d5ff809",
     "relocations": "8a61287bab",
     "otherSymbols": "7424d2e5bf",
+    "threadData": "2b22cddda8",
     "callFrames": "198c06ab7f"
    }
   },
@@ -947,6 +951,7 @@
     "coverage": "a64c472376",
     "relocations": "20eed1b618",
     "otherSymbols": "1c0b38f722",
+    "threadData": "a25179bcd2",
     "callFrames": "653af58388",
     "functions": "1b2ffa44e5",
     "lines": "e9ce3d8c8a"
@@ -1155,6 +1160,7 @@
     "pointers": "fbde893077",
     "coverage": "9feea32dc9",
     "relocations": "f2645a0520",
+    "threadData": "4499829a73",
     "callFrames": "f581141a13"
    }
   },
@@ -1198,6 +1204,7 @@
     "coverage": "63973a33a2",
     "relocations": "210776a6ae",
     "otherSymbols": "3e131bbba6",
+    "threadData": "222273932b",
     "callFrames": "192dcaae36",
     "functions": "7305675e6c",
     "lines": "b747e39c43"
@@ -1243,6 +1250,7 @@
     "coverage": "4caeeb3adc",
     "relocations": "512ad97442",
     "otherSymbols": "8869d35855",
+    "threadData": "77d8d36b3b",
     "callFrames": "cad65bcb82",
     "functions": "8151d8d416",
     "lines": "19809cfa4c"
@@ -1288,6 +1296,7 @@
     "coverage": "b1319cad49",
     "relocations": "3132f201a1",
     "otherSymbols": "ec493d0072",
+    "threadData": "5375d29408",
     "callFrames": "5c2a006498",
     "functions": "2ca33fbac2",
     "lines": "d4b741372e"
@@ -2345,6 +2354,7 @@
     "functionHints": "10c263a997",
     "codeExtents": "e30f6bc010",
     "pointers": "704a488d77",
+    "threadSlots": "f9da3600e4",
     "coverage": "c2cda0dffb",
     "relocations": "8488b1ceae",
     "otherSymbols": "8ed8affa92",
@@ -3133,6 +3143,7 @@
     "codeExtents": "8ec67166ca",
     "guardedCode": "391c33af70",
     "coverage": "13f7795174",
+    "threadData": "4bdd86a3db",
     "callFrames": "3c3976caa7"
    }
   },
@@ -3236,6 +3247,7 @@
     "imports": "a3287ecba5",
     "functionHints": "b0ebfb4ed9",
     "codeExtents": "c9ab6384dd",
+    "threadSlots": "2ccbeb5cdc",
     "coverage": "aefbe801a8",
     "relocations": "574280bde9",
     "callFrames": "3499ae762d"
@@ -3582,9 +3594,11 @@
     "imports": "82d994668e",
     "functionHints": "81224c1624",
     "codeExtents": "26d0af6b77",
+    "threadSlots": "37ec5ddf22",
     "coverage": "50398f9a01",
     "relocations": "b71ab54301",
     "otherSymbols": "4666c3de96",
+    "threadData": "ec8fc99c4a",
     "callFrames": "968003e9e8"
    }
   },
@@ -3617,9 +3631,11 @@
     "imports": "4a5a58cd97",
     "functionHints": "81224c1624",
     "codeExtents": "26d0af6b77",
+    "threadSlots": "8dab136e25",
     "coverage": "91b5fdb962",
     "relocations": "1037abdd87",
     "otherSymbols": "533ff58991",
+    "threadData": "ec8fc99c4a",
     "callFrames": "968003e9e8"
    }
   },
@@ -4085,6 +4101,7 @@
     "coverage": "931fdbc955",
     "relocations": "e691804226",
     "otherSymbols": "db8b13cf49",
+    "threadData": "57261ddb5d",
     "callFrames": "7ea7908bc5"
    }
   },
@@ -4935,6 +4952,7 @@
     "coverage": "f672137504",
     "relocations": "8599128176",
     "otherSymbols": "35b1651dd0",
+    "threadData": "38ba0e821f",
     "callFrames": "d2a6464fad",
     "functions": "a1f03b28e8",
     "globals": "011ce70b33",
@@ -5254,6 +5272,7 @@
     "choices": "21946a9f34",
     "coverage": "44d562b70b",
     "relocations": "ee2c6233f9",
+    "threadData": "fa2207e855",
     "callFrames": "f9a4616c40"
    }
   },
@@ -5297,6 +5316,7 @@
     "coverage": "157ba19278",
     "relocations": "4135724dcb",
     "otherSymbols": "3e77b21f37",
+    "threadData": "d1866a5324",
     "callFrames": "64368e0ba9",
     "functions": "c68b26edb4",
     "globals": "e15a04486a",
@@ -5424,10 +5444,12 @@
     "codeExtents": "723d9369c4",
     "guardedCode": "74f67bde54",
     "pointers": "0edefb16f5",
+    "threadSlots": "543bc5d6de",
     "debugSections": "c049e5aa54",
     "coverage": "b933e70895",
     "relocations": "bb0f5594c6",
     "otherSymbols": "e41b409f50",
+    "threadData": "379bc5ae74",
     "callFrames": "65124f84c0",
     "functions": "0ae2043f20",
     "types": "49d371846b",
@@ -5771,10 +5793,12 @@
     "codeExtents": "534d7fd75f",
     "guardedCode": "5917ff5257",
     "pointers": "deb702d4bf",
+    "threadSlots": "17a1a9ef53",
     "debugSections": "f902c9d636",
     "coverage": "eb29b4f63e",
     "relocations": "d75fc06f7a",
     "otherSymbols": "46536ff9e1",
+    "threadData": "9ec7876930",
     "callFrames": "9e5beb022a",
     "functions": "223c016ff5",
     "globals": "cf3ba8a8bd",
@@ -5851,6 +5875,7 @@
     "coverage": "ac01715b14",
     "relocations": "cf248d4880",
     "otherSymbols": "fb60a57199",
+    "threadData": "6b827ce85a",
     "callFrames": "bd0059673c"
    }
   },
@@ -5894,6 +5919,7 @@
     "coverage": "7bd6ef67f5",
     "relocations": "3e1ee4b876",
     "otherSymbols": "3db40388a3",
+    "threadData": "6f7aaed024",
     "callFrames": "ff21067e2a",
     "functions": "1e3083c232",
     "globals": "edf1a328de",
@@ -5933,6 +5959,7 @@
     "pointers": "1856852e40",
     "coverage": "a7621f718f",
     "relocations": "a4bfda9202",
+    "threadData": "6700a31de8",
     "callFrames": "4b7455b514"
    }
   },
@@ -6289,8 +6316,10 @@
     "functionHints": "4bb2d344d3",
     "pointers": "0d2d33f027",
     "choices": "94b6304021",
+    "threadSlots": "d1c0a08645",
     "coverage": "e7cfb8515f",
     "relocations": "47d81cd51c",
+    "threadData": "09b9caefed",
     "callFrames": "7f202d3aaa"
    }
   },
@@ -6449,6 +6478,7 @@
     "functionHints": "b68ba7b971",
     "codeExtents": "202cabf021",
     "pointers": "044d6ddcfb",
+    "threadSlots": "377bab20c0",
     "coverage": "ea5ee8d0f2",
     "diagnostics": "c9632d7f18",
     "relocations": "173ceb8253",

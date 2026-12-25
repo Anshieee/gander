@@ -11,6 +11,7 @@ import type { Mapping } from "./mapping.ts";
 import type { Pointer } from "./pointer.ts";
 import type { Section } from "./section.ts";
 import type { ImageSymbol } from "./symbol.ts";
+import type { ThreadData, ThreadSlot } from "./threadData.ts";
 
 /** What only one format has. */
 export type FormatDetails = { format: "elf"; elf: ElfDetails };
@@ -33,6 +34,9 @@ export interface Image {
   guardedCode: readonly GuardedCode[];
   pointers: readonly Pointer[];
   choices: readonly Choice[];
+  /** null: it has no thread variables. */
+  threadData: ThreadData | null;
+  threadSlots: readonly ThreadSlot[];
   /** What `readDebugInfo` reads. */
   debugSections: readonly DebugSection[];
   coverage: Coverage;

@@ -3,9 +3,9 @@ import type { Mapping } from "../image/mapping.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfHeader } from "./header.ts";
 
-export const SegmentType = { load: 1, dynamic: 2, interpreter: 3, note: 4, unwindTable: 0x6474e550 } as const;
+export const SegmentType = { load: 1, dynamic: 2, interpreter: 3, note: 4, threadData: 7, unwindTable: 0x6474e550 } as const;
 
-export interface Segment { type: number; flags: number; offset: bigint; address: bigint; fileSize: bigint; memorySize: bigint }
+export interface Segment { type: number; flags: number; offset: bigint; address: bigint; fileSize: bigint; memorySize: bigint; alignment: bigint }
 
 const ENTRY_SIZE = 56;
 
@@ -22,6 +22,7 @@ export function readSegments(file: ElfFile, { segments: { offset, count, entrySi
     address: view.getBigUint64(at + 16, true),
     fileSize: view.getBigUint64(at + 32, true),
     memorySize: view.getBigUint64(at + 40, true),
+    alignment: view.getBigUint64(at + 48, true),
   }));
 }
 

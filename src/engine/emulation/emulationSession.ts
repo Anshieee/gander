@@ -169,7 +169,7 @@ export class EmulationSession implements Run {
     return {
       kind: "emulator",
       at: at && { path: this.path, address: at },
-      stopped: stopText(open, emulation, stop),
+      stopped: stopText(open, emulation, at),
       isBad: !isPaused && stop.kind !== "returned",
       waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : null,
       ended: stop.kind === "returned",

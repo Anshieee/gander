@@ -1,3 +1,4 @@
+import type { Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 
 /**
@@ -29,13 +30,23 @@ export const IMPORT_SPACING = 0x1_0000n;
 /** The memory that malloc gives. */
 export const HEAP = 0x7f80_0000_0000n;
 
-/** What `fs` points to. The variables of the thread are before it, and they do not exist. */
+/** What `fs` points to. The variables of the thread are before it, and what libc knows about the thread is after it. */
 export const THREAD = 0x7ff0_0000_0000n;
-export const THREAD_SIZE = 0x1000n;
+export const THREAD_SIZE = 0x2000n;
+/** More is a damaged file. */
+export const MAX_THREAD_DATA = 0x400_0000n;
 
-/** Where the next memory of malloc goes. It is in the memory of the program, so it also goes back when the program does. */
-export const HEAP_END = address(THREAD + 0x800n);
-export const ERRNO = address(THREAD + 0x900n);
+/** Where the copy of the thread variables starts. null: there are none. */
+export const startOfThreadData = ({ threadData }: Pick<Image, "threadData">): Address | null => (
+  threadData && threadData.distance > 0n && threadData.distance <= MAX_THREAD_DATA ? address(THREAD - threadData.distance) : null
+);
+
+/** What gander needs. It is in the memory of the program, so it also goes back when the program does. */
+export const OWN = address(THREAD + 0x1_0000n);
+export const OWN_SIZE = 0x1000n;
+/** Where the next memory of malloc goes. */
+export const HEAP_END = OWN;
+export const ERRNO = address(OWN + 0x100n);
 
 /** The goroutine of a function of Go. It is all zeros, so the function thinks that its stack never ends. */
 export const GOROUTINE = 0x7ff8_0000_0000n;

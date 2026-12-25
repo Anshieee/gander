@@ -21,6 +21,7 @@ import { describeSections, type ElfSection, hasOnlyDebugInfo, readSections } fro
 import { readMappings, readSegments, type Segment, SegmentType } from "./segments.ts";
 import { readStaticSymbols } from "./staticSymbols.ts";
 import { describeSymbols } from "./symbols.ts";
+import { describeThreadSlots, readThreadData } from "./threadData.ts";
 import { readUnwindRecords } from "./unwindRecords.ts";
 import { readUnwindTable } from "./unwindTable.ts";
 import { readSymbolVersions } from "./versions.ts";
@@ -65,6 +66,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const symbols = [...written, ...go.symbols.filter(({ address }) => !known.has(address))];
   const { starts, extents, guardedCode } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
   const choices = relocations.flatMap(({ address: slot, type, addend }) => (type === CHOSEN ? [{ slot, resolver: address(BigInt.asUintN(64, addend)) }] : []));
+  const threadData = readThreadData(segments);
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -82,6 +84,8 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     conventions: go.conventions,
     pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections),
     choices,
+    threadData,
+    threadSlots: describeThreadSlots(threadData, dynamicSymbols, relocations),
     debugSections: describeDebugSections(file, elfSections),
     details: { format: "elf", elf: {
       type,

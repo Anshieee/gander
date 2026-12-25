@@ -55,7 +55,7 @@ export class Externals {
 
   private add(name: string, permissions: number, start: bigint, size: bigint, offset: bigint | null): void {
     if (size === 0n) return;
-    this.segments.push({ type: SegmentType.load, flags: permissions, address: start, memorySize: size, offset: offset ?? 0n, fileSize: offset === null ? 0n : size });
+    this.segments.push({ type: SegmentType.load, flags: permissions, address: start, memorySize: size, offset: offset ?? 0n, fileSize: offset === null ? 0n : size, alignment: 16n });
     this.sections.push({ name, type: SectionType.noBytes, flags: permissions & 1 ? 6n : 3n, address: start, offset: 0n, size, link: 0, info: 0, alignment: 16n });
   }
 
