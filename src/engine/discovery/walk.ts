@@ -11,6 +11,8 @@ import type { Piece } from "./gaps.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
 import { PathValues } from "./values.ts";
 
+const RSP = 4;
+
 export interface Walk {
   /** Reached instructions, merged into ranges: first those of the function, and then those of each part that the compiler moved away. */
   ranges: { start: number; end: number }[];
@@ -148,6 +150,8 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
           break;
         }
         reached.set(offset, size);
+        // It goes to another stack, and what runs there can come back to the caller, as `runtime.mcall` of Go does.
+        if (instruction.operation.kind === "load" && instruction.operation.to === RSP) walk.canReturn = true;
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
         if (instruction.operation.kind === "address" && instruction.operation.of.base === null) numbers.set(instruction.operation.of.displacement, offset);
         const used = slot ?? numberReference(instruction, code, memory);

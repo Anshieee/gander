@@ -15,6 +15,12 @@ const THROWS = /^_ZSt\d+__throw_/;
 /** What `core` of Rust calls to panic, with both ways to write its names. `std::panicking` has functions that return. */
 const PANICS = /^_(?:ZN|RN\w*_)4core(?:9panicking\d+(?:panic|assert_failed|unreachable_display)|6(?:option|result)\d+(?:unwrap|expect)_failed|(?:5slice|3str).*_fail)/;
 
+/**
+ * What ends a goroutine or the program in Go. Their code has a `ret` that never runs, so gander cannot see it. The others, such as
+ * `runtime.panicdivide`, end in one of these.
+ */
+const GO_ENDS = /^runtime\.(?:throw|fatal|fatalthrow|fatalpanic|gopanic|dopanic|goexit1|exit|abort)(?:\.abi0)?$/;
+
 /** The code after a call to one of these does not run. */
 export function importNeverReturns({ name }: Import): boolean {
   return NAMES.has(name) || BSD_NAMES.has(name) || THROWS.test(name);
@@ -26,6 +32,6 @@ export function importNeverReturns({ name }: Import): boolean {
  */
 export function nameNeverReturns({ name, kind, binding }: ImageSymbol): boolean {
   if (kind !== "function") return false;
-  if (PANICS.test(name) || THROWS.test(name)) return true;
+  if (PANICS.test(name) || THROWS.test(name) || GO_ENDS.test(name)) return true;
   return NAMES.has(name) && (name.startsWith("_") || binding !== "local");
 }
