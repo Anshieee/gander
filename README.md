@@ -61,4 +61,5 @@ libc that a program calls are those of [musl](https://musl.libc.org), which are 
 ```sh
 (cd src/emulator/icicle && cargo build --release)
 bun src/app/main.ts emulate ./a.out parse_header text:hello 5
+bun src/app/main.ts fuzz ./a.out parse_header input size    # many inputs, to find the ones that break it
 ```

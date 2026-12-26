@@ -7,8 +7,8 @@ import { conventionAt } from "../inference/convention.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerBytes, readInteger } from "../run/integers.ts";
 import { registerValue } from "../run/liveValues.ts";
-import type { Argument } from "./argument.ts";
-import { prepareCall } from "./call.ts";
+import type { FuzzArgument } from "./argument.ts";
+import { prepareCall, type SizePlace } from "./call.ts";
 import { chooseFunctions } from "./choose.ts";
 import { type FailedConstructor, runConstructors } from "./constructors.ts";
 import { placeHooks } from "./hooks.ts";
@@ -62,18 +62,20 @@ export class Emulation {
     readonly memory: readonly GivenMemory[],
     /** What the program can ask for, in the order of `importAddress`. The last ones are those of our libc. */
     readonly imports: readonly Import[],
+    /** Where a fuzzer writes how many bytes it gives. */
+    readonly sizes: readonly SizePlace[],
     /** The functions of the file that do not run, because the emulator does something else there. */
     readonly replaced: ReadonlyMap<Address, Import>,
   ) {}
 
   /** Gets a function ready to run its first instruction. For one that chooses, such as `strlen` in a static program, that is the first one of the chosen function. */
-  static async start(open: OpenImage, start: Address, given: readonly Argument[], { results = new Map(), settings = [], input = null }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
+  static async start(open: OpenImage, start: Address, given: readonly FuzzArgument[], { results = new Map(), settings = [], input = null }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
     const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
     const convention = conventionAt(open, start);
     const call = prepareCall(open.signatures.at(start), given, convention, (i) => {
       const argument = given[i]!;
-      return argument.kind === "address" ? argument.at + base : memory.find(({ index }) => index === i)!.at;
+      return argument.kind === "address" ? argument.at + base : placeOf(i);
     });
     if ("problem" in call) return call;
     const chosen = await chooseFunctions(open, base);
@@ -98,10 +100,11 @@ export class Emulation {
     }
     const imports = [...open.image.imports, ...libc.image.imports];
     const replaced = await placeHooks(open, target, { start: chosen.get(start) ?? start, base, chosen, imports, libc, results });
-    const emulation = new Emulation(open, target, base, memory, imports, replaced);
+    const emulation = new Emulation(open, target, base, memory, imports, call.sizes, replaced);
     if (convention.language !== "Go") emulation.failedConstructors = await runConstructors(open, emulation, start);
 
     for (const { at, bytes } of memory) {
+      if (bytes.length === 0) continue;
       await emulator.map(at, BigInt(bytes.length), DATA);
       await target.write(at, bytes);
     }
@@ -277,4 +280,4 @@ export class Emulation {
 }
 
 /** The first page is free, so going before the memory stops the program too. */
-const placeOf = (index: number): Address => address(ARGUMENTS + BigInt(index) * ARGUMENT_SPACING + 0x1000n);
+export const placeOf = (index: number): Address => address(ARGUMENTS + BigInt(index) * ARGUMENT_SPACING + 0x1000n);

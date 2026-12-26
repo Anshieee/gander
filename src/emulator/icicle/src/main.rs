@@ -1,5 +1,6 @@
 //! An emulator that a client controls with the GDB Remote Serial Protocol, on stdin and stdout.
 //! It starts with no memory. The packets that GDB does not have start with `QGander`.
+mod fuzz;
 mod heap;
 mod history;
 mod libc;
@@ -14,7 +15,7 @@ mod system;
 mod world;
 mod x86;
 
-use std::{io::Write, path::PathBuf};
+use std::{io::Write, path::PathBuf, time::Duration};
 
 use machine::Machine;
 use packet::Input;
@@ -57,6 +58,10 @@ fn answer(machine: &mut Machine, packet: &[u8]) -> Option<String> {
     if let Some(rest) = text.strip_prefix("QGander.") {
         let (name, value) = rest.split_once(':').unwrap_or((rest, ""));
         return match name {
+            "run" => {
+                let fuzzer = machine.fuzz(Duration::from_millis(number(value)?))?;
+                Some(format!("{:x},{:x},{:x}", fuzzer.runs, fuzzer.corpus.len(), fuzzer.places.all.len()))
+            }
             "back" => Some(stop_text(machine.back_to(number(value)?))),
             _ => setup::change(machine, name, value).filter(|is_done| *is_done).map(|_| OK.into()),
         };
@@ -107,6 +112,12 @@ fn look(machine: &mut Machine, name: &str, value: &str) -> Option<String> {
         "call" => {
             let call = machine.last_call(number(value)?);
             Some(call.map_or(String::new(), |call| format!("{:x},{:x},{:x},{}", call.to, call.steps, call.stack, all_to_hex(&call.registers))))
+        }
+        "reached" => Some(machine.reached()?.iter().map(|range| format!("{:x},{:x};", range.start, range.end)).collect()),
+        "entry" => Some(to_hex(&machine.fuzzer.as_ref()?.corpus.get(number(value)? as usize)?.input)),
+        "place" => {
+            let place = machine.fuzzer.as_ref()?.places.all.get(number(value)? as usize)?;
+            Some(format!("{},{:x},{:x},{}", place.reason.describe().1, place.at, place.inputs, to_hex(&place.shortest)))
         }
         _ => None,
     }

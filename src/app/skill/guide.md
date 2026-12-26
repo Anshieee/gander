@@ -153,7 +153,7 @@ gander emulate ./a.out read_name --stdin input.txt     # what it reads from stdi
 gander emulate ./a.out next_token --set position=3 --set 0x4020=text:hello    # global variables
 ```
 
-An argument is a number, `text:...`, `bytes:<hex>`, `zeros:<size>` or a name in the file. Put `--`
+An argument is a number, `text:...`, `bytes:<hex>`, `zeros:<size>`, `file:<path>` (`textfile:` puts a zero after it) or a name in the file. Put `--`
 before negative numbers. The function can use exactly the bytes of an argument or of what `malloc` gave: one byte before or after them
 stops it at that instruction, and so does memory after `free`. gander does not see one member of a struct written over another: compare
 the offsets that changed with the members. The answer has only the parts of an argument that changed, such as
@@ -180,6 +180,32 @@ The answer says why the function stopped:
 
 A bad access with arguments that no caller gives is not a bug in the program. Look at the callers
 before you call it one.
+
+## Find inputs that break a function
+
+`fuzz` runs one function in the same emulator thousands of times each second, each time with other bytes, and keeps the inputs that get to new code.
+It is for a function that takes bytes from outside: a parser, a decoder, a message handler. `input` is where the bytes go, `size` is how many there are, and the
+other arguments are those of `emulate`:
+
+```sh
+gander fuzz ./a.out parse_header input size --seed good.bin           # one minute. A good input to start from helps a lot
+gander fuzz ./a.out decode input size zeros:4096 4096 --seconds 300    # it also writes to 4096 bytes
+gander fuzz ./a.out set_name text --returns getpid=5                   # text is input with a zero at the end
+```
+
+```
+places        parse_value+0x4c: it reads data+0x2c, and data has 44 bytes (212 inputs), fuzz-parse_header/crashes/parse_value+0x4c-read.bin
+blocks        410 of 655, in the functions that it got to
+again         gander emulate ./a.out parse_header file:fuzz-parse_header/crashes/parse_value+0x4c-read.bin 44
+```
+
+- One bug can stop the function at many places, and two bugs at one. Read the code at each place before you count bugs.
+- `again` runs one input alone, so you see it for yourself. gander did it already for each place.
+- No place is not a proof that there is no bug. When few `blocks` ran, give a better `--seed`, or see `unfinished`.
+- `unfinished` is where the function needs something that is not here, or more than 200 MB. The code after it did not run. `--returns` answers for a missing function.
+- The other arguments are yours. A bug that only happens because one of them is wrong, such as a buffer that is too small, is not of the program.
+- What it finds is in the folder `fuzz-<function>`, here, and the next `fuzz` of that function starts from there. After a fix, run it again.
+- It does not work out checksums, and an input always starts from a new program: it does not find what needs two calls.
 
 ## Run the whole program
 

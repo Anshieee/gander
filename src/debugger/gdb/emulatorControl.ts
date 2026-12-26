@@ -25,6 +25,28 @@ export interface HookedCall { to: Address; steps: number; stack: bigint; registe
 
 /** A number as the packets have it. */
 const digits = (value: bigint) => value.toString(16);
+/** What a fuzzer does. All addresses are those that the program sees. */
+export interface FuzzSetup {
+  /** Where the bytes are that change, and how many there can be. */
+  at: Address;
+  longest: number;
+  /** A zero goes after them. */
+  isText: boolean;
+  /** The registers and the memory that get how many there are. */
+  sizes: readonly (string | Address)[];
+  code: { start: Address; size: bigint };
+  /** The function ends when it goes there. */
+  end: Address;
+  /** Two runs with the same number do the same. */
+  random: number;
+}
+
+/** What a fuzzer did until now. `inputs`: those that run code that others do not. */
+export interface FuzzCounts { runs: number; inputs: number; places: number }
+
+/** Inputs that stop the program at the same place in the same way. `at`: the instruction, or the one after a call to other code. 0: they do not end. */
+export interface FuzzPlace { reason: string; at: Address; count: number; shortest: Uint8Array }
+
 const PAGE = 0x1000n;
 const pageOf = (at: bigint) => address(at - (at % PAGE));
 
@@ -33,7 +55,7 @@ export class EmulatorControl {
   private readonly mapped: Region[] = [];
   private heapStart: Address | null = null;
 
-  constructor(private readonly connection: Connection) {}
+  constructor(private readonly connection: Connection, private readonly numberOf: (register: string) => number) {}
 
   /** Adds memory with zeros. The program can use exactly these bytes, but the rest of their pages is not free. false: there is something at the address already. */
   async map(at: Address, size: bigint, { read, write, execute }: Access): Promise<boolean> {
@@ -75,6 +97,40 @@ export class EmulatorControl {
   /** The program is at its start now, so nobody can go back to what it did before. */
   async begin(): Promise<void> {
     await this.change("begin");
+  }
+
+  /** The program is only for a fuzzer after this. */
+  async startFuzzer({ at, longest, isText, sizes, code, end, random }: FuzzSetup): Promise<boolean> {
+    const places = sizes.map((place) => (typeof place === "string" ? `register:${this.numberOf(place).toString(16)}` : `memory:${digits(place)}`));
+    const parts = [`at:${digits(at)}`, `longest:${longest.toString(16)}`, `code:${digits(code.start)},${digits(code.size)}`, `end:${digits(end)}`, `random:${random.toString(16)}`, ...(isText ? ["zero"] : []), ...places];
+    return this.change("fuzz", parts.join(";"));
+  }
+
+  /** Gives the fuzzer an input to start from. */
+  async addSeed(bytes: Uint8Array): Promise<void> {
+    await this.change("seed", bytes.toHex());
+  }
+
+  /** Runs the program with other inputs for some time. */
+  async fuzz(milliseconds: number): Promise<FuzzCounts> {
+    const [runs, inputs, places] = (await this.connection.ask(`QGander.run:${milliseconds.toString(16)}`)).split(",").map((text) => parseInt(text, 16));
+    return { runs: runs!, inputs: inputs!, places: places! };
+  }
+
+  /** One of `FuzzCounts.inputs`. */
+  async fuzzInput(index: number): Promise<Uint8Array> {
+    return Uint8Array.fromHex(await this.connection.ask(`qGander.entry:${index.toString(16)}`));
+  }
+
+  async fuzzPlace(index: number): Promise<FuzzPlace> {
+    const [reason, at, count, shortest] = (await this.connection.ask(`qGander.place:${index.toString(16)}`)).split(",");
+    return { reason: reason!, at: address(BigInt(`0x${at}`)), count: parseInt(count!, 16), shortest: Uint8Array.fromHex(shortest!) };
+  }
+
+  /** The code that some input ran. */
+  async reached(): Promise<{ start: Address; end: Address }[]> {
+    const ranges = (await this.connection.ask("qGander.reached")).split(";").slice(0, -1);
+    return ranges.map((range) => range.split(",").map((text) => address(BigInt(`0x${text}`)))).map(([start, end]) => ({ start: start!, end: end! }));
   }
 
   /** What the program wrote for the user to read. */

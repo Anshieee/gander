@@ -2,14 +2,14 @@ import { type Author, libraryPlaces, LinkScope, loadDeclarations, openFile, type
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import type { Values } from "./cli/arguments.ts";
-import type { Command, Problem } from "./commands/command.ts";
+import { type Command, type Problem, USUAL_SECONDS } from "./commands/command.ts";
 import type { Report, Rows } from "./output.ts";
 
 /** Reads what a command needs of a file, and runs it. */
 export async function ask(command: Command, path: string, args: readonly string[], values: Values, project: Project | null, diagnostics: Diagnostic[]): Promise<Rows | Report | Problem> {
   const author: Author = { by: values.agent ? "agent" : "user", reason: values.reason ?? null };
   const libraries = [...(values.libraries ?? []), ...(project ? libraryPlaces(project) : [])];
-  const seconds = Number(values.seconds ?? 5);
+  const seconds = values.seconds === undefined ? null : Number(values.seconds);
   if (command.needs === "edits") {
     const edits = await readEdits(path, userFolders(), project);
     if (edits.refusal !== null) diagnostics.push({ part: path, problem: edits.refusal });
@@ -33,10 +33,10 @@ export async function ask(command: Command, path: string, args: readonly string[
   diagnostics.push(...(refusal === null ? [] : [{ part: path, problem: refusal }]), ...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
   switch (command.needs) {
     case "process": return command.run(file.image, args, path, libraries, {
-      at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds, input: values.stdin ?? null, variables: values.env ?? [],
+      at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds: seconds ?? USUAL_SECONDS, input: values.stdin ?? null, variables: values.env ?? [],
       serve: values.serve ?? [], send: values.send ?? [], server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
     });
-    case "emulator": return command.run(file.image, args, { seconds, input: values.stdin ?? null, results: values.returns ?? [], settings: values.set ?? [] });
+    case "emulator": return command.run(file.image, args, { path, seconds, input: values.stdin ?? null, seeds: values.seed ?? [], results: values.returns ?? [], settings: values.set ?? [] });
     case "code": {
       const answer = await command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
       const problem = await file.saveTexts();

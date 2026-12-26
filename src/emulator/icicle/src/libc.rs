@@ -10,6 +10,8 @@ type Simulation = fn(&mut World, &mut Cpu, [u64; 3]) -> Result;
 /// The error that Linux gives, ENOMEM.
 const NO_MEMORY: u64 = 12;
 const NO_LIMIT: u64 = u64::MAX;
+/// How much of each side a fuzzer sees.
+const LONGEST_COMPARED: u64 = 64;
 
 const SIMULATIONS: [(&str, Simulation); 38] = [
     ("memcpy", copy),
@@ -122,7 +124,11 @@ fn copy(_: &mut World, cpu: &mut Cpu, [to, from, size]: [u64; 3]) -> Result {
 }
 
 /// Looks at no byte after the first difference. `is_text`: also at none after a zero.
-fn compare(_: &mut World, cpu: &mut Cpu, a: u64, b: u64, size: u64, is_text: bool) -> Result {
+fn compare(world: &mut World, cpu: &mut Cpu, a: u64, b: u64, size: u64, is_text: bool) -> Result {
+    if world.keeps_compared {
+        let sides = [a, b].map(|at| start_of(cpu, at, size, is_text));
+        world.compared.push(sides);
+    }
     for i in 0..size {
         let (first, second) = (memory::read_byte(cpu, a.wrapping_add(i))?, memory::read_byte(cpu, b.wrapping_add(i))?);
         if first != second {
@@ -133,6 +139,11 @@ fn compare(_: &mut World, cpu: &mut Cpu, a: u64, b: u64, size: u64, is_text: boo
         }
     }
     Ok(0)
+}
+
+/// The first bytes that are there.
+fn start_of(cpu: &mut Cpu, at: u64, size: u64, is_text: bool) -> Vec<u8> {
+    (0..size.min(LONGEST_COMPARED)).map_while(|i| memory::read_byte(cpu, at.wrapping_add(i)).ok()).take_while(|byte| !is_text || *byte != 0).collect()
 }
 
 /// 0: no byte is the one.

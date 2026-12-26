@@ -1,13 +1,16 @@
 //! One program that a client controls, which can go back.
 use std::{
     collections::HashSet,
+    ops::Range,
     path::Path,
     sync::{Arc, atomic::{AtomicBool, Ordering}},
+    time::Duration,
 };
 
 use icicle_vm::cpu::{Config, mem::{Mapping, perm}};
 
 use crate::{
+    fuzz::{Fuzzer, Setup},
     heap::{Block, Heap},
     history::{Change, History},
     memory::{self, PAGE},
@@ -32,6 +35,7 @@ pub struct Machine {
     breakpoints: HashSet<u64>,
     history: History,
     pub last_stop: Stop,
+    pub fuzzer: Option<Fuzzer>,
 }
 
 impl Machine {
@@ -39,7 +43,7 @@ impl Machine {
     pub fn new(processors: &Path) -> Self {
         let mut vm = icicle_vm::build_with_path(&Config::from_target_triple("x86_64-none"), processors).expect("the descriptions of the processors");
         x86::add_to(&mut vm);
-        Self { program: Program::new(vm), breakpoints: HashSet::new(), history: History::default(), last_stop: Stop { reason: Reason::Step, steps: 0 } }
+        Self { program: Program::new(vm), breakpoints: HashSet::new(), history: History::default(), last_stop: Stop { reason: Reason::Step, steps: 0 }, fuzzer: None }
     }
 
     /// Stops the program when something sets it.
@@ -117,6 +121,23 @@ impl Machine {
         self.history = History::default();
         self.program.vm.cpu.icount = 0;
         self.last_stop = Stop { reason: Reason::Step, steps: 0 };
+    }
+
+    /// The program is only for a fuzzer after this. false: there is something where the input goes.
+    pub fn start_fuzzer(&mut self, setup: Setup) -> bool {
+        self.fuzzer = Fuzzer::new(&mut self.program, setup);
+        self.fuzzer.is_some()
+    }
+
+    pub fn fuzz(&mut self, time: Duration) -> Option<&Fuzzer> {
+        let fuzzer = self.fuzzer.as_mut()?;
+        fuzzer.run(&mut self.program, time);
+        Some(fuzzer)
+    }
+
+    /// The code that some input ran.
+    pub fn reached(&self) -> Option<Vec<Range<u64>>> {
+        Some(self.fuzzer.as_ref()?.reached(&self.program))
     }
 
     pub fn heap_end(&self) -> u64 {
@@ -238,7 +259,10 @@ impl Machine {
                 }
                 is_new
             }
-            Change::Write { at, bytes } => cpu.mem.write_bytes(*at, bytes, perm::NONE).is_ok(),
+            Change::Write { at, bytes } => {
+                memory::unshare(cpu, *at, bytes.len() as u64);
+                cpu.mem.write_bytes(*at, bytes, perm::NONE).is_ok()
+            }
             Change::Register { number, value } => registers::write(cpu, *number, value),
         }
     }

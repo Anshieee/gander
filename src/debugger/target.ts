@@ -30,7 +30,7 @@ export class Target {
     /** QEMU can step the instruction of a breakpoint while the breakpoint is there. Others need it to go away, and then another thread can miss it. */
     readonly stepsBreakpoints: boolean,
   ) {
-    this.emulator = new EmulatorControl(connection);
+    this.emulator = new EmulatorControl(connection, (name) => this.numberOf(name));
   }
 
   static async connect(channel: Channel): Promise<Target> {
@@ -108,8 +108,11 @@ export class Target {
 
   /** `name` is one of `registers`. false: the target does not change it. */
   async setRegister(name: string, value: Uint8Array): Promise<boolean> {
-    const { number } = this.places.find((place) => place.name === name)!;
-    return (await this.connection.ask(`P${number.toString(16)}=${value.toHex()}`)) === "OK";
+    return (await this.connection.ask(`P${this.numberOf(name).toString(16)}=${value.toHex()}`)) === "OK";
+  }
+
+  private numberOf(register: string): number {
+    return this.places.find(({ name }) => name === register)!.number;
   }
 
   /** null: some of the memory does not exist. */

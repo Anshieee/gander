@@ -26,6 +26,8 @@ pub struct Rules {
     pub results: HashMap<u64, u64>,
     /// What the program reads from its standard input. None: the user did not say it.
     pub input: Option<Vec<u8>>,
+    /// Nobody looks at the registers of the calls, and they take long.
+    pub is_fuzzing: bool,
 }
 
 /// A call to a function that runs in the place of another one.
@@ -51,6 +53,9 @@ pub struct World {
     pub taken: usize,
     /// The calls that did not return, from the first one. The last ones can have returned, and then the stack is above them.
     pub calls: Vec<Rc<Call>>,
+    /// The two sides of each comparison of a simulated function, when a fuzzer wants them.
+    pub keeps_compared: bool,
+    pub compared: Vec<[Vec<u8>; 2]>,
 }
 
 impl World {

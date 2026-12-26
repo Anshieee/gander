@@ -1,5 +1,5 @@
 //! A program and what is outside of it. `run` is the only way in which it goes on.
-use std::collections::HashSet;
+use std::{collections::HashSet, ops::Range};
 
 use icicle_vm::{
     Snapshot, Vm, VmExit,
@@ -17,12 +17,15 @@ use crate::{
 
 /// `ret`, which is at each address outside of the program that has a hook. It never runs, but with no instruction there Icicle would try to translate it each time.
 const RETURN: [u8; 1] = [0xc3];
-/// The size of the instruction `syscall`.
-const SYSTEM_CALL_SIZE: u64 = 2;
+/// The instruction `syscall`.
+const SYSTEM_CALL: [u8; 2] = [0x0f, 0x05];
 /// The smallest load that can read more than what the code needs, as the ones of a fast `strlen` do.
 const WORD: u64 = 8;
 /// What such a load gets for the bytes that the program cannot use. A zero would look like the end of a text.
 const UNKNOWN: u8 = 0xa5;
+
+/// To move so many bytes takes about as long as one instruction.
+const MOVED_IN_A_STEP: u64 = 16;
 
 /// The registers that the calls of Linux use.
 struct Places {
@@ -87,7 +90,7 @@ impl Program {
             if self.vm.cpu.mem.get_perm(at) & perm::EXEC == 0 {
                 return Reason::Execute(at);
             }
-            if self.vm.cpu.icount() >= steps {
+            if self.work() >= steps {
                 return Reason::Step;
             }
             if is_breakpoint {
@@ -97,6 +100,11 @@ impl Program {
                 return reason;
             }
         }
+    }
+
+    /// How many instructions ran. For a fuzzer, which must not wait for a slow input, also what gander did for the program counts.
+    pub fn work(&self) -> u64 {
+        self.vm.cpu.icount() + if self.rules.is_fuzzing { memory::moved() / MOVED_IN_A_STEP } else { 0 }
     }
 
     /// Runs the code of the program. None: it goes on.
@@ -115,8 +123,8 @@ impl Program {
         match Reason::of(exit) {
             Reason::Step | Reason::Breakpoint => None,
             Reason::SystemCall => self.answer_system(),
-            Reason::Fault(Fault::Read(from)) => Some(Reason::Fault(Fault::Read(self.first_bad(from, perm::READ)))),
-            Reason::Fault(Fault::Write(to)) => Some(Reason::Fault(Fault::Write(self.first_bad(to, perm::WRITE)))),
+            Reason::Fault(Fault::Read(from)) => Some(Reason::Fault(self.first_bad(from, perm::READ).map_or(Fault::TooMuch, Fault::Read))),
+            Reason::Fault(Fault::Write(to)) => Some(Reason::Fault(self.first_bad(to, perm::WRITE).map_or(Fault::TooMuch, Fault::Write))),
             reason => Some(reason),
         }
     }
@@ -140,7 +148,7 @@ impl Program {
             }
             (Some(Err(fault)), _) => Some(Reason::Fault(fault)),
             (None, Some(function)) => {
-                let call = Call { to: at, steps: self.vm.cpu.icount(), stack, registers: registers::read_all(&mut self.vm.cpu) };
+                let call = Call { to: at, steps: self.vm.cpu.icount(), stack, registers: if self.rules.is_fuzzing { vec![] } else { registers::read_all(&mut self.vm.cpu) } };
                 self.world.add_call(call);
                 self.go_to(function);
                 None
@@ -152,17 +160,37 @@ impl Program {
     fn answer_system(&mut self) -> Option<Reason> {
         let cpu = &mut self.vm.cpu;
         let at = cpu.read_pc();
+        // For Ghidra, `int3` and `int 0x80` ask the system too.
+        let mut instruction = [0; SYSTEM_CALL.len()];
+        if cpu.mem.read_bytes(at, &mut instruction, perm::NONE).is_err() || instruction != SYSTEM_CALL {
+            return Some(Reason::NotInstruction);
+        }
         let number = cpu.read_var::<u64>(self.places.result);
         let arguments = self.places.of_system.map(|place| cpu.read_var::<u64>(place));
         match system::answer(&self.rules, &mut self.world, cpu, number, arguments) {
             Ok(Some(result)) => {
                 cpu.write_var(self.places.result, result);
-                self.go_to(at + SYSTEM_CALL_SIZE);
+                self.go_to(at + SYSTEM_CALL.len() as u64);
                 None
             }
             Ok(None) => Some(Reason::SystemCall),
             Err(fault) => Some(Reason::Fault(fault)),
         }
+    }
+
+    /// The instruction of the program that stopped, or the one after the call that got to other code. 0: nobody knows, because the program lost its way. `code`: the addresses of the program.
+    pub fn place(&mut self, code: &Range<u64>) -> u64 {
+        let at = self.vm.cpu.read_pc();
+        if code.contains(&at) && !self.rules.hooks.contains_key(&at) {
+            return at;
+        }
+        let stack = self.vm.cpu.read_var::<u64>(self.places.stack);
+        // A call that `otherwise` answers is the first one outside of the program.
+        let mut back = memory::read_word(&mut self.vm.cpu, stack).unwrap_or(0);
+        if !code.contains(&back) && let Some(call) = self.world.calls.iter().rfind(|call| call.stack >= stack) {
+            back = memory::read_word(&mut self.vm.cpu, call.stack).unwrap_or(0);
+        }
+        if code.contains(&back) { back } else { 0 }
     }
 
     pub fn go_to(&mut self, at: u64) {
@@ -190,9 +218,9 @@ impl Program {
         exit
     }
 
-    /// An instruction that fails says only where the memory that it uses starts.
-    fn first_bad(&self, at: u64, needed: u8) -> u64 {
-        memory::first_without(&self.vm.cpu, at, self.access_size(), needed)
+    /// An instruction that fails says only where the memory that it uses starts. None: the program can use all of it, and Icicle has no more memory for the page.
+    fn first_bad(&self, at: u64, needed: u8) -> Option<u64> {
+        memory::first_without(&self.vm.cpu, at, self.access_size().max(1), needed)
     }
 
     /// How many bytes the part of the instruction where the program stopped uses. 0: it uses no memory.
