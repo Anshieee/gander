@@ -1,0 +1,213 @@
+import type { Operand } from "../../decoder/index.ts";
+import { type Address, address, hex } from "../../shared/index.ts";
+import type { SlotTarget } from "../discovery/function.ts";
+import type { OpenImage } from "../openImage.ts";
+import { canBeOfNext } from "../values/canBeOfNext.ts";
+import type { Node } from "./node.ts";
+import type { Step, ValueFlow } from "./valueFlow.ts";
+
+/** What a call can reach when its address comes from a register or from memory. */
+export interface Called {
+  /** Without copies, in the order of the table when there is one. */
+  targets: readonly SlotTarget[];
+  /** Where the first address of the table is, as in `call [rax*8 + 0x5100]`. null: there is no table. */
+  table: Address | null;
+  /** They come from data that the program can change, so these are only the ones at the start of the program. */
+  canChange: boolean;
+}
+
+/** A table of a real program has fewer entries. */
+const MAX_ENTRIES = 4096;
+/** How many values to look at for one call. With many `if` before it there can be a lot of paths. */
+const MAX_VALUES = 500;
+/** An index needs one or two multiplications. */
+const MAX_FACTORS = 8;
+const POINTER = 8n;
+/** The names in a note. The command `function` gives them all. */
+const MAX_NAMES = 4;
+
+/** The calls and jumps in `places` whose targets the values of the function say. */
+export function findCalled(open: OpenImage, { steps, calls }: Pick<ValueFlow, "steps" | "calls">, places: readonly Address[]): Map<Address, Called> {
+  return new Map(places.flatMap((from) => {
+    const step = steps.get(from);
+    const called = step && calledBy(open, step, calls.get(from)?.registers ?? []);
+    return called ? [[from, called] as const] : [];
+  }));
+}
+
+function calledBy(open: OpenImage, { instruction: { access, memory, operation }, base, index }: Step, registers: readonly Node[]): Called | null {
+  if (access) return inMemory(open, pointsTo(open, { base, index, operand: access }));
+  if (memory !== null) return inPlace(open, memory);
+  if (operation.kind !== "jumpToRegister") return null;
+  const values = plainValues(registers[operation.register]!);
+  if (!values) return null;
+  const found = values.map(({ source }): Called | null => {
+    if (source.kind === "globalAddress") return only(functionAt(open, source.at));
+    if (source.kind === "global") return source.width === 8 ? inPlace(open, source.at) : null;
+    return source.kind === "load" && source.width === 8 ? inMemory(open, pointsTo(open, source)) : null;
+  });
+  return together(found);
+}
+
+const only = (target: SlotTarget | null): Called | null => target && { targets: [target], table: null, canChange: false };
+
+/** null: one of them is not known. */
+function together(found: readonly (Called | null)[]): Called | null {
+  if (found.length === 0 || found.includes(null)) return null;
+  const all = found as Called[];
+  return { targets: withoutCopies(all.flatMap(({ targets }) => targets)), table: all.find(({ table }) => table !== null)?.table ?? null, canChange: all.some(({ canChange }) => canChange) };
+}
+
+/** The values that come together in one, on all the paths. null: there are too many. */
+function plainValues(node: Node): Node[] | null {
+  const seen = new Set([node]);
+  for (const { source } of seen) {
+    if (seen.size > MAX_VALUES) return null;
+    if (source.kind === "oneOf") for (const value of source.values) seen.add(value);
+  }
+  return [...seen].filter(({ source }) => source.kind !== "oneOf");
+}
+
+/** Places in memory: one of `starts`, and from there also each `step` bytes. `origin`: the address that the code has as a number, which can be after the start. */
+interface Places { starts: ReadonlySet<bigint>; step: bigint | null; origin: bigint }
+
+/** null: something in the address is not known. */
+function pointsTo(open: OpenImage, from: { base: Node | null; index: Node | null } & ({ operand: Operand } | { offset: number; scaled: number | null })): Places | null {
+  const { offset, scaled } = "operand" in from ? { offset: Number(from.operand.displacement), scaled: from.operand.index === null ? null : from.operand.scale } : from;
+  const starts = new Set<bigint>();
+  let step = 0n;
+  let origin = 0n;
+  let goesBack = false;
+  let left = MAX_VALUES;
+  const path = new Map<Node, bigint>();
+  const follow = (base: Node | null, index: Node | null, scaled: number | null, distance: bigint): boolean => {
+    // `[rdi + rax]` can have the address in either of the two.
+    if (scaled === 1 && base && index && isAddress(index)) [base, index] = [index, base];
+    if (scaled !== null) step = gcd(step, BigInt(scaled) * timesOf(index));
+    if (base === null) {
+      if (!open.memory.fixedAddress) return false;
+      return startAt(distance, distance);
+    }
+    return visit(base, distance);
+  };
+  const startAt = (from: bigint, at: bigint) => {
+    origin = from;
+    starts.add(at);
+    return true;
+  };
+  const visit = (node: Node, distance: bigint): boolean => {
+    const before = path.get(node);
+    if (before !== undefined) {
+      goesBack ||= distance < before;
+      step = gcd(step, distance - before);
+      return true;
+    }
+    if (left-- === 0) return false;
+    const { source } = node;
+    switch (source.kind) {
+      case "globalAddress":
+        return startAt(source.at, source.at + distance);
+      case "address": return follow(source.base, source.index, source.scaled, distance + BigInt(source.offset));
+      case "oneOf": {
+        path.set(node, distance);
+        const isKnown = [...source.values].every((value) => visit(value, distance));
+        path.delete(node);
+        return isKnown;
+      }
+      default: return false;
+    }
+  };
+  if (!follow(from.base, from.index, scaled, BigInt(offset)) || starts.size === 0) return null;
+  // Such a loop starts at the end of the table, and nothing says where the table starts.
+  return goesBack ? null : { starts, step: step === 0n ? null : step, origin };
+}
+
+const isAddress = ({ source }: Node): boolean => source.kind === "globalAddress" || (source.kind === "address" && isAddress(source.base));
+
+/** How many times an index has the number that it counts with: 3 for `lea rax, [rax + rax*2]`. */
+function timesOf(index: Node | null, depth = 0): bigint {
+  const source = index?.source;
+  if (depth === MAX_FACTORS) return 1n; // in a loop, a value can be a multiple of itself
+  if (source?.kind === "times") return source.by * timesOf(source.of, depth + 1);
+  return source?.kind === "address" && source.scaled !== null && source.base === source.index ? BigInt(source.scaled + 1) * timesOf(source.base, depth + 1) : 1n;
+}
+
+function gcd(a: bigint, b: bigint): bigint {
+  if (b < 0n) b = -b;
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+function inMemory(open: OpenImage, places: Places | null): Called | null {
+  if (!places) return null;
+  const starts = [...places.starts].map((at) => address(BigInt.asUintN(64, at)));
+  if (places.step === null) {
+    return together(starts.map((at) => inPlace(open, at)));
+  }
+  if (starts.length !== 1 || places.step % POINTER !== 0n) return null;
+  // For `table[i - 1]` the compiler can put an address before the table in the instruction.
+  const before = BigInt.asUintN(64, places.origin) - starts[0]!;
+  const table = before > 0n ? address(starts[0]! + ((before + places.step - 1n) / places.step) * places.step) : starts[0]!;
+  if (canBeOfNext(open, table)) return null;
+  const targets = readEntries(open, table, places.step);
+  return targets && { targets: withoutCopies(targets), table, canChange: open.memory.canChange(table) };
+}
+
+/** The functions in a table, up to the end of its variable, or to what is no address of a function when nothing says the end. null: it has something else. */
+function readEntries(open: OpenImage, table: Address, step: bigint): SlotTarget[] | null {
+  const { functions, memory, names, variables } = open;
+  const variable = variables.at(table) ?? names.sizedAt(table);
+  const known = variable?.size ? variable.address + BigInt(variable.size) : null;
+  const end = known ?? functions.dataAfter(table);
+  const found: SlotTarget[] = [];
+  for (let i = 0n; i < MAX_ENTRIES; i++) {
+    const at = address(table + i * step);
+    if (end !== null && at >= end) break;
+    const target = pointedFrom(open, at);
+    if (target) found.push(target);
+    // The program does not call the entries with zero.
+    else if (!memory.isZero(at, Number(POINTER)) || memory.mappingOf(at) === null) {
+      if (known !== null) return null;
+      break;
+    }
+  }
+  // With only one, the step can also be wrong: nothing says where the table ends.
+  return found.length < (known === null ? 2 : 1) ? null : found;
+}
+
+/** The function whose address is at a fixed place, when the program starts. */
+function inPlace(open: OpenImage, at: Address): Called | null {
+  const target = pointedFrom(open, at);
+  return target && { targets: [target], table: null, canChange: open.memory.canChange(at) };
+}
+
+/** What the system writes at a place, when it is an import or something that only the code uses. */
+function inSlot({ functions }: OpenImage, at: Address): SlotTarget | null {
+  const imported = functions.importInSlot(at);
+  const own = functions.functionInSlot(at);
+  return imported ? { kind: "import", import: imported } : own !== null ? { kind: "function", address: own } : null;
+}
+
+function pointedFrom(open: OpenImage, at: Address): SlotTarget | null {
+  const slot = inSlot(open, at);
+  if (slot) return slot;
+  const to = open.memory.hasPointer(at) || open.memory.fixedAddress ? open.memory.readPointer(at) : null;
+  return to === null ? null : functionAt(open, to);
+}
+
+function functionAt({ functions }: OpenImage, at: Address): SlotTarget | null {
+  const imported = functions.importAt(at);
+  return imported ? { kind: "import", import: imported } : functions.has(at) ? { kind: "function", address: functions.realStart(at) } : null;
+}
+
+function withoutCopies(targets: readonly SlotTarget[]): SlotTarget[] {
+  return [...new Map(targets.map((target) => [target.kind === "import" ? target.import : target.address, target])).values()];
+}
+
+/** Such as `strcmp`, `strcmp or strcasecmp`, or `do_log at first` when the program can change it, or `one of 12 in 0x5100: do_add, do_list, do_quit, do_help, ...`. */
+export function calledText({ names }: OpenImage, { targets, table, canChange }: Called): string {
+  const all = targets.map((target) => (target.kind === "import" ? target.import.sourceName : names.ofFunction(target.address)));
+  if (table === null && all.length <= 2) return `${all.join(" or ")}${canChange ? " at first" : ""}`;
+  const from = `${table === null ? "" : ` in ${hex(table)}`}${canChange ? " at first" : ""}`;
+  return `one of ${all.length}${from}: ${all.slice(0, MAX_NAMES).join(", ")}${all.length > MAX_NAMES ? ", ..." : ""}`;
+}

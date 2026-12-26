@@ -27,7 +27,7 @@ export class Endless {
   constructor(private readonly code: Code, private readonly memory: Memory, private readonly stubs: StubFinder, symbols: readonly ImageSymbol[], { returns }: Corrections) {
     const told = new Map(symbols.filter(nameNeverReturns).map(({ address }) => [code.positionOf(address), false]));
     for (const [at, does] of returns) {
-      const target = stubs.reachedBy(null, at);
+      const target = stubs.inSlot(at);
       if (target?.kind === "import") this.imports.set(target.import.name, does);
       else told.set(code.positionOf(at), does);
     }

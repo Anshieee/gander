@@ -7,6 +7,8 @@ const MAX_OFFSET = 2 ** 32 - 1;
 /** The memory of an image right after the system loads it. */
 export class Memory {
   private readonly pointers: ReadonlyMap<Address, Address>;
+  private readonly slots: ReadonlySet<Address>;
+  private readonly importSlots: ReadonlySet<Address>;
   /** The places of `pointers` and of the addresses of imports, in order. */
   private readonly written: BigUint64Array;
 
@@ -22,6 +24,8 @@ export class Memory {
       return place;
     });
     this.pointers = new Map(image.pointers.map(({ at, to }) => [at, to]));
+    this.slots = new Set(image.pointers.flatMap(({ at, slot }) => (slot ? at : [])));
+    this.importSlots = new Set(image.imports.flatMap(({ slots }) => slots)).difference(new Set(image.importVariables));
     this.written = BigUint64Array.from([...this.pointers.keys(), ...image.imports.flatMap(({ slots }) => slots)]).sort();
   }
 
@@ -50,6 +54,11 @@ export class Memory {
     return this.image.mappings.find(({ address, size }) => at >= address && at < address + size) ?? null;
   }
 
+  /** The program can write there. */
+  canChange(at: Address): boolean {
+    return this.mappingOf(at)?.permissions.write === true && !this.slots.has(at) && !this.importSlots.has(at) && !this.image.sealed.some(({ address, size }) => at >= address && at < address + size);
+  }
+
   /** The bytes are a table of the file format, such as the relocations, and not data of the program. */
   isFileTable(at: Address): boolean {
     const place = findInFile(this.image.mappings, at);
@@ -59,6 +68,11 @@ export class Memory {
   /** The system writes an address of this image here when it loads it. */
   hasPointer(at: Address): boolean {
     return this.pointers.has(at);
+  }
+
+  /** It writes it only for the code to reach something, so the program never changes it. */
+  isSlot(at: Address): boolean {
+    return this.slots.has(at);
   }
 
   /** All the bytes that the program sees: with the zeros and the pointers that the system adds, but not the addresses of imports. */

@@ -1,4 +1,4 @@
-import { type CallTarget, createListing, describeIncoming, findUses, type KnownPart, locate, markAt, type OpenImage, type Reference, referenceText, typeText } from "../../engine/index.ts";
+import { type Called, type CallTarget, createListing, describeIncoming, findUses, type KnownPart, locate, markAt, type OpenImage, type Reference, referenceText, typeText } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { instructionOf, instructionText, notesOf } from "./codeLine.ts";
@@ -21,7 +21,13 @@ export const functionCommand: CodeCommand = {
     const mark = markAt(opened, address);
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" ? [row.reference, row.number].filter((found) => found !== null) : []));
-    const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
+    // A call through a register has its functions in the row.
+    const called = new Map(rows.flatMap((row) => (row.kind === "instruction" && row.meaning?.called ? [[row.address, row.meaning.called] as const] : [])));
+    const jumps = found.kind === "code" ? found.computedJumps.filter((from) => called.has(from)).map((from) => ({ from, to: { kind: "computed" } as const })) : [];
+    const calls = found.kind === "code" ? [...found.calls, ...jumps].flatMap(({ from, to }) => {
+      const through = called.get(from) ?? null;
+      return (through?.targets ?? [to]).map((target) => targetItem(opened, target, through));
+    }) : [targetItem(opened, found.to, null)];
     const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row, i, shown) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened, shown[i - 1]) || null }, `${hex(row.address)}  ${instructionText(row, opened, shown[i - 1])}`));
     const name = opened.names.ofFunction(address);
     // Who asks for the next lines has the rest already.
@@ -35,7 +41,7 @@ export const functionCommand: CodeCommand = {
       mark: mark && new Item({ ...mark }, `${mark.mark}, by the ${mark.by}${mark.why ? `: ${mark.why}` : ""}`),
       source: describeLine(opened.debugFunctions.get(address)?.declared ?? null),
       usedBy: uniqueItems(findUses(opened, locate(opened, address)!).map((use) => useItem(opened, use))),
-      calls: uniqueItems(targets.map((to) => targetItem(opened, to))),
+      calls: uniqueItems(calls),
       strings: uniqueItems(references.flatMap((reference) => (reference.kind === "string" ? [new Item({ address: hex(reference.address), text: reference.text }, `${hex(reference.address)} ${referenceText(reference)}`)] : []))),
       data: uniqueItems(references.flatMap((reference) => (isData(opened, reference) ? [dataItem(opened, reference)] : []))),
       code: codeBetween(start, end),
@@ -46,8 +52,11 @@ export const functionCommand: CodeCommand = {
 /** The library that a function without a symbol comes from. */
 const libraryItem = (part: KnownPart | null) => (part?.library ? new Item({ ...part.library, names: part.names, by: part.by }, `${part.library.name}${part.library.version ? ` ${part.library.version}` : ""}, ${part.by === "code" ? "which has the same code" : "because of what uses it"}`) : null);
 
-function targetItem({ names, signatures }: OpenImage, to: CallTarget): Item {
-  const itemOf = (at: Address | null, name: string, signature: string | null, text: string) => new Item({ kind: to.kind, address: at === null ? null : hex(at), name, signature }, text);
+/** `through`: what gander knows about a call that does not have the address itself. */
+function targetItem({ names, signatures }: OpenImage, to: CallTarget, through: Called | null): Item {
+  const [table, atFirst] = [through?.table ?? null, through?.canChange ?? false];
+  const how = [table === null ? "" : `in the table ${hex(table)}`, atFirst ? "at first" : ""].filter(Boolean).join(", ");
+  const itemOf = (at: Address | null, name: string, signature: string | null, text: string) => new Item({ kind: to.kind, address: at === null ? null : hex(at), name, signature, table: table === null ? null : hex(table), atFirst }, how ? `${text} (${how})` : text);
   switch (to.kind) {
     case "function": {
       const [name, signature] = [names.ofFunction(to.address), signatures.textAt(to.address)];

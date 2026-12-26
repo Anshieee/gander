@@ -110,3 +110,11 @@ test("the instructions that join the parts of a text say which numbers they use"
   ]);
   expect(code.block(0)[10]!.flow).toMatchObject({ condition: "notEqual" });
 });
+
+test("a call says which register has the address, and a shift multiplies", () => {
+  // call r12; call qword [rbx+8]; shl rax, 4; imul rcx, rdx, 0x38; shl eax, 1; shl rax, cl
+  expect(load("41ffd4 ff5308 48c1e004 486bca38 d1e0 48d3e0").block(0).map(({ operation }) => operation)).toEqual([
+    { kind: "jumpToRegister", register: 12 }, { kind: "jumpToMemory", from: { base: 3, index: null, scale: 1, displacement: 8n } },
+    { kind: "multiply", to: 0, from: 0, by: 16n }, { kind: "multiply", to: 1, from: 2, by: 0x38n }, { kind: "multiply", to: 0, from: 0, by: 2n }, { kind: "other" },
+  ]);
+});

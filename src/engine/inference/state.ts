@@ -1,6 +1,6 @@
-import type { Register } from "../../decoder/index.ts";
+import type { Operand, Operation, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
-import type { Node } from "./node.ts";
+import { type Node, offsetOf } from "./node.ts";
 
 /** What the registers and the stack have at one point of the code. */
 export interface State {
@@ -46,4 +46,29 @@ export function mergeStates(states: readonly State[], join: (place: string, valu
     }
   }
   return merged;
+}
+
+/** The place in the stack that an operand means. null: it is not one, or it depends on an index. */
+export function slotOf({ registers }: State, { base, index, displacement }: Operand): number | null {
+  const start = base === null || index !== null ? null : offsetOf(registers[base]!);
+  return start === null ? null : start + Number(displacement);
+}
+
+/** Where `rsp` points after an operation that changes it. null: the code does not say. */
+export function stackAfter(state: State, operation: Operation): number | null {
+  const now = offsetOf(state.registers[RSP]!);
+  const moved = (by: number) => (now === null ? null : now + by);
+  switch (operation.kind) {
+    case "push": return moved(-8);
+    case "pop": return moved(8);
+    case "addNumber": return moved(Number(operation.number));
+    case "address": return slotOf(state, operation.of);
+    case "leave": {
+      const frame = offsetOf(state.registers[RBP]!);
+      return frame === null ? null : frame + 8;
+    }
+    // `and rsp, -16`: at the start of a function, rsp is 8 more than a multiple of 16.
+    case "mask": return now === null || operation.with >= 0n ? null : Number(BigInt(now - 8) & operation.with) + 8;
+    default: return null;
+  }
 }

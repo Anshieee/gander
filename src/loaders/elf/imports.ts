@@ -1,6 +1,7 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { EncodedImport, ImportLibrary } from "../image/import.ts";
 import { type ElfRelocation, RELATIVE, WRITES_ADDRESS } from "./details.ts";
+import type { AddressRange, Mapping } from "../image/mapping.ts";
 import type { Copy } from "../image/copy.ts";
 import type { Pointer } from "../image/pointer.ts";
 import type { ElfSection } from "./sections.ts";
@@ -11,6 +12,9 @@ const WRITES_SLOT = new Set([6, 7]);
 
 /** The relocation of x86-64 that copies the data of a symbol. */
 const COPIES = 5;
+
+/** The relocation of x86-64 for an address in the data. */
+const ADDRESS = 1;
 
 /** The sections that the linker makes for those places. When nothing outside can replace the symbol, a place there has the same relocation as any other pointer. */
 const SLOTS = new Set([".got", ".got.plt"]);
@@ -24,6 +28,12 @@ export function describePointers(symbols: readonly ElfSymbol[], relocations: rea
     if (WRITES_ADDRESS.has(type) && symbol && !isUndefined(symbol)) return [{ at, to: toAddress(BigInt.asUintN(64, symbol.value + addend)), slot: WRITES_SLOT.has(type) || isSlot(at) }];
     return [];
   });
+}
+
+export function findImportVariables(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], mappings: readonly Mapping[], sealed: readonly AddressRange[]): Address[] {
+  const isIn = (at: Address, ranges: readonly AddressRange[]) => ranges.some(({ address, size }) => at >= address && at < address + size);
+  const written = mappings.filter(({ permissions }) => permissions.write);
+  return relocations.flatMap(({ address: at, type, symbol }) => (type === ADDRESS && symbols[symbol] && isUndefined(symbols[symbol]) && isIn(at, written) && !isIn(at, sealed) ? [at] : []));
 }
 
 export function describeCopies(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Copy[] {

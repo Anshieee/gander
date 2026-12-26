@@ -47,7 +47,7 @@ export class Walker {
   private readonly codeReferences = new Set<number>();
   readonly endless: Endless;
   private readonly told: Told;
-  private dataAfter: Surroundings["dataAfter"] = null;
+  dataAfter: Surroundings["dataAfter"] = null;
 
   constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames, corrections: Corrections) {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);

@@ -34,7 +34,7 @@ test("one command has what is needed to understand a function", async () => {
     signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
     usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0", entry: null }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00", entry: null }], strings: [],
   });
-  expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)" });
+  expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)", table: null, atFirst: false });
   expect(dial.code).toContainEqual({ address: "0x1869", instruction: "mov edi, dword ptr [r14 + 4]", note: "addrinfo->ai_family; domain" });
   expect((await gander("function", NETWORK, "dial")).out).toContain(`\n  0x187c  test eax, eax                               ; comment: "no socket"\n`);
 });

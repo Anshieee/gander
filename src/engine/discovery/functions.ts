@@ -113,19 +113,24 @@ export class Functions {
 
   /** The import whose address the system writes at an address. */
   importInSlot(slot: Address): Import | null {
-    const to = this.finder.reachedBy(null, slot);
+    const to = this.finder.inSlot(slot);
     return to?.kind === "import" ? to.import : null;
   }
 
   /** The function of this image whose address the system writes at an address, only for the code to reach it. */
   functionInSlot(slot: Address): Address | null {
-    const to = this.finder.reachedBy(null, slot);
+    const to = this.finder.inSlot(slot);
     return to?.kind === "function" ? to.address : null;
   }
 
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `discover` got to. */
   referencesTo(start: number, end: number): Generator<Reference, void> {
     return this.walker.referencesTo(start, end);
+  }
+
+  /** The first data after an address that the code points to. null: there is none, or `discover` did not end. */
+  dataAfter(at: Address): Address | null {
+    return this.walker.dataAfter?.(at) ?? null;
   }
 
   /** The names of the imports that have stubs, with the addresses of the stubs. */

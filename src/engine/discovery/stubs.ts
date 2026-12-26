@@ -19,12 +19,14 @@ type FoundStub = Pick<Stub, "to" | "size">;
 /** Knows what a piece of code reaches through a stub or a slot. */
 export class StubFinder {
   private readonly bySlot: ReadonlyMap<Address, SlotTarget>;
+  private readonly variables: ReadonlySet<Address>;
   private readonly slots = new Map<Address, Address[]>();
   private readonly stubs = new Map<number, FoundStub | null>();
   private readonly ofImports = new Map<string, number[]>();
   private readonly ofFunctions = new Map<Address, number[]>();
 
-  constructor(private readonly code: Code, { imports, pointers, choices }: Image) {
+  constructor(private readonly code: Code, { imports, importVariables, pointers, choices }: Image) {
+    this.variables = new Set(importVariables);
     this.bySlot = new Map<Address, SlotTarget>([
       ...pointers.filter(({ to, slot }) => slot && code.positionOf(to) !== null).map(({ at, to }) => [at, { kind: "function", address: to }] as const),
       // The function that chooses has the name, and the ones to choose from are `__memcpy_avx_unaligned` and others.
@@ -38,7 +40,13 @@ export class StubFinder {
   reachedBy(to: Address | null, slot: Address | null): SlotTarget | undefined {
     const position = to === null ? null : this.code.positionOf(to);
     if (position !== null) return this.stubAt(position)?.to;
-    return slot === null ? undefined : this.bySlot.get(slot);
+    // The program can call something else through a variable.
+    return slot === null || this.variables.has(slot) ? undefined : this.bySlot.get(slot);
+  }
+
+  /** What has the address that the system writes at an address when it loads the image. */
+  inSlot(slot: Address): SlotTarget | undefined {
+    return this.bySlot.get(slot);
   }
 
   importCalledBy({ flow, memory: slot }: Instruction): Import | null {
@@ -105,7 +113,7 @@ export class StubFinder {
     const first = block[0]!;
     const jump = first.size === 4 && this.code.bytes(position, 4).toHex() === ENDBR64 ? block[1] : first;
     if (jump?.flow.kind !== "jump" || jump.flow.to !== null || jump.memory === null) return null;
-    const to = this.bySlot.get(jump.memory);
+    const to = this.reachedBy(null, jump.memory);
     return to ? { to, size: jump.offset + jump.size - position } : null;
   }
 }

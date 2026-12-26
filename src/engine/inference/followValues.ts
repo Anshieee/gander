@@ -1,15 +1,17 @@
-import type { Instruction, Operand, Operation, Register } from "../../decoder/index.ts";
+import type { Instruction, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
-import type { CodeFunction } from "../discovery/function.ts";
+import type { Call, CodeFunction } from "../discovery/function.ts";
+import { indexedReference } from "../discovery/numberReference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Signature } from "../signatures/signatures.ts";
+import { findCalled } from "./called.ts";
 import { type Convention, conventionAt, type Placed } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
 import { inOrderOfRun, readGraph } from "./graph.ts";
 import { createNode, type Node, offsetOf, readGlobal, type Source } from "./node.ts";
 import { registersRead } from "../code/registersRead.ts";
 import { RETURN_ADDRESS, stackRuleAt } from "./stackRule.ts";
-import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
+import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, slotOf, stackAfter, type State } from "./state.ts";
 import { pointedBy, sizeOfTyped } from "./typed.ts";
 import type { Step, ValueFlow } from "./valueFlow.ts";
 
@@ -18,7 +20,13 @@ const MAX_ROUNDS = 20;
 
 /** Follows the values of a function through registers and the stack, on all its paths. */
 export function followValues(open: OpenImage, entry: CodeFunction): ValueFlow {
-  return new Follower(open, entry).run();
+  const flow = new Follower(open, entry, entry.calls).run();
+  const places = [...entry.calls.flatMap(({ from, to }) => (to.kind === "computed" ? from : [])), ...entry.computedJumps];
+  const called = findCalled(open, flow, places);
+  // What a call takes and gives back depends on the function that it calls.
+  const known = new Map(called.entries().flatMap(([from, { targets, canChange }]) => (targets.length === 1 && !canChange ? [[from, { from, to: targets[0]! }] as const] : [])));
+  if (known.size === 0) return { ...flow, called };
+  return { ...new Follower(open, entry, entry.calls.map((call) => known.get(call.from) ?? call)).run(), called };
 }
 
 class Follower {
@@ -40,9 +48,9 @@ class Follower {
   private readonly saved = new Map<number, Register>();
   private readonly beforeCall = new Map<Node, Node>();
 
-  constructor(private readonly open: OpenImage, private readonly entry: CodeFunction) {
+  constructor(private readonly open: OpenImage, private readonly entry: CodeFunction, calls: readonly Call[]) {
     this.convention = conventionAt(open, entry.address);
-    for (const { from, to } of entry.calls) {
+    for (const { from, to } of calls) {
       const signature = to.kind === "function" ? open.signatures.at(to.address) : to.kind === "import" ? open.signatures.ofImport(to.import) : null;
       const start = to.kind === "function" ? open.functions.realStart(to.address) : from;
       if (to.kind === "function" || to.kind === "import") this.conventions.set(from, conventionAt(open, to.kind === "function" ? start : null));
@@ -51,7 +59,7 @@ class Follower {
     }
   }
 
-  run(): ValueFlow {
+  run(): Omit<ValueFlow, "called"> {
     const blocks = readGraph(this.open.code, this.open.functions, this.entry);
     const order = inOrderOfRun(blocks, this.entry.address);
     const places = new Map(order.map((block, place) => [block, place]));
@@ -134,14 +142,14 @@ class Follower {
       arguments: signature ? this.argumentsAt(state, convention.argumentsOf(signature)) : [],
     };
     this.steps.set(address, step);
-    const isKept = operation.kind === "store" && operation.from !== null && this.slotOf(state, operation.at) !== null;
+    const isKept = operation.kind === "store" && operation.from !== null && slotOf(state, operation.at) !== null;
     if (isKept) this.kept.add(state.registers[operation.from!]!);
     for (const register of registersRead(isKept ? { ...operation, from: null } : operation, operand)) this.read.add(state.registers[register]!);
     const { result: own } = this.convention;
     if (flow.kind === "return") own !== null && this.results.set(address, state.registers[own]!);
     else if (flow.kind !== "next") this.calls.set(address, { registers: [...state.registers], result: null });
 
-    const result = this.resultOf(state, address, instruction);
+    const result = this.resultOf(state, address, step);
     const movedStack = (writes >> RSP) & 1 ? this.moveStack(state, address, instruction) : null;
     const write = (register: Register, node: Node) => {
       state.registers[register] = node;
@@ -166,7 +174,7 @@ class Follower {
     if (movedStack) state.registers[RSP] = movedStack;
     if (result) write(result.register, result.node);
     if (operation.kind === "store" || operation.kind === "push") {
-      const slot = operation.kind === "push" ? offsetOf(state.registers[RSP]!) : this.slotOf(state, operation.at);
+      const slot = operation.kind === "push" ? offsetOf(state.registers[RSP]!) : slotOf(state, operation.at);
       const value = operation.from === null ? null : state.registers[operation.from]!;
       if (slot === null) return;
       state.stack.set(slot, { value: value ?? this.node(`${address} stored`), writtenBy: address });
@@ -186,7 +194,8 @@ class Follower {
   }
 
   /** The value that an instruction puts in a register, when its operation says which one. */
-  private resultOf(state: State, address: Address, { operation, memory }: Instruction): { register: Register; node: Node } | null {
+  private resultOf(state: State, address: Address, step: Step): { register: Register; node: Node } | null {
+    const { operation, memory } = step.instruction;
     const made = (register: Register, source: Source) => ({ register, node: this.node(`${address} ${register}`, source) });
     switch (operation.kind) {
       case "copy": {
@@ -196,28 +205,35 @@ class Follower {
       }
       case "load": {
         const { to, from, width } = operation;
-        if (from.base === null) return memory === null ? null : made(to, readGlobal(this.open, memory, width));
-        const slot = this.slotOf(state, from);
+        if (from.base === null) {
+          if (memory !== null) return made(to, readGlobal(this.open, memory, width));
+          const table = indexedReference(step.instruction, this.open.code, this.open.memory);
+          return table === null ? null : made(to, { kind: "load", base: this.node(`${address} table`, { kind: "globalAddress", at: table }), offset: 0, index: step.index, scaled: from.scale, width });
+        }
+        const slot = slotOf(state, from);
         if (slot !== null) return { register: to, node: this.readSlot(state, slot, `${address} slot`) };
-        return made(to, { kind: "load", base: state.registers[from.base]!, offset: Number(from.displacement), scaled: from.index === null ? null : from.scale, width });
+        return made(to, { kind: "load", base: state.registers[from.base]!, offset: Number(from.displacement), index: step.index, scaled: from.index === null ? null : from.scale, width });
       }
       case "address": {
         const { to, of } = operation;
         if (of.base === null) {
           const at = memory ?? (this.open.image.fixedAddress && of.index === null ? of.displacement as Address : null);
-          return at === null ? null : made(to, { kind: "globalAddress", at });
+          if (at === null) return step.index && of.displacement === 0n ? made(to, { kind: "times", of: step.index, by: BigInt(of.scale) }) : null;
+          return made(to, { kind: "globalAddress", at });
         }
-        const slot = this.slotOf(state, of);
+        const slot = slotOf(state, of);
         if (slot !== null) return { register: to, node: this.stackAddress(slot) };
-        return made(to, { kind: "address", base: state.registers[of.base]!, offset: Number(of.displacement), scaled: of.index === null ? null : of.scale });
+        return made(to, { kind: "address", base: state.registers[of.base]!, offset: Number(of.displacement), index: step.index, scaled: of.index === null ? null : of.scale });
       }
       case "addNumber": {
         if (operation.register === RSP) return null;
         const base = state.registers[operation.register]!;
         const slot = offsetOf(base);
         if (slot !== null) return { register: operation.register, node: this.stackAddress(slot + Number(operation.number)) };
-        return made(operation.register, { kind: "address", base, offset: Number(operation.number), scaled: null });
+        return made(operation.register, { kind: "address", base, offset: Number(operation.number), index: null, scaled: null });
       }
+      case "add": return offsetOf(state.registers[operation.to]!) !== null ? null : made(operation.to, { kind: "address", base: state.registers[operation.to]!, offset: 0, index: state.registers[operation.from]!, scaled: 1 });
+      case "multiply": return made(operation.to, { kind: "times", of: state.registers[operation.from]!, by: operation.by });
       case "pop": {
         const slot = offsetOf(state.registers[RSP]!);
         return slot === null || operation.register === RSP ? null : { register: operation.register, node: this.readSlot(state, slot, `${address} slot`) };
@@ -232,22 +248,9 @@ class Follower {
 
   /** The value of rsp after an instruction that changes it. */
   private moveStack(state: State, address: Address, { operation }: Instruction): Node {
-    const now = offsetOf(state.registers[RSP]!);
-    const to = (offset: number | null) => (offset === null ? this.node(`${address} rsp`) : this.stackAddress(offset));
-    switch (operation.kind) {
-      case "push": return to(now === null ? null : now - 8);
-      case "pop": return to(now === null ? null : now + 8);
-      case "addNumber": return to(now === null ? null : now + Number(operation.number));
-      case "copy": return state.registers[operation.from]!;
-      case "address": return to(this.slotOf(state, operation.of));
-      case "leave": {
-        const frame = offsetOf(state.registers[RBP]!);
-        return to(frame === null ? null : frame + 8);
-      }
-      // `and rsp, -16`: at the start of a function, rsp is 8 more than a multiple of 16.
-      case "mask": return to(now === null || operation.with >= 0n ? null : Number(BigInt(now - 8) & operation.with) + 8);
-      default: return to(null);
-    }
+    if (operation.kind === "copy") return state.registers[operation.from]!;
+    const offset = stackAfter(state, operation);
+    return offset === null ? this.node(`${address} rsp`) : this.stackAddress(offset);
   }
 
   /** A call can write where one of its arguments points. */
@@ -267,12 +270,6 @@ class Follower {
     if (!stored) state.stack.set(offset, stored = { value: this.node(key, { kind: "stackSlot", offset }), writtenBy: null });
     stored.value.slot ??= offset;
     return stored.value;
-  }
-
-  /** The place in the stack that an operand means. null: it is not one, or it depends on an index. */
-  private slotOf(state: State, { base, index, displacement }: Operand): number | null {
-    const start = base === null || index !== null ? null : offsetOf(state.registers[base]!);
-    return start === null ? null : start + Number(displacement);
   }
 
   private stackAddress(offset: number): Node {
