@@ -3,8 +3,9 @@ import { parseCondition, parseMemoryRequest } from "../../engine/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
 import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
+import { readExamples, readGuide, TOPICS } from "../skill/guide.ts";
 import { countOf, readArguments } from "./arguments.ts";
-import { commandHelp, readExamples } from "./help.ts";
+import { commandHelp } from "./help.ts";
 import { COMMON, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
 
@@ -12,7 +13,8 @@ import { suggest } from "./suggest.ts";
 const wordsOf = (line: string) => Array.from(line.replace(/\s+#.*$/, "").matchAll(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g), ([word]) => word.replace(/['"]/g, "")).slice(1);
 
 test("each example of the guide is one that gander takes", async () => {
-  const examples = await readExamples();
+  const { examples } = await readExamples();
+  expect(new Set(examples).size).toBe(examples.length);
   expect(examples.length).toBeGreaterThan(60);
   for (const line of examples) {
     const given = readArguments(wordsOf(line));
@@ -45,6 +47,13 @@ test("the help of a command has only its options, and examples", async () => {
   expect(help).toContain("--returns <name>=<number>");
   expect(help).toContain("  gander emulate ./a.out checksum text:hello 5\n");
   expect(help).not.toContain("--record");
+  expect(help).toEndWith("gander skill emulate says more");
+});
+
+test("the guide is short, and says which topics there are", async () => {
+  const guide = await readGuide();
+  expect(guide.length).toBeLessThan(9000);
+  expect(Array.from(guide.matchAll(/^- `(\w+)`: /gm), ([, topic]) => topic!).sort()).toEqual([...TOPICS]);
 });
 
 test("each option is for some command", () => {

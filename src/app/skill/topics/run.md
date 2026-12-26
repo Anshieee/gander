@@ -1,0 +1,69 @@
+# Run the whole program
+
+`run` runs the program in QEMU, in a container without network, and gives each stop in one answer. It runs the code of the file,
+so ask the user first when you do not know where the file comes from.
+
+```sh
+gander run ./a.out --at syscall:write --read rsi:rdx        # what it writes. A size can be a register
+gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
+gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
+gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
+gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
+gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
+gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
+gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. It ends soon after the answer. The file can have many requests for one connection
+gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
+gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
+gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
+gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
+```
+
+The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
+A program that reads commands from stdin can leave when the file ends, also before an answer comes.
+
+Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is
+where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
+and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
+Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rsp+0x10:8` are the same. `--read` gives 32 bytes without a size, and at most 4096.
+Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
+and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `stopped` and `threads` say what each thread waits for: `thread 13 waits for 0x404100, which thread 10 has`. Two threads that wait for each other are a deadlock. `threads` also has one line for each other process. The program can read its own folder and the
+current one, so a relative file in its arguments works, and it can only write in `/tmp`.
+
+## Which code ran
+
+`--record` writes which code runs, in all the processes, and how many times. `ran` answers questions about it without running the program again:
+
+```sh
+gander run ./a.out --stdin almost.key --record almost.run
+gander run ./a.out --stdin bad.key --record bad.run
+gander ran ./a.out bad.run                 # the functions that ran: where to look in a program that you do not know
+gander ran ./a.out almost.run bad.run      # only what is not the same
+```
+
+```
+difference                address  where          first  second
+block only in almost.run  0x1245   sub_1220+0x25  7      0
+other number of times     0x1240   sub_1220+0x20  8      1
+```
+
+Change one thing at a time between the two runs. Here the loop goes on while the letters of the key are right, so `sub_1220` compares it.
+`times` counts how many times the function started. For a library, give its file: `gander ran ./libc.so.6 bad.run`. Code that the program
+makes or unpacks in memory is not there. A function with a loop that a limit ended has the number of that moment.
+
+## What it asked the system for
+
+The same recording has the system calls, as strace writes them:
+
+```sh
+gander syscalls ./a.out bad.run
+```
+
+```
+process  thread  call                                          result
+8        8       openat(AT_FDCWD,"/etc/server.key",O_RDONLY)   -1 errno=2 (No such file or directory)
+8        8       exit_group(1)                                 -
+```
+
+Start here when a program fails and does not say why: the last calls before it ends often have the file that is missing or the address that does not
+answer. Then `--at syscall:openat` gives the functions that lead to the call, and the file is in `rsi`. A `-` is a call that did not come back.
+`Interrupted system call` in the last calls is most times gander, which stopped the program at the end of its time. Long texts are cut.

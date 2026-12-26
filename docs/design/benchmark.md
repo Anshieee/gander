@@ -39,12 +39,19 @@ These are single trials, so a difference of a few seconds means nothing.
 
 From the notes of the agents, checked by us. The first ones cost most.
 
+Fixed after round 1:
+
+- **Go programs crashed at random in `run`**: 57 of 200 runs, and now 0 of 200. It was a bug of QEMU on ARM64: it gave the program addresses of 48 bits, and
+  x86-64 has 47. On a real Linux, 0 of 40 crashed.
+- **`bytes` started before the address**: it gave whole rows, and one agent joined them and got a wrong answer first. Now it gives exactly the bytes that you ask for.
+- **`run --read` did not take names or addresses of the file.** Now it does, as `--at`.
+- **The guide was 21% of what an agent read.** It had 25,000 letters, and now it has 7,600 and one page for each topic. Words such as `dword ptr`, which some
+  agents cut out, were only 2%, so they stay. The next round will say if agents still find what they need.
+
+Not fixed yet:
+
 | What | Seen in | Example |
 |---|---|---|
-| Go programs crash at random in `run` | `archive` | 7 of 24 runs end with SIGSEGV in gander, 13 of 40 in the QEMU 10.0.13 of Debian, and 0 of 40 on Linux. It is a bug of QEMU, at least on ARM64. The agent needed 374 s, most of them to repeat runs |
-| `bytes` starts before the address | `not-obfuscated`, `parallel-vm` | `gander bytes program 0x337c 48` starts at `0x3370` and gives whole rows. One agent joined them and got a wrong answer first |
-| `run --read` does not take names, or addresses of the file | `rebug2`, `flecks` | `--at 0x131e` works in a PIE and `--read flag:36` or `--read 0x4040:8` does not |
-| The answers are long | all | twice as much text as the other group. Agents cut `dword ptr` out with `sed` to read less. The guide alone is about a quarter of what an agent reads |
 | No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
 | `emulate` shows text as numbers | `rebug2` | `flag = 0x3030313131303130` in place of `"01011100"` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
@@ -69,8 +76,7 @@ From the notes of the agents, checked by us. The first ones cost most.
 
 1. Harder exercises of the work that gander is for: a crash in a large program, a bug between two libraries of a firmware image, the difference between two versions of a program.
    In those, one function is not enough to see the answer.
-2. Fix the first rows of the table, and measure again.
-3. Three trials of each exercise, once some of them fail.
+2. Three trials of each exercise, once some of them fail.
 
 These public exercises are for the end, and nobody should look at them to improve gander: `maze` and `steady_counting` (CSAW), `rabbithole` (CSAW), `sprint`, `dialtone` and `lay-z` (Google CTF).
 
