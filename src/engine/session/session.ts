@@ -2,6 +2,8 @@ import type { Import, Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import { findCrash } from "../crash/findCrash.ts";
 import { readStacks } from "../crash/readStacks.ts";
+import type { CorrectionKind } from "../corrections/corrections.ts";
+import { correctTargets, readTargetsText, toggleReturns, toggleStart } from "../corrections/correct.ts";
 import { createDataRow, placeOfRow } from "../data/dataRows.ts";
 import { declare, include, undeclare } from "../declarations/declare.ts";
 import { setField } from "../declarations/field.ts";
@@ -23,7 +25,7 @@ import { describeIncoming } from "../spread/describeIncoming.ts";
 import { FileValues } from "../values/fileValues.ts";
 import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
-import type { DataLine, FramePage, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
+import type { Correction, DataLine, FramePage, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
 import { type ValueQuestion, valuePage } from "./valuePage.ts";
 import { crashViews, routeViews, type StackView, useFrames } from "./stackViews.ts";
 
@@ -41,7 +43,13 @@ export class Session {
   private lastFiltered: { filter: FunctionFilter; functions: readonly Address[] } | null = null;
 
   /** `path`: the one of the file, because a crash log knows it by its name. */
-  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly links: Links) {}
+  constructor(private opened: OpenImage, private readonly path: string, private readonly links: Links) {}
+
+  /** Answers with another analysis of the same file from now on. */
+  use(opened: OpenImage): void {
+    this.opened = opened;
+    this.refresh();
+  }
 
   /** The entry point of the program. A library can have none, and then it is the first function, or the first bytes. */
   start(): Place | null {
@@ -82,6 +90,7 @@ export class Session {
     const middle = findRow(rows, parts, around);
     const first = Math.max(0, middle - margin);
     const described = debugFunctions.get(start);
+    const correctedAt = (at: Address, only?: CorrectionKind) => edits.corrected.filter(({ address, kind }) => address === at && (!only || kind === only)) as Correction[];
     return {
       function: start, parts,
       name: names.ofFunction(start),
@@ -91,14 +100,15 @@ export class Session {
       neverReturns: functions.neverReturns({ kind: "function", address: start }),
       declared: described?.declared ?? null,
       mark: markAt(this.opened, start),
+      corrected: correctedAt(start).filter(({ kind }) => kind !== "targets"),
       first, total: rows.length,
-      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
+      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, corrected: row.address === start ? correctedAt(row.address, "targets") : correctedAt(row.address), goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
     };
   }
 
   /** The places of the stack that a function uses. */
   frame(start: Address): FramePage {
-    const entry = this.opened.functions.at(start)!;
+    const entry = this.functionAt(start);
     const frame = entry.kind === "code" ? describeValues(this.opened, entry).frame : [];
     return { first: 0, total: frame?.length ?? 0, rows: frame?.map((place, line) => ({ ...place, line })) ?? [], isTooLarge: frame === null };
   }
@@ -186,6 +196,21 @@ export class Session {
     return this.edited(await setField(this.opened, record, offset, text, { by: "user", reason: null }));
   }
 
+  /** Says the opposite of what gander thinks about how a function or a call ends, or takes away what somebody said. */
+  toggleReturns(at: Address): Edit | { problem: string } {
+    return this.edited(toggleReturns(this.opened, at, { by: "user", reason: null }));
+  }
+
+  toggleStart(at: Address): Edit | { problem: string } {
+    return this.edited(toggleStart(this.opened, at, { by: "user", reason: null }));
+  }
+
+  /** Where a jump can go, such as `0x401b20 0x401b48` or `table:0x4a2000:60`. Without text, it takes away what somebody said. */
+  targets(jump: Address, text: string): Edit | { problem: string } {
+    const targets = text === "" ? null : readTargetsText(this.opened, text.split(/[\s,]+/));
+    return targets && "problem" in targets ? targets : this.edited(correctTargets(this.opened, jump, targets, { by: "user", reason: null }));
+  }
+
   /** What an import is in the libraries of a program. `places`: the files and folders where they can be. */
   async link(imported: Import, program: string, places: readonly string[]): Promise<ImportLink | { problem: string }> {
     const scope = await this.links.scope(program, places);
@@ -246,8 +271,13 @@ export class Session {
 
   private listingOf(asked: Address) {
     if (this.last?.asked === asked) return this.last;
-    const entry = this.opened.functions.at(asked)!;
+    const entry = this.functionAt(asked);
     return (this.last = { asked, entry, rows: createListing(this.opened, entry) });
+  }
+
+  /** A correction can take a function away while the screen still asks for it. It has no code then. */
+  private functionAt(asked: Address): DiscoveredFunction {
+    return this.opened.functions.at(asked) ?? { kind: "code", address: asked, ranges: [], parts: [], otherEntries: [], guarded: [], calls: [], switches: [], computedJumps: [], invalid: [] };
   }
 
   private targetOf(reference: Reference | null): Target | null {

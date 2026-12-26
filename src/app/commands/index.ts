@@ -1,5 +1,6 @@
 import { codeCommands } from "./code.ts";
 import type { Command } from "./command.ts";
+import { correctionCommands } from "./corrections.ts";
 import { crashCommands } from "./crash.ts";
 import { dataCommands } from "./data.ts";
 import { declareCommands } from "./declare.ts";
@@ -18,7 +19,7 @@ export const GROUPS: Record<string, Record<string, Command>> = {
   "Code and data": { ...codeCommands, ...dataCommands, ...routeCommands, ...crashCommands },
   "Types and variables": typeCommands,
   "Run it": { ...runCommands, ...ranCommands, ...emulateCommands },
-  "Write down what you find": { ...editCommands, ...markCommands, ...declareCommands },
+  "Write down what you find": { ...editCommands, ...markCommands, ...declareCommands, ...correctionCommands },
   "The file and its libraries": { ...imageCommands, ...linkCommands },
 };
 

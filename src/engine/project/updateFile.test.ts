@@ -6,6 +6,7 @@ import { address, hex } from "../../shared/index.ts";
 import { type Author, comment, rename } from "../edits/edit.ts";
 import type { Edit } from "../edits/editFile.ts";
 import { markFunction } from "../edits/mark.ts";
+import { correctReturns, correctStart, correctTargets } from "../corrections/correct.ts";
 import { declare, loadDeclarations } from "../declarations/declare.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
@@ -186,4 +187,22 @@ test.skipIf(!Bun.which("zig"))("the declarations go too, and the next command do
 test("candidates with the same name also say their addresses", () => {
   const candidates = [{ address: at("0x10"), where: "init" }, { address: at("0x20"), where: "init" }, { address: at("0x30"), where: "main" }];
   expect(candidateTexts({ candidates } as unknown as UnplacedEdit)).toEqual(["init 0x10", "init 0x20", "main"]);
+});
+
+test("corrections go to the new version first, and then the names of what they make", async () => {
+  const { build, open, update } = await start("corrections");
+  const old = await open();
+  good(correctReturns(old, at("0x1030"), "never", USER)); // printf
+  good(correctStart(old, at("0x1120"), true, USER));
+  good(correctTargets(old, at("0x106f"), { kind: "addresses", addresses: [at("0x1110")] }, USER));
+  good(correctTargets(old, at("0x10b0"), { kind: "addresses", addresses: [at("0x1170")] }, USER)); // the new version has this function twice
+  const corrected = await open();
+  edit(corrected, { "0x1120": "loop" });
+  expect(corrected.functions.neverReturns({ kind: "function", address: at("0x1030") })).toBe(true);
+
+  await build("rebuilt-new.so");
+  expect(await update()).toEqual({ moved: 4, diagnostics: [], left: [["targets", "0x1170", "a target has no sure place", "0x10b0"]] });
+  const next = await open();
+  expect(next.edits.corrected.map(({ kind, address, value }) => [kind, hex(address), value])).toEqual([["targets", "0x106f", "0x1160"], ["start", "0x1170", "yes"], ["returns", "0x4000", "never"]]);
+  expect([next.names.ofFunction(at("0x1170")), next.functions.has(at("0x1170"))]).toEqual(["loop", true]);
 });

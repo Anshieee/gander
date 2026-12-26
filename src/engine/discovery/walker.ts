@@ -3,6 +3,7 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { findNext, isInRanges, sortAddresses } from "./closest.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
@@ -14,6 +15,7 @@ import { findMain } from "./programStart.ts";
 import type { WalkResult } from "./result.ts";
 import { SortedPositions } from "./sorted.ts";
 import type { StubFinder } from "./stubs.ts";
+import { Told } from "./told.ts";
 import { type Surroundings, type Walk, type WalkSummary, walkFunction } from "./walk.ts";
 
 /** More than what a screen shows. */
@@ -41,17 +43,19 @@ export class Walker {
   /** Data that code points to. It only grows, so the sizes of the tables cannot change forever. */
   private readonly data = new Set<Address>();
   private readonly codeReferences = new Set<number>();
-  /** The functions that never return, so far. */
-  private readonly endless: Endless;
+  readonly endless: Endless;
+  private readonly told: Told;
   private dataAfter: Surroundings["dataAfter"] = null;
 
-  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames) {
+  constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames, corrections: Corrections) {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
     this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
+    this.told = new Told(code, memory, corrections);
+    for (const [position, isStart] of this.told.starts) this.known[isStart ? "add" : "delete"](position);
     this.entries = new Set(this.positions(image.guardedCode.map(({ landingPad }) => landingPad)));
     this.starts = SortedPositions.from(this.known);
-    this.endless = new Endless(code, memory, stubs);
-    this.parts = new Parts(code, memory, image, stubs, callFrames);
+    this.endless = new Endless(code, memory, stubs, image.symbols, corrections);
+    this.parts = new Parts(code, memory, image, stubs, callFrames, this.told);
     this.jumps = new Jumps(code, stubs, this.extents, this.parts);
   }
 
@@ -111,11 +115,6 @@ export class Walker {
     return findMain(this.image.entry, this.code, (start) => (this.stubs.stubAt(start) ? null : this.walkOf(start)));
   }
 
-  /** The function at an address never returns to its caller. */
-  neverReturns(start: Address): boolean {
-    return this.endless.isReachedBy(start, null);
-  }
-
   /** The code that uses a range of `Memory.offsetOf`, in the functions that `run` got to. */
   *referencesTo(start: number, end: number): Generator<Reference, void> {
     if (this.result) return yield* referencesBetween(this.result.references, start, end);
@@ -158,7 +157,7 @@ export class Walker {
     for (const gap of findGaps(reached, this.code.places())) {
       found.push(...this.stubs.unusedIn(gap));
       found.push(...functionsIn(gap, this.code, isPacked, (position) => {
-        if (this.extents.hasInside(position) || this.stubs.isLazyPart(position)) return null;
+        if (this.extents.hasInside(position) || this.stubs.isLazyPart(position) || this.told.starts.get(position) === false) return null;
         const walk = this.walk(position, entries);
         return this.isWholeFunction(walk) ? walk : null;
       }));
@@ -250,7 +249,8 @@ export class Walker {
         const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
         return target?.kind === "import" ? target.import : null;
       },
-      neverReturns: ({ flow, memory: slot }) => flow.kind === "call" && this.endless.isReachedBy(flow.to, slot),
+      toldTargets: (jump) => this.told.targetsAt(jump),
+      neverReturns: (call) => this.endless.endsAt(start, call),
     });
   }
 
@@ -261,20 +261,20 @@ export class Walker {
 
   /** Adds the places that are new, and gives the functions to walk because of them. */
   private add(places: readonly number[], from: "call" | "pointer"): number[] {
-    // A call always reaches a function. A pointer can reach the middle of one.
-    return this.addNew(places, (position) => from === "call" || !this.extents.hasInside(position));
+    // A call always reaches a function, or what the user says that is inside one. A pointer can reach the middle of one.
+    return this.addNew(from === "call" ? places : places.filter((position) => this.told.starts.get(position) !== false), (position) => from === "call" || !this.extents.hasInside(position));
   }
 
   private addNew(places: readonly number[], isFunction: (position: number) => boolean): number[] {
     const added = places.filter((position) => {
       if (this.known.has(position) || this.entries.has(position)) return false;
-      (isFunction(position) ? this.known : this.entries).add(position);
+      (this.told.starts.get(position) ?? isFunction(position) ? this.known : this.entries).add(position);
       return true;
     });
     const before = this.starts;
     this.starts = SortedPositions.from(this.known);
     // The function that has the place now, and the one that had it before.
-    return added.flatMap((position) => [this.starts.atOrBefore(position)!, before.atOrBefore(position) ?? position]).map((start) => this.parts.functionOf(start));
+    return added.flatMap((position) => [this.starts.atOrBefore(position) ?? [], before.atOrBefore(position) ?? []].flat()).map((start) => this.parts.functionOf(start));
   }
 
   /** Uses the data that the code points to as the end of the jump tables that have no check. */

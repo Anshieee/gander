@@ -40,6 +40,20 @@ test("a function that never returns says so, and so does each call to one", asyn
   expect(JSON.parse((await gander("function", CRASH, "put", "--json")).out).answer.returns).toBeNull();
 });
 
+test("a correction says what it changed, and the next commands use it until it goes away", async () => {
+  const command = async (...args: string[]) => JSON.parse((await gander(args[0]!, CRASH, ...args.slice(1), "--json")).out).answer;
+  const lines = async () => (await command("function", "main")).code.length;
+  const before = await lines();
+  const said = await command("returns", "put", "never", "--reason", "a test");
+  expect(said).toMatchObject({ where: "put", value: "never", new: [], gone: [] });
+  expect(said.changed.map(({ name }: { name: string }) => name)).toContain("put");
+  expect((await command("function", "put")).returns).toBe("never");
+  expect(await command("corrections")).toEqual([{ address: said.address, where: "put", kind: "returns", value: "never", by: "user", reason: "a test" }]);
+  expect((await gander("returns", CRASH, "put", "always", "--agent")).code).not.toBe(0);
+  await command("undo");
+  expect([await lines(), await command("corrections")]).toEqual([before, []]);
+});
+
 test("data without a name is there too", async () => {
   const [main] = [JSON.parse((await gander("function", RECORDS, "0x1001850", "--json")).out).answer];
   expect(main.data).toEqual([{ address: "0x1003db0", name: null, type: null }]);

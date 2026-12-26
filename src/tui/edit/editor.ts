@@ -1,4 +1,4 @@
-import type { Edit, Editor as Author, Mark, MeantMember } from "../../engine/index.ts";
+import type { CorrectionKind, Edit, Editor as Author, EngineEvent, Mark, MeantMember } from "../../engine/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import type { Asked } from "../view/TextInput.tsx";
@@ -8,7 +8,7 @@ import type { Asked } from "../view/TextInput.tsx";
  * For a mark, it asks why the function is suspicious, and the answer can be empty. A prototype is in C, and types can come with it.
  */
 export interface Question extends Asked {
-  subject: { kind: Exclude<Edit["kind"], "type">; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
+  subject: { kind: Exclude<Edit["kind"], "type" | CorrectionKind>; at: Address } | { kind: "targets"; at: Address } | { kind: "header" } | { kind: "field"; record: string; offset: number };
   /** The text is what gander proposes, and not what there is. */
   isGuess?: boolean;
 }
@@ -52,6 +52,55 @@ export class Editor {
     const { current, listing: { page, moving } } = this.workspace;
     if (current?.kind !== "code" || !page || moving) return this.say("Only a function can have a declaration");
     this.ask({ subject: { kind: "prototype", at: current.function }, title: `What ${page.name} takes and returns, in C`, text: page.prototype ?? page.signature ?? "" });
+  }
+
+  /** Says the opposite about the function: that it never returns, or that it does. */
+  async toggleFunctionReturns(): Promise<void> {
+    const target = this.markTarget();
+    if (!target) return this.say("Only a function or a call can return");
+    this.sayProblem(await this.workspace.engine.toggleReturns(target.at));
+  }
+
+  async toggleCallReturns(): Promise<void> {
+    const row = this.selectedInstruction();
+    if (row?.text.mnemonic !== "call") return this.say("The selected row is not a call");
+    this.sayProblem(await this.workspace.engine.toggleReturns(row.address));
+  }
+
+  async toggleStart(): Promise<void> {
+    const { panel, functions, here } = this.workspace;
+    const at = panel === "functions" ? functions.selected?.address : here?.at;
+    if (at !== undefined) this.sayProblem(await this.workspace.engine.toggleStart(at));
+  }
+
+  askTargets(): void {
+    const row = this.selectedInstruction();
+    if (row?.text.mnemonic !== "jmp") return this.say("The selected row is not a jump that the program computes");
+    const found = row.reference?.kind === "switch" ? row.reference.switch.targets.map(hex).join(" ") : "";
+    this.ask({ subject: { kind: "targets", at: row.address }, title: "Targets of the jump, or a table such as table:0x4a2000:60", text: row.corrected.find(({ kind }) => kind === "targets")?.value ?? found });
+  }
+
+  /** Says what a correction changed. The code on the screen can be in another function now, or in none, and data can be a function. */
+  async showCorrected({ functions, text }: Extract<EngineEvent, { kind: "corrected" }>): Promise<void> {
+    const { here, current, engine, file } = this.workspace;
+    if (file.kind === "open") file.progress = { functions, done: true };
+    this.say(text);
+    const place = here && (await engine.locate(here.at));
+    if (this.workspace.current !== current) return; // the user went somewhere else
+    const isOther = current?.kind === "code" ? place?.kind !== "code" || place.function !== current.function : current?.kind === "data" && place?.kind === "code" && place.function === here?.at;
+    if (place && isOther) this.workspace.show(place);
+    this.workspace.reload();
+  }
+
+  private selectedInstruction() {
+    const { panel, listing } = this.workspace;
+    return panel === "main" && !listing.moving && listing.selected?.kind === "instruction" ? listing.selected : null;
+  }
+
+  /** What a correction changes comes later, from the analysis. */
+  private sayProblem(result: Edit | { problem: string }): void {
+    if ("problem" in result) return this.say(result.problem);
+    this.workspace.reload();
   }
 
   askHeader(): void {
@@ -121,6 +170,7 @@ export class Editor {
       case "comment": return engine.comment(subject.at, text);
       case "mark": return engine.mark(subject.at, "suspicious", text || null);
       case "prototype": return engine.declare(subject.at, text);
+      case "targets": return engine.targets(subject.at, text);
       case "header": return engine.include(text);
       case "field": return engine.field(subject.record, subject.offset, text);
     }

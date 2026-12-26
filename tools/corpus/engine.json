@@ -139,7 +139,7 @@
 "rizin/elf/float_ex1/float_ex1_split-dwarf.debug": {"kind":"analyzed","functions":0,"switches":0,"computedJumps":0,"invalid":0,"hidden":null},
 "rizin/elf/hello-freebsd-x64": {"kind":"analyzed","functions":14,"switches":0,"computedJumps":0,"invalid":0,"hidden":{"real":7,"stripped":{"found":7,"wrong":0},"withoutUnwind":{"found":7,"wrong":0}}},
 "rizin/elf/ld-2.32.so": {"kind":"analyzed","functions":246,"switches":12,"computedJumps":15,"invalid":0,"hidden":{"real":235,"stripped":{"found":231,"wrong":0},"withoutUnwind":{"found":235,"wrong":1}}},
-"rizin/elf/libstdc++.so.6": {"kind":"analyzed","functions":3836,"switches":40,"computedJumps":244,"invalid":0,"hidden":{"real":4063,"stripped":{"found":4063,"wrong":0},"withoutUnwind":{"found":3876,"wrong":6}}},
+"rizin/elf/libstdc++.so.6": {"kind":"analyzed","functions":3836,"switches":40,"computedJumps":244,"invalid":0,"hidden":{"real":4063,"stripped":{"found":4063,"wrong":0},"withoutUnwind":{"found":3849,"wrong":3}}},
 "rizin/elf/padding_in_func": {"kind":"analyzed","functions":14,"switches":0,"computedJumps":2,"invalid":0,"hidden":{"real":5,"stripped":{"found":5,"wrong":0},"withoutUnwind":{"found":5,"wrong":0}}},
 "rizin/elf/rust": {"kind":"analyzed","functions":292,"switches":10,"computedJumps":9,"invalid":0,"hidden":{"real":224,"stripped":{"found":224,"wrong":0},"withoutUnwind":{"found":223,"wrong":0}}},
 "rizin/elf/rust_any": {"kind":"analyzed","functions":515,"switches":92,"computedJumps":13,"invalid":0,"hidden":{"real":507,"stripped":{"found":507,"wrong":0},"withoutUnwind":{"found":507,"wrong":5}}},

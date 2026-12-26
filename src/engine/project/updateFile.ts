@@ -1,9 +1,10 @@
 import { type Address, type Diagnostic, hex } from "../../shared/index.ts";
+import { isCorrection } from "../corrections/corrections.ts";
 import { loadDeclarations } from "../declarations/declare.ts";
 import { type Edit, EditFile, subjectOf } from "../edits/editFile.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Folders } from "../storage/folders.ts";
-import { openFile } from "../storage/openFile.ts";
+import { type Analysis, type OpenFile, openFile } from "../storage/openFile.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
 import { type LeftEdit, moveEdits } from "../versions/moveEdits.ts";
 import { addFiles } from "./addFiles.ts";
@@ -37,6 +38,7 @@ export async function updateFile(project: Project, file: ProjectFile, newPath: s
   const left: LeftEdit[] = [];
   const diagnostics: Diagnostic[] = [];
   let moved = 0;
+  let opened: OpenFile | null = null;
   let image: OpenImage | null = null;
   for (const version of next.earlier.toReversed()) { // the newest one first, because its edits are newer
     const waiting = earlierEdits(updated, next).find((each) => each.version === version)!.edits;
@@ -46,21 +48,35 @@ export async function updateFile(project: Project, file: ProjectFile, newPath: s
       diagnostics.push({ part: path, problem: `${waiting.length} edits are of the version ${version}, and the project has no copy of it to compare. If you have that file: gander project add <its path>, and update again` });
       continue;
     }
-    if (!image) {
-      const opened = await openFile(path, folders, updated);
-      if ("problem" in opened) return opened;
-      image = opened.image;
-      for (const _ of image.functions.discover());
-      await opened.saveAnalysis(); // without it, the next command only takes longer
+    if (!opened) {
+      const now = await openFile(path, folders, updated);
+      if ("problem" in now) return now;
+      opened = now;
+      image = await analyze(now);
     }
-    const result = moveEdits(waiting, old, image);
-    left.push(...result.left);
-    moved += write(project, next.hash, result.moved);
-    image.edits.refresh();
+    const move = (edits: readonly Edit[], from: OpenImage) => {
+      const result = moveEdits(edits, from, image!);
+      left.push(...result.left);
+      const count = write(project, next.hash, result.moved);
+      moved += count;
+      image!.edits.refresh();
+      return count;
+    };
+    // The corrections first: they change the functions, and the new version does not have them yet.
+    const corrections = waiting.filter(({ kind }) => isCorrection(kind));
+    const uncorrected = corrections.length === 0 ? null : await openVersion(project.folder, version, folders, false);
+    if (uncorrected && move(corrections, uncorrected) > 0) image = await analyze(opened.openAgain());
+    move(waiting.filter(({ kind }) => !isCorrection(kind)), old);
   }
   const undeclared = image && moved > 0 ? await loadDeclarations(image) : null; // keeps what the compiler makes, so that the next command does not need it
   if (undeclared) diagnostics.push({ part: path, ...undeclared });
   return { path, moved, left: left.map((edit) => ({ ...edit, candidates: edit.candidates.map((address) => ({ address, where: codePlaceText(image!, address) })) })), diagnostics };
+}
+
+async function analyze({ image, saveAnalysis }: Analysis): Promise<OpenImage> {
+  for (const _ of image.functions.discover());
+  await saveAnalysis(); // without it, the next command only takes longer
+  return image;
 }
 
 /** The file at `path` is the new version of another one of the list. */

@@ -40,7 +40,7 @@ export async function measureSwitches(path: string): Promise<Measure> {
     if (!got) return [`0x${table.toString(16)}: not found`];
     return Bun.deepEquals(got, targets) ? [] : [`0x${table.toString(16)}: it has ${text(targets)}, and gander says ${text(got)}`];
   });
-  return { real: real.size, exact: real.size - problems.length, problems, others: [...found.keys()].filter((table) => !real.has(table)).length };
+  return { real: real.size, exact: real.size - problems.length, problems, others: [...found.keys()].filter((table) => table === null || !real.has(table)).length };
 }
 
 const text = (targets: readonly Address[]) => targets.map((at) => at.toString(16)).join(" ");

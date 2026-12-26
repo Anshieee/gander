@@ -23,18 +23,28 @@ export class Running {
   /** It waits for what starts. */
   private run: Promise<Run | null> = Promise.resolve(null);
   /** The file as a library of a process that another engine has. */
-  private readonly library: LibraryRun;
+  private library: LibraryRun;
   /** The questions of `library` that wait. */
   private readonly asked = new Map<number, (answer: never) => void>();
   private lastAsked = 0;
 
   /** `path`: the one of the file. `cache`: the folder for what gander can get again. */
-  constructor(private readonly opened: OpenImage, private readonly path: string, private readonly links: Links, private readonly cache: string, askRun: (id: number, question: ShareQuestion) => void) {
+  constructor(private opened: OpenImage, private readonly path: string, private readonly links: Links, private readonly cache: string, private readonly askRun: (id: number, question: ShareQuestion) => void) {
+    this.library = this.openLibrary();
+  }
+
+  /** Uses another analysis of the same file for what starts from now on. What runs keeps its own. */
+  use(opened: OpenImage): void {
+    this.opened = opened;
+    this.library = this.openLibrary();
+  }
+
+  private openLibrary(): LibraryRun {
     const ask = (question: ShareQuestion) => new Promise<never>((resolve) => {
       this.asked.set(++this.lastAsked, resolve);
-      askRun(this.lastAsked, question);
+      this.askRun(this.lastAsked, question);
     });
-    this.library = new LibraryRun(opened, path, {
+    return new LibraryRun(this.opened, this.path, {
       stop: (...given) => ask({ about: "stop", ask: given }), regions: (...given) => ask({ about: "regions", ask: given }), bytes: (...given) => ask({ about: "bytes", ask: given }), texts: (...given) => ask({ about: "texts", ask: given }),
     });
   }

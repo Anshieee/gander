@@ -56,6 +56,19 @@ test("a function never returns when all its paths end, and gander knows how", ()
   expect([isEndless("ffe0"), isEndless("06"), isEndless("90 0f0b", 9), isEndless("90")]).toEqual([false, false, false, false]);
 });
 
+test("the name of a function in the file can say that it never returns", () => {
+  // 0: call 8; 5: nop; 6: ret; 7: int3; 8: ret, as when gander does not understand how the function ends
+  const isEndless = (name: string, binding: "local" | "global" = "local") => {
+    const symbols = [{ name, sourceName: name, address: at(8), size: 1n, kind: "function", binding, isHidden: false, table: "static", version: null }] as const;
+    const [caller] = discover("e803000000 90 c3 cc c3", { symbols });
+    return caller!.kind === "code" && caller!.ranges[0]!.size === 5;
+  };
+  const panics = ["_ZN4core9panicking9panic_fmt17hf259f41ec60fbff3E", "_RNvNtCsiWvZ1Q_4core9panicking9panic_fmt", "_ZN4core6option13unwrap_failed17h62317944fa5dc382E", "_ZN4core5slice5index16slice_index_fail17he9416abe5796cca2E"];
+  expect(["_Unwind_Resume", ...panics].filter((name) => !isEndless(name))).toEqual([]);
+  expect(["_ZN3std9panicking11panic_count17is_zero_slow_path17h93d4206a805079bdE", "err", "exit"].filter((name) => isEndless(name))).toEqual([]);
+  expect([isEndless("exit", "global"), isEndless("err", "global")]).toEqual([true, false]);
+});
+
 test("a call through a stub or a slot can also go to a function that never returns", () => {
   // 0: call 48; 5: jmp 56; 32: call [0x2000]; 38: jmp 56; 48: jmp [0x2000]; 54: ud2; 56: not an instruction, which nothing gets to.
   const found = discover(`e82b000000 eb31 ${"cc".repeat(25)} ff15da0f0000 eb10 ${"cc".repeat(8)} ff25ca0f0000 0f0b 06`, {
