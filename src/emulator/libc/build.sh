@@ -19,9 +19,11 @@ cp "$here/gander.c" src/gander/
 grep -v VDSO_ arch/x86_64/syscall_arch.h >syscall_arch.h && mv syscall_arch.h arch/x86_64/
 [ -f config.mak ] || CC="zig cc -target x86_64-linux-musl" AR="zig ar" RANLIB="zig ranlib" ./configure --target=x86_64-linux-musl --disable-static --disable-wrapper >/dev/null
 
+# shellcheck disable=SC2016 # a variable of make
 printf 'include Makefile\nobjects: $(LOBJS)\n' >gander.mak
 make -f gander.mak -j8 objects >make.log 2>&1 || { grep -m 5 error: make.log; exit 1; }
 # The program that is emulated has no more processes or libraries, so what loads them is out too.
 kept=$(find obj/src -name '*.lo' | sort | grep -v -E '^obj/src/(malloc/.*|internal/libc|stdio/stdout|exit/(abort|exit|_Exit|assert|quick_exit)|env/(__libc_start_main|__stack_chk_fail)|ldso/.*)\.lo$')
 # lld alone, because `zig cc` adds functions of its own and hides the ones of musl with the same names.
+# shellcheck disable=SC2086 # one word for each object
 zig ld.lld -shared --gc-sections --hash-style=gnu -s -z noexecstack --unresolved-symbols=ignore-all -soname gander-libc -o "$here/libc.so" $kept
