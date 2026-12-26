@@ -15,6 +15,8 @@ export interface CodeShape {
   positions: readonly number[];
   /** A hash of each instruction, without the addresses outside of the function. The text of a string and the name of an import count. */
   hashes: Uint32Array;
+  /** The general registers that each instruction changes, with one bit for each. */
+  writes: readonly number[];
   references: readonly OuterReference[];
   /** Which instructions each jump inside goes to, with all the cases of a switch in order. -1: it is not the start of one. */
   jumps: ReadonlyMap<number, readonly number[]>;
@@ -31,6 +33,7 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
   const { code } = open;
   const positions: number[] = [];
   const hashes: number[] = [];
+  const writes: number[] = [];
   const references: OuterReference[] = [];
   const isInside = (at: Address) => entry.ranges.some(({ address, size }) => at >= address && at < address + BigInt(size));
   const inner: [index: number, to: readonly Address[]][] = [];
@@ -56,6 +59,7 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
     if (targets) inner.push([positions.length, targets]);
     positions.push(instruction.offset);
     hashes.push(hash >>> 0);
+    writes.push(instruction.writes);
     const line = lines.read(hashes.length - 1, instruction, content.startsWith("text ") ? content.slice(5) : null);
     if (line !== null) hashes[line] = SOURCE_LINE;
   }
@@ -70,7 +74,7 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
     low = mix(low, to - from);
     high = mix(high ^ (high >>> 13), low);
   }
-  return { positions, hashes: Uint32Array.from(hashes), references, jumps, key: `${positions.length} ${low >>> 0} ${high >>> 0}` };
+  return { positions, hashes: Uint32Array.from(hashes), writes, references, jumps, key: `${positions.length} ${low >>> 0} ${high >>> 0}` };
 }
 
 /** How many instructions a run has. Shorter ones are the same in many functions. */

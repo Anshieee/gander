@@ -59,11 +59,12 @@ function noteOf(old: OpenImage, next: OpenImage, change: VersionChange): string 
 const MAX_SIGNS = 3;
 const MAX_TEXT = 40;
 
-function signsOf({ checks, uses, offsets }: ChangedFunction["what"]): string[] {
+function signsOf({ checks, limits, uses, offsets }: ChangedFunction["what"]): string[] {
   const list = (title: string, all: readonly string[]) => (all.length === 0 ? [] : [`${title}: ${all.slice(0, MAX_SIGNS).join(", ")}${all.length > MAX_SIGNS ? `, and ${all.length - MAX_SIGNS} more` : ""}`]);
   const textOf = ({ kind, text }: (typeof uses)[number]) => (kind === "import" ? text : JSON.stringify(text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}...` : text));
   return [
     ...list("New check", checks),
+    ...list("Other number", limits),
     ...list("Now uses", uses.map(textOf)),
     ...list("Only other offsets", (offsets ?? []).map(({ from, to }) => `${signedHex(from)} -> ${signedHex(to)}`)),
   ];

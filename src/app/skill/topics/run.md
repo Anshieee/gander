@@ -36,7 +36,7 @@ current one, so a relative file in its arguments works, and it can only write in
 
 ## Writes outside of the heap
 
-A program with a damaged heap often crashes much later, in `free`. `--at bad-write` stops before the write that damages it:
+A program with a damaged heap often crashes much later, in `free`. `--at bad-write` stops before the write that damages it. It sees writes next to a block or in one that is free, and no reads. A write far away, as with a wrong 32-bit offset, does not stop, but it often crashes right there:
 
 ```
 stopped       it writes 16 bytes at 0x589300, right after the 1536 bytes that malloc gave

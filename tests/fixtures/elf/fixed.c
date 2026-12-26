@@ -44,6 +44,9 @@ PUBLIC int limits(int a) { if (PICK(a > 0x200, (unsigned)a > 0x200)) { ext(1); e
 // The new one also refuses the number that is equal to the limit.
 PUBLIC int edge(int a, int max) { if (PICK(a > max, a >= max)) { ext(3); ext(4); return 5; } ext(a); return 6; }
 
+// Another limit is not a new comparison.
+PUBLIC int grows(int a) { ext(a * 6); if (a == PICK(0x20, 0x30)) { ext(5); ext(6); return 4; } ext(a); return 3; }
+
 // All that use the field `end` read it 8 bytes later.
 struct thing { long start;
 #ifdef NEW
