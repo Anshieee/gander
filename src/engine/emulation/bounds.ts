@@ -7,7 +7,7 @@ import { argumentIndex } from "./layout.ts";
 /** Where an address is for the memory that it should be in: `right after the 5 bytes that malloc gave`. null: it is not near any. */
 export async function boundsText(open: OpenImage, emulation: Emulation, at: Address): Promise<string | null> {
   const given = emulation.memory.find(({ index }) => index === argumentIndex(at));
-  if (given) return `and argument ${given.index + 1} has ${countText(BigInt(given.bytes.length))}`;
+  if (given) return `and ${given.name(`argument ${given.argument + 1}`)} has ${countText(BigInt(given.bytes.length))}`;
   const block = await emulation.target.emulator.blockAt(at);
   return block && blockText(block, at);
 }

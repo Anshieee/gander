@@ -107,9 +107,12 @@ function print(answer: Rows | Report, values: Values, diagnostics: readonly Diag
     console.log(JSON.stringify({ answer: "report" in answer ? shown[0] : shown, more, project: project?.folder ?? null, diagnostics }, null, 2));
     return 0;
   }
-  console.log(forTerminal(shown.length === 0 ? `(nothing${"ifEmpty" in answer && answer.ifEmpty && answer.length === 0 ? `. ${answer.ifEmpty}` : ""})` : "report" in answer || isList ? shown.map((row) => toList(row, "report" in answer ? answer.short : [])).join("\n\n") : toText(shown)));
+  const text = shown.length === 0 ? `(nothing${"ifEmpty" in answer && answer.ifEmpty && answer.length === 0 ? `. ${answer.ifEmpty}` : ""})` : "report" in answer || isList ? shown.map((row) => toList(row, "report" in answer ? answer.short : [])).join("\n\n") : toText(shown);
   // Not with the answer, because there `gander functions a.out | grep parse` would hide it.
-  if (more !== 0) console.error(`(${more === null ? "there is" : more} more. --skip ${end} shows ${more === null ? "it" : "them"})`);
+  const sayMore = () => { if (more !== 0) console.error(`(${more === null ? "there is" : more} more. --skip ${end} shows ${more === null ? "it" : "them"})`); };
+  if (!process.stdout.isTTY) sayMore(); // the reader of a pipe is slower, so after the answer this would be in the middle of it
+  console.log(forTerminal(text));
+  if (process.stdout.isTTY) sayMore();
   for (const { part, problem } of diagnostics) console.error(forTerminal(`${part}: ${problem}`));
   if (project) console.error(forTerminal(`project: ${project.folder}`));
   return 0;

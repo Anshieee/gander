@@ -123,6 +123,15 @@ test("a place of an answer works as an address", async () => {
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
 });
 
+test("rows with nothing but zeros are one", async () => {
+  const server = join(import.meta.dir, "../../tests/fixtures/debugger/network"); // it has an array of 70000 bytes
+  const { out } = await gander("bytes", server, ".bss");
+  const { answer } = JSON.parse((await gander("bytes", server, ".bss", "--json")).out);
+  const zeros = answer.find(({ bytes }: { bytes: string }) => bytes.length > 32).bytes;
+  expect(out).toContain(`(${zeros.length / 2} zeros)`);
+  expect(zeros).toMatch(/^0{130000,}$/);
+});
+
 test("a limit says how many rows are left", async () => {
   const all = JSON.parse((await gander("functions", NETWORK, "--json")).out);
   expect(all.more).toBe(0);

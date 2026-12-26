@@ -208,6 +208,9 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   const stop = await describe(run, named, limits);
   if (view.ended) return { view, stop };
   const { kind } = run.reason;
+  const { places, systemCalls = [], writes = [], badWrites = false } = limits;
+  // The registers of a place mean nothing where the time stopped the program.
+  if (kind === "interrupted" && (places.length + systemCalls.length + writes.length > 0 || badWrites)) stop.memory = stop.memory.filter(({ problem }) => problem === null);
   const where = kind === "interrupted" ? inSystemText(await run.inSystem(named.calls)) : null;
   if (where !== null) stop.stopped = `it was stopped, and it ${where}`;
   if (kind === "writes") {

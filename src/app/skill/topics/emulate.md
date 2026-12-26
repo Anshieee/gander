@@ -5,11 +5,14 @@
 ```sh
 gander emulate ./a.out session --returns getpid=5     # what a function or a system call gives back, without running it
 gander emulate ./a.out read_name --stdin input.txt     # what it reads from stdin
+gander emulate ./a.out parse_option '{u32:2 text:size {u8:1 zeros:64}}'     # a struct with addresses
 gander emulate ./a.out next_token --set position=3 --set 0x4020=text:hello    # global variables
 ```
 
-An argument is a number, `text:...`, `bytes:<hex>`, `zeros:<size>`, `file:<path>` (`textfile:` puts a zero after it) or a name in the file. Put `--`
-before negative numbers. The function can use exactly the bytes of an argument or of what `malloc` gave: one byte before or after them
+An argument is a number, `text:...`, `bytes:<hex>`, `zeros:<size>`, `file:<path>` (`textfile:` puts a zero after it) or a name in the file. A number is never an address: `.data+0x40` is one. Put `--`
+before negative numbers, and the options before the `--`.
+A struct is `'{...}'` with its members, each one where C puts it: `u8:`, `u16:`, `u32:` and `u64:` with a number, `skip:12` for 12 bytes of zeros,
+and any argument, which has 8 bytes. `text:`, `zeros:`, a name and another `{...}` give an address there, and `*(argument 1+0x8)` is the memory at the address in the member at 8. The function can use exactly the bytes of an argument or of what `malloc` gave: one byte before or after them
 stops it at that instruction, and so does memory after `free`. gander does not see one member of a struct written over another: compare
 the offsets that changed with the members. The answer has only the parts of an argument that changed, such as
 `argument 1+0x48`. In a static program, `strlen` and others choose the best code for the processor: `emulate` runs the chosen one.

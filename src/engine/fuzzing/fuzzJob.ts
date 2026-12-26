@@ -1,7 +1,8 @@
 import type { FuzzPlace } from "../../debugger/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { FuzzArgument } from "../emulation/argument.ts";
-import { Emulation, type EmulationOptions, placeOf } from "../emulation/emulation.ts";
+import { Emulation, type EmulationOptions } from "../emulation/emulation.ts";
+import { placeOf } from "../emulation/givenMemory.ts";
 import { RETURN } from "../emulation/layout.ts";
 import type { OpenImage } from "../openImage.ts";
 import { registerValue } from "../run/liveValues.ts";

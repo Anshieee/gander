@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { openDecoder } from "../../decoder/index.ts";
 import { startEmulator } from "../../emulator/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
+import { hex } from "../../shared/index.ts";
 import { analyzeImage } from "../openImage.ts";
 import { parseArgument } from "./argument.ts";
 import { Emulation } from "./emulation.ts";
@@ -65,4 +66,18 @@ emulatorTest("a function that uses too much memory, or that never stops asking f
 emulatorTest("realloc keeps the bytes, and free only takes what malloc gave", async () => {
   expect(await emulate("resize", ["3"])).toMatchObject({ stopped: expect.stringMatching(/^free gets 0x7f8\w+ \(malloc\), which malloc did not give$/) });
   expect(await emulate("resize", ["0"])).toMatchObject({ stopped: expect.stringMatching(/^it reads 0x7f8\w+ \(malloc\), 1 byte before the 0 bytes that malloc gave$/) });
+});
+
+emulatorTest("an argument can be a struct with addresses, and a problem names the member", async () => {
+  expect(parseArgument('{u8:1 u32:-2 skip:2 u16:3 "a b" 1.5 u8:4}', open.names)).toEqual({
+    kind: "memory", bytes: Uint8Array.fromHex(`01000000feffffff00000300${"00".repeat(4)}${"00".repeat(8)}000000000000f83f04${"00".repeat(7)}`), parts: [{ offset: 16, argument: { kind: "memory", bytes: new TextEncoder().encode("a b\0") } }],
+  });
+  expect(parseArgument("{u8:256}", open.names)).toEqual({ problem: "u8:256 does not fit in 1 bytes" });
+  expect(await emulate("inner_letter", ["{u32:1 {text:abc table}}"])).toMatchObject({ stopped: "it returned", result: "98" });
+  expect(await emulate("inner_letter", ["{u32:9 {text:abc table}}"])).toMatchObject({ stopped: "it reads *(*(argument 1+0x8)+0x0)+0x9, and *(*(argument 1+0x8)+0x0) has 4 bytes" });
+});
+
+emulatorTest("a number that is an address of the file says how to give the address", async () => {
+  expect(await emulate("before", [hex(open.names.find("look_up")[0]!)])).toMatchObject({ stopped: expect.stringMatching(/^it reads 0x\w+, and it cannot, because it is only a number\. To give the address, use \.text\+0x\w+$/) });
+  expect(parseArgument("--returns", open.names)).toEqual({ problem: "--returns is an option, so it goes before the --" });
 });
