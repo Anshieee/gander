@@ -87,7 +87,7 @@ test("functions counts the rows that uses gives", async () => {
 test("a function in a table of records has the name of its record", async () => {
   const entries = join(NETWORK, "../entries.so");
   const [uses, strings] = await Promise.all([gander("uses", entries, "echo", "--json"), gander("strings", entries, "echo")]);
-  expect(JSON.parse(uses.out).answer).toMatchObject([{ how: "pointer", entry: { name: "echo", function: "0x1bf0" } }]);
+  expect(JSON.parse(uses.out).answer).toMatchObject([{ how: "pointer", entry: { name: "echo", function: "0x2420" } }]);
   expect(strings.out).toContain("(name of echo)");
 });
 
