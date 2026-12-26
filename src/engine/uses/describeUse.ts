@@ -21,7 +21,7 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
     const variable = variables.at(from);
     if (variable?.name) return { how: "pointer", where: variable.name, offset: Number(from - variable.address), entry };
     const section = image.sections.find(({ address, size }) => address !== null && from >= address && from < address + size);
-    return { how: "pointer", where: names.at(from) ?? section?.name ?? "data", offset: names.at(from) || !section ? 0 : Number(from - section.address!), entry };
+    return { how: "pointer", where: names.at(from) ?? section?.name ?? hex(from), offset: names.at(from) || !section ? 0 : Number(from - section.address!), entry };
   }
   const start = functions.partOf(from) ?? from;
   const { flow, writesMemory, operation } = code.block(code.positionOf(from)!)[0]!;

@@ -91,6 +91,16 @@ test("a function in a table of records has the name of its record", async () => 
   expect(strings.out).toContain("(name of echo)");
 });
 
+test("the memory of a core dump has strings, bytes and pointers", async () => {
+  const core = join(folder, "values.core");
+  await writeFile(core, Bun.gunzipSync(await Bun.file(join(NETWORK, "../../core/values.core.gz")).bytes()));
+  const [strings, bytes, missing] = await Promise.all([gander("strings", core, "from malloc", "--json"), gander("bytes", core, "/tmp/fv/values", "4", "--json"), gander("bytes", core, "/tmp/fv/values+0x1000", "4")]);
+  // One is a constant of the program, and the other one is its copy in the heap, that a struct in the heap points to.
+  expect(JSON.parse(strings.out).answer).toMatchObject([{ usedBy: [] }, { usedBy: [{ how: "pointer", where: expect.stringMatching(/^0x/) }] }]);
+  expect(JSON.parse(bytes.out).answer).toMatchObject([{ bytes: "7f454c46", section: "/tmp/fv/values" }]);
+  expect(missing.error).toContain("the core dump does not have /tmp/fv/values+0x1000. Linux leaves out what is the same in a file");
+});
+
 test("what the user wrote goes away only with --remove", async () => {
   expect((await gander("comment", CRASH, "main")).error).toContain("write the text, or --remove");
   expect((await gander("comment", CRASH, "main", "a text")).code).toBe(0);
