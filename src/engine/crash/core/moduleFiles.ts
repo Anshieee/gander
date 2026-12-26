@@ -1,18 +1,28 @@
+import { type Decoder, openDecoder } from "../../../decoder/index.ts";
 import { CallFrames, type CoreModule, type Image, type ImageSymbol, loadImage, type Module, readLoadedFile } from "../../../loaders/index.ts";
 import { type Address, address } from "../../../shared/index.ts";
+import { choicesOf } from "../../choicesOf.ts";
+import { Memory } from "../../memory.ts";
 import type { Location } from "../../project/linkScope.ts";
 import type { MemorySource } from "../../run/pageMemory.ts";
 
+/** Second names of functions of C that have a better known one. */
+const OTHER_NAME = /^_|_l$|^(?:bcmp|index|rindex)$/;
+let decoder: Promise<Decoder> | undefined;
+
 /** The file of a module, with what the calls in it need. */
 export class ModuleFile {
-  private constructor(readonly path: string, readonly frames: CallFrames, private readonly image: Image, readonly start: Address, private readonly bytes: Uint8Array) {}
+  private loaded: Memory | undefined;
+  private chosen: ReadonlyMap<Address, string> | undefined;
+
+  private constructor(private readonly decoder: Decoder, readonly path: string, readonly frames: CallFrames, private readonly image: Image, readonly start: Address, private readonly bytes: Uint8Array) {}
 
   /** null: gander cannot read the file. */
   static async read(path: string): Promise<ModuleFile | null> {
     const bytes = await Bun.file(path).bytes();
     const loaded = loadImage(bytes);
     const first = loaded.kind === "loaded" ? loaded.image.mappings[0] : undefined;
-    return loaded.kind === "loaded" && first ? new ModuleFile(path, CallFrames.read(bytes), loaded.image, first.address, bytes) : null;
+    return loaded.kind === "loaded" && first ? new ModuleFile(await (decoder ??= openDecoder()), path, CallFrames.read(bytes), loaded.image, first.address, bytes) : null;
   }
 
   /** The bytes of a page of the memory that has the file, with zeros after its end. null: the file ends before. */
@@ -21,6 +31,11 @@ export class ModuleFile {
     const page = new Uint8Array(size);
     page.set(this.bytes.subarray(Number(offset), Number(offset) + size));
     return page;
+  }
+
+  /** The code and the variables that it has when the system loads it. */
+  private get memory(): Memory {
+    return (this.loaded ??= new Memory(this.image, this.bytes));
   }
 
   get symbols(): readonly ImageSymbol[] {
@@ -38,9 +53,28 @@ export class ModuleFile {
     return found.find(({ version }) => version?.isDefault) ?? found.find(({ table }) => table === "dynamic") ?? found[0] ?? null;
   }
 
-  /** The symbol of the function that has an address of the file. */
-  symbolAt(at: bigint): ImageSymbol | null {
-    return this.image.symbols.find(({ kind, address, size }) => kind !== "data" && at >= address && at < address + size) ?? null;
+  /** All the places where the code of a function can start: one of IFUNC has many. */
+  startsOf({ kind, address: at }: ImageSymbol): Address[] {
+    return kind === "resolver" ? choicesOf(this.decoder, this.memory, at) : [at];
+  }
+
+  /** The function that has an address of the file. */
+  symbolAt(at: bigint): Pick<ImageSymbol, "sourceName" | "address"> | null {
+    const symbol = this.image.symbols.find(({ kind, address, size }) => kind !== "data" && at >= address && at < address + size);
+    if (symbol) return symbol;
+    const start = this.frames.startOf(at);
+    const sourceName = start === null ? undefined : (this.chosen ??= this.nameChosen()).get(start);
+    return start === null || sourceName === undefined ? null : { sourceName, address: start };
+  }
+
+  /** The names of the functions that only a resolver has, as the fast `memcpy` of a libc without symbols. One can be for many: `memcpy/memmove`. */
+  private nameChosen(): Map<Address, string> {
+    const names = new Map<Address, Set<string>>();
+    for (const symbol of this.image.symbols) {
+      if (symbol.kind !== "resolver" || symbol.address === 0n || OTHER_NAME.test(symbol.name)) continue;
+      for (const at of this.startsOf(symbol)) names.set(at, (names.get(at) ?? new Set()).add(symbol.sourceName));
+    }
+    return new Map([...names].map(([at, found]) => [at, [...found].sort().join("/")]));
   }
 }
 

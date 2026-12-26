@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseStop } from "../../debugger/stop.ts";
+import { type HeapUse, parseStop } from "../../debugger/stop.ts";
 import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { HEAP, serverCommand, STORES } from "../../debugger/testServer.ts";
 import type { Condition } from "./condition.ts";
@@ -18,9 +18,9 @@ afterAll(() => rm(folder, { recursive: true }));
 const hasQemu = await hasImage();
 
 /** The stops of the program `heap`. `words`: the first letter says what it does. */
-async function run(words: string, condition: Condition | null = null): Promise<ProgramStop[]> {
+async function run(words: string, condition: Condition | null = null, uses: readonly HeapUse[] = ["write"]): Promise<ProgramStop[]> {
   const open = await openProgram(HEAP);
-  const stops = await runProgram(open, HEAP, await qemuProgram(open.image, HEAP, [], { words }), async () => null, new LibraryStore(folder), { places: [], badWrites: true, condition, reads: [], stops: 50, seconds: 40 }, () => {});
+  const stops = await runProgram(open, HEAP, await qemuProgram(open.image, HEAP, [], { words }), async () => null, new LibraryStore(folder), { places: [], badUses: new Set(uses), condition, reads: [], stops: 50, seconds: 40 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   return stops;
 }
@@ -54,15 +54,38 @@ test.skipIf(!hasQemu)("a process that fork made knows the blocks from before", a
 }, 60_000);
 
 test.skipIf(!hasQemu)("a program without mistakes does not stop, also with threads and all the functions of the heap", async () => {
-  const stops = await run("g");
+  const stops = await run("g", null, ["write", "read"]);
   expect(texts(stops)).toEqual([END]);
-  expect(stops[0]!.notes).toEqual(["it did not write next to a block of malloc, or in one that is free"]);
+  expect(stops[0]!.notes).toEqual(["it did not write next to a block of malloc, or in one that is free", "it did not read next to a block of malloc, or in one that is free"]);
 }, 60_000);
+
+test.skipIf(!hasQemu)("a loop that reads after its block stops once, and a read after free says who freed it", async () => {
+  const stops = await run("r", null, ["read"]);
+  expect(texts(stops)).toEqual(["it reads 1 byte, right after the 24 bytes that malloc gave", END]);
+  expect(stops[0]!.calls[0]!.where).toStartWith("sum+");
+  const freed = await run("u", null, ["read"]);
+  expect(texts(freed)).toEqual(["it reads 1 byte, in 100 bytes that are free already", END]);
+  expect(freed[0]!.block!.freedBy).toStartWith("drop+");
+}, 60_000);
+
+test.skipIf(!hasQemu)("a function of libc that needs too much stops at its start, with all the bytes", async () => {
+  const stops = await run("m 29", null, ["read"]);
+  expect(texts(stops)).toEqual(["it reads 5 bytes, right after the 24 bytes that malloc gave", END]);
+  expect(stops[0]!.registers.find(({ label }) => label === "rdx")!.value).toBe("0x1d");
+  expect(texts(await run("m 24", null, ["read"]))).toEqual([END]);
+  expect(texts(await run("t", null, ["read"]))[0]).toMatch(/^it reads \d+ bytes?, right after the 16 bytes that malloc gave$/);
+}, 90_000);
+
+test.skipIf(!hasQemu)("a read of the system counts, and bad-read says nothing about writes", async () => {
+  expect(texts(await run("w", null, ["read"]))).toEqual(["the call write of the system read 100 bytes, in 100 bytes that are free already", END]);
+  expect(texts(await run("a", null, ["read"]))).toEqual([END]);
+  expect(texts(await run("u"))).toEqual([END]);
+}, 90_000);
 
 test.skipIf(!hasQemu)("a crash that is not at a block is not proof of a good heap", async () => {
   const stops = await run("");
   expect(texts(stops)).toEqual(["SIGSEGV", "SIGSEGV ended it"]);
-  expect(stops.at(-1)!.notes.at(-1)).toStartWith("so the crash is far from every block");
+  expect(stops.at(-1)!.notes.at(-1)).toContain("--at bad-read sees those");
 }, 60_000);
 
 test.skipIf(!hasQemu)("the condition also chooses the bad writes", async () => {
@@ -74,13 +97,17 @@ test.skipIf(!hasQemu)("the condition also chooses the bad writes", async () => {
 test("a program without malloc says it", async () => {
   const open = await openProgram(STORES);
   const server = serverCommand("stores", join(folder, "log"), "env -i gdbserver - ./stores");
-  const answer = await runProgram(open, STORES, server, async () => null, new LibraryStore(folder), { places: [], badWrites: true, condition: null, reads: [], stops: 1, seconds: 10 }, () => {});
+  const answer = await runProgram(open, STORES, server, async () => null, new LibraryStore(folder), { places: [], badUses: new Set(["write"]), condition: null, reads: [], stops: 1, seconds: 10 }, () => {});
   expect((answer as { problem: string }).problem).toContain("does not find malloc");
+});
+
+test("a bad read is not a bad write", () => {
+  expect(parseStop("T05thread:01;gander.read:4052b8,8;").reason).toMatchObject({ kind: "badUse", how: "read", size: 8 });
 });
 
 test("the stop has the nearest block, or none", () => {
   expect(parseStop("T05thread:01;gander.heap:4052b8,1,4052a0,18,1,401210,401220;syscall_return:0;").reason).toEqual({
-    kind: "badWrite", address: 0x4052b8n as never, size: 1, call: 0, block: { at: 0x4052a0n as never, size: 24n, isFree: true, givenTo: 0x401210n as never, freedBy: 0x401220n as never },
+    kind: "badUse", how: "write", address: 0x4052b8n as never, size: 1, call: 0, block: { at: 0x4052a0n as never, size: 24n, isFree: true, givenTo: 0x401210n as never, freedBy: 0x401220n as never },
   });
   expect(parseStop("T05thread:01;gander.heap:4052b8,8;").reason).toMatchObject({ size: 8, block: null, call: null });
 });

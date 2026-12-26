@@ -1,5 +1,6 @@
-/* Writes to the heap in good and bad ways. */
+/* Uses the heap in good and bad ways. */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <malloc.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -8,6 +9,7 @@
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #define KEEP(memory) __asm__ volatile("" :: "r"(memory) : "memory")
 
@@ -26,6 +28,39 @@ __attribute__((noinline)) static void fill(char *to, int count) {
   for (int i = 0; i < count; i++) {
     to[i] = 'x';
     KEEP(to);
+  }
+}
+
+__attribute__((noinline)) static int sum(const char *from, int count) {
+  int total = 0;
+  for (int i = 0; i < count; i++) {
+    total += from[i];
+    KEEP(from);
+  }
+  return total;
+}
+
+/* The fast functions of libc read more than these texts. */
+static void read_texts(void) {
+  size_t total = 0;
+  char *old = 0;
+  for (int size = 0; size < 400; size += size < 70 ? 1 : 23) {
+    char *text = make(size + 1), *other = make(size + 1);
+    wchar_t *wide = calloc(size + 1, sizeof(wchar_t)), *copy = calloc(size + 1, sizeof(wchar_t));
+    memset(text, 'x', size);
+    text[size] = 0;
+    strcpy(other, text);
+    wmemset(wide, L'x', size);
+    wcscpy(copy, wide);
+    total += strlen(text) + strnlen(text, size + 99) + strcmp(text, other) + strncmp(text, other, size + 99) + strcasecmp(text, other);
+    total += (size_t)strchr(text, 'z') + (size_t)strrchr(text, 'z') + (size_t)memchr(text, 0, size + 99) + memcmp(text, other, size + 1);
+    total += (size_t)strstr(text, "xz") + strspn(text, "xy") + strcspn(text, "yz") + wcslen(wide) + wcscmp(wide, copy);
+    KEEP(total);
+    free(old);
+    free(other);
+    free(wide);
+    free(copy);
+    old = text;
   }
 }
 
@@ -78,6 +113,32 @@ int main(int count, char **words) {
     if (pipe(pipes) || write(pipes[1], "0123456789abcdefXYZ", 19) != 19) return 1;
     if (read(pipes[0], memory, 100) != 19) return 1;
   }
+  if (kind == 'r') { // reads after the end, one after another
+    char *memory = make(24);
+    memset(memory, 1, 24);
+    KEEP(sum(memory, 27));
+  }
+  if (kind == 'u') { // reads after free
+    char *memory = make(100);
+    drop(memory);
+    KEEP(sum(memory + 40, 1));
+  }
+  if (kind == 'm') { // memcpy reads too much
+    char *memory = make(24), copy[64];
+    memset(memory, 1, 24);
+    memcpy(copy, memory, atoi(words[2]));
+    KEEP(copy);
+  }
+  if (kind == 't') { // a text without its zero
+    char *memory = make(16);
+    memset(memory, 'x', 16);
+    KEEP(strlen(memory));
+  }
+  if (kind == 'w') { // the system reads after free
+    char *memory = make(100);
+    drop(memory);
+    if (write(open("/dev/null", O_WRONLY), memory, 100) != 100) return 1;
+  }
   if (kind == 'p') { // in a process that fork made
     char *memory = make(24);
     if (fork() == 0) {
@@ -104,6 +165,8 @@ int main(int count, char **words) {
     rewind(file);
     while (getline(&line, &size, file) > 0) KEEP(line);
     fclose(file);
+    read_texts();
+    if (access(strdup("/"), F_OK)) return 1;
     if (fork() == 0) exit(work((void *)99) != 0);
     wait(0);
   }
