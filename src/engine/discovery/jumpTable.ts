@@ -14,6 +14,12 @@ export interface JumpTable {
   limit: { kind: "exact" | "atMost"; entries: number };
   /** The entries are distances from here. null: they are addresses. */
   base: Address | null;
+  /** The value that goes to the first entry. For `case 5:` and more, the code subtracts 5 before it uses the table. */
+  first: bigint;
+  /** The size of the index, when it has fewer than 4 bytes. */
+  narrow: number | null;
+  /** Where the values without an entry go. null: nothing says it. */
+  otherwise: Address | null;
 }
 
 /** A switch with more cases than this is not credible. */
@@ -30,12 +36,18 @@ export function findJumpTable({ operation }: Instruction, values: PathValues): J
   const entry = target.kind === "sum" ? target.entry : target;
   if (entry.kind !== "entry" || entry.width !== entrySize(base)) return null;
   const limit = values.limitOf(entry.index);
-  if (!limit || limit.below > MAX_ENTRIES) return { address: entry.table, base, limit: { kind: "atMost", entries: MAX_ENTRIES } };
-  return { address: entry.table, base, limit: { kind: limit.from === "checked" ? "exact" : "atMost", entries: Number(limit.below) } };
+  const common = { address: entry.table, base, first: entry.index.kind === "unknown" ? -entry.index.added : 0n, narrow: values.narrowSizeOf(entry.index), otherwise: limit?.from === "checked" ? limit.otherwise : null };
+  if (!limit || limit.below > MAX_ENTRIES) return { ...common, limit: { kind: "atMost", entries: MAX_ENTRIES } };
+  return { ...common, limit: { kind: limit.from === "checked" ? "exact" : "atMost", entries: Number(limit.below) } };
+}
+
+/** The value that goes to the first of the entries. In one byte, 0xd0 and -0x30 are the same: all negative values of a small number are more often large ones without sign. */
+export function firstValue({ first, narrow }: JumpTable, entries: number): bigint {
+  return narrow !== null && first + BigInt(entries) <= 0n ? BigInt.asUintN(narrow * 8, first) : first;
 }
 
 /** The targets of the table, up to its limit or to `end`. null: the entry is not in the file. */
-export function* readTargets(memory: Memory, { address: table, base, limit }: JumpTable, end: Address | null): Generator<Address | null> {
+export function* readTargets(memory: Memory, { address: table, base, limit }: Pick<JumpTable, "address" | "base" | "limit">, end: Address | null): Generator<Address | null> {
   const size = entrySize(base);
   for (let i = 0; i < limit.entries; i++) {
     const at = address(table + BigInt(i * size));

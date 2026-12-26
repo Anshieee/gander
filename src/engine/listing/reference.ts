@@ -3,15 +3,25 @@ import { type Address, address, hex } from "../../shared/index.ts";
 import { TABLE_HEADER } from "../classes/readClasses.ts";
 import type { Switch } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
+import { insideVariable } from "../values/insideVariable.ts";
 
 /** What an instruction or a pointer in the data points to. */
 export type Reference =
   | { kind: "import"; import: Import }
   | { kind: "function"; address: Address; name: string }
   | { kind: "symbol"; address: Address; name: string }
+  /** After the start of a variable. */
+  | { kind: "inside"; address: Address; name: string }
   | { kind: "string"; address: Address; text: string }
   | { kind: "address"; address: Address }
   | { kind: "switch"; switch: Switch };
+
+/** Like `describeAddress`, for what is surely an address. A plain number can be in the middle of a large variable by chance. */
+export function describePointer(open: OpenImage, to: Address): Reference {
+  const reference = describeAddress(open, to);
+  const name = reference.kind === "address" ? insideVariable(open, to) : null;
+  return name === null ? reference : { kind: "inside", address: to, name };
+}
 
 export function describeAddress(open: OpenImage, to: Address): Reference {
   const at = open.functions.functionInSlot(to) ?? open.functions.realStart(to);
@@ -31,11 +41,18 @@ export function referenceText(reference: Reference): string {
     case "import": return `import ${reference.import.sourceName}`;
     case "function": return reference.name;
     case "symbol": return reference.name;
+    case "inside": return reference.name;
     case "string": return JSON.stringify(reference.text);
     case "address": return hex(reference.address);
-    case "switch": return `switch with ${reference.switch.targets.length} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
+    case "switch": return `switch with ${countCases(reference.switch)} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
   }
 }
+
+/** How many values have their own place. Some entries of a table go where all other values go. */
+export const countCases = ({ targets, otherwise }: Switch) => targets.filter((to) => to !== otherwise).length;
+
+/** With the address of a place inside of a variable, because its name does not always work as one: `0x5637d8 (sc.files)`. */
+export const placedText = (reference: Reference) => (reference.kind === "inside" ? `${hex(reference.address)} (${reference.name})` : referenceText(reference));
 
 /** Short enough for formats such as "%d" and "rb". */
 const MIN_STRING = 2;

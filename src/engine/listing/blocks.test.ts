@@ -25,6 +25,6 @@ test("blocks end at jumps and returns, and calls do not end them", () => {
 
 test("a block starts at another entry and at a case of a switch, even after a normal instruction", () => {
   expect(starts(findBlocks(code, { ...catches, otherEntries: [address(0x1704n)] }))).toEqual([0x1700, 0x1704, 0x170b, 0x1712]);
-  const through = { from: address(0x1726n), table: address(0n), targets: [address(0x171cn)], size: "checked" } as const;
+  const through = { from: address(0x1726n), table: address(0n), targets: [address(0x171cn)], first: 0n, otherwise: null, size: "checked" } as const;
   expect(starts(findBlocks(code, { ...catches, switches: [through] }))).toEqual([0x1700, 0x170b, 0x1712, 0x171c]);
 });

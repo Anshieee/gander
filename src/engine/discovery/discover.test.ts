@@ -116,14 +116,37 @@ test("a switch with a table of addresses has one case for each value that passes
   const [entry] = discover("83ff02 7309 89f8 ff24c500200000 c3 c3 c3", {}, BigUint64Array.of(at(15), at(16), at(14)));
   expect(entry).toEqual({
     ...code, address: at(0), ranges: [{ address: at(0), size: 17 }],
-    switches: [{ from: at(7), table: address(0x2000n), targets: [at(15), at(16)], size: "checked" }],
+    switches: [{ from: at(7), table: address(0x2000n), targets: [at(15), at(16)], first: 0n, otherwise: at(14), size: "checked" }],
   });
+});
+
+test.each([
+  // 0: sub edi, 5; 3: cmp edi, 2; 6: jae 17; 8: mov eax, edi; 10: jmp [rax*8 + 0x2000]
+  ["the code subtracts it", "83ef05 83ff02 7309 89f8 ff24c500200000 c3 c3 c3", 5n],
+  // 0: add edi, 3; the rest is the same
+  ["the code adds to it", "83c703 83ff02 7309 89f8 ff24c500200000 c3 c3 c3", -3n],
+  // 0: nop; 3: cmp edi, 2; 6: jb 9; 8: ret; 9: nop; 10: jmp [rdi*8 + 0x2000]. The other values do not jump.
+  ["the jump is to the table", "0f1f00 83ff02 7201 c3 90 ff24fd00200000 c3 c3 c3", 0n],
+  // 0: lea eax, [rdi + 0x30]; 3: cmp al, 2; 5: jae 17; 7: movzx eax, al; 10: jmp [rax*8 + 0x2000]
+  ["a byte has no sign", "8d4730 3c02 730a 0fb6c0 ff24c500200000 c3 c3 c3", 0xd0n],
+  // 0: lea eax, [rdi + 1]; the rest is the same
+  ["a byte that has values on both sides of 0 has a sign", "8d4701 3c02 730a 0fb6c0 ff24c500200000 c3 c3 c3", -1n],
+])("a switch knows its first value and where the others go: %s", (_, bytes, first) => {
+  const [entry] = discover(bytes, {}, BigUint64Array.of(at(18), at(19)));
+  expect(entry).toMatchObject({ switches: [{ first, otherwise: first === 0n ? at(8) : at(17), targets: [at(18), at(19)] }] });
 });
 
 test("a table without a check ends where the code points to other data", () => {
   // 0: mov eax, [0x2010]; 7: jmp [rdi*8 + 0x2000]; 14: ret; 15: ret
   const [entry] = discover("8b042510200000 ff24fd00200000 c3 c3", {}, BigUint64Array.of(at(14), at(15), at(14)));
   expect(entry).toMatchObject({ switches: [{ targets: [at(14), at(15)], size: "inferred" }], computedJumps: [] });
+});
+
+test("a table without a check ends where the table of another switch starts", () => {
+  // 0: test esi, esi; 2: je 11; 4: jmp [rdi*8 + 0x2000]; 11: cmp edi, 2; 14: jae 25; 16: mov eax, edi; 18: jmp [rax*8 + 0x2010]; 25: ret; 26: ret; 27: ret
+  const [entry] = discover("85f6 7407 ff24fd00200000 83ff02 7309 89f8 ff24c510200000 c3 c3 c3", {}, BigUint64Array.of(at(26), at(27), at(27), at(26)));
+  const switches = entry?.kind === "code" ? entry.switches.map(({ from, targets }) => ({ from, targets })) : [];
+  expect(switches.sort((a, b) => Number(a.from - b.from))).toEqual([{ from: at(4), targets: [at(26), at(27)] }, { from: at(18), targets: [at(27), at(26)] }]);
 });
 
 test("a case of a table without a check can be in code that is far from the function", () => {

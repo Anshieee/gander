@@ -16,6 +16,7 @@ export { compareVersions, type VersionChange } from "./versions/compareVersions.
 export { type DiffLine, diffFunction, type FunctionDiff } from "./versions/diffFunction.ts";
 export { matchVersions } from "./versions/matchVersions.ts";
 export { pairAlike } from "./versions/pairAlike.ts";
+export { type Cases, casesText } from "./listing/cases.ts";
 export { readCode } from "./listing/readCode.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";
 export { lettersIn } from "./listing/letters.ts";
@@ -78,7 +79,7 @@ export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";
 export { typeText } from "./types/typeText.ts";
 export { describeValues, type Meaning, type MeantMember } from "./inference/describeValues.ts";
-export { describeAddress, type Reference, referenceText } from "./listing/reference.ts";
+export { countCases, describePointer, placedText, type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";
 export type { Correction, FramePage, FrameRow, FunctionListing, FunctionRow, DataLine, UseRow, ValuePage, ValueRow, ListingLine, Rows } from "./session/rows.ts";
 export { Session } from "./session/session.ts";

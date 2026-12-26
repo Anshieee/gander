@@ -42,5 +42,5 @@ emulatorTest("a number shows its letters only when it has enough of them, and an
   expect(await changes("write_word", "0x6f6c6c6568")).toEqual(['word = 0x6f6c6c6568 "hello"']);
   expect(await changes("write_word", "0x6968")).toEqual(["word = 0x6968"]);
   expect(await changes("write_word", "0x6f6c006568")).toEqual(["word = 0x6f6c006568"]);
-  expect(await changes("write_pointer")).toEqual(["pointer = 0x41416320"]);
+  expect(await changes("write_pointer")).toEqual(["pointer = 0x41416320 (record+0x28)"]);
 });

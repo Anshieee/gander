@@ -17,6 +17,10 @@ export interface Switch {
   /** null: the user gave the targets one by one. */
   table: Address | null;
   targets: readonly Address[];
+  /** The value that goes to the first target. The next one goes to the second, and so on. null: the user gave the targets, and nothing says their values. */
+  first: bigint | null;
+  /** Where the other values go. null: there are none, or nothing says it. */
+  otherwise: Address | null;
   /** "checked": the program compares the index. "inferred": the table ends where other data starts. "told": the user says it. */
   size: "checked" | "inferred" | "told";
 }

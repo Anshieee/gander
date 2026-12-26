@@ -1,7 +1,11 @@
-# Verify a change before you hand it over
+# Verify a change before its pull request
 
-1. Run `bun run typecheck` and `bun test`.
-2. Review the diff and fix what you find. Do this for code another agent wrote too.
+Passing CI is not a review, and unit tests are not a live check. Every change goes
+through these steps, in this order, before its pull request opens.
+
+1. Run `bun run typecheck` and `bun run test`. Look at the number of skipped tests:
+   [CONTRIBUTING.md](../../CONTRIBUTING.md#set-up) says what each one needs. Then commit.
+2. Run `/code-review` and fix what it finds. Do this for code another agent wrote too.
 3. Review the diff a second time with exactly this prompt, and apply what it finds:
 
    > We want to avoid overdefensive validations that are already asserted ahead of time or
@@ -19,18 +23,38 @@
    When it changes a loader, also run `bun tools/corpus/main.ts check`, which does this for many rare files.
 6. When the change touches a request or a fact, run the test that compares the
    incremental result with an analysis from scratch.
-7. Report what you ran and what you saw. Name each step you skipped, and why.
+7. When the change shows on screen, make before and after images (see below).
+8. Write what you ran and what you saw in "Checks" of the pull request. Name each step you
+   skipped, and why.
 
 Text-only changes need only step 1.
 
-When a refactor changes a test, show that the new test still catches the bug: put
-the bug back and watch it fail. Never delete a test that was added for a bug
-without asking.
+An example of "Checks":
 
 ```
-checks:   typecheck, bun test (42 passed)
+checks:   typecheck, bun run test (42 passed, 0 skipped)
 review:   2 bugs fixed; second review found nothing to remove
 live:     opened /bin/ls, 3 steps, all as expected
 compared: llvm-objdump agrees on all 146 imports
 skipped:  incremental test, because no request changed
 ```
+
+## Changed tests
+
+A refactor may change a test, for example when it removes a private field the test
+reached into. The changed test must check the same behavior as before. Put the test
+change in its own commit, before the refactor. Show that it still catches its bug: put
+the bug back and watch it fail. Never delete a test that was added for a bug without
+asking.
+
+## Before and after images
+
+A pull request that changes how something looks gets a before and an after image in its
+description. An issue about something visual gets an image of the problem.
+
+Look at each PNG before you post it. Give each new screenshot a new file name: reading a
+PNG again at the same path can show the old image.
+
+`gh` cannot upload images. Push the PNG to the orphan branch `pr-images`, in a folder
+named after the pull request or issue number, and link it as
+`https://github.com/plumarius/gander/raw/pr-images/<number>/<file>.png`.

@@ -1,4 +1,4 @@
-import { describeAddress, referenceText, type OpenImage, type Relocation, sizeOfData } from "../../engine/index.ts";
+import { describePointer, placedText, type OpenImage, type Relocation, sizeOfData } from "../../engine/index.ts";
 import { type Address, hex, signedHex } from "../../shared/index.ts";
 import { Item, type Row } from "../output.ts";
 import type { CodeCommand } from "./command.ts";
@@ -43,5 +43,5 @@ export const relocationCommands: Record<string, CodeCommand> = {
 };
 
 function describe(opened: OpenImage, { address, type, size, symbol, addend, to }: Relocation): Row {
-  return { address: hex(address), type, size, symbol, addend: to === null && addend !== 0n ? signedHex(addend) : null, to: to === null ? null : referenceText(describeAddress(opened, to)) };
+  return { address: hex(address), type, size, symbol, addend: to === null && addend !== 0n ? signedHex(addend) : null, to: to === null ? null : placedText(describePointer(opened, to)) };
 }

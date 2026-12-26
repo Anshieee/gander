@@ -52,8 +52,8 @@ test("a click follows a reference in the listing, and a function in the list", a
 
 test("a call shows the name of the function in the place of its address", async () => {
   screen = await openScreen("types.so");
-  const line = (await screen.until("types.c:25")).split("\n").find((text) => text.includes("call "));
-  expect(line!.slice(33).trim().split(/\s+/)).toEqual(["\u2502", "13cd", "call", "read_item", "types.c:25"]);
+  // The names can come a little after the code.
+  await screen.until((text) => /\u2502 +13cd +call +read_item +types\.c:25/.test(text));
 });
 
 test("the title and the last call say that a function never returns", async () => {
@@ -98,6 +98,14 @@ test("a click selects the right byte in a row that starts in the middle", async 
   expect((await screen.withBackground(theme.highlight)).join("")).toBe("03 00 00 00....");
   await screen.click("05 00", "main");
   await screen.until((text) => title(text).startsWith("353c  .data"));
+});
+
+test("the code says which cases of a switch start at a place", async () => {
+  screen = await openScreen("cases.so");
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("from10");
+  await screen.until("case 12, 14..15");
 });
 
 test("a pointer in the data goes to its function, and x shows the bytes of the code", async () => {
@@ -151,7 +159,7 @@ test("a pointer to a part of a variable goes to its row, and x returns to the va
   await screen.until("functions");
   await screen.type("g");
   await screen.typeAndEnter("chosen");
-  await screen.click("0x38e8", "main");
+  await screen.click("table[13]", "main");
   await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
   await screen.type("h");
   await screen.until((text) => title(text).startsWith("38e8  .data"));

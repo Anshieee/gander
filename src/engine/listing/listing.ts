@@ -7,8 +7,9 @@ import { describeValues, type Meaning } from "../inference/describeValues.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type CodeText, findCodeTexts } from "../texts/findCodeTexts.ts";
 import { type Block, findBlocks } from "./blocks.ts";
+import { type Cases, findCases } from "./cases.ts";
 import { readFunction } from "./instructions.ts";
-import { describeAddress, type Reference } from "./reference.ts";
+import { describeAddress, describePointer, type Reference } from "./reference.ts";
 
 export type ListingRow =
   | {
@@ -17,6 +18,8 @@ export type ListingRow =
     block: Block;
     /** Where a jump or a call goes, when the instruction itself has the address. */
     target: Address | null;
+    /** The cases of a switch that start here. */
+    cases: readonly Cases[];
     reference: Reference | null; source: SourceLine | null;
     /** It goes to a function that never returns. */
     neverReturns: boolean;
@@ -38,6 +41,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const { code, debug, edits } = open;
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
+  const cases = entry.kind === "code" ? findCases(entry) : null;
   const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter((call) => open.functions.endsAt(entry.address, call)).map(({ from }) => from) : []);
   let block: Block | undefined;
   const values = entry.kind === "code" ? describeValues(open, entry) : null;
@@ -60,13 +64,15 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     const through = jumps.get(address);
     const target = "to" in flow ? flow.to : null;
     const number = numberIn(piece.instruction, open.memory);
-    const pointsTo = target ?? piece.instruction.memory ?? numberReference(piece.instruction, code, open.memory) ?? (number !== null && open.functions.has(number) ? number : null);
+    const { memory } = piece.instruction;
+    const pointsTo = target ?? numberReference(piece.instruction, code, open.memory) ?? (number !== null && open.functions.has(number) ? number : null);
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
       text: code.text(offset),
       target,
-      reference: through ? { kind: "switch", switch: through } : pointsTo === null ? null : describeAddress(open, pointsTo),
+      cases: cases?.get(address) ?? [],
+      reference: through ? { kind: "switch", switch: through } : target === null && memory !== null ? describePointer(open, memory) : pointsTo === null ? null : describeAddress(open, pointsTo),
       source: debug.lines.at(address),
       neverReturns: lastCalls.has(address),
       meaning: values?.meanings.get(address) ?? null,
