@@ -91,6 +91,8 @@ export class Callers {
    * uses them, as it does with the methods of a class, can call the function.
    */
   readonly pointers: Address[] = [];
+  /** The functions that nothing calls and that no pointer in the data has, the closest ones first. Such code is often a part of a library that the program does not use. */
+  readonly uncalled: Address[] = [];
 
   /**
    * `target`: a function, or the place of an import. `meeting`: it stops when no other function can be closer to both
@@ -105,6 +107,7 @@ export class Callers {
         best = Math.min(best, cost + (meeting?.costOf(callee) ?? Infinity));
         const { steps, pointers } = index.of(callee);
         if (steps.length === 0) this.pointers.push(...pointers);
+        if (steps.length === 0 && pointers.length === 0) this.uncalled.push(callee);
         for (const step of steps) {
           const total = cost + (step.isAddress ? COST.address : COST.call);
           const known = this.costOf(step.function);

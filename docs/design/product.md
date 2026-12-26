@@ -217,7 +217,8 @@ recv    handle   handle+0x1c > recv  handle+0x40 (in the table 0x5100) > do_add
 ```
 
 `at first` says that the program can change the table. A pointer that goes to another function as an argument or through the heap is in no route, and
-`(pointer)` says where the callers end because no known call uses the data that has the function. On the screen, `i` shows the routes at the right.
+`(pointer)` says where the callers end because no known call uses the data that has the function. When no code from outside gets there, `(no caller)` gives
+the functions that nothing calls, such as a part of a library that the program does not use. On the screen, `i` shows the routes at the right.
 
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has

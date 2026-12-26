@@ -22,8 +22,8 @@ async function open(name: string, change: (bytes: Uint8Array) => void = () => {}
   });
   const find = (text: string) => opened.names.find(text)[0]!;
   return (target: string, source?: string) => {
-    const { routes, pointers } = findRoutes(opened, find(target), source === undefined ? null : find(source));
-    return [...routes.map(({ from, toSource, toTarget }) => [from.kind === "outside" ? "outside" : from.name, way(toSource), way(toTarget)]), ...pointers.map(hex)];
+    const { routes, pointers, uncalled } = findRoutes(opened, find(target), source === undefined ? null : find(source));
+    return [...routes.map(({ from, toSource, toTarget }) => [from.kind === "outside" ? "outside" : from.name, way(toSource), way(toTarget)]), ...pointers.map(hex), ...uncalled.map(({ start, toTarget }) => ["nothing calls", hex(start), way(toTarget)])];
   };
 }
 
@@ -77,4 +77,10 @@ test("the input and the function can both be only in tables", async () => {
     ["read", ["0x10015e4 in the table 0x10026f0", "0x100162b"], ["0x1001602 in the table 0x1002708"]],
     ["outside", [], ["&0x100159d", "0x10015bb", "0x1001602 in the table 0x1002708"]],
   ]);
+});
+
+test("when nothing outside gets to a function, it says which functions nothing calls", async () => {
+  const program = await open("called");
+  expect(program("given")).toEqual([["nothing calls", "0x1002270", []]]);
+  expect(program("add")).toEqual([["outside", [], ["&0x1001abd", "0x10022c5", "0x1001c1a in the table 0x10033e8"]]]);
 });

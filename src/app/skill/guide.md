@@ -82,7 +82,7 @@ gander routes ./a.out parse_chunk load_config  # from another function
 - `the loader writes here` in the notes of `code` means that the file has other bytes there. On code it can be a trick:
   gander only shows the last address that the loader writes. `(not in these bytes)` is what gander does not know.
 - `routes` follows calls and not data, so read the code on the way before you say that an attacker controls it. No route does
-  not mean that nothing gets there: some calls through pointers are missing, and `(pointer)` rows say where the callers end.
+  not mean that nothing gets there: some calls are missing, and `(pointer)` and `(no caller)` rows say where the callers end.
 - `one of 8 in 0x5100: ...`: the functions of a table. `at first`: the program can change it.
 - To look for dangerous code, read each function that uses `memcpy`, `system` and so on.
 - For the file itself there are `sections`, `mappings`, `symbols`, `hints` (where the file says that functions start), `switches` and `coverage` (what each byte is).
@@ -116,7 +116,7 @@ gander run ./a.out --at bad-write --at bad-read             # what it uses next 
 
 `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is where. After a signal the program goes on, and
 the next stop says if it crashed (`SIGSEGV ended it`). The last stop has `output`, `answers` to `--send`, and `notes` with places that it never got to.
-An address of a stop is the same in the next run.
+An address of a stop is the same in the next run with the same arguments.
 
 ## Write down what you find
 

@@ -51,6 +51,8 @@ const TURN = 500;
 const SHORTEST_LIMIT = 4096, LONGEST_LIMIT = 2 ** 20;
 /** More places are often one bug that writes everywhere. */
 const MAX_PLACES = 100;
+/** What the input can do there: it says what runs, it changes other memory, or the program found that something wrote over its memory. */
+const DANGERS = ["execute", "write", "free", "import"];
 /** To run one input again. */
 const SECONDS = 10;
 /** The functions that a program calls when it finds something wrong itself. */
@@ -96,7 +98,7 @@ export async function fuzz(open: OpenImage, start: Address, given: readonly Fuzz
   }
 }
 
-/** The same places in different emulators are one. The ones with more inputs go first. */
+/** The same places in different emulators are one. The worst ones go first, and then the ones with more inputs. */
 function merge(found: readonly FuzzPlace[]): FuzzPlace[] {
   const merged = new Map<string, FuzzPlace>();
   for (const place of found) {
@@ -105,7 +107,7 @@ function merge(found: readonly FuzzPlace[]): FuzzPlace[] {
     const shortest = !other || place.shortest.length < other.shortest.length ? place : other;
     merged.set(key, { ...shortest, count: place.count + (other?.count ?? 0) });
   }
-  return [...merged.values()].sort((a, b) => b.count - a.count);
+  return [...merged.values()].sort((a, b) => dangerOf(a.reason) - dangerOf(b.reason) || b.count - a.count);
 }
 
 /** Two places of the fuzzer can be one for `emulate`, which knows more, such as where the memory ended. */
@@ -117,8 +119,11 @@ function mergeDescribed(places: readonly FoundPlace[]): FoundPlace[] {
     const shortest = !other || place.shortest.length < other.shortest.length ? place : other;
     merged.set(key, { ...shortest, inputs: place.inputs + (other?.inputs ?? 0) });
   }
-  return [...merged.values()];
+  return [...merged.values()].sort((a, b) => dangerOf(a.how) - dangerOf(b.how) || b.inputs - a.inputs);
 }
+
+/** The worst ones have the lowest number. */
+export const dangerOf = (how: string): number => (DANGERS.includes(how) ? DANGERS.indexOf(how) : DANGERS.length);
 
 /** Runs the shortest input of a place alone, which also shows that it stops there again. null: it ends well. */
 async function describe(open: OpenImage, start: Address, given: readonly FuzzArgument[], options: EmulationOptions, { reason, count, shortest }: FuzzPlace): Promise<FoundPlace | null> {

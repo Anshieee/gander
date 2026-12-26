@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Heard, HeapUse, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Heard, HeapUse, KnownBlock, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -10,6 +10,7 @@ import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
 import type { MemoryAnswer, MemoryQuestion } from "./readMemory.ts";
+import { badReturnNote, crashNote, peerNote, startedNotes } from "./runNotes.ts";
 import { MEMORY_SIGNALS } from "./signals.ts";
 import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
@@ -72,7 +73,6 @@ const FIRST_CALLS = 20;
 const LAST_CALLS = 10;
 const MAX_THREADS = 16;
 const THREAD_CALLS = 8;
-const MAX_STARTED = 16;
 /** How long a server can take to stop the program and to describe it after the time of the user, in milliseconds. */
 const MAX_SILENCE = 3000;
 
@@ -187,21 +187,6 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
 
-function peerNote({ kind, port }: Peer, how: Met): string[] {
-  if (how === "met") return [];
-  if (how === "alone") return [kind === "send" ? `nobody got the file of --send: nothing listened at the port ${port}, or the run ended right then` : `nobody got the file of --serve: nothing connected to 127.0.0.1:${port}`];
-  if (how === "otherToo") return [`the port ${port} listens with UDP and TCP, and the file of --send went with UDP. --send tcp:${port}=... sends it with TCP`];
-  return [`nobody got the file of --${kind} for the port ${port}: ${how.problem}`];
-}
-
-/** Which programs the processes started with `exec`, each one with how many times. */
-function startedNotes(all: readonly DebugSession[]): string[] {
-  const times = new Map<string, number>();
-  for (const { started } of all) for (const path of started) times.set(path, (times.get(path) ?? 0) + 1);
-  const notes = [...times].map(([path, count]) => `it started ${path}${count > 1 ? ` ${count} times` : ""}`);
-  return notes.length > MAX_STARTED ? [...notes.slice(0, MAX_STARTED), `it started ${notes.length - MAX_STARTED} more programs`] : notes;
-}
-
 const numbered = (stop: ProgramStop, process: DebugSession): ProgramStop => ({ ...stop, process: process.number });
 
 /** `view` null: the server is gone. `where`: what `inSystemText` says of a process that the time stopped. */
@@ -228,17 +213,13 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
     stop.written = await run.finishWrite();
     if (stop.written) stop.stopped = `${stop.written.call === null ? "it writes" : `the call ${systemCallName(stop.written.call)} of the system wrote`} ${stop.written.name}`;
   }
+  const { reason } = run;
+  if (reason.kind === "signal" && MEMORY_SIGNALS.has(reason.signal)) stop.notes.push(...await badReturnNote(run, view));
   if (view.isBad || kind === "interrupted") stop.threads = await otherThreads(run, view);
   return { view, stop, where };
 }
 
 const badKey = (use: HeapUse) => `bad ${use}`;
-
-/** What can be the cause of a crash when there was none of `uses`. */
-function crashNote(uses: ReadonlySet<HeapUse>): string {
-  const other = uses.size > 1 ? null : uses.has("write") ? "read" : "write";
-  return `the crash can still come from one with an offset that is too large, because gander only sees those next to a block${other ? `. Or from a bad ${other}: --at bad-${other} sees those` : ""}`;
-}
 
 const writeKey = (name: string) => `write to ${name}`;
 

@@ -8,7 +8,7 @@ gander run ./a.out --at syscall:write --read rsi:rdx        # what it writes. A 
 gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
 gander run ./a.out --at fopen --if 'text[rdi]=="/etc/app.conf"'   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
-gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
+gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run with the same arguments
 gander run ./a.out --at bad-write                           # the first write next to a block of malloc, or to one that is free
 gander run ./a.out --at bad-read                            # the same for reads: an information leak, or a use after free
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it

@@ -24,6 +24,8 @@ export const STORES = join(FIXTURES, "stores");
 export const SERVER = join(FIXTURES, "server");
 /** It talks with UDP, as a server or as a client. It has debug information. */
 export const NETWORK = join(FIXTURES, "network");
+/** It returns to a bad address, or calls one. */
+export const RETURNS = join(FIXTURES, "returns");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

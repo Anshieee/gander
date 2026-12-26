@@ -15,7 +15,7 @@ export const routeCommands: Record<string, CodeCommand> = {
       if ("problem" in found) return found;
       const source = sourceText === undefined ? null : findAddress(opened, sourceText);
       if (source !== null && typeof source === "object") return source;
-      const { routes, pointers } = findRoutes(opened, found.address, source);
+      const { routes, pointers, uncalled } = findRoutes(opened, found.address, source);
       const name = opened.names.ofFunction(found.address);
       return [
         ...routes.map(({ from, meeting, toSource, toTarget }: Route) => ({
@@ -25,6 +25,7 @@ export const routeCommands: Record<string, CodeCommand> = {
           toFunction: wayItem(opened, toTarget, name),
         })),
         ...pointers.map((at) => ({ source: "(pointer)", meeting: null, toSource: hex(at), toFunction: null })),
+        ...uncalled.map(({ start, toTarget }) => ({ source: "(no caller)", meeting: opened.names.ofFunction(start), toSource: null, toFunction: wayItem(opened, toTarget, name) })),
       ];
     },
   },

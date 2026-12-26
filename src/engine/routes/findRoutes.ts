@@ -21,6 +21,8 @@ export interface Routes {
   routes: readonly Route[];
   /** Where the callers end because only a pointer in the data has the function, and no known call uses it. */
   pointers: readonly Address[];
+  /** Where the callers end, when gander knows no way in which code from outside gets to the function. */
+  uncalled: readonly { start: Address; toTarget: readonly Step[] }[];
 }
 
 /**
@@ -36,9 +38,11 @@ export function findRoutes(open: OpenImage, target: Address, source: Address | n
     const imported = functions.importAt(at) ?? functions.importInSlot(at);
     return routeFrom(new Callers(index, at, callers), callers, imported ? { kind: "import", name: imported.sourceName } : { kind: "function", name: names.ofFunction(at) });
   });
-  if (source === null) found.push(...routeFromOutside(open, callers));
+  const outside = source === null ? routeFromOutside(open, callers) : [];
+  found.push(...outside);
   found.sort((a, b) => a.cost - b.cost);
-  return { routes: found.map(({ route }) => route), pointers: callers.pointers };
+  const uncalled = source !== null || outside.length > 0 || callers.pointers.length > 0 ? [] : callers.uncalled.map((start) => ({ start, toTarget: callers.wayFrom(start) }));
+  return { routes: found.map(({ route }) => route), pointers: callers.pointers, uncalled };
 }
 
 interface RouteWithCost { cost: number; route: Route }

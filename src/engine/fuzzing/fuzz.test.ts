@@ -7,7 +7,7 @@ import { type Argument, parseArgument, parseFuzzArgument } from "../emulation/ar
 import { Emulation } from "../emulation/emulation.ts";
 import { describeEmulation } from "../emulation/report.ts";
 import { analyzeImage } from "../openImage.ts";
-import { fuzz, withInput } from "./fuzz.ts";
+import { dangerOf, fuzz, withInput } from "./fuzz.ts";
 
 // Built from fuzz.c.
 const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/fuzz.so")).bytes();
@@ -94,4 +94,8 @@ emulatorTest("a lost return address is one place, and int3 is no system call", a
 
 emulatorTest("memory that the program only read stays good after a free", async () => {
   expect(await emulate("only_read", read(["4096"], parseArgument))).toMatchObject({ stopped: "it returned", result: "0" });
+});
+
+test("the inputs that say what runs next, and those that write, go before the ones that read", () => {
+  expect(["read", "import", "division", "write", "execute"].sort((a, b) => dangerOf(a) - dangerOf(b))).toEqual(["execute", "write", "import", "read", "division"]);
 });
