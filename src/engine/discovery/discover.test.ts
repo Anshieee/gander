@@ -54,6 +54,8 @@ test("a function never returns when all its paths end, and gander knows how", ()
   expect([isEndless("0f0b"), isEndless("ebfe")]).toEqual([true, true]); // ud2; a loop
   // A jump that the program computes, bytes that are not code, one that goes on in the next function, and one where the code ends.
   expect([isEndless("ffe0"), isEndless("06"), isEndless("90 0f0b", 9), isEndless("90")]).toEqual([false, false, false, false]);
+  // mov rsp, [rdi + 0x38]; ud2. It changes the stack, so what runs next can come back to the caller.
+  expect(isEndless("488b6738 0f0b")).toBeFalse();
 });
 
 test("the name of a function in the file can say that it never returns", () => {
@@ -64,8 +66,8 @@ test("the name of a function in the file can say that it never returns", () => {
     return caller!.kind === "code" && caller!.ranges[0]!.size === 5;
   };
   const panics = ["_ZN4core9panicking9panic_fmt17hf259f41ec60fbff3E", "_RNvNtCsiWvZ1Q_4core9panicking9panic_fmt", "_ZN4core6option13unwrap_failed17h62317944fa5dc382E", "_ZN4core5slice5index16slice_index_fail17he9416abe5796cca2E"];
-  expect(["_Unwind_Resume", ...panics].filter((name) => !isEndless(name))).toEqual([]);
-  expect(["_ZN3std9panicking11panic_count17is_zero_slow_path17h93d4206a805079bdE", "err", "exit"].filter((name) => isEndless(name))).toEqual([]);
+  expect(["_Unwind_Resume", "runtime.throw", "runtime.abort.abi0", ...panics].filter((name) => !isEndless(name))).toEqual([]);
+  expect(["_ZN3std9panicking11panic_count17is_zero_slow_path17h93d4206a805079bdE", "runtime.throwinit", "main.throw", "err", "exit"].filter((name) => isEndless(name))).toEqual([]);
   expect([isEndless("exit", "global"), isEndless("err", "global")]).toEqual([true, false]);
 });
 
