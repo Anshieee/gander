@@ -39,6 +39,21 @@ test("code that nothing reaches and cannot be a function stays out", () => {
   expect(startsOf(["c3", "31c0 c3", "c3"], "cc", { codeExtents })).toEqual([0, 32]);
 });
 
+test("code that nothing reaches and uses a register that it did not keep is a part of the function before it", () => {
+  // mov rdi, rbx; call to the piece at 64; ud2: what runs after an exception, when the file does not describe the exceptions
+  const cleanup = "4889df e828000000 0f0b";
+  expect(startsOf(["c3", cleanup, "31c0 c3", "cc", "c3"])).toEqual([0, 32, 64]);
+  expect(startsOf(["c3", "4889df e82c000000 0f0b", "31c0 c3", "cc", "cccccccc c3"])).toEqual([0, 32, 68]); // what it calls is found
+  expect(startsOf(["c3", cleanup.replace("df", "c7"), "31c0 c3", "cc", "c3"])).toEqual([0, 16, 32, 64]); // mov rdi, rax: a function in assembly can get a value there
+});
+
+test("a function that only a pointer leads to can jump to such a part", () => {
+  // 16: mov rax, rbx; ret. 33: push rbx; pop rbx; jmp 16
+  const hex = `c3 ${"cc".repeat(15)} 4889d8 c3 ${"cc".repeat(12)} 06 53 5b ebeb`;
+  expect(discover(hex, { fixedAddress: true }, BigUint64Array.of(at(33))).map(({ address }) => address)).toEqual([0, 16, 33].map(at));
+  expect(discover(hex).map(({ address }) => address)).toEqual([at(0)]); // without the pointer
+});
+
 test("the part of a stub that runs only the first time is not a function", () => {
   // 16: push [rip]; jmp [rip]. 32: push 0; jmp 16
   expect(startsOf(["c3", "ff3500000000 ff2500000000", "6800000000 e9e6ffffff"])).toEqual([0]);

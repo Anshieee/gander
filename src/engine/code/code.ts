@@ -35,6 +35,11 @@ export class Code {
     return null;
   }
 
+  /** The positions of the addresses that have code. */
+  positionsOf(addresses: readonly (Address | null)[]): number[] {
+    return addresses.map((at) => (at === null ? null : this.positionOf(at))).filter((position) => position !== null);
+  }
+
   /** The address is outside the code. */
   isData(at: Address): boolean {
     return this.positionOf(at) === null || !this.ranges.some(({ start, end }) => at >= start && at < end);
