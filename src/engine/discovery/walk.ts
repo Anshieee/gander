@@ -5,7 +5,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { Switch } from "./function.ts";
 import { findJumpTable, firstValue, type JumpTable, readTargets } from "./jumpTable.ts";
-import { numberIn, numberReference } from "./numberReference.ts";
+import { indexedReference, numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import type { Piece } from "./gaps.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
@@ -155,7 +155,7 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
         if (instruction.operation.kind === "load" && instruction.operation.to === RSP) walk.canReturn = true;
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
         if (instruction.operation.kind === "address" && instruction.operation.of.base === null) numbers.set(instruction.operation.of.displacement, offset);
-        const used = slot ?? numberReference(instruction, code, memory);
+        const used = slot ?? numberReference(instruction, code, memory) ?? indexedReference(instruction, code, memory);
         if (used !== null) refer(offset, used);
         else {
           const number = numberIn(instruction, memory);
