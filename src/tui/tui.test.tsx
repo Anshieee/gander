@@ -56,6 +56,13 @@ test("a call shows the name of the function in the place of its address", async 
   await screen.until((text) => /\u2502 +13cd +call +read_item +types\.c:25/.test(text));
 });
 
+test("an instruction that stores a function in a variable shows both, and a click goes to each", async () => {
+  screen = await openScreen("stored", { width: 160, height: 30 });
+  await screen.until((text) => /handler +loud/.test(text));
+  await screen.click("loud", "main");
+  await screen.until((text) => title(text).startsWith("loud"));
+});
+
 test("the title and the last call say that a function never returns", async () => {
   screen = await openScreen("crash", { width: 130, height: 20 });
   const text = await screen.until((text) => title(text).includes("never returns"));

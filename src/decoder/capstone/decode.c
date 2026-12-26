@@ -8,7 +8,7 @@ enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
 enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16, ASKS_EQUAL = 32 };
 // What gander needs to follow a value into a jump table, to know its type, or to join the parts of a text.
 enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER,
-  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL };
+  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL, PUSH_NUMBER };
 enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE, EQUAL, NOT_EQUAL };
 enum { NO_REGISTER = 0xff };
 
@@ -162,7 +162,7 @@ static void describe_operands(const cs_insn *in, Record *r) {
       r->immediate = in->id == X86_INS_INC ? 1 : -1;
     }
   }
-  if (in->id == X86_INS_PUSH) r->operation = PUSH;
+  if (in->id == X86_INS_PUSH) r->operation = x86->operands[0].type == X86_OP_IMM ? PUSH_NUMBER : PUSH;
   if (in->id == X86_INS_LEAVE) r->operation = LEAVE;
   // cdqe is movsxd rax, eax, but it has no operands.
   if (in->id == X86_INS_CDQE) {

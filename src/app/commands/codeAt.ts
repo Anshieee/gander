@@ -52,9 +52,9 @@ function describeRow(row: ListingRow, opened: OpenImage, before: ListingRow | un
 function codeWithoutFunction(opened: OpenImage, at: Address, inside: string | null): Rows {
   return {
     length: null, usual: USUAL,
-    slice: (start, end) => readCode(opened, at, end).slice(start).map(({ address, bytes, text, reference }, i, shown) => ({
+    slice: (start, end) => readCode(opened, at, end).slice(start).map(({ address, bytes, text, reference, number }, i, shown) => ({
       address: hex(address), stack: null, bytes: bytes.toHex(), instruction: text ?? "(not code)",
-      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, reference) : []), relocationsNote(opened, { address, bytes }, shown[i - 1] ?? null)].filter(Boolean).join("; ") || null, source: null,
+      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, { reference, number }) : []), relocationsNote(opened, { address, bytes }, shown[i - 1] ?? null)].filter(Boolean).join("; ") || null, source: null,
     })),
   };
 }

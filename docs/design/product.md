@@ -97,7 +97,7 @@ that computes its address, and pointers in the data. A wide screen has it from t
 import are those of its stubs and of the places where the system writes its address, so
 `gander uses <file> recv` finds all the direct calls to `recv`.
 
-In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010`,
+In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010` or `mov qword ptr [rdi + 8], 0x401310`,
 or with an index, as in `[rax*8 + 0x5100]`.
 gander takes it as an address when the program has data there, so a few big constants can look like one.
 
