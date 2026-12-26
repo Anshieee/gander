@@ -51,8 +51,8 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
   const result = emulation.stop.kind === "returned" ? await resultText(open, start, emulation, registers) : null;
   const parameters = open.signatures.at(start)?.function.parameters;
-  for (const { index, at, bytes } of emulation.memory) {
-    const name = parameters?.[index]?.name ?? `argument ${index + 1}`;
+  for (const { argument, name: nameOf, at, bytes } of emulation.memory) {
+    const name = nameOf(parameters?.[argument]?.name ?? `argument ${argument + 1}`);
     changes.push(...changesOf(open, emulation, name, bytes, (await emulation.target.read(at, bytes.length))!));
   }
   changes.push(...(await findChanges(open, emulation)));

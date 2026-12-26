@@ -11,15 +11,29 @@ const MAX_DATA = 65536;
 /** One process of those that share the connection of `relay.c`. */
 interface Line { connected: Connected; receive: (bytes: Uint8Array) => void; end: () => void }
 
+/** What somebody wants to know besides the connections. */
+export interface Wants {
+  /** Gets what all the processes did, before the end of the connection. */
+  record?: ((recorded: Recorded) => void) | null;
+  /** Gets the files that they left, with the number of the line in GANDER_GET. */
+  take?: ((files: ReadonlyMap<number, Uint8Array>) => void) | null;
+  /** As in `QemuProgram`. */
+  onWait?: (() => void) | null;
+  /** Gets what happened to each peer, before the end of the connection: its number, and what talk.c wrote. */
+  onMet?: ((peer: number, how: string) => void) | null;
+  /** Gets what the program answered to each `send`, before the end of the connection: the number of the peer, and the pieces that talk.c wrote. */
+  onHeard?: ((peer: number, pieces: Uint8Array) => void) | null;
+}
+
 /**
  * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
- * and its `onFork` gets the others. `record`: gets what all of them did, before the end of the connection. `take`: gets the files that they left, with the
- * number of the line in GANDER_GET. `onWait`: as in `QemuProgram`.
+ * and its `onFork` gets the others.
  */
-export function splitProcesses(all: Connected, record: ((recorded: Recorded) => void) | null = null, take: ((files: ReadonlyMap<number, Uint8Array>) => void) | null = null, onWait: (() => void) | null = null): Connected {
+export function splitProcesses(all: Connected, { record = null, take = null, onWait = null, onMet = null, onHeard = null }: Wants = {}): Connected {
   const lines: Line[] = [];
   const recorded = { f: [] as Uint8Array[], b: [] as Uint8Array[], c: [] as Uint8Array[] };
   const files = new Map<number, Uint8Array[]>();
+  const heard = new Map<number, Uint8Array[]>();
   const tell = (kind: "d" | "i", id: number, data: Uint8Array = new Uint8Array()) => {
     const message = Buffer.alloc(HEADER + data.length, kind);
     message.writeUInt32LE(id, 1);
@@ -57,7 +71,7 @@ export function splitProcesses(all: Connected, record: ((recorded: Recorded) => 
   const first = lineOf(0, () => all.channel.close());
   // The program can write until the end of the whole connection.
   first.connected.ended = all.ended;
-  if (record !== null || take !== null) first.connected.recorded = all.ended;
+  if (record ?? take ?? onMet) first.connected.recorded = all.ended;
   lines.push(first);
   let rest = Buffer.alloc(0);
   all.channel.listen((bytes) => {
@@ -81,15 +95,17 @@ export function splitProcesses(all: Connected, record: ((recorded: Recorded) => 
         recorded[kind].push(data);
       } else if (kind === "w") {
         onWait?.();
-      } else if (kind === "g") {
-        const parts = files.get(id);
-        if (parts) parts.push(data);
-        else files.set(id, [data]);
+      } else if (kind === "n") {
+        onMet?.(id, Buffer.from(data).toString());
+      } else if (kind === "g" || kind === "a") {
+        const all = kind === "g" ? files : heard;
+        all.set(id, [...all.get(id) ?? [], data]);
       }
     }
   }, () => {
     record?.(readRecorded(Buffer.concat(recorded.f).toString(), Buffer.concat(recorded.b), Buffer.concat(recorded.c).toString()));
     take?.(new Map([...files].map(([id, parts]) => [id, Buffer.concat(parts)])));
+    for (const [id, parts] of heard) onHeard?.(id, Buffer.concat(parts));
     for (const line of lines) line.end();
   });
   return first.connected;

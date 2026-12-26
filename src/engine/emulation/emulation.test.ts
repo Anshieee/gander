@@ -156,6 +156,7 @@ emulatorTest("a step over a call waits for that call, and not for one inside it"
 
 test("arguments are separated by spaces that are not in quotes", () => {
   expect(splitArguments(' 5 "a b"  text:"c d"e "')).toEqual(["5", "text:a b", "text:c de", "text:"]);
+  expect(splitArguments('{u32:5 "a b" {1 2}} 6 {7')).toEqual(['{u32:5 "a b" {1 2}}', "6", "{7"]);
 });
 
 emulatorTest("a breakpoint stops the function each time, also inside a step over", async () => {

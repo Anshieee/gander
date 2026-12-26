@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyGiven, inContainer } from "./startQemu.ts";
+import { copyGiven, findImage, inContainer } from "./startQemu.ts";
 
 const folder = await realpath(await mkdtemp(join(tmpdir(), "gander-")));
 afterAll(() => rm(folder, { recursive: true }));
@@ -29,11 +29,20 @@ test("the program does not get all the files of the user, and no folder hides th
 test("the container gets new copies of the input and of what the peers say, because it can see the old size of a file", async () => {
   const [input, answer] = [join(folder, "input"), join(folder, "answer")];
   await Promise.all([Bun.write(input, "1"), Bun.write(answer, "2")]);
-  const peers = [{ kind: "serve", port: 80, file: answer }, { kind: "send", port: 8080, file: input }] as const;
+  const peers = [{ kind: "serve", protocol: "any", port: 80, files: [answer] }, { kind: "send", protocol: "udp", port: 8080, files: [input, answer] }] as const;
   const [given, other] = [await copyGiven(join(folder, "running"), input, peers), await copyGiven(join(folder, "running"), null, [])];
-  expect(await Promise.all(["input", "peer0", "peer1"].map((name) => Bun.file(join(given, name)).text()))).toEqual(["1", "2", "1"]);
+  expect(await Promise.all(["input", "peer0-0", "peer1-0", "peer1-1"].map((name) => Bun.file(join(given, name)).text()))).toEqual(["1", "2", "1", "2"]);
   expect(other).not.toBe(given);
   const { options, command } = inContainer({ path: "/bin/sh", input, peers, system: null }, given, folder);
   expect(options).toContain(`--mount=type=bind,source=${given},target=/given,readonly`);
-  expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve 80 /given/peer0\nsend 8080 /given/peer1"]);
+  expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve any 80 /given/peer0-0\nsend udp 8080 /given/peer1-0 /given/peer1-1"]);
+});
+
+test("a Docker that does not answer is not one without the image", async () => {
+  const fake = async (name: string, script: string) => {
+    await Bun.write(join(folder, name), `#!/bin/sh\n${script}\n`);
+    await chmod(join(folder, name), 0o755);
+    return findImage(join(folder, name), "gander-qemu:1", 2);
+  };
+  expect(await Promise.all([fake("stuck", "exec sleep 60"), fake("without", "exit 1"), fake("with", "exit 0")])).toEqual(["noAnswer", "missing", "found"]);
 });

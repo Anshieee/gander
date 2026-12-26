@@ -100,6 +100,17 @@ test("what the user wrote goes away only with --remove", async () => {
   expect((await gander("comments", CRASH)).out).toBe("(nothing)\n");
 });
 
+test("changes shows the lines that are not the same, and says when it does not know the other function", async () => {
+  const [old, next] = ["old", "new"].map((version) => join(import.meta.dir, `../../tests/fixtures/elf/rebuilt-${version}.so`)) as [string, string];
+  const diff = (await gander("changes", old, next, "0x1190")).out;
+  expect(diff).toContain("  + 0x11fb  cmp esi, 0x400\n  + 0x1201  jg 0x1258\n");
+  expect(diff).toContain("    (3 equal)\n");
+  expect((await gander("changes", old, next, "0x1290")).error).toContain("does not know which function");
+  expect((await gander("changes", old, next, "0x12c0", "0x1310")).out).toContain('"closed the new one %d\\n"');
+  expect((await gander("changes", old, old)).out).toBe("(nothing. The functions, the data and the strings are the same)\n");
+  expect((await gander("changes", old, "nothing.so")).error).toContain("there is no file nothing.so");
+});
+
 test("a place of an answer works as an address", async () => {
   const [at, place, section] = await Promise.all(["0x187c", "dial+108", ".text+0x6c"].map(async (where) => (await gander("bytes", NETWORK, where, "4")).out));
   expect(place).toMatch(/^0x187c +\w{8} /m); // these bytes, and not the row of 16 that has them
@@ -108,7 +119,17 @@ test("a place of an answer works as an address", async () => {
   expect((await gander("code", NETWORK, "dial+110-2")).out).toBe((await gander("code", NETWORK, "0x187c")).out);
   expect((await gander("bytes", NETWORK, ".got.plt", "8")).out).toBe((await gander("bytes", NETWORK, ".got.plt+0", "8")).out);
   expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).answer.name).toBe("dial");
+  expect((await gander("bytes", NETWORK, ".interp")).out).toBe((await gander("bytes", NETWORK, ".interp", "28")).out); // the whole section
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
+});
+
+test("rows with nothing but zeros are one", async () => {
+  const server = join(import.meta.dir, "../../tests/fixtures/debugger/network"); // it has an array of 70000 bytes
+  const { out } = await gander("bytes", server, ".bss");
+  const { answer } = JSON.parse((await gander("bytes", server, ".bss", "--json")).out);
+  const zeros = answer.find(({ bytes }: { bytes: string }) => bytes.length > 32).bytes;
+  expect(out).toContain(`(${zeros.length / 2} zeros)`);
+  expect(zeros).toMatch(/^0{130000,}$/);
 });
 
 test("a limit says how many rows are left", async () => {

@@ -14,8 +14,10 @@ if (command === "prepare" && root && rest.length >= 2) {
   const [id = "", transcript = ""] = rest;
   console.log(JSON.stringify(await grade(root, id, transcript), null, 1));
 } else if (command === "report") {
-  console.log(report(readRows(), CASES));
+  const names = [root, ...rest].filter(Boolean);
+  const cases = CASES.filter((one) => names.length === 0 || names.includes(one.name));
+  console.log(report(readRows().filter((row) => cases.some((one) => one.name === row.case)), cases));
 } else {
-  console.error("usage: main.ts prepare <folder> <case> <attempt> [gander|usual] | main.ts grade <folder> <trial> <transcript> | main.ts report");
+  console.error("usage: main.ts prepare <folder> <case> <attempt> [gander|usual] | main.ts grade <folder> <trial> <transcript> | main.ts report [<case>...]");
   process.exitCode = 2;
 }

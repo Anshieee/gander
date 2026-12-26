@@ -12,6 +12,7 @@ export interface MemoryQuestion { text: string; at: (moment: Moment) => Promise<
 /** How many bytes to read when neither the user nor the file says it. */
 const READ_SIZE = 32;
 const MAX_READ = 4096;
+const PAGE = 4096;
 const READ_EXAMPLES = "It can be rsi:32, rsi:rdx, rsp+0x20:8, counter, table+rax*8:8, u64[rdi+16]:32 or 0x7ffe10:8, or rip:20i for 20 instructions";
 
 /** Reads `rsi`, `rsp+0x20:8`, `rsi:rdx`, `shop::total:8`, `u64[rdi+16]:32` or `rip:20i`. */
@@ -34,10 +35,22 @@ export interface MemoryAnswer {
   read: string;
   address: Address | null;
   bytes: Uint8Array | null;
-  /** How many bytes there were, when they are more than gander reads. */
+  /** How many bytes the user asked for, when these are fewer: gander does not read more, or the process does not have them. */
   cutFrom: bigint | null;
   code: { address: Address; instruction: string; note: string | null }[];
   problem: string | null;
+}
+
+/** The pages that the process has, when the last ones are not there, as after the end of the stack. */
+async function readStart(target: Process["target"], at: Address, size: number): Promise<Uint8Array | null> {
+  const parts: Uint8Array[] = [];
+  for (let next = 0; next < size;) {
+    const part = await target.read(address(at + BigInt(next)), Math.min(size - next, PAGE - Number((at + BigInt(next)) % BigInt(PAGE))));
+    if (part === null) break;
+    parts.push(part);
+    next += part.length;
+  }
+  return parts.length === 0 ? null : new Uint8Array(Buffer.concat(parts));
 }
 
 export async function readMemory({ text, at: place, size: wanted, isCode }: MemoryQuestion, process: Process, live: LiveMemory, places: ProcessPlaces, decoder: Decoder): Promise<MemoryAnswer> {
@@ -50,8 +63,8 @@ export async function readMemory({ text, at: place, size: wanted, isCode }: Memo
   const size = Number(whole > MAX_READ ? MAX_READ : whole);
   const missing = { ...nothing, address: at, problem: "the process does not have these bytes" };
   if (!isCode) {
-    const bytes = await process.target.read(at, size);
-    return bytes ? { ...nothing, address: at, bytes, cutFrom: whole > MAX_READ ? whole : null } : missing;
+    const bytes = await process.target.read(at, size) ?? await readStart(process.target, at, size);
+    return bytes ? { ...nothing, address: at, bytes, cutFrom: whole > bytes.length ? whole : null } : missing;
   }
   const rows = decodeFrom(decoder, at, await live.settle(() => live.read(at, sizeOfCode(size))), size);
   if (rows.length === 0) return missing;

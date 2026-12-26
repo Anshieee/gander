@@ -21,7 +21,7 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
     return `${open.names.ofFunction(start)}${offsetText(inImage - start)}`;
   }
   const given = emulation.memory.find(({ index }) => index === argumentIndex(value));
-  if (given) return `argument ${given.index + 1}${offsetText(value - given.at)}`;
+  if (given) return `${given.name(`argument ${given.argument + 1}`)}${offsetText(value - given.at)}`;
   if (value === RETURN) return "the caller";
   if (isInLibc(value)) return "libc";
   if (value >= STACK && value < STACK + STACK_SIZE) return "stack";
@@ -32,6 +32,9 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
   const index = importIndex(address(value));
   return index === null ? null : `import ${emulation.imports[index]?.sourceName ?? "?"}`;
 }
+
+/** A small number is more often a member of a struct at 0. */
+const SMALLEST_ADDRESS = 0x1000n;
 
 const NEEDS_ADDRESS = new Set(["stack", "malloc", "libc"]);
 
@@ -56,6 +59,13 @@ export async function findPlace(open: OpenImage, emulation: Emulation, at: bigin
   return entry.calls.find(({ from }) => from + BigInt(code.block(code.positionOf(from)!)[0]!.size) === next)?.from ?? next;
 }
 
+/** A number of the user is not an address, because the image is in another place. Then this says how to give what the file has there. */
+function addressOfFile(open: OpenImage, emulation: Emulation, value: Address): string {
+  if (open.image.fixedAddress || value < SMALLEST_ADDRESS || emulation.toImage(value) !== null || open.memory.mappingOf(value) === null) return "";
+  const section = open.image.sections.find(({ address: start, size }) => start !== null && value >= start && value < start + size);
+  return section ? `, because it is only a number. To give the address, use ${section.name}+${hex(value - section.address!)}` : "";
+}
+
 /** `at`: where it stopped. null: it is not in the image. */
 export async function stopText(open: OpenImage, emulation: Emulation, at: Address | null): Promise<string> {
   const { stop } = emulation;
@@ -64,7 +74,7 @@ export async function stopText(open: OpenImage, emulation: Emulation, at: Addres
   switch (stop.kind) {
     case "returned": return "it returned";
     case "import": return stop.how === "call" ? `${who} calls the import ${stop.import.sourceName}` : `${who} uses the import ${stop.import.sourceName}`;
-    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, ${(await boundsText(open, emulation, stop.address)) ?? "and it cannot"}`;
+    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, ${(await boundsText(open, emulation, stop.address)) ?? `and it cannot${addressOfFile(open, emulation, stop.address)}`}`;
     case "badFree": return `${who} gets ${text(stop.address)}, ${(await emulation.target.emulator.blockAt(stop.address))?.at === stop.address ? "which is free already" : "which malloc did not give"}`;
     case "outOfMemory": return `${who} uses more memory than the emulator gives`;
     case "division": return `${who} divides by zero, or the result does not fit`;

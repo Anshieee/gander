@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseStop } from "../../debugger/stop.ts";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { HEAP, serverCommand, STORES } from "../../debugger/testServer.ts";
 import type { Condition } from "./condition.ts";
 import { LibraryStore } from "./libraryStore.ts";
@@ -15,7 +15,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 // This needs the real QEMU, which `gander run` builds the first time.
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 /** The stops of the program `heap`. `words`: the first letter says what it does. */
 async function run(words: string, condition: Condition | null = null): Promise<ProgramStop[]> {
@@ -56,7 +56,13 @@ test.skipIf(!hasQemu)("a process that fork made knows the blocks from before", a
 test.skipIf(!hasQemu)("a program without mistakes does not stop, also with threads and all the functions of the heap", async () => {
   const stops = await run("g");
   expect(texts(stops)).toEqual([END]);
-  expect(stops[0]!.notes).toEqual(["it did not write outside of a block of malloc"]);
+  expect(stops[0]!.notes).toEqual(["it did not write next to a block of malloc, or in one that is free"]);
+}, 60_000);
+
+test.skipIf(!hasQemu)("a crash that is not at a block is not proof of a good heap", async () => {
+  const stops = await run("");
+  expect(texts(stops)).toEqual(["SIGSEGV", "SIGSEGV ended it"]);
+  expect(stops.at(-1)!.notes.at(-1)).toStartWith("so the crash is far from every block");
 }, 60_000);
 
 test.skipIf(!hasQemu)("the condition also chooses the bad writes", async () => {

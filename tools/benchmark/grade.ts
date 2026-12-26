@@ -15,8 +15,8 @@ export interface Row extends Trial, Work {
   /** Commands of gander, or of Linux and Ghidra. */
   readonly commands: number;
   readonly failed: number;
-  /** What the agent said that it knew before: nothing, the exercise, or also its flag. Written by hand. */
-  readonly remembered?: "nothing" | "exercise" | "flag";
+  /** What the agent said that it knew before: nothing, the original source of the program, the exercise, or also its flag. Written by hand. */
+  readonly remembered?: "nothing" | "source" | "exercise" | "flag";
   /** Written by a person who read the trial, for those that failed. */
   readonly cause?: string;
 }

@@ -22,8 +22,8 @@ interface Help {
 /** A command that only needs what the loader reads, so it is fast on a large file. */
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Rows | Report }
 
-/** `remove`: the user takes something away and does not write it. `libraries`: the files and folders where they can be. `headers`: how to read one. `own`: without what comes from known libraries. `analyzeAgain`: the file with the corrections of now. */
-export interface FileOptions { path: string; remove: boolean; libraries: readonly string[]; headers: HeaderOptions; own: boolean; analyzeAgain(): Promise<OpenImage> }
+/** `remove`: the user takes something away and does not write it. `libraries`: the files and folders where they can be. `headers`: how to read one. `own`: without what comes from known libraries. `analyzeAgain`: the file with the corrections of now. `openOther`: opens one more file. */
+export interface FileOptions { path: string; remove: boolean; libraries: readonly string[]; headers: HeaderOptions; own: boolean; analyzeAgain(): Promise<OpenImage>; openOther(path: string): Promise<OpenImage | Problem> }
 
 /** A command that needs the functions of the file and its debug information. */
 export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, options: FileOptions): Rows | Report | Problem | Promise<Rows | Report | Problem> }
@@ -34,8 +34,8 @@ export interface RunOptions { path: string; seconds: number | null; input: strin
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Report | Problem> }
 
-/** `at`: where to stop. `condition`: such as `rdi=5`, for those stops. `reads`: such as `rsi:32`. `input`: the file for stdin. `variables`: such as `A=1`, for the environment of the program. `serve` and `send`: such as `80=answer.txt`. `server`: another one than QEMU. `record`: the file for what the program did. `gets`: such as `/tmp/out=out.bin`, for the files that it writes. */
-export interface ProcessOptions { at: readonly string[]; condition: string | null; reads: readonly string[]; stops: number; seconds: number; input: string | null; variables: readonly string[]; serve: readonly string[]; send: readonly string[]; server: string | null; record: string | null; gets: readonly string[] }
+/** `at`: where to stop. `condition`: such as `rdi=5`, for those stops. `reads`: such as `rsi:32`. `input`: the file for stdin. `variables`: such as `A=1`, for the environment of the program. `serve` and `send`: such as `80=answer.txt`. `isRoot`: the program is root in its container. `server`: another one than QEMU. `record`: the file for what the program did. `gets`: such as `/tmp/out=out.bin`, for the files that it writes. */
+export interface ProcessOptions { at: readonly string[]; condition: string | null; reads: readonly string[]; stops: number; seconds: number; input: string | null; variables: readonly string[]; serve: readonly string[]; send: readonly string[]; isRoot: boolean; server: string | null; record: string | null; gets: readonly string[] }
 
 /** A command that runs the whole program. */
 export interface ProcessCommand extends Help { needs: "process"; run(opened: OpenImage, args: readonly string[], path: string, places: readonly string[], options: ProcessOptions): Promise<Row[] | Problem> }

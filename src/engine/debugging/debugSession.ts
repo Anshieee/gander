@@ -3,7 +3,7 @@ import { ConnectionEnded, numberOf, type QemuProgram, type StopReason } from "..
 import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import type { FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { Location } from "../project/linkScope.ts";
+import { keyOf, type Location } from "../project/linkScope.ts";
 import { Turns } from "../run/turns.ts";
 import { type CallQuestion, CallVariables, type VariableRow } from "../run/callVariables.ts";
 import { LiveValues, STACK_SIZE } from "../run/liveValues.ts";
@@ -172,6 +172,8 @@ export class DebugSession implements Run {
     return this.process.stop.reason;
   }
 
+  /** If the user wants the stop of a breakpoint where the process is now. The process goes on from it, so that does not stop it. */
+  isWantedHere = (): Promise<boolean> => this.process.wanted.has({ kind: "breakpoint" }, () => this.process.registers());
   get wanted(): Pick<WantedStops, "skipped" | "unread"> {
     return this.process.wanted;
   }
@@ -294,5 +296,3 @@ export class DebugSession implements Run {
     };
   }
 }
-
-const keyOf = ({ path, address: at }: Location) => `${path} ${at}`;

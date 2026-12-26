@@ -42,39 +42,52 @@ export const dataCommands: Record<string, CodeCommand> = {
       const at = findAddress(opened, text!);
       if (typeof at === "object") return at;
       const variable = opened.variables.at(at);
-      if (!variable) return { problem: `the file does not say which type ${text} has` };
+      if (!variable) return { problem: `the file does not say which type ${text} has. The command bytes shows what is there` };
       const lines = new ValueLines(new FileValues(opened), variable, [], Infinity);
       return lines.between(0, lines.total).map(({ address, text, comments }) => ({ address: hex(address), value: text.map(({ text }) => text).join(""), comments: comments.map(commentItem) }));
     },
   },
   bytes: {
     needs: "code",
-    summary: "The bytes from a name or address, as the program has them when it starts. fileBytes is what the file has, when it is something else. Without a size, those of the thing that is there",
+    summary: "The bytes from a name or address, as the program has them when it starts. fileBytes is what the file has, when it is something else. Without a size, those of the thing that is there, such as a variable, a string or a whole section",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
       const at = findAddress(opened, text!);
       if (typeof at === "object") return at;
-      const size = sizeText === undefined ? sizeOfData(opened, at) : Number(sizeText);
+      const size = sizeText !== undefined ? Number(sizeText) : Number(opened.image.sections.find(({ name, address }) => name === text && address === at)?.size ?? sizeOfData(opened, at));
       if (!Number.isInteger(size) || size < 1) return { problem: `${sizeText} is not a size` };
 
       const mapping = opened.memory.mappingOf(at)!;
       const length = Math.min(size, Number(mapping.address + mapping.size - at));
-      return Array.from({ length: Math.ceil(length / WIDTH) }, (_, i) => {
-        const row = describeData(opened, address(at + BigInt(i * WIDTH)), Math.min(WIDTH, length - i * WIDTH));
-        return {
-          address: hex(row.address),
-          bytes: row.bytes.toHex(),
-          text: Buffer.from(row.bytes).toString("latin1").replace(/[^ -~]/g, "."),
-          inFile: row.inFile,
-          fileBytes: row.fileBytes && row.fileBytes.toHex(),
-          relocations: row.relocations.map(relocationItem),
-          section: row.section,
-          names: row.names.map(({ at, name }) => namedItem(at, name)),
-          pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: placedText(reference) }, `${hex(at)} ${placedText(reference)}`)),
-          comments: row.comments.map(commentItem),
-        };
-      });
+      const rows = Array.from({ length: Math.ceil(length / WIDTH) }, (_, i) => describeData(opened, address(at + BigInt(i * WIDTH)), Math.min(WIDTH, length - i * WIDTH)));
+      return withoutZeros(rows).map((row) => ({
+        address: hex(row.address),
+        bytes: row.bytes.length > WIDTH ? new Item(row.bytes.toHex(), `(${row.bytes.length} zeros)`) : row.bytes.toHex(),
+        text: row.bytes.length > WIDTH ? null : Buffer.from(row.bytes).toString("latin1").replace(/[^ -~]/g, "."),
+        inFile: row.inFile,
+        fileBytes: row.fileBytes && row.fileBytes.toHex(),
+        relocations: row.relocations.map(relocationItem),
+        section: row.section,
+        names: row.names.map(({ at, name }) => namedItem(at, name)),
+        pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: placedText(reference) }, `${hex(at)} ${placedText(reference)}`)),
+        comments: row.comments.map(commentItem),
+      }));
     },
   },
 };
 
+type DataRow = ReturnType<typeof describeData>;
+
+/** Makes one row of three or more that only have zeros, because hundreds of them hide the rest. */
+function withoutZeros(rows: readonly DataRow[]): DataRow[] {
+  const isEmpty = (row: DataRow | undefined, like: DataRow) => row !== undefined && row.section === like.section && row.fileBytes === null && row.names.length + row.pointers.length + row.comments.length + row.relocations.length === 0 && row.bytes.every((byte) => byte === 0);
+  const result: DataRow[] = [];
+  for (let i = 0; i < rows.length;) {
+    const [row, start] = [rows[i]!, i++];
+    while (isEmpty(row, row) && isEmpty(rows[i], row)) i++;
+    const same = rows.slice(start, i);
+    if (same.length < 3) result.push(...same);
+    else result.push({ ...row, bytes: Buffer.concat(same.map(({ bytes }) => bytes)), inFile: same.reduce((sum, { inFile }) => sum + inFile, 0) });
+  }
+  return result;
+}

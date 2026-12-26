@@ -104,6 +104,7 @@ export class Names {
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
     const number = /^(?:0x|sub_|.*\.cold_)([0-9a-f]+)$/i.exec(text);
     if (number) return [address(BigInt(`0x${number[1]}`))];
+    if (/^\d+$/.test(text)) return [address(BigInt(text))];
     const sections = this.sections.flatMap(({ name, address }) => (name === text && address !== null ? [address] : []));
     if (sections.length > 0) return sections;
     const [, start, sign, distance] = PLACE.exec(text) ?? [];

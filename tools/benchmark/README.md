@@ -6,7 +6,7 @@ results and what we learned are in [docs/design/benchmark.md](../../docs/design/
 ```sh
 bun tools/benchmark/main.ts prepare <folder> relay 1               # makes two folders, one for each group of tools, and prints them
 bun tools/benchmark/main.ts grade <folder> t001 <transcript.jsonl> # checks the answer and adds a row to results.jsonl
-bun tools/benchmark/main.ts report                                 # the table that compares both groups
+bun tools/benchmark/main.ts report [<case>...]                     # the table that compares both groups
 ```
 
 To run a trial, give an agent only this, and nothing about the case:
@@ -17,6 +17,8 @@ To run a trial, give an agent only this, and nothing about the case:
   only there as a SHA-256, so that no agent finds it here.
 - `cases/` has the source of our own exercises. `sh build.sh <seed> <lua-5.4.7> <out>` builds them on Linux. Another seed gives
   other numbers, protocols and formats, so an answer that somebody published does not help. `solution.py` shows that each one can be solved.
+- `cases/build-hard.sh` builds the hard cases, from the sources of SQLite, MuJS and Janet and from our own. `finish-hard.sh` runs after it, on
+  x86-64, and `try-hard.py` gives right and wrong answers to `check.py`, and says if it takes only the right ones.
 - `cases/check.py` runs on Linux and says if an answer is right. It tries names and files that the agent did not see.
 - `bin/` has the tools that the agents get. They write each command to `state/commands.tsv`.
 - `results.jsonl` has one row for each trial. It never has a flag.
@@ -30,12 +32,14 @@ without rights, who cannot read `~/bench`. It has gdb, strace, ltrace, radare2, 
 export VM_CONFIG=<ssh config>  GHIDRA=<folder of Ghidra>  JAVA_HOME=<JDK>  TRIAL_PYTHON=<python with z3, numpy and angr>
 ```
 
-Copy the output of `build.sh` to `~/.cache/gander/benchmark/built` too, but without `checks`.
+The hard cases need the compiler for x86-64 with its address sanitizer. They build in a container of Debian 13 too, with `CROSS=x86_64-linux-gnu-`.
+
+Copy the output of both scripts to `~/.cache/gander/benchmark/built` too, but without `checks`.
 
 ## To keep the numbers honest
 
 - Both groups get the same question, rules and model. Only the tools change.
 - Run at least three trials of each case. One can be luck.
 - Read the rows with something in `suspicious`: they may have broken a rule. The check only looks for words, so most are nothing.
-- For a trial that fails, read its transcript and write the `cause` by hand: `gander`, `guide`, `agent` or `case`.
+- For a trial that fails, read its transcript and write the `cause` by hand. It starts with `tools`, `guide`, `agent` or `case`.
 - Do not fix gander for one case. Fix what many programs need, and measure again with cases that nobody used to improve it.
