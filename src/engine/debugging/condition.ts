@@ -1,47 +1,11 @@
-import type { RegisterValues } from "../../debugger/index.ts";
-import { type Address, address } from "../../shared/index.ts";
-import { findAddress, isAddressText } from "../run/findAddress.ts";
-import { integerOf } from "../run/integers.ts";
+import { type FileNames, type Moment, parseTruth } from "./expression.ts";
 
-/** Says if a stop at a breakpoint is one that the user wants. */
-export type Condition = (registers: RegisterValues, read: (at: Address, size: number) => Promise<Uint8Array | null>) => Promise<boolean>;
+/** Says if a stop at a breakpoint is one that the user wants. null: the process does not have the memory that it needs. */
+export type Condition = (moment: Moment) => Promise<boolean | null>;
 
-const COMPARISONS: Record<string, (a: bigint, b: bigint) => boolean> = {
-  "=": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b,
-};
+export const CONDITION_EXAMPLES = `It can be rdi==5, u32[rsp+8]!=0, text[rdi]=="hello" or rdx>rcx && hit>=3`;
 
-const EXAMPLES = "It can be rdi=5, edi>0x100, rsp+8:4!=0 or rdi=text:hello";
-
-/** Reads `rdi=5`, `edi=-1`, `rsp+8:4>0x10` (4 bytes of memory) or `rdi=text:hello` (the text at the pointer). Numbers have no sign when they are compared. */
-export function parseCondition(text: string): Condition | { problem: string } {
-  const [, left, comparison, right] = /^([^=!<>]+)(!=|<=|>=|=|<|>)(.+)$/s.exec(text) ?? [];
-  const [, what, bytes] = /^([^:]+)(?::([1-8]))?$/.exec(left?.trim() ?? "") ?? [];
-  const problem = { problem: `${text} is not a condition. ${EXAMPLES}` };
-  if (what === undefined || comparison === undefined || right === undefined) return problem;
-  const half = /^(?:e(ax|bx|cx|dx|si|di|bp|sp)|r(8|9|1[0-5])d)$/i.exec(what);
-  const place = half ? `r${half[1] ?? half[2]}` : what;
-  if (!isAddressText(place)) return problem;
-  const size = bytes === undefined ? (half ? 4 : 8) : Number(bytes);
-  const valueOf = async (registers: RegisterValues, read: Parameters<Condition>[1]) => {
-    const value = BigInt.asUintN(64, findAddress(place, registers)!);
-    if (bytes === undefined) return BigInt.asUintN(size * 8, value);
-    const found = await read(address(value), size);
-    return found && integerOf(found);
-  };
-  if (right.startsWith("text:")) {
-    if (comparison !== "=" && comparison !== "!=") return problem;
-    const wanted = Buffer.from(`${right.slice(5)}\0`);
-    return async (registers, read) => {
-      const at = await valueOf(registers, read);
-      const found = at === null ? null : await read(address(at), wanted.length);
-      return (found !== null && wanted.equals(found)) === (comparison === "=");
-    };
-  }
-  const [, sign, digits] = /^(-?)(0x[0-9a-f]+|\d+)$/i.exec(right.trim()) ?? [];
-  if (digits === undefined) return problem;
-  const wanted = BigInt.asUintN(size * 8, sign === "-" ? -BigInt(digits) : BigInt(digits));
-  return async (registers, read) => {
-    const value = await valueOf(registers, read);
-    return value !== null && COMPARISONS[comparison]!(value, wanted);
-  };
+export function parseCondition(text: string, names: FileNames): Condition | { problem: string } {
+  const found = parseTruth(text, names);
+  return "problem" in found ? { problem: `${text} is not a condition: ${found.problem}. ${CONDITION_EXAMPLES}` } : found.get;
 }

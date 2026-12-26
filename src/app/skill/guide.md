@@ -97,6 +97,7 @@ gander run ./a.out --at parse_header --stdin input.bin      # its variables and 
 gander run ./a.out --at 0x401a58 --read rsi:32 --stops 3    # the memory that memcpy reads
 gander run ./a.out --at parse_header --read counter --read table+0x10:8    # variables of the file. rip:20i gives 20 instructions
 gander run ./a.out --at malloc --if 'rdi>0x10000'           # who asks for so much? malloc is in libc
+gander run ./a.out --at parse_header --if 'u32[rdi+8]>64 && text[rsi] contains "GET"'    # u32[...] and text[...] are what is in memory there
 gander run ./a.out --at write:counter                       # who changes this variable?
 ```
 

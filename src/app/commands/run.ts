@@ -1,9 +1,9 @@
 import { basename, join, resolve } from "node:path";
-import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
-import { findRead } from "./read.ts";
+import { fileNames } from "./fileNames.ts";
 import { describeStop } from "./stop.ts";
 import { findWatched } from "./watched.ts";
 
@@ -46,12 +46,13 @@ export const runCommands: Record<string, ProcessCommand> = {
           stopAt.push(...(stubs.length > 0 ? stubs : [found]).map((address) => ({ text, address, isImport: false })));
         } else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
-      const wants = condition === null ? null : parseCondition(condition);
+      const names = fileNames(opened);
+      const wants = condition === null ? null : parseCondition(condition, names);
       if (wants !== null && "problem" in wants) return wants;
       if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: MemoryQuestion[] = [];
       for (const read of reads) {
-        const question = findRead(opened, path, read);
+        const question = parseMemoryQuestion(read, names);
         if ("problem" in question) return question;
         wanted.push(question);
       }

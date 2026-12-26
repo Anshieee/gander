@@ -153,8 +153,8 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
   else if (end === "late") last.notes.push(isAnswered ? "gander ended it when it waited for more after its answer to --send" : `gander ended it after ${limits.seconds} s. --seconds gives it more`);
   else if (end === null) last.notes.push(`gander ended it at stop ${limits.stops}. --stops gives it more`);
-  const { skipped, all } = processes;
-  if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at`);
+  const { skipped, unread, all } = processes;
+  if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
   last.notes.push(...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));

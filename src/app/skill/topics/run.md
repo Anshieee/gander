@@ -6,7 +6,7 @@ so ask the user first when you do not know where the file comes from.
 ```sh
 gander run ./a.out --at syscall:write --read rsi:rdx        # what it writes. A size can be a register
 gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, also when the program unpacked it in memory. The call is 2 bytes before rip
-gander run ./a.out --at fopen --if rdi=text:/etc/app.conf   # who opens this file?
+gander run ./a.out --at fopen --if 'text[rdi]=="/etc/app.conf"'   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
 gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
@@ -24,10 +24,28 @@ A program that reads commands from stdin can leave when the file ends, also befo
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is
 where. `(not set yet)` is a variable whose function has not started to write it: read the registers. `output` comes with the last stop,
 and has the last 4096 letters. After a signal the program goes on, so the next stop says if it was a crash (`SIGSEGV ended it`).
-Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rsp+0x10:8` are the same. `--read` gives 32 bytes without a size, and at most 4096.
+Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rsp+0x10:8` are the same. `--read` gives a variable of the file whole and 32 bytes of the rest, or the size that you say, at most 4096.
 Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
 and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `stopped` and `threads` say what each thread waits for: `thread 13 waits for 0x404100, which thread 10 has`. Two threads that wait for each other are a deadlock. `threads` also has one line for each other process. The program can read its own folder and the
 current one, so a relative file in its arguments works, and it can only write in `/tmp`.
+
+## Conditions and addresses
+
+`--if` compares numbers with `== != < > <= >=`, and joins them with `&&` and `||`. `--read` takes the same addresses:
+
+- A register, also `edi`, `di` or `dil`, is its number. A name of the file is its address, so `rdi==counter` says that `rdi` points to it.
+- `u32[rsp+8]` is what is in memory there: 4 bytes. There are `u8`, `u16`, `u32` and `u64`, and `i8` to `i64` with a sign.
+  They go inside each other, with `+`, `-`, `*` and `&`: `u32[u64[rdi+16]+8]==3`, `u32[table+rax*4]==0` or `rdi&0xfff==0`.
+- A register has no sign. `signed(edi)<0` looks at its 32 bits with one.
+- `text[rsi]=="GET"` is all the text until its zero, and `text[rsi] contains "GET"` a part of it. `!=` works too, and `\n` or `\x1b` in the quotes.
+- `hit>=500` leaves out the first 499 stops of the process.
+- When the process does not have the memory, it does not stop, and `notes` says how many times.
+
+```sh
+gander run ./a.out --at copy --if 'rdx>rcx'                 # more bytes than the buffer has
+gander run ./a.out --at parse_header --if 'u64[counter]==5 && hit>=3'    # counter is a variable of 8 bytes
+gander run ./a.out --at parse_header --read 'u64[rdi+16]:32'    # 32 bytes from the pointer that is at offset 16 of a struct
+```
 
 ## Which code ran
 

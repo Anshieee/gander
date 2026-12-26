@@ -45,6 +45,9 @@ Fixed after round 1:
   x86-64 has 47. On a real Linux, 0 of 40 crashed.
 - **`bytes` started before the address**: it gave whole rows, and one agent joined them and got a wrong answer first. Now it gives exactly the bytes that you ask for.
 - **`run --read` did not take names or addresses of the file.** Now it does, as `--at`.
+- **`--if` did not compare two registers.** It has a new syntax: `rdx>rcx`, `u32[rsp+8]!=0`, `text[rdi]=="hello"`. Before we wrote it, three agents
+  got 12 conditions to write, each one with another syntax: `[rsp+8:4]`, `u32(rsp+8)` or `u32[rsp+8]`. All three wrote the 12 as we expected, so
+  that did not decide it. We chose brackets with a type because `u32(rdi)` looks like a conversion.
 - **The guide was 21% of what an agent read.** It had 25,000 letters, and now it has 7,600 and one page for each topic. Words such as `dword ptr`, which some
   agents cut out, were only 2%, so they stay. The next round will say if agents still find what they need.
 
@@ -55,7 +58,6 @@ Not fixed yet:
 | No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
 | `emulate` shows text as numbers | `rebug2` | `flag = 0x3030313131303130` in place of `"01011100"` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
-| `--if` does not compare two registers | `script` | `--if 'rax>rbx'` |
 | No stop at the first write outside of a heap block | `script`, both groups | `emulate` has it, and `run` does not |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
 | The cases of a `switch` are not at their targets | `relay` | `case 3:` |
