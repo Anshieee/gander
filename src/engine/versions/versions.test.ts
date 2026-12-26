@@ -112,3 +112,9 @@ test("each changed function says what is new in it, and those with a new compari
   ]);
   expect(changes.flatMap((change) => (change.kind === "string" ? [change.text] : []))).toEqual(["chunk of %d bytes is too long"]);
 });
+
+test("an address that moved is not a new comparison, and one with both opposite jumps is there once", async () => {
+  const [old, next] = [await open("fixed-place-old"), await open("fixed-place-new")];
+  const changes = compareVersions(old, next, pairAlike(matchVersions(old, next)));
+  expect(changes.flatMap((change) => (change.kind === "function" && "what" in change ? [change.what.checks] : []))).toEqual([["cmp ebx, 0x30 (jg)"]]);
+});

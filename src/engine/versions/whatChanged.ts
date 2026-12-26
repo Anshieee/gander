@@ -1,3 +1,4 @@
+import { address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type CodeShape, contentOf } from "./codeShape.ts";
 import { fieldOf, textWithoutField } from "./fields.ts";
@@ -19,13 +20,13 @@ export function whatChanged(old: OpenImage, next: OpenImage, one: CodeShape, oth
   const kept = new Set(places.filter((place, index) => place >= 0 && !changed.has(index)));
   const gone = before.flatMap((_, index) => (places[index]! < 0 || changed.has(index) ? [index] : []));
   const added = after.flatMap((_, index) => (kept.has(index) ? [] : [index]));
-  const left = Map.groupBy(before.flatMap((_, index) => checkAt(before, index) ?? []), ({ key }) => key);
-  const checks = [...kept, ...added].flatMap((index) => checkAt(after, index) ?? []).filter(({ key }) => !left.get(key)?.pop()); // a check that is still there takes its own one first
+  const left = Map.groupBy(before.flatMap((_, index) => checkAt(old, before, index) ?? []), ({ key }) => key);
+  const checks = [...kept, ...added].flatMap((index) => checkAt(next, after, index) ?? []).filter(({ key }) => !left.get(key)?.pop()); // a check that is still there takes its own one first
   const known = new Set(one.references.map(({ to }) => contentOf(old, to)));
   const isAdded = new Set(added);
   const uses = new Set(other.references.flatMap(({ index, to }) => (isAdded.has(index) ? [contentOf(next, to)] : [])).filter((content) => content !== "" && !known.has(content)));
   return {
-    checks: [...new Set(checks.toSorted((a, b) => Number(b.isLimit) - Number(a.isLimit)).map(({ text }) => text))],
+    checks: [...new Map(checks.toReversed().map(({ key, ...check }) => [key, check])).values()].reverse().sort((a, b) => Number(b.isLimit) - Number(a.isLimit)).map(({ text }) => text),
     uses: [...uses].flatMap((content) => {
       const [, kind, text] = /^(import|text) ([^]*)$/.exec(content)!;
       return isSource(text!) ? [] : [{ kind: kind as "import" | "text", text: text! }];
@@ -49,16 +50,18 @@ function offsetsOf(pairs: readonly (readonly [Instruction, Instruction | undefin
 const NEAR = 3;
 const REGISTER = /\b(?:[re]?(?:[abcd]x|[sd]i|bp)|[abcd][lh]|[sd]il|bpl|r\d+[bwd]?)\b/g;
 
-/** The same comparison in both versions has the same key, also with other registers, in another place of the stack, or with the opposite jump. */
-function checkAt(rows: readonly Instruction[], index: number): { key: string; text: string; isLimit: boolean } | null {
+/** The same comparison in both versions has the same key, also with other registers, in another place of the stack, with the opposite jump, or with an address that moved. */
+function checkAt({ memory }: OpenImage, rows: readonly Instruction[], index: number): { key: string; text: string; isLimit: boolean } | null {
   const row = rows[index]!;
   const { mnemonic, operands } = row.text;
   if (mnemonic !== "cmp" && mnemonic !== "test") return null;
   const jump = rows.slice(index + 1, index + 1 + NEAR).find(({ text }) => /^(?:j(?!mp)|set|cmov)/.test(text.mnemonic))?.text.mnemonic;
   if (jump === undefined) return null;
   const place = slotOf(row) === null ? operands : operands.replace(/\[[^\]]*\]/, "[stack]");
-  const shape = place.replace(/\[(?!stack)[^\]]*\]/, "[]").replace(REGISTER, "register");
-  return { key: `${mnemonic} ${shape} ${kindOfJump(jump)}`, text: `${mnemonic} ${operands} (${jump})`, isLimit: mnemonic === "cmp" && /, (?!-?[01]$)-?(?:0x)?[0-9a-f]+$/.test(operands) && !/, [a-d][hl]$/.test(operands) };
+  const [, number] = /, (0x[0-9a-f]+)$/.exec(operands) ?? [];
+  const hasAddress = number !== undefined && memory.fixedAddress && memory.mappingOf(address(BigInt(number))) !== null;
+  const shape = (hasAddress ? place.replace(number, "address") : place).replace(/\[(?!stack)[^\]]*\]/, "[]").replace(REGISTER, "register");
+  return { key: `${mnemonic} ${shape} ${kindOfJump(jump)}`, text: `${mnemonic} ${operands} (${jump})`, isLimit: !hasAddress && mnemonic === "cmp" && /, (?!-?[01]$)-?(?:0x)?[0-9a-f]+$/.test(operands) && !/, [a-d][hl]$/.test(operands) };
 }
 
 /** The two jumps that ask the same: a compiler can take either. The other ones are another check, as `ja` and `jae`, or `ja` and `jg`. */
