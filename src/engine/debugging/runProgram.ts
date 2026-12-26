@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { QemuProgram } from "../../debugger/index.ts";
+import type { Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -73,12 +73,13 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   let processes: Processes<NextStop> | null = null;
   let isLate = false;
   let isAnswered = false;
+  const alone: Peer[] = [];
   const onWait = () => {
     if (isLate || !processes?.areRunning) return;
     isLate = isAnswered = true;
     processes.interrupt();
   };
-  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait }, [], findFile, store, say);
+  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onAlone: (peer) => alone.push(peer) }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
   processes = new Processes(run, (process) => nextStop(process, findFile, limits));
@@ -156,9 +157,12 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const { skipped, unread, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
-  last.notes.push(...startedNotes(all));
+  last.notes.push(...alone.map(aloneNote), ...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
+
+const aloneNote = ({ kind, port }: Peer) =>
+  kind === "send" ? `nothing listened at the port ${port}, so nobody got the file of --send` : `nothing connected to 127.0.0.1:${port}, so nobody got the file of --serve`;
 
 /** Which programs the processes started with `exec`, each one with how many times. */
 function startedNotes(all: readonly DebugSession[]): string[] {

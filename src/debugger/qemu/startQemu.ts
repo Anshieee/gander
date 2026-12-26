@@ -6,7 +6,7 @@ import { type Connected, runCommand } from "../connect.ts";
 import { splitProcesses } from "./processes.ts";
 import type { Recorded } from "./recorded.ts";
 
-/** Who talks with a program through the network, which has only that program. `serve`: it answers each connection to the port with the file. `send`: it connects to the port and sends the file. */
+/** Who talks with a program through the network, which has only that program, with TCP or UDP. `serve`: it answers each connection to the port with the file. `send`: it connects to the port and sends the file. */
 export interface Peer { kind: "serve" | "send"; port: number; file: string }
 
 /** A program of Linux for x86-64 to run in QEMU, on any computer. */
@@ -20,6 +20,8 @@ export interface QemuProgram {
   /** What its environment has besides the usual, such as `QUERY_STRING=a=1`. */
   variables: readonly string[];
   peers: readonly Peer[];
+  /** It runs as root of the container, which can change its user, as a server does when it starts. */
+  isRoot: boolean;
   /** The loader that the program names. null: a static program. */
   loader: string | null;
   /** A folder with the files of a system, such as the root of a firmware image, for its libraries. null: those of Debian. */
@@ -32,10 +34,14 @@ export interface QemuProgram {
   results: { paths: readonly string[]; give: (files: ReadonlyMap<string, Uint8Array>) => void } | null;
   /** Hears each half a second that the program waits for something after it answered to every `send`. */
   onWait?: () => void;
+  /** Hears each peer that never met the program, when all ended: nothing listened at its port, or nothing connected to it. */
+  onAlone?: (peer: Peer) => void;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";
 const DEBIAN_LOADER = "/lib64/ld-linux-x86-64.so.2";
+/** What root needs to be another user and to work with the files of others. Docker gives these ones, and more, without asking. */
+const ROOT = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID", "SYS_CHROOT"];
 /** Folders that the container has for itself. Those of the user with the same name go to another place. */
 const OWN_FOLDERS = /^\/(?:bin|dev|etc|given|lib\w*|proc|run|sbin|sys|system|tmp$|usr|var$)(?:\/|$)/;
 const SCRIPT = join(import.meta.dir, "start.sh");
@@ -46,12 +52,13 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, variables, peers, loader, system, temporary, record, results, onWait }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, peers, isRoot, loader, system, temporary, record, results, onWait, onAlone }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
     if (record !== null) return { problem: "to record what the program runs, gander needs Docker or Podman" };
     if (results !== null) return { problem: "to get a file of the program, gander needs Docker or Podman. Without them, the program writes its files on this computer" };
+    if (isRoot) return { problem: "to run a program as root, gander needs Docker or Podman" };
     if (process.platform !== "linux" || !Bun.which("qemu-x86_64") || !Bun.which("socat")) return { problem: "QEMU needs Docker or Podman. On Linux, qemu-user and socat are enough" };
     return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", linesOf(peers), path, path, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   }
@@ -59,11 +66,15 @@ export async function startQemu({ path, words, input, variables, peers, loader, 
   if (typeof image !== "string") return image;
   const given = await copyGiven(temporary, input, peers);
   const { options, command } = inContainer({ path, input, peers, system }, given, process.cwd());
-  const started = start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", `--user=${process.getuid!()}:${process.getgid!()}`, "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...(record === null ? [] : ["--env=GANDER_RECORD=1"]), ...(results === null ? [] : [`--env=GANDER_GET=${results.paths.join("\n")}`]), ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
+  const started = start(`${[container, "run", "--rm", "-i", "--network=none", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=512", ...(isRoot ? ["--user=0:0", ...ROOT.map((name) => `--cap-add=${name}`)] : [`--user=${process.getuid!()}:${process.getgid!()}`]), "--tmpfs=/tmp:exec", "--sysctl=net.ipv4.ip_unprivileged_port_start=0", ...(record === null ? [] : ["--env=GANDER_RECORD=1"]), ...(results === null ? [] : [`--env=GANDER_GET=${results.paths.join("\n")}`]), ...options, image, ...command, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   const clean = () => rmSync(given, { recursive: true, force: true });
   process.once("exit", clean); // gander can end before the container
   started.ended.then(() => { process.off("exit", clean); clean(); });
-  return splitProcesses(started, record, results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))), onWait);
+  return splitProcesses(started, {
+    record, onWait,
+    take: results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))),
+    onAlone: peers.length === 0 || !onAlone ? null : (who) => { for (const peer of peers) if (`${peer.kind}${peer.port}` === who) onAlone(peer); },
+  });
 }
 
 /**

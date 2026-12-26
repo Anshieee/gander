@@ -12,8 +12,8 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- argument ...]",
-    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "record", "get", "libraries", "debug"],
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
+    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "root", "record", "get", "libraries", "debug"],
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, isRoot, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       const writes: WatchQuestion[] = [];
@@ -58,6 +58,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
+      if (server !== null && isRoot) return { problem: "--root is for the QEMU of gander. With --debug, the user is the one who starts the server" };
       if (server !== null && record !== null) return { problem: "only the QEMU of gander can record, so --record does not go with --debug" };
       if (record !== null && (await Bun.file(record).exists()) && !(await isRecording(record))) return { problem: `${record} is another file, and --record would write over it` };
       const strange = variables.find((variable) => !/^[^=]+=/.test(variable));
@@ -84,7 +85,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       };
       let recorded: Recorded | null = null;
       let left: ReadonlyMap<string, Uint8Array> = new Map();
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));

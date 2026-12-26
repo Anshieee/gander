@@ -6,6 +6,8 @@
  *        `f`, `b` and `c` at the end, with GANDER_RECORD: a piece of each file where QEMU writes what the program did
  *        `g` at the end, for each path in the lines of GANDER_GET: an empty one when the program left that file, and
  *        then its pieces. The number is the one of the line
+ *        `n` at the end, for each word of GANDER_EXPECTED without a file in `<folder>/met`: somebody that `start.sh` started and
+ *        never met the program
  *        `w` every half a second while the program waits for something after it answered to all of GANDER_ANSWERS, the files
  *        where `start.sh` writes what the program said to each `send`
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
@@ -199,6 +201,15 @@ static void say_files(char *paths)
     }
 }
 
+static void say_alone(const char *folder, char *expected)
+{
+    for (char *who; (who = strsep(&expected, " "));) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "%s/met/%s", folder, who);
+        if (*who && access(path, F_OK) < 0) say('n', 0, who, strlen(who));
+    }
+}
+
 /* All the time of the processor that the processes used, but the one of this one. */
 static unsigned long long used_time(void)
 {
@@ -259,12 +270,15 @@ int main(int argc, char **argv)
     struct sockaddr_un children = address_of(argv[1], "processes"), first = address_of(argv[1], "gdb");
     int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (argc < 3 || bind(listener, (struct sockaddr *)&children, sizeof(children)) < 0 || listen(listener, 128) < 0) return 1;
+    chmod(children.sun_path, 0777); /* a process can change its user before it makes another one */
     setenv("GANDER_PROCESSES", children.sun_path, 1);
     if (getenv("GANDER_RECORD") && !make_record(argv[1])) return 1;
     char *wanted = getenv("GANDER_GET") ? strdup(getenv("GANDER_GET")) : NULL;
     unsetenv("GANDER_GET"); /* the program does not see it */
     char *answers = getenv("GANDER_ANSWERS") ? strdup(getenv("GANDER_ANSWERS")) : NULL;
     unsetenv("GANDER_ANSWERS");
+    char *expected = getenv("GANDER_EXPECTED") ? strdup(getenv("GANDER_EXPECTED")) : NULL;
+    unsetenv("GANDER_EXPECTED");
     int program = -1, screen = open_screen(&program);
     if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
@@ -336,5 +350,6 @@ int main(int argc, char **argv)
     }
     say_record();
     say_files(wanted);
+    say_alone(argv[1], expected);
     return 0; /* the system ends all the others of the container */
 }

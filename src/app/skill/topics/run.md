@@ -12,6 +12,7 @@ gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the h
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
 gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. It ends soon after the answer. The file can have many requests for one connection
+gander run ./tftpd --root --send 69=packet.bin -- --no-fork    # the same with UDP: the file is one packet. --root is for a server that changes its user when it starts
 gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
@@ -19,6 +20,8 @@ gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```
 
 The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
+`--serve` and `--send` work with TCP and with UDP, and gander finds out which one the program uses. `notes` says when nobody got the file, for example because the server listens at another port.
+The program is not root, so a server that says that it cannot change its user or its group needs `--root`. Give a server its option to stay in the foreground, if it has one. Users come from `/etc/passwd` in the folder of `--libraries`.
 A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is

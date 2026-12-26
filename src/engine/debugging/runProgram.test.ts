@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CRASH, qemu, RACING, serverCommand, SIGNALS, SMALL } from "../../debugger/testServer.ts";
+import { CRASH, qemu, RACING, serverCommand, SIGNALS, SMALL, STORES } from "../../debugger/testServer.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import { afterPrologue } from "./afterPrologue.ts";
 import { DebugSession } from "./debugSession.ts";
@@ -92,10 +92,13 @@ test("a function on one line of the source has its arguments after the instructi
 });
 
 test("qemu has the arguments of the program, and any other text is a server", async () => {
-  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null });
+  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], isRoot: false, loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null });
   expect(await readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
   expect(await readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
   expect((await qemuProgram(open.image, "/x/a.out", [folder])).system).toBeNull(); // it does not have the loader
+  const { image } = await openProgram(STORES); // a static program has no loader, and it can start other programs of the system
+  await mkdir(join(folder, "firmware/etc"), { recursive: true });
+  expect((await qemuProgram(image, STORES, [folder, join(folder, "firmware")])).system).toBe(join(folder, "firmware"));
   await mkdir(join(folder, "root/lib"), { recursive: true });
   await mkdir(join(folder, "root/lib64"));
   await Bun.write(join(folder, "root/lib/ld-2.13.so"), "");

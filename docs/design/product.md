@@ -305,6 +305,9 @@ glibc. Another call has its name, as in `it is in the call read of the system`.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
 `--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
+Both work with TCP and UDP: `run` waits until the program has the port, and Linux says of which kind it is. With UDP the file is one packet, of 65507 bytes at most.
+When nobody got the file, the last stop says it, because a silent run looks like a server that ignored the request.
+The program is not root unless `--root` says it. Then it is root of the container, which has no network and can only read the folders, and it can change its user as in a real system.
 A server never ends, so `run` ends it when it gave its answer, or closed the connection, and then waits for half a second without work.
 One that takes long to answer still has all of `--seconds`.
 

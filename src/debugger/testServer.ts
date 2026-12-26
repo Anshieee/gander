@@ -20,6 +20,8 @@ export const WRITES = join(FIXTURES, "writes");
 export const STORES = join(FIXTURES, "stores");
 /** It answers at the port 8080, and never ends. It has debug information. */
 export const SERVER = join(FIXTURES, "server");
+/** It talks with UDP, as a server or as a client. It has debug information. */
+export const NETWORK = join(FIXTURES, "network");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

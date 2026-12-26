@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Connected } from "../connect.ts";
-import { splitProcesses } from "./processes.ts";
+import { splitProcesses, type Wants } from "./processes.ts";
 
 function message(kind: string, id: number, data = "") {
   const head = Buffer.alloc(9, kind);
@@ -10,7 +10,7 @@ function message(kind: string, id: number, data = "") {
 }
 
 /** What `relay.c` says, and what it is told. */
-function relay(...wants: Parameters<typeof splitProcesses> extends [unknown, ...infer Rest] ? Rest : never) {
+function relay(wants?: Wants) {
   const told: string[] = [];
   let say: (bytes: Uint8Array) => void = () => {};
   let end = () => {};
@@ -18,7 +18,7 @@ function relay(...wants: Parameters<typeof splitProcesses> extends [unknown, ...
     output: { text: "" }, ended: Promise.resolve(), interrupt: null,
     channel: { send: (bytes) => { told.push(Buffer.from(bytes).toString("latin1")); }, listen: (onBytes, onEnd) => { say = onBytes; end = onEnd; }, close: () => {} },
   };
-  return { first: splitProcesses(all, ...wants), told, say: (...parts: Buffer[]) => say(Buffer.concat(parts)), end: () => end() };
+  return { first: splitProcesses(all, wants), told, say: (...parts: Buffer[]) => say(Buffer.concat(parts)), end: () => end() };
 }
 
 function listen(connected: Connected) {
@@ -55,7 +55,7 @@ test("a process that nobody wants goes on alone, and a signal that QEMU did not 
 
 test("the files that the program left come at the end, also an empty one, and one that is not there has nothing", () => {
   let files: ReadonlyMap<number, Uint8Array> = new Map();
-  const { say, end } = relay(null, (all) => { files = all; });
+  const { say, end } = relay({ take: (all) => { files = all; } });
   say(message("o", 0, "10"), message("g", 0), message("g", 2), message("g", 2, "one "), message("g", 2, "two"));
   end();
   expect([...files].map(([line, bytes]) => [line, Buffer.from(bytes).toString()])).toEqual([[0, ""], [2, "one two"]]);
@@ -63,7 +63,7 @@ test("the files that the program left come at the end, also an empty one, and on
 
 test("somebody hears that the program waits after its answers", () => {
   let times = 0;
-  const { say } = relay(null, null, () => { times++; });
+  const { say } = relay({ onWait: () => { times++; } });
   say(message("o", 0, "10"), message("w", 0), message("w", 0));
   expect(times).toBe(2);
 });
