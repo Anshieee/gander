@@ -1,4 +1,4 @@
-import { describeData, FileValues, findStrings, findUses, locate, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
+import { describeData, FileValues, findStrings, findUses, locate, placedText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
@@ -70,7 +70,7 @@ export const dataCommands: Record<string, CodeCommand> = {
           relocations: row.relocations.map(relocationItem),
           section: row.section,
           names: row.names.map(({ at, name }) => namedItem(at, name)),
-          pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: referenceText(reference) }, `${hex(at)} ${referenceText(reference)}`)),
+          pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: placedText(reference) }, `${hex(at)} ${placedText(reference)}`)),
           comments: row.comments.map(commentItem),
         };
       });

@@ -151,7 +151,7 @@ test("a pointer to a part of a variable goes to its row, and x returns to the va
   await screen.until("functions");
   await screen.type("g");
   await screen.typeAndEnter("chosen");
-  await screen.click("0x38e8", "main");
+  await screen.click("table[13]", "main");
   await screen.until((text) => title(text).startsWith("38e8  entry table[16]"));
   await screen.type("h");
   await screen.until((text) => title(text).startsWith("38e8  .data"));

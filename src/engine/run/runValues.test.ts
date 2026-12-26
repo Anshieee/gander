@@ -85,7 +85,7 @@ emulatorTest("a function in the emulator changes its variables, and not those of
   await run.resume({ kind: "run" });
   expect(await calls()).toEqual(["6"]);
   // The program sees another address, and the screen has the one of the file everywhere.
-  expect(linesOf((await pageOf(run, open, "chosen"))!)).toEqual(["0x38e8"]);
+  expect(linesOf((await pageOf(run, open, "chosen"))!)).toEqual(["table[13]"]);
   expect((await pageOf(run, open, "chosen"))!.rows[0]!.text[0]!.goesTo).toMatchObject({ kind: "value", line: 13 });
   expect(linesOf((await pageOf(run, open, "sized"))!)[0]).toBe('[0] = "hello"');
   await run.stop();

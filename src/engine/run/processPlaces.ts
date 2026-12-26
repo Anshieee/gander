@@ -5,7 +5,7 @@ import { type Address, address, hex } from "../../shared/index.ts";
 import type { ModuleFiles } from "../crash/core/moduleFiles.ts";
 import { instructionOf } from "../crash/findCrash.ts";
 import { offsetText } from "../emulation/describe.ts";
-import { describeAddress, referenceText } from "../listing/reference.ts";
+import { describePointer, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Location } from "../project/linkScope.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
@@ -72,14 +72,17 @@ export class ProcessPlaces {
       return symbol ? `${symbol.sourceName}${offsetText(place.address - symbol.address)}` : `${basename(module.path)}+${hex(place.address)}`;
     }
     const start = this.open.functions.partOf(place.address);
-    return start === null ? referenceText(describeAddress(this.open, place.address)) : `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;
+    if (start !== null) return `${this.open.names.ofFunction(start)}${offsetText(place.address - start)}`;
+    return referenceText(describePointer(this.open, place.address));
   }
 
   /** The memory at a small number, or at one that already has a name, is not text for the user. */
   meaningOf(value: bigint): Meaning {
     const found = this.nameOf(value);
     const name = found === hex(value) ? null : found; // a place without a name, in a file that did not move
-    return { name, text: name === null && value >= FIRST_PAGE };
+    const at = name === null ? null : this.toFile(value);
+    // A place inside of a variable can have text after it, as in `line+0x6 "world"`.
+    return { name, text: (name === null || (at !== null && describePointer(this.open, at).kind === "inside")) && value >= FIRST_PAGE };
   }
 
   /** The name of what starts at an address in the open file. */

@@ -3,7 +3,7 @@ import { theme } from "../theme.ts";
 import { Link } from "./Link.tsx";
 
 const COLORS: Record<Reference["kind"], string> = {
-  import: theme.import, function: theme.accent, symbol: theme.data, string: theme.string, address: theme.accent, switch: theme.muted,
+  import: theme.import, function: theme.accent, symbol: theme.data, inside: theme.data, string: theme.string, address: theme.accent, switch: theme.muted,
 };
 
 /** What something refers to. A click follows it when gander can show the place. */

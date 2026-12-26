@@ -1,4 +1,4 @@
-import { codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, referenceText } from "../../engine/index.ts";
+import { codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, placedText } from "../../engine/index.ts";
 import { relocationsNote } from "./relocations.ts";
 
 /** Where the notes start. A longer instruction moves only its own. */
@@ -14,7 +14,7 @@ export function instructionOf(row: ListingRow): string {
 
 /** What the number or the address in an instruction is. A jump has its address in the operands, and what is relative to `rip` does not. */
 export function numberNotes(instruction: string, reference: Reference | null): string[] {
-  const name = reference && referenceText(reference);
+  const name = reference && placedText(reference);
   const letters = lettersIn(instruction, reference !== null);
   return [...(name && !instruction.includes(name) ? [name] : []), ...(letters ? [letters] : [])];
 }
