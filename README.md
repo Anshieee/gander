@@ -59,7 +59,25 @@ The emulator is a small program in Rust that uses [Icicle](https://github.com/ic
 libc that a program calls are those of [musl](https://musl.libc.org), which are here already (`src/emulator/libc`). Build the emulator once:
 
 ```sh
-(cd src/emulator/icicle && cargo build --release)
+bun run build
 bun src/app/main.ts emulate ./a.out parse_header text:hello 5
 bun src/app/main.ts fuzz ./a.out parse_header input size    # many inputs, to find the ones that break it
 ```
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, test, and send a pull request. Everyone follows the
+[code of conduct](CODE_OF_CONDUCT.md). Report a security problem [in private](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Some parts come from other projects and keep their own license, which is next to them:
+
+| Part | License |
+|---|---|
+| [Capstone](src/decoder/capstone) | [BSD](src/decoder/capstone/LICENSE.TXT) |
+| [The demangler of LLVM](src/loaders/names/demangler) | [Apache 2.0 with LLVM exceptions](src/loaders/names/demangler/LICENSE.TXT) |
+| [The reader of debug information](src/loaders/debug/reader), which has gimli | [See its file](src/loaders/debug/reader/LICENSE.TXT) |
+| [The processors of Ghidra](src/emulator/icicle/processors) | [Apache 2.0](src/emulator/icicle/processors/LICENSE) |
+| [musl](src/emulator/libc) | [MIT](src/emulator/libc/COPYRIGHT) |
+| [The patches for QEMU](src/debugger/qemu/patches) | GPL 2 or later, the license of QEMU |

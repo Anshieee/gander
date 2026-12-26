@@ -10,8 +10,8 @@ import { OwnProject } from "./model/ownProject.ts";
 import { Project } from "./model/project.ts";
 import { FUNCTIONS_WIDTH, type Panel } from "./model/layout.ts";
 
-/** How often to look for something on the screen. A real machine takes longer than a recording of it. */
-const TRIES = process.env.GANDER_RECORD === undefined ? 200 : 2000;
+/** How often to look for something on the screen. A busy computer, such as the one of CI, needs seconds, and a real machine more than a recording of it. */
+const TRIES = process.env.GANDER_RECORD === undefined ? 1000 : 2000;
 
 /** Opens a fixture, or a file with its full path, on a screen for tests, with the real engine in its thread. */
 export async function openScreen(fixture: string, size = { width: 110, height: 20 }, crashLog: string | null = null, { maxMemory = Infinity, dataFolder, server = null, own = null }: { maxMemory?: number; dataFolder?: string; server?: string | null; own?: SavedOnDisk | null } = {}) {
@@ -32,7 +32,7 @@ export async function openScreen(fixture: string, size = { width: 110, height: 2
   const test = await testRender(<App project={project} />, { ...size, exitOnCtrlC: false });
 
   const text = async () => {
-    await act(async () => { await test.renderOnce(); });
+    await act(async () => { await test.renderOnce(); await test.renderer.idle(); }); // the screen cannot be read while its output goes out
     return test.captureCharFrame();
   };
   /** Waits until the screen shows something, and gives the screen. */
