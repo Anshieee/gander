@@ -1,4 +1,5 @@
 import { type Address, address } from "../../shared/index.ts";
+import type { HeapBlock } from "../stop.ts";
 import type { Connection } from "./connection.ts";
 import type { Region } from "./regions.ts";
 
@@ -16,9 +17,6 @@ export interface Hook {
   /** The program has code at the address, which does not run. */
   isInside?: boolean;
 }
-
-/** Memory that `malloc` gave. */
-export interface HeapBlock { at: Address; size: bigint; isFree: boolean }
 
 /** A call to a function that ran in the place of another one. `registers`: the bytes of all of them at the call. */
 export interface HookedCall { to: Address; steps: number; stack: bigint; registers: Uint8Array }

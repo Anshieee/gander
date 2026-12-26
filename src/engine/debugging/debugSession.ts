@@ -18,13 +18,14 @@ import type { Condition } from "./condition.ts";
 import { filesOf, findLibraryFunction, keepLibrary } from "./libraries.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { anyProgramIn, openFileIn } from "./loadedProgram.ts";
+import { MemoryStops } from "./memoryStops.ts";
 import { Process } from "./process.ts";
 import { type MemoryAnswer, type MemoryQuestion, readMemory } from "./readMemory.ts";
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
 import { type InSystem, inSystem } from "./waits.ts";
 import type { WantedStops } from "./wantedStops.ts";
-import type { WatchQuestion, Write } from "./watches.ts";
+import type { Write } from "./watches.ts";
 import { whenEnded } from "./whenEnded.ts";
 
 /** How long a process can take to stop, in milliseconds. */
@@ -39,8 +40,7 @@ export class DebugSession implements Run {
   private caller: Address | null = null;
   /** The breakpoints of libraries that are not in memory yet. */
   private readonly waiting = new Map<string, Location>();
-  /** The memory of `watch`. */
-  private readonly watched: WatchQuestion[] = [];
+  readonly memoryStops: MemoryStops;
   private readonly live: LiveMemory;
   private readonly variablesOfCalls: CallVariables;
   private readonly sharedRun: SharedRun;
@@ -61,6 +61,7 @@ export class DebugSession implements Run {
   private constructor(private readonly open: OpenImage, readonly path: string, private readonly process: Process, private readonly store: LibraryStore, files: ModuleFiles) {
     this.number = numberOf(process.stop.thread ?? "0");
     this.places = new ProcessPlaces(open, path, files, () => process.modules.list);
+    this.memoryStops = new MemoryStops(open, path, process, this.places, (name) => this.getLibrary(name));
     this.values = new LiveValues(process.target, (value) => this.places.meaningOf(value));
     this.live = new LiveMemory(process.target, () => process.regions(), {
       startingAt: (at) => this.places.startingAt(at),
@@ -92,7 +93,7 @@ export class DebugSession implements Run {
       if (process === null) return null;
       const made = new DebugSession(this.open, this.path, process, this.store, this.places.files);
       for (const [key, at] of this.waiting) made.waiting.set(key, at);
-      made.watched.push(...this.watched);
+      made.memoryStops.take(this.memoryStops);
       return made;
     })));
   }
@@ -187,12 +188,9 @@ export class DebugSession implements Run {
     return found !== null;
   }
 
-  /** Also stops when something writes there. false: the server cannot, or the process does not have it. */
-  async watch(wanted: WatchQuestion): Promise<boolean> {
-    const { name, at, size } = wanted;
-    const found = typeof at === "bigint" ? at : this.places.toProcess(at);
-    this.watched.push(wanted);
-    return found !== null && this.process.watches.add({ name, at: found, size });
+  /** What an address of the process is, such as `parse+0x12`. */
+  textOf(at: Address): string {
+    return this.places.textOf(at);
   }
 
   /** As `Process.finishWrite`. */
@@ -263,7 +261,7 @@ export class DebugSession implements Run {
     await process.modules.refresh();
     await this.places.files.load(process.modules.list);
     await this.putWaiting();
-    for (const wanted of this.watched.splice(0)) await this.watch(wanted);
+    await this.memoryStops.putAgain();
     return process.stop.reason.kind === "exec"; // a signal can stop it before
   }
 

@@ -89,7 +89,7 @@ export class Process {
     made.wanted.condition = this.wanted.condition;
     await made.stopped(target.start);
     for (const at of this.breakpoints) await made.setBreakpoint(at, true);
-    for (const watched of this.watches.all) await made.watches.add(watched);
+    await made.watches.take(this.watches);
     await made.stopAtCalls(this.systemCalls);
     return made;
   }

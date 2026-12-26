@@ -76,7 +76,7 @@ export async function stopText(open: OpenImage, emulation: Emulation, at: Addres
       return flow === undefined || flow === "invalid" ? "there is no instruction here" : flow === "stop" ? "it stops itself" : "the emulator does not know this instruction";
     }
     case "step": case "breakpoint": return "it is paused";
-    case "signal": case "exited": case "killed": case "exec": case "entersSystem": case "leavesSystem": case "writes": return stop.kind; // only a process has these
+    case "signal": case "exited": case "killed": case "exec": case "entersSystem": case "leavesSystem": case "writes": case "badWrite": return stop.kind; // only a process has these
   }
 }
 

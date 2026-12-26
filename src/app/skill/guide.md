@@ -99,6 +99,7 @@ gander run ./a.out --at parse_header --read counter --read table+0x10:8    # var
 gander run ./a.out --at malloc --if 'rdi>0x10000'           # who asks for so much? malloc is in libc
 gander run ./a.out --at parse_header --if 'u32[rdi+8]>64 && text[rsi] contains "GET"'    # u32[...] and text[...] are what is in memory there
 gander run ./a.out --at write:counter                       # who changes this variable?
+gander run ./a.out --at bad-write                           # the first write outside of a block of malloc, or after free
 ```
 
 `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is where. After a signal the program goes on, so the
