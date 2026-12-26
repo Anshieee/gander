@@ -1,0 +1,75 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The ruleset on main requires this job by its name. Rename both together.
+  # The build and zig come before the tests: without the emulator or a C
+  # compiler, the tests that need them are skipped.
+  check:
+    name: Typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
+      # The first time that zig compiles, it also compiles parts of its own, and
+      # that takes longer than a test can wait.
+      - run: bun test --timeout 120000 src/engine/declarations/declare.test.ts
+      - run: bun run test
+
+  # The tests that run programs in gander's own QEMU. Without its image they are
+  # skipped, so this job builds the image first, which compiles QEMU.
+  qemu:
+    name: Tests with QEMU
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: |
+          image=$(bun -e 'import { imageName } from "./src/debugger/qemu/startQemu.ts"; console.log(await imageName())')
+          docker build -t "$image" src/debugger/qemu
+      - run: bun run test src/engine/debugging src/engine/recording src/app/commands/fileNames.test.ts
+
+  shell:
+    name: Check the shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # shellcheck is installed on GitHub's Ubuntu runners. The scripts that
+      # build the files of the tests are not here: each one ran once, and its
+      # result is in the repo.
+      - run: git ls-files -z 'src/*.sh' 'tools/qemu/*.sh' scripts/hooks/pre-push | xargs -0 shellcheck -s sh

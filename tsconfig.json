@@ -11,8 +11,10 @@
     "noEmit": true,
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
     "types": ["bun"]
   },
-  "include": ["src", "tests", "spikes", "tools"],
+  "include": ["src", "tests", "scripts", "spikes", "tools"],
   "exclude": ["node_modules", "spikes/instruction-decoding"]
 }
