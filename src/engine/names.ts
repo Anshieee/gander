@@ -14,6 +14,8 @@ const PREFERENCE = { global: 0, weak: 1, local: 2 };
 export class Names {
   private readonly byAddress = new Map<Address, string>();
   private readonly sizes = new Map<Address, number>();
+  /** The addresses of `sizes`, in order. null: nobody asked yet. */
+  private starts: readonly Address[] | null = null;
   private readonly byName = new Map<string, Address[]>();
   /** The names of symbols that are not like the ones in the source. Only somebody who copies one looks for it. */
   private readonly byEncodedName = new Map<string, Address[]>();
@@ -64,6 +66,21 @@ export class Names {
   /** How many bytes the file says that the thing at an address has. */
   sizeAt(at: Address): number | null {
     return this.sizes.get(at) ?? null;
+  }
+
+  /** The last thing with a size that starts at an address or before it, when it has the address too. */
+  sizedAt(at: Address): { address: Address; size: number } | null {
+    const starts = (this.starts ??= [...this.sizes.keys()].sort((a, b) => (a < b ? -1 : 1)));
+    let [low, high] = [0, starts.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (starts[middle]! <= at) low = middle + 1;
+      else high = middle;
+    }
+    if (low === 0) return null;
+    const found = starts[low - 1]!;
+    const size = this.sizes.get(found)!;
+    return at < found + BigInt(size) ? { address: found, size } : null;
   }
 
   /** The name to show of a function, or of a part of one. Without a name they get their address, as in `sub_401000` and `main.cold_402000`. */
