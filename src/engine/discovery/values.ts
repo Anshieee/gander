@@ -14,7 +14,7 @@ export type Value =
 
 const REGISTERS = 16;
 /** The registers that a called function may change, with one bit for each: rax, rcx, rdx, rsi, rdi and r8 to r11. */
-const CHANGED_BY_CALLS = 0b0000_1111_1100_0111;
+export const CHANGED_BY_CALLS = 0b0000_1111_1100_0111;
 let nextId = 0;
 
 /** "checked": the program compares it. "masked": it only keeps the low bits, so the real limit can be lower. */

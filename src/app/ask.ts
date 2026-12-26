@@ -38,7 +38,14 @@ export async function ask(command: Command, path: string, args: readonly string[
     });
     case "emulator": return command.run(file.image, args, { path, seconds, input: values.stdin ?? null, seeds: values.seed ?? [], results: values.returns ?? [], settings: values.set ?? [] });
     case "code": {
-      const answer = await command.run(file.image, args, author, { path, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
+      const analyzeAgain = async () => {
+        const again = file.openAgain();
+        for (const _ of again.image.functions.discover());
+        const problem = await again.saveAnalysis();
+        if (problem) diagnostics.push({ part: "cache", problem });
+        return again.image;
+      };
+      const answer = await command.run(file.image, args, author, { path, analyzeAgain, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
       const problem = await file.saveTexts();
       if (problem) diagnostics.push({ part: "cache", problem });
       return answer;

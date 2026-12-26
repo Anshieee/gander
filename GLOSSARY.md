@@ -105,6 +105,11 @@ A name, a comment or a **Mark** that the user or an agent gave to an address. An
 never deleted.
 _Avoid_: annotation, note
 
+**Correction**:
+An **Edit** that says what the analysis cannot find or finds wrong, such as a function that never returns. The analysis starts
+again with it.
+_Avoid_: override, fixup, hint
+
 **Route**:
 The calls that connect a function with something that brings data from outside, such as `recv`. One function
 reaches both.

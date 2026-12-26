@@ -11,13 +11,14 @@ export type CallTarget =
   /** There is no code at the address. */
   | { kind: "outside"; address: Address };
 
-/** A jump through a table with one target for each case. */
+/** A jump with one target for each case, most times through a table. */
 export interface Switch {
   from: Address;
-  table: Address;
+  /** null: the user gave the targets one by one. */
+  table: Address | null;
   targets: readonly Address[];
-  /** "checked": the program compares the index. "inferred": the table ends where other data starts. */
-  size: "checked" | "inferred";
+  /** "checked": the program compares the index. "inferred": the table ends where other data starts. "told": the user says it. */
+  size: "checked" | "inferred" | "told";
 }
 
 export interface CodeRange { address: Address; size: number }

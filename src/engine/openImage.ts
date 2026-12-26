@@ -57,7 +57,7 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   const memory = new Memory(image, bytes);
   let callFrames: CallFrames | undefined;
   const readCallFrames = () => (callFrames ??= CallFrames.read(bytes));
-  const functions = new Functions(code, memory, image, debug.functions, readCallFrames);
+  const functions = new Functions(code, memory, image, debug.functions, readCallFrames, edits.corrections);
   const pointers = new PointerIndex(image, memory);
   const entries = new NamedEntries(memory, pointers, functions);
   const classes = new Classes(image, memory, pointers, functions);

@@ -274,6 +274,8 @@ export class Workspace {
         void this.project.runner.variables.refresh(); // the selected call can be in this file
         break;
       case "edited": return this.reload();
+      case "analyzesAgain": return this.editor.say("Analyzing again, with the corrections of now");
+      case "corrected": return void this.editor.showCorrected(event);
       case "declarationsFailed": return this.editor.say(`The declarations do not compile: ${event.problem}`);
       case "asksRun": return void this.project.runner.askFor(this, event.id, event.question);
       case "progress":

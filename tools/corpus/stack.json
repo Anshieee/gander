@@ -14,7 +14,7 @@
 "angr/tests/x86_64/hello_world": {"functions":5,"unsettled":0,"right":44,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":4,"wrong":0,"unknown":0}},
 "angr/tests/x86_64/inet_ntoa": {"functions":6,"unsettled":0,"right":45,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":16,"wrong":0,"unknown":0}},
 "angr/tests/x86_64/langdetect_clang_dyn": {"functions":4,"unsettled":0,"right":12,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":49,"wrong":0,"unknown":0}},
-"angr/tests/x86_64/langdetect_rust": {"functions":871,"unsettled":0,"right":47752,"wrong":0,"unknown":4,"incomplete":67,"frame":{"right":48960,"wrong":0,"unknown":0}},
+"angr/tests/x86_64/langdetect_rust": {"functions":871,"unsettled":0,"right":47751,"wrong":0,"unknown":4,"incomplete":67,"frame":{"right":48938,"wrong":0,"unknown":0}},
 "angr/tests/x86_64/lighttpd_gcc17.0.0_O2": {"functions":739,"unsettled":0,"right":51851,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":186,"wrong":0,"unknown":0}},
 "angr/tests/x86_64/manysum": {"functions":7,"unsettled":0,"right":50,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":86,"wrong":0,"unknown":0}},
 "angr/tests/x86_64/minigzip_gcc17.0.0_O2": {"functions":131,"unsettled":0,"right":12539,"wrong":0,"unknown":0,"incomplete":7,"frame":{"right":0,"wrong":0,"unknown":0}},

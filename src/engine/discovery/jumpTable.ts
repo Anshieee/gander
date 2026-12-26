@@ -1,5 +1,6 @@
 import type { Instruction } from "../../decoder/index.ts";
 import { type Address, address } from "../../shared/index.ts";
+import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { PathValues, Value } from "./values.ts";
 
@@ -41,6 +42,15 @@ export function* readTargets(memory: Memory, { address: table, base, limit }: Ju
     if (end !== null && at >= end) return;
     yield base === null ? memory.readPointer(at) : readRelative(memory, at, base);
   }
+}
+
+/** The targets of a table that only has its address and its size: compilers write addresses, or distances from the table. null: neither goes to code. */
+export function readTable(memory: Memory, code: Code, table: Address, entries: number): Address[] | null {
+  for (const base of [null, table]) {
+    const targets = [...readTargets(memory, { address: table, base, limit: { kind: "exact", entries } }, null)];
+    if (targets.every((to) => to !== null && code.positionOf(to) !== null && !code.isData(to))) return targets as Address[];
+  }
+  return null;
 }
 
 const entrySize = (base: Address | null) => (base === null ? 8 : 4);

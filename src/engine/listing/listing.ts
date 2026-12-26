@@ -38,7 +38,7 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
   const { code, debug, edits } = open;
   const jumps = new Map(entry.kind === "code" ? entry.switches.map((through) => [through.from, through]) : []);
   const blocks = findBlocks(code, entry).values();
-  const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter(({ to }) => open.functions.neverReturns(to)).map(({ from }) => from) : []);
+  const lastCalls = new Set(entry.kind === "code" ? entry.calls.filter((call) => open.functions.endsAt(entry.address, call)).map(({ from }) => from) : []);
   let block: Block | undefined;
   const values = entry.kind === "code" ? describeValues(open, entry) : null;
   const texts = Map.groupBy(entry.kind === "code" ? findCodeTexts(code, entry) : [], (text) => text.address);

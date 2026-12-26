@@ -6,11 +6,21 @@ import type { StubFinder } from "./stubs.ts";
 
 const POINTER_SIZE = 8;
 
-/** The positions of functions whose address is in the data, in an image that the system never moves. */
-export function findPointers(code: Code, memory: Memory, stubs: StubFinder, { mappings, imports }: Image): number[] {
+/** Numbers in the data that can be addresses of code, as positions. */
+export interface Pointers {
+  /** The code there looks like the start of a function, or is a stub. */
+  likely: number[];
+  /** Few of the others are functions, except in a program whose compiler did not align all of them. */
+  others: number[];
+}
+
+/** An image that the system never moves has no list of its pointers to code, so this looks for them. In the others there is nothing to find. */
+export function findPointers(code: Code, memory: Memory, stubs: StubFinder, { fixedAddress, mappings, imports }: Image): Pointers {
+  if (!fixedAddress) return { likely: [], others: [] };
   // Before the system writes the address of an import, its slot can lead back to the import stub.
   const slots = new Set(imports.flatMap((entry) => entry.slots));
-  const found = new Set<number>();
+  const likely = new Set<number>();
+  const others = new Set<number>();
   for (const { address: start, source, permissions } of mappings) {
     if (permissions.execute || !source) continue;
     const bytes = memory.read(start, Number(source.size));
@@ -19,8 +29,9 @@ export function findPointers(code: Code, memory: Memory, stubs: StubFinder, { ma
       // Programs use only the low 47 bits. This check is much faster than reading a bigint.
       if (view.getUint32(at + 4, true) > 0x7fff) continue;
       const to = address(view.getBigUint64(at, true));
-      if ((code.looksLikeFunction(to) || stubs.startsStub(to)) && !slots.has(address(start + BigInt(at)))) found.add(code.positionOf(to)!);
+      if (code.isData(to) || slots.has(address(start + BigInt(at)))) continue;
+      (code.looksLikeFunction(to) || stubs.startsStub(to) ? likely : others).add(code.positionOf(to)!);
     }
   }
-  return [...found];
+  return { likely: [...likely], others: [...others] };
 }

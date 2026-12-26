@@ -1481,6 +1481,42 @@
   },
   "differences": []
  },
+ "debian-bookworm/usr/bin/python3.11": {
+  "kind": "program",
+  "summary": {
+   "relocations": 517,
+   "needed": 4,
+   "sections": 31,
+   "imports": 512,
+   "functionSymbols": {
+    "static": 0,
+    "dynamic": 1475
+   },
+   "hints": 11288,
+   "unwindRecords": 9810,
+   "debug": null,
+   "coverage": {
+    "decoded": 196325,
+    "unknown": 0
+   },
+   "problems": [],
+   "fingerprints": {
+    "header": "74c3a1064d",
+    "mappings": "b91e39a017",
+    "sections": "6a6d489bbc",
+    "symbols": "c4c404191e",
+    "imports": "7c07ccb2f2",
+    "functionHints": "d35276ea98",
+    "codeExtents": "47b65b048c",
+    "constructors": "8b23d7af0d",
+    "copies": "7354bfa43b",
+    "coverage": "9276a35953",
+    "relocations": "5dd5aa8ed0",
+    "callFrames": "c16e9ef03d"
+   }
+  },
+  "differences": []
+ },
  "debian-etch/lib/modules/2.6.18-6-amd64/kernel/lib/crc-ccitt.ko": {
   "kind": "program",
   "summary": {

@@ -22,8 +22,8 @@ interface Help {
 /** A command that only needs what the loader reads, so it is fast on a large file. */
 export interface ImageCommand extends Help { needs: "image"; run(image: Image): Rows | Report }
 
-/** `remove`: the user takes something away and does not write it. `libraries`: the files and folders where they can be. `headers`: how to read one. `own`: without what comes from known libraries. */
-export interface FileOptions { path: string; remove: boolean; libraries: readonly string[]; headers: HeaderOptions; own: boolean }
+/** `remove`: the user takes something away and does not write it. `libraries`: the files and folders where they can be. `headers`: how to read one. `own`: without what comes from known libraries. `analyzeAgain`: the file with the corrections of now. */
+export interface FileOptions { path: string; remove: boolean; libraries: readonly string[]; headers: HeaderOptions; own: boolean; analyzeAgain(): Promise<OpenImage> }
 
 /** A command that needs the functions of the file and its debug information. */
 export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, options: FileOptions): Rows | Report | Problem | Promise<Rows | Report | Problem> }
