@@ -5,6 +5,7 @@ import { TABLE_HEADER } from "../classes/readClasses.ts";
 import type { Switch } from "../discovery/function.ts";
 import { numberIn, numberReference } from "../discovery/numberReference.ts";
 import type { OpenImage } from "../openImage.ts";
+import { floatRead } from "./floatRead.ts";
 import { insideVariable } from "../values/insideVariable.ts";
 
 /** What an instruction or a pointer in the data points to. */
@@ -16,16 +17,21 @@ export type Reference =
   | { kind: "inside"; address: Address; name: string }
   | { kind: "string"; address: Address; text: string }
   | { kind: "address"; address: Address }
+  /** A number with a fraction, in data that never changes. */
+  | { kind: "number"; address: Address; text: string }
   | { kind: "switch"; switch: Switch };
 
+/** What there is at an address, without looking at who uses it. */
+export type PlaceReference = Exclude<Reference, { kind: "number" }>;
+
 /** Like `describeAddress`, for what is surely an address. A plain number can be in the middle of a large variable by chance. */
-export function describePointer(open: OpenImage, to: Address): Reference {
+export function describePointer(open: OpenImage, to: Address): PlaceReference {
   const reference = describeAddress(open, to);
   const name = reference.kind === "address" ? insideVariable(open, to) : null;
   return name === null ? reference : { kind: "inside", address: to, name };
 }
 
-export function describeAddress(open: OpenImage, to: Address): Reference {
+export function describeAddress(open: OpenImage, to: Address): PlaceReference {
   const at = open.functions.functionInSlot(to) ?? open.functions.realStart(to);
   const imported = open.functions.importInSlot(at) ?? open.functions.importAt(at);
   if (imported) return { kind: "import", import: imported };
@@ -36,6 +42,13 @@ export function describeAddress(open: OpenImage, to: Address): Reference {
   if (name !== null) return { kind: "symbol", address: at, name };
   const text = open.code.isData(at) ? readString(open, at) : null;
   return text === null ? { kind: "address", address: at } : { kind: "string", address: at, text };
+}
+
+/** What an instruction reads, writes or takes the address of. */
+export function describeUsed(open: OpenImage, instruction: Instruction, at: Address, mnemonic: string): Reference {
+  const reference = describePointer(open, at);
+  const number = reference.kind === "address" || reference.kind === "string" ? floatRead(open, instruction, mnemonic) : null;
+  return number ? { kind: "number", ...number } : reference;
 }
 
 /** What the number in an instruction points to, when it is an address. In `lea rax, [0x402010]` it is the place itself, which `memory` has. */
@@ -55,6 +68,7 @@ export function referenceText(reference: Reference): string {
     case "inside": return reference.name;
     case "string": return JSON.stringify(reference.text);
     case "address": return hex(reference.address);
+    case "number": return `${reference.text} at ${hex(reference.address)}`;
     case "switch": return `switch with ${countCases(reference.switch)} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
   }
 }
@@ -77,8 +91,12 @@ export function readString({ memory }: OpenImage, at: Address, minimum = MIN_STR
   return decodeText(data.subarray(0, end));
 }
 
+/** What goes after an escape in the codes for colors and keys of a terminal, such as `\x1b[31m`. Any other control letter is more often in data than in text. */
+export const AFTER_ESCAPE = "[]()O";
+const NOT_TEXT = /(?![\t\r\n]|\x1b[[\]()O])[\p{Cc}\p{Co}\p{Cn}\ufffd]/u;
+
 /** null: the bytes are not text that people read. */
 export function decodeText(bytes: Uint8Array): string | null {
   const text = new TextDecoder().decode(bytes);
-  return /(?![\t\r\n])[\p{Cc}\p{Co}\p{Cn}\ufffd]/u.test(text) ? null : text;
+  return NOT_TEXT.test(text) ? null : text;
 }

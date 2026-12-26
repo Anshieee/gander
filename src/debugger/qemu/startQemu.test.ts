@@ -38,6 +38,11 @@ test("the container gets new copies of the input and of what the peers say, beca
   expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve any 80 /given/peer0-0\nsend udp 8080 /given/peer1-0 /given/peer1-1"]);
 });
 
+test("the input can be a device", async () => {
+  const given = await copyGiven(join(folder, "running"), "/dev/null", []);
+  expect(await Bun.file(join(given, "input")).text()).toBe("");
+});
+
 test("a Docker that does not answer is not one without the image", async () => {
   const fake = async (name: string, script: string) => {
     await Bun.write(join(folder, name), `#!/bin/sh\n${script}\n`);

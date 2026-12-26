@@ -8,7 +8,7 @@ import { type CodeText, findCodeTexts } from "../texts/findCodeTexts.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { type Cases, findCases } from "./cases.ts";
 import { readFunction } from "./instructions.ts";
-import { describeAddress, describeNumber, describePointer, type Reference } from "./reference.ts";
+import { describeAddress, describeNumber, describeUsed, type Reference } from "./reference.ts";
 
 export type ListingRow =
   | {
@@ -66,14 +66,15 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     const through = jumps.get(address);
     const target = "to" in flow ? flow.to : null;
     const { memory } = piece.instruction;
+    const text = code.text(offset);
     const number = describeNumber(open, piece.instruction);
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
-      text: code.text(offset),
+      text,
       target,
       cases: cases?.get(address) ?? [],
-      reference: through ? { kind: "switch", switch: through } : target !== null ? describeAddress(open, target) : memory !== null ? describePointer(open, memory) : number,
+      reference: through ? { kind: "switch", switch: through } : target !== null ? describeAddress(open, target) : memory !== null ? describeUsed(open, piece.instruction, memory, text.mnemonic) : number,
       number: memory === null ? null : number,
       source: debug.lines.at(address),
       neverReturns: lastCalls.has(address),

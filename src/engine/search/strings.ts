@@ -1,6 +1,6 @@
 import { type Address, address } from "../../shared/index.ts";
 import { isIndexed } from "../discovery/numberReference.ts";
-import { decodeText } from "../listing/reference.ts";
+import { AFTER_ESCAPE, decodeText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { locate } from "../session/place.ts";
 import type { CodeText } from "../texts/findCodeTexts.ts";
@@ -96,6 +96,7 @@ const isStartOfLetter = (byte: number) => byte < 0x80 || byte >= 0xc0;
 /** 0: it is not a letter. */
 function sizeOfLetter(bytes: Uint8Array, at: number): number {
   const byte = bytes[at]!;
+  if (byte === 0x1b && at + 1 < bytes.length) return AFTER_ESCAPE.includes(String.fromCharCode(bytes[at + 1]!)) ? 1 : 0;
   if (byte < 0x80) return (byte >= 0x20 && byte < 0x7f) || byte === 0x09 || byte === 0x0a || byte === 0x0d ? 1 : 0;
   const size = byte >= 0xc2 && byte < 0xe0 ? 2 : byte >= 0xe0 && byte < 0xf0 ? 3 : byte >= 0xf0 && byte < 0xf5 ? 4 : 0;
   for (let i = 1; i < size; i++) if (at + i >= bytes.length || bytes[at + i]! >> 6 !== 2) return 0;

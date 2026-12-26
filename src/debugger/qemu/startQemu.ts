@@ -1,5 +1,5 @@
 import { realpathSync, rmSync } from "node:fs";
-import { constants, copyFile, mkdir, mkdtemp } from "node:fs/promises";
+import { constants, copyFile, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type Connected, runCommand } from "../connect.ts";
@@ -97,7 +97,11 @@ export async function copyGiven(temporary: string, input: string | null, peers: 
   await mkdir(temporary, { recursive: true });
   const given = realpathSync(await mkdtemp(join(temporary, "given-")));
   const files = [...(input === null ? [] : [{ file: input, name: "input" }]), ...peers.flatMap(({ files }, index) => files.map((file, i) => ({ file, name: `peer${index}-${i}` })))];
-  await Promise.all(files.map(({ file, name }) => copyFile(file, join(given, name), constants.COPYFILE_FICLONE))); // most disks do not copy the data
+  await Promise.all(files.map(async ({ file, name }) => {
+    const to = join(given, name);
+    if ((await stat(file)).isFile()) await copyFile(file, to, constants.COPYFILE_FICLONE); // most disks do not copy the data
+    else await writeFile(to, await readFile(file)); // such as /dev/null, and the pipe of `--stdin <(printf hello)`
+  }));
   return given;
 }
 

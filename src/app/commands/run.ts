@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
@@ -61,7 +62,7 @@ export const runCommands: Record<string, ProcessCommand> = {
         if ("problem" in question) return question;
         wanted.push(question);
       }
-      if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
+      if (input !== null && !existsSync(input)) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
       if (server !== null && isRoot) return { problem: "--root is for the QEMU of gander. With --debug, the user is the one who starts the server" };
       if (server !== null && record !== null) return { problem: "only the QEMU of gander can record, so --record does not go with --debug" };
@@ -72,7 +73,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
         const [, protocol = "any", port, file] = /^(?:(tcp|udp):)?(\d{1,5})=(.+)$/s.exec(text) ?? [];
         if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt or udp:53=answer.bin` };
-        if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
+        if (!existsSync(file)) return { problem: `there is no file ${file}` };
         const known = peers.find((peer) => peer.port === Number(port));
         if (known && (kind === "serve" || known.kind === "serve")) return { problem: `with --serve, there can only be one file for the port ${port}` };
         if (known && known.protocol !== protocol) return { problem: `the files for the port ${port} are one conversation, so all of them need the same protocol` };
