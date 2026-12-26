@@ -3,6 +3,7 @@ import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { OpenImage } from "../openImage.ts";
 import { alignCode } from "./alignCode.ts";
 import { type CodeShape, RUN } from "./codeShape.ts";
+import { textWithoutField } from "./fields.ts";
 import { movedSlots, slotOf, textWithoutSlot } from "./stackSlots.ts";
 import type { Targets } from "./targets.ts";
 
@@ -100,12 +101,14 @@ function fillGaps(places: Int32Array, before: readonly Instruction[], after: rea
   }
 }
 
-/** The longest list of pairs in order. An equal line is better than one that only has another place of the stack. */
+/** The longest list of pairs in order. An equal line is better than one that only has another place of the stack, and that one is better than another field. */
 function pairGap(places: Int32Array, start: number, end: number, startNext: number, endNext: number, before: readonly Instruction[], after: readonly Instruction[], oldHashes: Uint32Array, nextHashes: Uint32Array): void {
   const [height, width] = [end - start, endNext - startNext];
   if (height === 0 || width === 0 || height * width > MAX_STEPS) return;
   const [oldTexts, nextTexts] = [before.slice(start, end).map(textWithoutSlot), after.slice(startNext, endNext).map(textWithoutSlot)];
-  const worth = (i: number, j: number) => (oldHashes[start + i] === nextHashes[startNext + j] ? 3 : oldTexts[i] !== null && oldTexts[i] === nextTexts[j] ? 2 : 0);
+  const [oldFields, nextFields] = [before.slice(start, end).map(textWithoutField), after.slice(startNext, endNext).map(textWithoutField)];
+  const isEqual = (one: string | null, other: string | null) => one !== null && one === other;
+  const worth = (i: number, j: number) => (oldHashes[start + i] === nextHashes[startNext + j] ? 300 : isEqual(oldTexts[i]!, nextTexts[j]!) ? 200 : isEqual(oldFields[i]!, nextFields[j]!) ? 1 : 0);
   const row = width + 1;
   const best = new Int32Array((height + 1) * row);
   for (let i = height - 1; i >= 0; i--) for (let j = width - 1; j >= 0; j--) {

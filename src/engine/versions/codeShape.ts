@@ -4,6 +4,7 @@ import { readFunction } from "../listing/instructions.ts";
 import { readString } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Address, address } from "../../shared/index.ts";
+import { SourceLines, textWithoutBuild } from "./sourceLines.ts";
 
 /** An address outside of the function that an instruction uses. `index`: which instruction. */
 export interface OuterReference { index: number; to: Address }
@@ -21,6 +22,8 @@ export interface CodeShape {
   key: string;
 }
 
+/** The hash of all the instructions that only give the line of the source. */
+const SOURCE_LINE = 1;
 const PRIME = 0x01000193;
 export const mix = (hash: number, value: number) => Math.imul(hash ^ value, PRIME);
 
@@ -32,7 +35,7 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
   const isInside = (at: Address) => entry.ranges.some(({ address, size }) => at >= address && at < address + BigInt(size));
   const inner: [index: number, to: readonly Address[]][] = [];
   const cases = new Map(entry.switches.map(({ from, targets }) => [from, targets]));
-  let [low, high] = [0x811c9dc5, 0x9747b28c];
+  const lines = new SourceLines();
   for (const piece of readFunction(code, entry)) {
     if (piece.kind !== "instruction") continue;
     const { instruction } = piece;
@@ -44,17 +47,23 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
     const [from, to] = isOuter || isJump ? fieldOf(address(at + BigInt(instruction.size)), bytes, target) : [0, 0];
     let hash = 0x811c9dc5;
     for (let i = 0; i < bytes.length; i++) if (i < from || i >= to) hash = mix(hash, bytes[i]!);
+    const content = isOuter ? contentOf(open, target) : "";
     if (isOuter) {
-      hash = mix(hash, textHash(contentOf(open, target)));
+      hash = mix(hash, textHash(content));
       references.push({ index: positions.length, to: target });
     }
     const targets = isJump && !isOuter ? [target] : cases.get(at);
     if (targets) inner.push([positions.length, targets]);
     positions.push(instruction.offset);
     hashes.push(hash >>> 0);
-    low = mix(low, hash);
-    high = mix(high ^ (high >>> 13), hash ^ positions.length);
+    const line = lines.read(hashes.length - 1, instruction, content.startsWith("text ") ? content.slice(5) : null);
+    if (line !== null) hashes[line] = SOURCE_LINE;
   }
+  let [low, high] = [0x811c9dc5, 0x9747b28c];
+  hashes.forEach((hash, index) => {
+    low = mix(low, hash);
+    high = mix(high ^ (high >>> 13), hash ^ (index + 1));
+  });
   const indexes = new Map(positions.map((position, i) => [position, i]));
   const jumps = new Map(inner.map(([index, targets]) => [index, targets.map((to) => indexes.get(code.positionOf(to) ?? -1) ?? -1)]));
   for (const [from, targets] of jumps) for (const to of targets) {
@@ -93,11 +102,15 @@ function fieldOf(end: Address, bytes: Uint8Array, target: Address): [from: numbe
 
 /** What stays the same when the target moves: the name of an import, and the text of a string. "": nothing. */
 export function contentOf(open: OpenImage, at: Address): string {
-  const real = open.functions.realStart(at);
-  const imported = open.functions.importInSlot(real) ?? open.functions.importAt(real);
+  const imported = importedAt(open, at);
   if (imported) return `import ${imported.name}`;
   const text = open.code.isData(at) ? readString(open, at, 4) : null;
-  return text === null ? "" : `text ${text}`;
+  return text === null ? "" : `text ${textWithoutBuild(text)}`;
+}
+
+function importedAt(open: OpenImage, at: Address) {
+  const real = open.functions.realStart(at);
+  return open.functions.importInSlot(real) ?? open.functions.importAt(real);
 }
 
 function textHash(text: string): number {

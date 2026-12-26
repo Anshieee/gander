@@ -1,0 +1,68 @@
+import type { OpenImage } from "../openImage.ts";
+import { type CodeShape, contentOf } from "./codeShape.ts";
+import { fieldOf, textWithoutField } from "./fields.ts";
+import type { Instruction, PairedLines } from "./pairLines.ts";
+import { isSource } from "./sourceLines.ts";
+import { slotOf } from "./stackSlots.ts";
+
+/** What a function has now that says why it changed. A fix of a bug often adds a comparison, a message or a call. */
+export interface WhatChanged {
+  /** Comparisons that the old code does not have, with the jump that uses them, as in `cmp eax, 0x1000 (ja)`. Those with a number other than 0, 1 and -1 are first: they can be a limit. */
+  checks: readonly string[];
+  /** Imports and texts that the old code does not use. */
+  uses: readonly { kind: "import" | "text"; text: string }[];
+  /** All that changed is how far from a pointer it reads or writes. null: something else changed too. */
+  offsets: readonly { from: number; to: number }[] | null;
+}
+
+export function whatChanged(old: OpenImage, next: OpenImage, one: CodeShape, other: CodeShape, { before, after, places, changed }: PairedLines): WhatChanged {
+  const kept = new Set(places.filter((place, index) => place >= 0 && !changed.has(index)));
+  const gone = before.flatMap((_, index) => (places[index]! < 0 || changed.has(index) ? [index] : []));
+  const added = after.flatMap((_, index) => (kept.has(index) ? [] : [index]));
+  const left = Map.groupBy(before.flatMap((_, index) => checkAt(before, index) ?? []), ({ key }) => key);
+  const checks = [...kept, ...added].flatMap((index) => checkAt(after, index) ?? []).filter(({ key }) => !left.get(key)?.pop()); // a check that is still there takes its own one first
+  const known = new Set(one.references.map(({ to }) => contentOf(old, to)));
+  const isAdded = new Set(added);
+  const uses = new Set(other.references.flatMap(({ index, to }) => (isAdded.has(index) ? [contentOf(next, to)] : [])).filter((content) => content !== "" && !known.has(content)));
+  return {
+    checks: [...new Set(checks.toSorted((a, b) => Number(b.isLimit) - Number(a.isLimit)).map(({ text }) => text))],
+    uses: [...uses].flatMap((content) => {
+      const [, kind, text] = /^(import|text) ([^]*)$/.exec(content)!;
+      return isSource(text!) ? [] : [{ kind: kind as "import" | "text", text: text! }];
+    }),
+    offsets: added.length === gone.length ? offsetsOf(gone.map((index) => [before[index]!, after[places[index]!]])) : null,
+  };
+}
+
+function offsetsOf(pairs: readonly (readonly [Instruction, Instruction | undefined])[]): WhatChanged["offsets"] {
+  const found = new Map<string, { from: number; to: number }>();
+  for (const [one, other] of pairs) {
+    if (!other || fieldOf(one) === null || textWithoutField(one) !== textWithoutField(other)) return null;
+    const [from, to] = [fieldOf(one)!, fieldOf(other)!];
+    if (from === to) return null;
+    found.set(`${from} ${to}`, { from, to });
+  }
+  return found.size === 0 ? null : [...found.values()];
+}
+
+/** How many instructions a compiler puts between a comparison and its jump at most. */
+const NEAR = 3;
+const REGISTER = /\b(?:[re]?(?:[abcd]x|[sd]i|bp)|[abcd][lh]|[sd]il|bpl|r\d+[bwd]?)\b/g;
+
+/** The same comparison in both versions has the same key, also with other registers, in another place of the stack, or with the opposite jump. */
+function checkAt(rows: readonly Instruction[], index: number): { key: string; text: string; isLimit: boolean } | null {
+  const row = rows[index]!;
+  const { mnemonic, operands } = row.text;
+  if (mnemonic !== "cmp" && mnemonic !== "test") return null;
+  const jump = rows.slice(index + 1, index + 1 + NEAR).find(({ text }) => /^(?:j(?!mp)|set|cmov)/.test(text.mnemonic))?.text.mnemonic;
+  if (jump === undefined) return null;
+  const place = slotOf(row) === null ? operands : operands.replace(/\[[^\]]*\]/, "[stack]");
+  const shape = place.replace(/\[(?!stack)[^\]]*\]/, "[]").replace(REGISTER, "register");
+  return { key: `${mnemonic} ${shape} ${kindOfJump(jump)}`, text: `${mnemonic} ${operands} (${jump})`, isLimit: mnemonic === "cmp" && /, (?!-?[01]$)-?(?:0x)?[0-9a-f]+$/.test(operands) && !/, [a-d][hl]$/.test(operands) };
+}
+
+/** A fix can also be the same comparison without the sign. */
+function kindOfJump(mnemonic: string): string {
+  const condition = mnemonic.replace(/^(?:j|set|cmov)/, "");
+  return /^n?[ab]/.test(condition) ? "without sign" : /^n?[gl]/.test(condition) ? "with sign" : /^n?[ez]$/.test(condition) ? "equal" : condition.replace(/^n/, "");
+}
