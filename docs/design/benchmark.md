@@ -114,6 +114,12 @@ Fixed after round 2:
 - **No way to read the memory of a core.** `strings`, `bytes` and `uses` take a core dump, and `heap` says where its heap is broken. In `database` it is one command: the block at `0x642f80`.
   In 20 core dumps with glibc 2.31, 2.39, 2.42 and 2.44, `heap` has the 7,040 blocks that the programs printed. Between two broken blocks it leaves some out, which was 8 of them.
 
+Fixed after round 2, each one a command that did not take what another one takes:
+- **`run` and `links` wanted another folder in `--libraries`.** `rootfs/lib` works in both now. When no folder has the loader, `run` says that the libraries are those of Debian.
+- **`write:` in `--at` did not take a sum.** `write:0x567960+0x150:4` works, as in `--read`.
+- **`strings program gc` did not show `"gc"`.** Strings of one to three letters are there for who looks for them, when something uses them.
+- **`run --stdin /dev/null` failed.** It works, and so does `<(...)` of a shell.
+
 From round 2, not fixed yet. The first ones cost most:
 
 | What | Seen in | Example |
@@ -122,12 +128,8 @@ From round 2, not fixed yet. The first ones cost most:
 | Code of the C++ library fills a function | `ledger`, both groups | one line for each `std::string::push_back` |
 | One command for each function | most exercises | the code of all the own functions of a library, without stubs |
 | A table of virtual functions looks like a text | `ledger` | `lea rcx, [rip + 0x1ae783] ; "Pd@"`, and it is the one of `NewFormat` |
-| `run` and `links` want another folder in `--libraries` | `firmware-wifi` | `rootfs/lib` works in `links` and not in `run`. A folder without the loader is ignored without a message |
-| `write:` in `--at` does not take a sum | `engine` | `write:0x567960+0x150:4`, and `--read` takes it |
-| `strings` with a text leaves out short ones | `engine` | `strings program gc` does not show `"gc"` |
 | A string with one letter has no text in a note | `firmware-wifi` | `(no name)` in place of `"\\"` |
 | `functions --own` starts with pieces of the stubs | `ledger` | about 30 rows such as `sub_40101e`, of 2 bytes |
-| `run --stdin /dev/null` fails | `versions` | "there is no file /dev/null" |
 | gander uses the default context of Docker | our own work | after Docker Desktop started, its images were not there |
 
 ## What others do, and what we took

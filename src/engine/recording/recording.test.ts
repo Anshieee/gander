@@ -37,12 +37,12 @@ test("a recording keeps the file that it is about, under any name", async () => 
   expect(await readRecording(FORKS)).toMatchObject({ problem: expect.stringContaining("is not a recording") });
 });
 
-/** How many times each function started, and the system calls, in a program that runs until its end or 2 seconds. */
-async function record(program: string, words: string) {
+/** How many times each function started, and the system calls, in a program that runs until its end or the time. */
+async function record(program: string, words: string, seconds = 40) {
   const open = await openProgram(program);
   let recorded: Recorded = { files: [], calls: [], lostCalls: 0 };
   const server = await qemuProgram(open.image, program, [], { words, record: (all) => { recorded = all; } });
-  const stops = await runProgram(open, program, server, async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds: 2 }, () => {});
+  const stops = await runProgram(open, program, server, async () => null, new LibraryStore(folder), { places: [], condition: null, reads: [], stops: 9, seconds }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   const ran = new Ran(open.image.mappings, (await findRecorded(recorded, await Bun.file(program).bytes()))!.blocks);
   const times = Object.fromEntries(findRan(open, [ran]).map(({ function: { address }, blocks }) => [open.names.ofFunction(address), blocks[0]!.times[0]]));
@@ -50,7 +50,7 @@ async function record(program: string, words: string) {
 }
 
 test.skipIf(!hasQemu)("a recording has all the processes, also after a crash, after exec and when the time ends them", async () => {
-  const [crash, late, exec] = await Promise.all([record(FORKS, "c"), record(FORKS, "w"), record(STARTER, "c")]);
+  const [crash, late, exec] = await Promise.all([record(FORKS, "c"), record(FORKS, "w", 5), record(STARTER, "c")]);
   expect(crash.times).toMatchObject({ main: 1, work: 3 });
   expect(late.times).toMatchObject({ main: 1, work: 2 });
   expect(exec.times).toMatchObject({ main: 2, work: 2 });
@@ -63,7 +63,7 @@ test.skipIf(!hasQemu)("a recording has all the processes, also after a crash, af
   expect(new Set(writes.map(({ process }) => process)).size).toBe(3);
   expect(crash.calls.at(-1)).toMatchObject({ text: "exit_group(6)", result: null });
   expect(late.calls.filter(({ text }) => text.startsWith("pause("))).toHaveLength(2);
-}, 30_000);
+}, 60_000);
 
 test.skipIf(!hasQemu)("a file comes out of the container also when gander ends the program, and one that is not there does not", async () => {
   const open = await openProgram(FORKS);

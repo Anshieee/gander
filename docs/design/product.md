@@ -284,7 +284,7 @@ gander ./a.out --debug "qemu argument"
 
 `qemu` runs the program in QEMU, so it works on any computer with Docker or Podman, also with an ARM processor. gander builds
 the image the first time. The container has no network. It can only read the folder of the program and the current one, but not
-the home folder or the whole disk when gander starts there. It is not a safe place for malware. The libraries are those of Debian, or those of the first folder of `--libraries` that has the loader of the program. Any
+the home folder or the whole disk when gander starts there. It is not a safe place for malware. The libraries are those of Debian, or those of the first folder of `--libraries` that has the loader of the program. `rootfs/lib` works as `rootfs` does. When no folder has the loader, `notes` says it. Any
 other server of the protocol of gdb works too, also one that says less than `gdbserver`.
 
 `gander run` does the same without the screen, in one answer, which is what an agent needs:
@@ -301,7 +301,7 @@ leaves out the stops where it is not true. `u32[rsp+8]` is what is in memory the
 the brackets say memory, as in assembly. `u32(rdi)` would look like a conversion, so it is an error that says what to write, as is `edi<0`, which is never true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
 static program without names.
 
-`--at write:counter` stops at each write to a variable, and `--at write:0x7f3a10:8` at each one to 8 bytes of the process, such as the heap:
+`--at write:counter` stops at each write to a variable, and `--at write:0x7f3a10:8` at each one to 8 bytes of the process, such as the heap. The place can be a sum, such as `write:0x7f3a10+0x150:4`:
 
 ```
 stopped  it writes counter

@@ -4,6 +4,7 @@ import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 import { fileNames } from "./fileNames.ts";
+import { hasFolder, whyNotGiven } from "./givenFiles.ts";
 import { OutputFile } from "./outputFile.ts";
 import { describeStop } from "./stop.ts";
 import { findWatched } from "./watched.ts";
@@ -62,7 +63,8 @@ export const runCommands: Record<string, ProcessCommand> = {
         if ("problem" in question) return question;
         wanted.push(question);
       }
-      if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
+      const wrongInput = input === null ? null : await whyNotGiven(input);
+      if (wrongInput !== null) return { problem: wrongInput };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
       if (server !== null && isRoot) return { problem: "--root is for the QEMU of gander. With --debug, the user is the one who starts the server" };
       if (server !== null && record !== null) return { problem: "only the QEMU of gander can record, so --record does not go with --debug" };
@@ -73,7 +75,8 @@ export const runCommands: Record<string, ProcessCommand> = {
       for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
         const [, protocol = "any", port, file] = /^(?:(tcp|udp):)?(\d{1,5})=(.+)$/s.exec(text) ?? [];
         if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt or udp:53=answer.bin` };
-        if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
+        const wrongFile = await whyNotGiven(file);
+        if (wrongFile !== null) return { problem: wrongFile };
         const known = peers.find((peer) => peer.port === Number(port));
         if (known && (kind === "serve" || known.kind === "serve")) return { problem: `with --serve, there can only be one file for the port ${port}` };
         if (known && known.protocol !== protocol) return { problem: `the files for the port ${port} are one conversation, so all of them need the same protocol` };
@@ -99,6 +102,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, onOutput: written && written.add, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, badUses, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
+      if (typeof program === "object" && program.loader !== null && program.system === null && await hasFolder(places)) answer.at(-1)!.notes.push(`no folder of --libraries has ${program.loader}, so the program ran with the libraries of Debian. The folder has to be the root of a system, or be inside of one`);
       if (written !== null) answer.at(-1)!.notes.push(await orProblem(written.path, async () => `${written.path} has the ${written.close()} bytes that the program wrote`));
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
       for (const [from, to] of wantedFiles) {
