@@ -1,5 +1,5 @@
 /** The cases of the benchmark, and the files that an agent gets for each one. */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -42,5 +42,5 @@ export async function copyFiles(one: Case, folder: string): Promise<void> {
     }
     writeFileSync(join(folder, name), readFileSync(kept), { mode: name === "program" ? 0o755 : 0o644 });
   }
-  if (one.built) for (const name of readdirSync(join(BUILT, one.built))) copyFileSync(join(BUILT, one.built, name), join(folder, name));
+  if (one.built) for (const name of readdirSync(join(BUILT, one.built))) cpSync(join(BUILT, one.built, name), join(folder, name), { recursive: true });
 }

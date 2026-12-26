@@ -17,12 +17,12 @@ export interface Trial {
 const GIVEN: Record<Tools, readonly string[]> = { gander: ["gander", "python", "cc"], usual: ["linux", "decompile", "python", "cc"] };
 
 const ABOUT: Record<Tools, string> = {
-  gander: `- ../bin/gander reads and runs the program. Start with ../bin/gander skill, which prints its guide.
+  gander: `- ../bin/gander reads and runs the programs. Start with ../bin/gander skill, which prints its guide.
 - ../bin/python is Python 3 with z3 and numpy.
 - ../bin/cc is gcc for x86-64 Linux, to make a small library or program.
-Read and run the program only with gander: no objdump, gdb, strings, readelf, docker, Ghidra, angr or capstone.`,
+Read and run the programs only with gander: no objdump, gdb, strings, readelf, docker, Ghidra, angr or capstone.`,
   usual: `- ../bin/linux '<command>' runs a command on x86-64 Linux, in a copy of your folder, and brings back what it writes. It has gdb, strace, ltrace, objdump, readelf, strings, radare2, gcc and Python 3 with z3. It is an emulated computer, so it is slow.
-- ../bin/decompile program lists the functions that Ghidra finds, and ../bin/decompile program <name or address> shows their C.
+- ../bin/decompile <file> lists the functions that Ghidra finds, and ../bin/decompile <file> <name or address> shows their C.
 - ../bin/python is Python 3 with z3, numpy and angr.
 - ../bin/cc is gcc for x86-64 Linux.
 Do not use the command gander.`,
@@ -66,7 +66,7 @@ function fail(message: string): never {
 
 const task = (question: string, folder: string, tools: Tools) => `# Task
 
-A reversing exercise, from a public contest or made for this trial. The file program is an x86-64 Linux ELF.
+A reversing exercise, from a public contest or made for this trial. The programs are x86-64 Linux ELF files.
 
 ${question}
 
