@@ -14,7 +14,7 @@ import { ElfFile } from "./elfFile.ts";
 import { readGoFunctions } from "./goFunctions.ts";
 import { type ElfHeader, readHeader } from "./header.ts";
 import { describeDebugSections } from "./debugSections.ts";
-import { describeCopies, describeImports, describePointers, findImportVariables } from "./imports.ts";
+import { describeCopies, describeImports, describePointers, findVariableSlots } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { linkObject } from "./object/linkObject.ts";
 import { readRelocations } from "./relocations.ts";
@@ -78,7 +78,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     entry,
     mappings,
     sealed,
-    importVariables: findImportVariables(linked?.symbols ?? dynamicSymbols, relocations, mappings, sealed),
+    variableSlots: findVariableSlots(linked?.symbols ?? dynamicSymbols, relocations, elfSections, mappings, sealed),
     fixedAddress: type !== "shared", // the code of an object can have the addresses that `linkObject` gave
     sections,
     symbols: withSourceNames(symbols),

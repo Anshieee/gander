@@ -29,8 +29,8 @@ export interface Image {
   sections: readonly Section[];
   symbols: readonly ImageSymbol[];
   imports: readonly Import[];
-  /** The slots of imports that are variables of the program, as in `static void *(*get)(size_t) = malloc`. It can write another address there. */
-  importVariables: readonly Address[];
+  /** The slots of `imports` and `choices` that are variables of the program, as in `static void *(*get)(size_t) = malloc`. It can write another address there. */
+  variableSlots: readonly Address[];
   functionHints: readonly FunctionHint[];
   codeExtents: readonly CodeExtent[];
   /** The functions that do not take their arguments as C does. */

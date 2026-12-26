@@ -53,7 +53,7 @@ export const createNode = (source: Source = { kind: "unknown" }): Node => ({ sou
 /** For the address of a place of the stack, how far it is from `rsp` at the start of the function. null: it is something else. */
 export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? source.offset : null);
 
-export function readGlobal({ memory }: OpenImage, at: Address, width: number): Source {
+export function readGlobal({ memory, variables }: OpenImage, at: Address, width: number): Source {
   // The linker makes places with the address of a variable, so that the code of a library does not have it.
-  return memory.isSlot(at) ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
+  return memory.hasPointer(at) && !memory.canChange(at) && variables.at(at) === null ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
 }

@@ -13,6 +13,7 @@ const image = {
     { address: address(HIGH), size: 0x20n, source: { offset: fileOffset(0n), size: 0x10n }, permissions },
   ],
   pointers: [{ at: address(HIGH + 4n), to: address(0x1122334455667788n) }], imports: [], coverage: [],
+  choices: [], variableSlots: [], sealed: [],
 } as unknown as Image;
 const memory = new Memory(image, new Uint8Array(0x10).fill(0xaa));
 

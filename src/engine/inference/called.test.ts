@@ -43,8 +43,8 @@ test("a table says which functions its calls reach", async () => {
 test("without the size of the table, it ends at what is no function", async () => {
   const names = new Set(["steps", "commands", "other_steps"]);
   const calledIn = await readCalled("called", ({ symbols }) => ({ symbols: symbols.filter(({ name }) => !names.has(name)) }));
-  expect(calledIn("table")).toEqual(["one of 3: add, take, twice"]);
-  expect(calledIn("run")).toEqual(["one of 3: half, add, take"]);
+  expect(calledIn("table")).toEqual(["one of 3 or more: add, take, twice"]);
+  expect(calledIn("run")).toEqual(["one of 3 or more: half, add, take"]);
 });
 
 test("a register can keep the address of an import, or of one of two functions", async () => {
@@ -71,6 +71,22 @@ test("a pointer that the program can change only has its function at first", asy
   // Without symbols, it is still not a place that only the linker writes.
   const calledIn = await readCalled("called.so", ({ symbols }) => ({ symbols: symbols.filter(({ name }) => name !== "hook") }));
   expect(calledIn("changes_twice")).toEqual(["add at first", "add at first"]);
+});
+
+test("a place of the stack that something else can write does not keep its function", async () => {
+  for (const file of ["called", "called.so"]) {
+    const calledIn = await readCalled(file);
+    for (const name of ["by_address", "in_memory", "by_index"]) expect(calledIn(name).filter((text) => text !== "?")).toEqual([]);
+  }
+});
+
+test("a number that goes with the index moves the start of the table", async () => {
+  expect((await readCalled("called.so"))("column")).toEqual(["one of 3: take, twice, half"]);
+  for (const file of ["called", "called.so"]) expect((await readCalled(file))("middle")).toEqual(["one of 3: add, take, twice"]);
+});
+
+test("a variable with a function that the system chooses can change", async () => {
+  expect((await readCalled("called.so"))("changes_picked")).toEqual(["pick at first"]);
 });
 
 test("an address before a table does not start another one", async () => {

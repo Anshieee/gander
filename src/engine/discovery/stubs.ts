@@ -25,8 +25,8 @@ export class StubFinder {
   private readonly ofImports = new Map<string, number[]>();
   private readonly ofFunctions = new Map<Address, number[]>();
 
-  constructor(private readonly code: Code, { imports, importVariables, pointers, choices }: Image) {
-    this.variables = new Set(importVariables);
+  constructor(private readonly code: Code, { imports, variableSlots, pointers, choices }: Image) {
+    this.variables = new Set(variableSlots);
     this.bySlot = new Map<Address, SlotTarget>([
       ...pointers.filter(({ to, slot }) => slot && code.positionOf(to) !== null).map(({ at, to }) => [at, { kind: "function", address: to }] as const),
       // The function that chooses has the name, and the ones to choose from are `__memcpy_avx_unaligned` and others.

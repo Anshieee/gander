@@ -55,7 +55,7 @@ const libraryItem = (part: KnownPart | null) => (part?.library ? new Item({ ...p
 /** `through`: what gander knows about a call that does not have the address itself. */
 function targetItem({ names, signatures }: OpenImage, to: CallTarget, through: Called | null): Item {
   const [table, atFirst] = [through?.table ?? null, through?.canChange ?? false];
-  const how = [table === null ? "" : `in the table ${hex(table)}`, atFirst ? "at first" : ""].filter(Boolean).join(", ");
+  const how = [table === null ? "" : `in the table ${hex(table)}${through?.canHaveMore ? ", which can have more" : ""}`, atFirst ? "at first" : ""].filter(Boolean).join(", ");
   const itemOf = (at: Address | null, name: string, signature: string | null, text: string) => new Item({ kind: to.kind, address: at === null ? null : hex(at), name, signature, table: table === null ? null : hex(table), atFirst }, how ? `${text} (${how})` : text);
   switch (to.kind) {
     case "function": {

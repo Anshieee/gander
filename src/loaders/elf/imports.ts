@@ -1,6 +1,6 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { EncodedImport, ImportLibrary } from "../image/import.ts";
-import { type ElfRelocation, RELATIVE, WRITES_ADDRESS } from "./details.ts";
+import { CHOSEN, type ElfRelocation, RELATIVE, WRITES_ADDRESS } from "./details.ts";
 import type { AddressRange, Mapping } from "../image/mapping.ts";
 import type { Copy } from "../image/copy.ts";
 import type { Pointer } from "../image/pointer.ts";
@@ -19,9 +19,14 @@ const ADDRESS = 1;
 /** The sections that the linker makes for those places. When nothing outside can replace the symbol, a place there has the same relocation as any other pointer. */
 const SLOTS = new Set([".got", ".got.plt"]);
 
-export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], sections: readonly Pick<ElfSection, "name" | "address" | "size">[]): Pointer[] {
-  const tables = sections.filter(({ name }) => SLOTS.has(name));
-  const isSlot = (at: Address) => tables.some(({ address, size }) => at >= address && at < address + size);
+type SectionPlace = Pick<ElfSection, "name" | "address" | "size">;
+
+const slotTables = (sections: readonly SectionPlace[]) => sections.filter(({ name }) => SLOTS.has(name));
+const isIn = (at: Address, ranges: readonly { address: bigint; size: bigint }[]) => ranges.some(({ address, size }) => at >= address && at < address + size);
+
+export function describePointers(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], sections: readonly SectionPlace[]): Pointer[] {
+  const tables = slotTables(sections);
+  const isSlot = (at: Address) => isIn(at, tables);
   return relocations.flatMap(({ address: at, type, symbol: index, addend }) => {
     const symbol = symbols[index];
     if (type === RELATIVE) return [{ at, to: toAddress(BigInt.asUintN(64, addend)), slot: isSlot(at) }];
@@ -30,10 +35,15 @@ export function describePointers(symbols: readonly ElfSymbol[], relocations: rea
   });
 }
 
-export function findImportVariables(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], mappings: readonly Mapping[], sealed: readonly AddressRange[]): Address[] {
-  const isIn = (at: Address, ranges: readonly AddressRange[]) => ranges.some(({ address, size }) => at >= address && at < address + size);
+export function findVariableSlots(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[], sections: readonly SectionPlace[], mappings: readonly Mapping[], sealed: readonly AddressRange[]): Address[] {
   const written = mappings.filter(({ permissions }) => permissions.write);
-  return relocations.flatMap(({ address: at, type, symbol }) => (type === ADDRESS && symbols[symbol] && isUndefined(symbols[symbol]) && isIn(at, written) && !isIn(at, sealed) ? [at] : []));
+  const tables = slotTables(sections);
+  return relocations.flatMap(({ address: at, type, symbol }) => {
+    const isImport = type === ADDRESS && symbols[symbol] !== undefined && isUndefined(symbols[symbol]);
+    // Only the sections say which places of functions to choose from are for the code.
+    const isChoice = type === CHOSEN && tables.length > 0 && !isIn(at, tables);
+    return (isImport || isChoice) && isIn(at, written) && !isIn(at, sealed) ? [at] : [];
+  });
 }
 
 export function describeCopies(symbols: readonly ElfSymbol[], relocations: readonly ElfRelocation[]): Copy[] {

@@ -50,6 +50,28 @@ EXPORT long before(long i, long a) {
   __asm__ volatile("add $-8, %0; mov %2, %%rdi; call *(%0,%1,8)" : "+r"(all), "+r"(i), "+r"(a) : : "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "memory");
   return a;
 }
+/* Another function changes what it stored. */
+EXPORT void find_step(long key, step *to) { if (key == 1) *to = twice; if (key == 2) *to = half; }
+EXPORT long by_address(long key, long a) { step to = add; find_step(key, &to); return to(a) + to(a + 1); }
+/* The code changes it without a plain store, as GCC does with `at++`. */
+EXPORT long in_memory(long a) {
+  const step *volatile at = steps;
+  __asm__ volatile("addq $8, %0" : "+m"(at));
+  return (*at)(a) + 1;
+}
+EXPORT long by_index(long i, long a) { step all[2] = {add, take}; all[i] = half; __asm__("" : "+m"(all)); return all[0](a) + all[1](a); }
+/* Its index is 3 times something plus 1. */
+static const step wide[9] = {add, take, half, half, twice, add, add, half, take};
+EXPORT long column(long i, long a) { long at = 3 * i + 1; return wide[at](a) + at; }
+/* The index can be negative. */
+EXPORT long middle(signed char i, long a) { return (steps + 2)[i](a) + 1; }
+/* The system calls `pick` to know what to write in the variable, and the program can change it. */
+static volatile int which_step;
+static step pick(void) { return which_step ? add : take; }
+long picked(long a) __attribute__((ifunc("pick")));
+static step picked_later = picked;
+EXPORT void set_picked(step to) { picked_later = to; }
+EXPORT long changes_picked(long a) { return picked_later(a) + 1; }
 /* Nothing says it. */
 EXPORT long given(step to, long a) { return to(a) + 1; }
 #ifdef MAIN

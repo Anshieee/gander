@@ -11,6 +11,7 @@ import { inOrderOfRun, readGraph } from "./graph.ts";
 import { createNode, type Node, offsetOf, readGlobal, type Source } from "./node.ts";
 import { registersRead } from "../code/registersRead.ts";
 import { RETURN_ADDRESS, stackRuleAt } from "./stackRule.ts";
+import { findSharedStack, isShared, type SharedStack } from "./sharedStack.ts";
 import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, slotOf, stackAfter, type State } from "./state.ts";
 import { pointedBy, sizeOfTyped } from "./typed.ts";
 import type { Step, ValueFlow } from "./valueFlow.ts";
@@ -21,12 +22,13 @@ const MAX_ROUNDS = 20;
 /** Follows the values of a function through registers and the stack, on all its paths. */
 export function followValues(open: OpenImage, entry: CodeFunction): ValueFlow {
   const flow = new Follower(open, entry, entry.calls).run();
-  const places = [...entry.calls.flatMap(({ from, to }) => (to.kind === "computed" ? from : [])), ...entry.computedJumps];
-  const called = findCalled(open, flow, places);
+  const possible = findCalled(open, flow, entry);
+  if (possible.size === 0) return { ...flow, called: possible };
+  // For a type, the value that the code stored before says enough. To name a function, it must still be there.
+  const called = findCalled(open, new Follower(open, entry, entry.calls, findSharedStack(flow.steps)).run(), entry);
   // What a call takes and gives back depends on the function that it calls.
   const known = new Map(called.entries().flatMap(([from, { targets, canChange }]) => (targets.length === 1 && !canChange ? [[from, { from, to: targets[0]! }] as const] : [])));
-  if (known.size === 0) return { ...flow, called };
-  return { ...new Follower(open, entry, entry.calls.map((call) => known.get(call.from) ?? call)).run(), called };
+  return { ...(known.size === 0 ? flow : new Follower(open, entry, entry.calls.map((call) => known.get(call.from) ?? call)).run()), called };
 }
 
 class Follower {
@@ -48,7 +50,7 @@ class Follower {
   private readonly saved = new Map<number, Register>();
   private readonly beforeCall = new Map<Node, Node>();
 
-  constructor(private readonly open: OpenImage, private readonly entry: CodeFunction, calls: readonly Call[]) {
+  constructor(private readonly open: OpenImage, private readonly entry: CodeFunction, calls: readonly Call[], private readonly shared: SharedStack | null = null) {
     this.convention = conventionAt(open, entry.address);
     for (const { from, to } of calls) {
       const signature = to.kind === "function" ? open.signatures.at(to.address) : to.kind === "import" ? open.signatures.ofImport(to.import) : null;
@@ -266,6 +268,7 @@ class Follower {
 
   /** `key`: of the node, when the code did not write the place itself. */
   private readSlot(state: State, offset: number, key: string): Node {
+    if (this.shared && isShared(this.shared, offset)) return this.node(key);
     let stored = state.stack.get(offset);
     if (!stored) state.stack.set(offset, stored = { value: this.node(key, { kind: "stackSlot", offset }), writtenBy: null });
     stored.value.slot ??= offset;
