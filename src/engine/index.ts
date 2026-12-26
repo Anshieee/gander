@@ -1,4 +1,5 @@
 export type { Import, Module } from "../loaders/index.ts";
+export { nearNames } from "./nearNames.ts";
 export { analyzeImage, openImage, type OpenImage } from "./openImage.ts";
 export type { CallTarget, CodeFunction, DiscoveredFunction, SlotTarget, Stub } from "./discovery/function.ts";
 export { type ImportLink, type Library, LinkScope, type Location, type ModuleLink } from "./project/linkScope.ts";
