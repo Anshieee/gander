@@ -1,5 +1,5 @@
 import { type Address, address, hex } from "../../shared/index.ts";
-import { describeAddress, referenceText } from "../listing/reference.ts";
+import { describePointer, placedText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Emulation } from "./emulation.ts";
 import { readInteger } from "../run/integers.ts";
@@ -17,7 +17,7 @@ export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint):
   const inImage = emulation.toImage(value);
   if (inImage !== null) {
     const start = open.functions.partOf(inImage);
-    if (start === null) return referenceText(describeAddress(open, inImage));
+    if (start === null) return placedText(describePointer(open, inImage));
     return `${open.names.ofFunction(start)}${offsetText(inImage - start)}`;
   }
   const given = emulation.memory.find(({ index }) => index === argumentIndex(value));

@@ -6,7 +6,7 @@ import { address, hex } from "../../shared/index.ts";
 import { analyzeImage, type OpenImage } from "../openImage.ts";
 import { createListing } from "./listing.ts";
 import { readCode } from "./readCode.ts";
-import { describeAddress, referenceText } from "./reference.ts";
+import { describeAddress, placedText, referenceText } from "./reference.ts";
 
 const decoder = await openDecoder();
 const fixture = (name: string) => Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes();
@@ -60,6 +60,20 @@ test("a number that is not aligned shows a function when one starts there", asyn
 test("a slot shows the function whose address it has", async () => {
   const network = (await open(await fixture("network.so")))!;
   expect(describeAddress(network, address(0x2c00n))).toEqual({ kind: "function", address: address(0x1810n), name: "dial" });
+});
+
+test("what the code reads inside of a variable has a name, and a number that is there by chance does not", async () => {
+  const globals = (await open(await fixture("globals")))!;
+  const textsOf = (name: string) => createListing(globals, globals.functions.at(globals.names.find(name)[0]!)!).flatMap((row) => (row.kind === "instruction" && row.reference ? [placedText(row.reference)] : []));
+  expect(textsOf("write_record")).toEqual(["0x414163d8 (record+0xe0)"]);
+
+  const bytes = (await fixture("globals")).slice();
+  const at = globals.names.find("write_word")[0]!;
+  const { offset } = globals.image.mappings.flatMap(({ address: start, size, source }) => (source && at >= start && at < start + size ? [{ offset: Number(source.offset + at - start) }] : []))[0]!;
+  bytes.set(Uint8Array.fromHex("b8d8634141c3"), offset); // mov eax, 0x414163d8
+  const changed = (await open(bytes))!;
+  const [row] = createListing(changed, changed.functions.at(at)!);
+  expect(row).toMatchObject({ text: { mnemonic: "mov" }, reference: { kind: "address", address: 0x414163d8n } });
 });
 
 test("damaged files never throw or hang", async () => {

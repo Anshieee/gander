@@ -46,6 +46,8 @@ A line of code has the address, the instruction and notes after `;`:
 
 The first line reads the member `ai_family` and prepares the parameter `domain` of the next call. A line without a note
 only means that gander does not know more. A number that is text says it, as in `cmp al, 0x6f  ; 'o'`.
+`0x5637d8 (sockets.used)` is an address inside of a variable: a member or an element when the file has its type, and `sockets+0x8` when not.
+A plain number such as `mov eax, 0x4000000` gets no such name, because it can be in the middle of a large variable by chance.
 
 A place of the stack without a name in the file is `var_48`: 0x48 bytes under the return address. In `frame`, `room` is the number of bytes until the
 next place, so a write of more than `room` bytes changes that one. `size` is empty when the code only takes the address.

@@ -6,6 +6,7 @@ import { address } from "../../shared/index.ts";
 import { analyzeImage, openImage } from "../openImage.ts";
 import { locate } from "../session/place.ts";
 import { FileValues } from "./fileValues.ts";
+import { insideVariable } from "./insideVariable.ts";
 import { ValueLines } from "./valueLines.ts";
 
 // Built from values.c, which has the expected values.
@@ -119,4 +120,16 @@ test("a type that is inside itself ends", () => {
   const damaged = { ...image, debug: { ...image.debug, types } };
   const lines = new ValueLines(new FileValues(damaged), { address: variable("half").address, size: 8, name: null, type: itself }, [], 100);
   expect(lines.between(0, 2)).toHaveLength(2);
+});
+
+test("a place inside of a variable has the name of the part that starts there", () => {
+  const at = (name: string, offset: number) => insideVariable(image, address(image.names.find(name)[0]! + BigInt(offset)));
+  const size = variable("table").size / 16;
+  expect(at("table", 13 * size)).toBe("table[13]");
+  expect([8, 28, 30].map((offset) => at("table", size + offset))).toEqual(["table[1].name", "table[1].pair", "table[1].pair[1]"]);
+  expect(at("table", size + 9)).toBe("table[1].name+0x1");
+  expect(at("table", size + 32)).toBe("table[1]+0x20"); // `ready`, which shares its byte
+  expect(at("table", size + 37)).toBe("table[1].value+0x1"); // a union
+  expect(at("numbers", 16)).toBe("numbers[4]");
+  expect(at("table", 0)).toBeNull();
 });

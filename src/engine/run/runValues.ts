@@ -1,6 +1,6 @@
 import type { Region } from "../../debugger/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
-import { decodeText, describeAddress, referenceText } from "../listing/reference.ts";
+import { decodeText, describePointer, referenceText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { ValuePage } from "../session/rows.ts";
 import { type ValueQuestion, valuePage } from "../session/valuePage.ts";
@@ -72,9 +72,9 @@ export class RunValues implements ValueSource {
     const value = this.pointerAt(at);
     if (value === null || !this.regions.some(({ start, end }) => value >= start && value < end)) return { kind: "number", text: integerText(value ?? 0n), to: null };
     const to = this.file.toFile(value);
-    const reference = to === null ? null : describeAddress(this.open, to);
+    const reference = to === null ? null : describePointer(this.open, to);
     // The program can write another text where the file has one.
-    const text = isText && (!reference || reference.kind === "address" || reference.kind === "string") ? this.textAt(value) : null;
+    const text = isText && (!reference || reference.kind === "address" || reference.kind === "inside" || reference.kind === "string") ? this.textAt(value) : null;
     const place = to === null ? { to, inRun: hex(value) } : { to };
     if (text !== null) return { kind: "string", text, ...place };
     if (!reference) return { kind: "address", text: this.file.textOf(value), ...place };
