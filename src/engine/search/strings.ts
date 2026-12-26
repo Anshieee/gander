@@ -70,8 +70,8 @@ function usedIn({ code, memory, functions, pointers }: OpenImage, start: Address
   const first = memory.offsetOf(start);
   if (first === null) return [];
   const places = new Set<number>();
-  for (const { from, to } of functions.referencesTo(first, first + size)) {
-    if (to === first || !isIndexed(code, memory, from)) places.add(to - first);
+  for (const use of functions.referencesTo(first, first + size)) {
+    if (use.to === first || !isIndexed(code, memory, use)) places.add(use.to - first);
   }
   for (const { to } of pointers.to(first, first + size)) places.add(Number(to - start));
   return [...places].sort((a, b) => a - b);

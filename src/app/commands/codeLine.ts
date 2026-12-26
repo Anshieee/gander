@@ -13,17 +13,17 @@ export function instructionOf(row: ListingRow): string {
 }
 
 /** What the number or the address in an instruction is. A jump has its address in the operands, and what is relative to `rip` does not. */
-export function numberNotes(instruction: string, reference: Reference | null): string[] {
-  const name = reference && placedText(reference);
+export function numberNotes(instruction: string, { reference, number }: { reference: Reference | null; number: Reference | null }): string[] {
+  const names = [reference, number].flatMap((found) => (found ? placedText(found) : []));
   const letters = lettersIn(instruction, reference !== null);
-  return [...(name && !instruction.includes(name) ? [name] : []), ...(letters ? [letters] : [])];
+  return [...names.filter((name) => !instruction.includes(name)), ...(letters ? [letters] : [])];
 }
 
 /** All that gander knows about a row of code. `before`: the row before it in the answer, if there is one. Empty: nothing more than the instruction. */
 export function notesOf(row: ListingRow, opened: OpenImage, before?: ListingRow): string {
   const notes = row.kind !== "instruction" ? [] : [
     ...row.cases.map(casesText),
-    ...numberNotes(instructionOf(row), row.reference),
+    ...numberNotes(instructionOf(row), row),
     codeTextsNote(row.texts),
     row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${opened.names.ofFunction(row.meaning.from)})`}`,
     row.meaning?.argument,

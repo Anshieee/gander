@@ -2,14 +2,13 @@ import type { InstructionText } from "../../decoder/index.ts";
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { DiscoveredFunction } from "../discovery/function.ts";
-import { numberIn, numberReference } from "../discovery/numberReference.ts";
 import { describeValues, type Meaning } from "../inference/describeValues.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type CodeText, findCodeTexts } from "../texts/findCodeTexts.ts";
 import { type Block, findBlocks } from "./blocks.ts";
 import { type Cases, findCases } from "./cases.ts";
 import { readFunction } from "./instructions.ts";
-import { describeAddress, describePointer, type Reference } from "./reference.ts";
+import { describeAddress, describeNumber, describePointer, type Reference } from "./reference.ts";
 
 export type ListingRow =
   | {
@@ -20,7 +19,10 @@ export type ListingRow =
     target: Address | null;
     /** The cases of a switch that start here. */
     cases: readonly Cases[];
-    reference: Reference | null; source: SourceLine | null;
+    reference: Reference | null;
+    /** The address that it stores or compares, as in `mov qword ptr [rip + 0x2000], 0x401000`, when `reference` is the place. */
+    number: Reference | null;
+    source: SourceLine | null;
     /** It goes to a function that never returns. */
     neverReturns: boolean;
     /** null: the types do not say anything about it. */
@@ -63,16 +65,16 @@ export function createListing(open: OpenImage, entry: DiscoveredFunction): Listi
     if (!block || address > block.last) block = blocks.next().value!;
     const through = jumps.get(address);
     const target = "to" in flow ? flow.to : null;
-    const number = numberIn(piece.instruction, open.memory);
     const { memory } = piece.instruction;
-    const pointsTo = target ?? numberReference(piece.instruction, code, open.memory) ?? (number !== null && open.functions.has(number) ? number : null);
+    const number = describeNumber(open, piece.instruction);
     return {
       kind: "instruction", address, block,
       bytes: code.bytes(offset, size).slice(), // apart from the file, because a row can go to another thread
       text: code.text(offset),
       target,
       cases: cases?.get(address) ?? [],
-      reference: through ? { kind: "switch", switch: through } : target === null && memory !== null ? describePointer(open, memory) : pointsTo === null ? null : describeAddress(open, pointsTo),
+      reference: through ? { kind: "switch", switch: through } : target !== null ? describeAddress(open, target) : memory !== null ? describePointer(open, memory) : number,
+      number: memory === null ? null : number,
       source: debug.lines.at(address),
       neverReturns: lastCalls.has(address),
       meaning: values?.meanings.get(address) ?? null,

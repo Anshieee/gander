@@ -48,6 +48,21 @@ test("a number that is the address of a string shows it", async () => {
   expect(row).toMatchObject({ text: { mnemonic: "mov" }, reference: { kind: "string", text: "%d\n" } });
 });
 
+test("an instruction that stores an address shows the place and the address", async () => {
+  const opened = (await open(await fixture("stored")))!;
+  const rowOf = (start: bigint, at: bigint) => {
+    const row = createListing(opened, opened.functions.at(address(start))!).find((row) => row.address === at)!;
+    const read = readCode(opened, address(at), 1)[0]!;
+    if (row.kind !== "instruction") throw new Error("it has no instruction");
+    expect([read.reference, read.number]).toEqual([row.reference, row.number]);
+    return [row.reference, row.number].map((found) => found && referenceText(found));
+  };
+  expect(rowOf(0x1001330n, 0x1001334n)).toEqual(["handler", "loud"]);
+  expect(rowOf(0x1001350n, 0x1001354n)).toEqual(["quiet", null]);
+  expect(rowOf(0x1001350n, 0x100135cn)).toEqual(['"worker"', null]);
+  expect(rowOf(0x1001390n, 0x1001394n)).toEqual(["list", null]);
+});
+
 test("a number that is not aligned shows a function when one starts there", async () => {
   const bytes = hello.slice();
   bytes.set(Uint8Array.fromHex("bf011700019090"), 0x6af); // mov edi, 0x1001701

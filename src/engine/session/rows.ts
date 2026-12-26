@@ -23,8 +23,8 @@ export interface Rows<Row> {
 
 export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
 
-/** `goesTo`: the place that the row refers to. */
-export type ListingLine = ListingRow & { goesTo: Target | null; corrected: readonly Correction[] };
+/** `goesTo`: the place that the row refers to. `numberGoesTo`: the same for its `number`. */
+export type ListingLine = ListingRow & { goesTo: Target | null; numberGoesTo: Target | null; corrected: readonly Correction[] };
 
 /** What the user or an agent said about the analysis at a place. */
 export type Correction = AddressEdit & { kind: CorrectionKind; value: string };

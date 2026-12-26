@@ -20,7 +20,7 @@ export const functionCommand: CodeCommand = {
     const { address } = found;
     const mark = markAt(opened, address);
     const rows = createListing(opened, found);
-    const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
+    const references = rows.flatMap((row) => (row.kind === "instruction" ? [row.reference, row.number].filter((found) => found !== null) : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
     const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row, i, shown) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened, shown[i - 1]) || null }, `${hex(row.address)}  ${instructionText(row, opened, shown[i - 1])}`));
     const name = opened.names.ofFunction(address);

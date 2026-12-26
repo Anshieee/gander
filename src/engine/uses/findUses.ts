@@ -24,10 +24,12 @@ export function findUses(open: OpenImage, place: Place): Use[] {
   for (const { start, size } of rangesOf(open, place)) {
     const offset = memory.offsetOf(start);
     if (offset === null) continue;
-    for (const { from, to } of functions.referencesTo(offset, offset + size)) {
-      const address = code.addressOf(from);
-      const used = memory.addressOf(to);
-      if (isIndexed(code, memory, from) && canBeOfNext(open, used)) continue;
+    for (const use of functions.referencesTo(offset, offset + size)) {
+      const address = code.addressOf(use.from);
+      const used = memory.addressOf(use.to);
+      if (isIndexed(code, memory, use) && canBeOfNext(open, used)) continue;
+      // `list.next = &list` has the list twice, and that it writes there says more.
+      if (found.has(address) && code.block(use.from)[0]!.memory !== used) continue;
       found.set(address, { from: address, to: used, kind: "code" });
     }
     for (const { at, to } of open.pointers.to(offset, offset + size)) found.set(at, { from: at, to, kind: "pointer" });
