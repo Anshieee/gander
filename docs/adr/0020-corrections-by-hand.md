@@ -23,6 +23,10 @@ They are edits ([ADR 0007](0007-user-edits-apart-from-analysis.md)), with undo, 
 - **gander says what changed**: `3 functions changed, 1 new, 1 gone: sub_149d0`. A correction can also take away a real function that gander had
   found by accident.
 - **The cache has the hash of the corrections.** It keeps two results for each file: the one without corrections, and the last one with them.
+- **A new version of the file gets the corrections first**, compared without them, and then the other edits. The targets of a jump must all have a sure
+  place. An import is the one with the same name.
+- On the screen they are actions of `ctrl+o`, about the function or the selected row. Doing one again takes it away. The row says who corrected it.
+- A correction where a function starts is about the function, also when its first instruction is a call.
 - The screen shows the old result until the new one is ready. Corrections that come together make one analysis.
 
 ## Why from zero

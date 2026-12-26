@@ -5,7 +5,7 @@ import type { Edits } from "../edits/edits.ts";
 import type { OpenImage } from "../openImage.ts";
 import { codePlaceText } from "../uses/describeUse.ts";
 import { matchVersions } from "./matchVersions.ts";
-import { NewPlaces } from "./newPlaces.ts";
+import { type NewPlace, NewPlaces } from "./newPlaces.ts";
 
 /** An edit that stays only in the old version, because a wrong place is worse than none. `before`: its place there, such as `parse+0x2e`. */
 export interface LeftEdit { edit: AddressEdit; before: string; why: string; candidates: readonly Address[] }
@@ -24,7 +24,7 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
       moved.push(edit);
       continue;
     }
-    const place = places.of(edit.address);
+    const place = placeOfImport(edit, old, next) ?? places.of(edit.address);
     const other = edit.kind === "name" ? next.names.find(edit.value!).find((at) => place.kind === "doubtful" || at !== place.at) : undefined;
     const before = codePlaceText(old, edit.address);
     const value = edit.kind === "targets" ? moveTargets(edit.value!, places) : edit.value;
@@ -36,6 +36,14 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
     else moved.push({ ...edit, address: place.at, value });
   }
   return { moved, left };
+}
+
+/** The correction of an import is at its slot, and its name says which one it is. null: the edit is about something else. */
+function placeOfImport({ kind, address }: AddressEdit, old: OpenImage, next: OpenImage): NewPlace | null {
+  const imported = kind === "returns" ? old.functions.importInSlot(address) : null;
+  if (!imported) return null;
+  const at = next.image.imports.find(({ name }) => name === imported.name)?.slots[0];
+  return at === undefined ? { kind: "doubtful", why: `the new version does not import ${imported.sourceName}`, candidates: [] } : { kind: "sure", at, isEqual: true };
 }
 
 /** undefined: one of them has no sure place. */

@@ -73,7 +73,7 @@ export { typeText } from "./types/typeText.ts";
 export { describeValues, type Meaning, type MeantMember } from "./inference/describeValues.ts";
 export { type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";
-export type { FramePage, FrameRow, FunctionListing, FunctionRow, DataLine, UseRow, ValuePage, ValueRow, ListingLine, Rows } from "./session/rows.ts";
+export type { Correction, FramePage, FrameRow, FunctionListing, FunctionRow, DataLine, UseRow, ValuePage, ValueRow, ListingLine, Rows } from "./session/rows.ts";
 export { Session } from "./session/session.ts";
 export type { StackView } from "./session/stackViews.ts";
 export { startEngine } from "./session/startEngine.ts";

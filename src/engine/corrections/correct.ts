@@ -53,6 +53,21 @@ export function correctTargets(open: OpenImage, jump: Address, targets: Targets 
   return open.edits.add({ ...author, kind: "targets", address: jump, value: targets && targetsText(targets) });
 }
 
+/** Takes away what was said about a function, an import or a call, or says the opposite of what gander thinks. */
+export function toggleReturns(open: OpenImage, at: Address, author: Author): Result {
+  const { functions } = open;
+  const place = placeOfReturns(open, at) ?? at;
+  if (isCorrected(open, "returns", place)) return correctReturns(open, place, null, author);
+  const imported = functions.importInSlot(place);
+  const entry = codeAround(open, place);
+  const call = entry?.address === place ? undefined : entry?.calls.find(({ from }) => from === place);
+  const isEnd = imported ? functions.neverReturns({ kind: "import", import: imported }) : call ? functions.endsAt(entry!.address, call) : functions.neverReturns({ kind: "function", address: place });
+  return correctReturns(open, place, isEnd ? "always" : "never", author);
+}
+
+/** The same for the start of a function. */
+export const toggleStart = (open: OpenImage, at: Address, author: Author): Result => correctStart(open, at, isCorrected(open, "start", at) ? null : !open.functions.has(at), author);
+
 /** Reads targets that somebody wrote: names and addresses, or a table such as `table:0x4a2000:60`. */
 export function readTargetsText({ names, memory }: OpenImage, words: readonly string[]): Targets | { problem: string } {
   const addresses: Address[] = [];

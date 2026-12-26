@@ -7,7 +7,7 @@ import type { Running } from "./running.ts";
 import type { Session } from "./session.ts";
 
 /** What the screen can ask about the file. The names and the arguments are those of `Session`. */
-type FileTopic = "functions" | "listing" | "frame" | "data" | "value" | "uses" | "useFrames" | "nameOf" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "declare" | "include" | "field" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
+type FileTopic = "functions" | "listing" | "frame" | "data" | "value" | "uses" | "useFrames" | "nameOf" | "locate" | "findPlace" | "search" | "searchComments" | "rename" | "comment" | "mark" | "toggleReturns" | "toggleStart" | "targets" | "declare" | "include" | "field" | "link" | "findModule" | "crash" | "routes" | "undo" | "redo";
 /** What it can ask about code that runs. The names and the arguments are those of `Running`. */
 type RunTopic = "emulate" | "debug" | "isCoreDump" | "openCore" | "look" | "selectThread" | "getLibrary" | "findInRun" | "memory" | "runValue" | "variables" | "libraryValue" | "libraryVariables" | "share" | "shared" | "resume" | "interrupt" | "setBreakpoint" | "stopRun";
 export type Topic = FileTopic | RunTopic;
@@ -32,6 +32,10 @@ export type EngineEvent =
   | { kind: "asksRun"; id: number; question: ShareQuestion }
   /** Another gander, or a command, wrote something, or the types that somebody declared got to other functions. */
   | { kind: "edited" }
+  /** A correction changed, and the answers are of the old analysis until `corrected`. */
+  | { kind: "analyzesAgain" }
+  /** `text`: what the new analysis changed. */
+  | { kind: "corrected"; functions: number; text: string }
   /** What the user and agents declared does not compile together, for example after an undo. */
   | { kind: "declarationsFailed"; problem: string }
   /** The file cannot be used. */

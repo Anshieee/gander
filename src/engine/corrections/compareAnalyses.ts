@@ -17,6 +17,19 @@ export function compareAnalyses(before: OpenImage, after: OpenImage): AnalysisCh
   };
 }
 
+const MAX_NAMES = 3;
+
+/** Such as `3 functions changed, 1 new, 1 gone: sub_149d0`. */
+export function changesText(before: OpenImage, after: OpenImage): string {
+  const { changed, added, gone } = compareAnalyses(before, after);
+  const parts = [
+    changed.length > 0 && `${changed.length} ${changed.length === 1 ? "function" : "functions"} changed`,
+    added.length > 0 && `${added.length} new`,
+    gone.length > 0 && `${gone.length} gone: ${gone.slice(0, MAX_NAMES).map((at) => before.names.ofFunction(at)).join(", ")}${gone.length > MAX_NAMES ? " and others" : ""}`,
+  ].filter(Boolean);
+  return parts.length === 0 ? "The correction changes no function" : parts.join(", ");
+}
+
 /** The code of each function, by its start. A large program has a million functions, so nothing is walked again. */
 function describeAll({ starts, moved, ranges, endless }: WalkResult): Map<number, string> {
   const owners = new Map(Array.from({ length: moved.length / 2 }, (_, i) => [moved[2 * i]!, moved[2 * i + 1]!]));
