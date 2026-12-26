@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { WRITES } from "../../debugger/testServer.ts";
 import { openDecoder } from "../../decoder/index.ts";
 import { analyzeImage } from "../../engine/index.ts";
@@ -16,6 +17,15 @@ test("what to watch is a variable, a place with a size, or an address of the pro
   expect(find("write:name")).toMatchObject({ size: 16 });
   expect(find("write:name+0x4:2")).toMatchObject({ name: "name+0x4", at: { address: 0x404074n }, size: 2 });
   expect(find("write:0x7f3a10:0x10")).toMatchObject({ name: "0x7f3a10", at: 0x7f3a10n, size: 16 }); // the file does not have it
+});
+
+test("without debug information, the symbol says the size", async () => {
+  const path = join(import.meta.dir, "../../../tests/fixtures/elf/globals");
+  const bytes = await Bun.file(path).bytes();
+  const loaded = loadImage(bytes);
+  if (loaded.kind !== "loaded") throw new Error(loaded.reason);
+  const globals = analyzeImage(await openDecoder(), loaded.image, await readDebugInfo(loaded.image, bytes), bytes);
+  expect(findWatched(globals, path, "write:flag")).toMatchObject({ name: "flag", size: 30 });
 });
 
 test("a place that gander cannot watch says what is missing", () => {

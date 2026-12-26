@@ -1,4 +1,4 @@
-import { codeTextsNote, type Correction, lettersIn, type ListingLine, type Reference, referenceText } from "../../engine/index.ts";
+import { casesText, codeTextsNote, type Correction, lettersIn, type ListingLine, type Reference, referenceText } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { Workspace } from "../model/workspace.ts";
 import { theme } from "../theme.ts";
@@ -74,7 +74,7 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
   const follow = goesTo && (() => workspace.open(goesTo));
   // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
   const address = target === null ? "" : hex(target);
-  const letters = [lettersIn(`${text.mnemonic} ${text.operands}`, reference !== null), codeTextsNote(row.texts)].filter(Boolean).join("; ");
+  const letters = [...row.cases.map(casesText), lettersIn(`${text.mnemonic} ${text.operands}`, reference !== null), codeTextsNote(row.texts)].filter(Boolean).join("; ");
   const inOperands = reference !== null && address !== "" && text.operands.endsWith(address);
   return (
     <>
@@ -89,7 +89,7 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
       </box>
       {meaning ? <text fg={meaning.from === null ? theme.muted : theme.dim} wrapMode="none" flexShrink={0}>{describeMeaning(row, reference !== null && !inOperands)}</text> : null}
       {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
-      {letters ? <text fg={theme.data} wrapMode="none" flexShrink={0} paddingLeft={meaning ? 2 : 0} paddingRight={2}>{letters}</text> : null}
+      {letters ? <text fg={theme.data} wrapMode="none" flexShrink={0} paddingLeft={meaning || (reference && !inOperands) ? 2 : 0} paddingRight={2}>{letters}</text> : null}
       {row.neverReturns && !row.corrected.some(isAboutReturns) ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0} paddingRight={2}>never returns</text> : null}
     </>
   );

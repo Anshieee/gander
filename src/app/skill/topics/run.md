@@ -9,9 +9,12 @@ gander run ./a.out --at syscall:write --read rip-2:20i      # the code there, al
 gander run ./a.out --at fopen --if 'text[rdi]=="/etc/app.conf"'   # who opens this file?
 gander run ./a.out --at syscall:connect                     # who calls the system for it? It also works in a static program without names
 gander run ./a.out --at write:0x7f3a10:8 --stops 5          # the same for the heap or the stack. An address of a stop is the same in the next run
+gander run ./a.out --at bad-write                           # the first write outside of a block of malloc, or to one that is free
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
 gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. It ends soon after the answer. The file can have many requests for one connection
+gander run ./syslogd --root --send 514=packet.bin -- -n         # the same with UDP: each file is one packet. --root is for a server that changes its user when it starts
+gander run ./ftpd --send 21=user.txt --send 21=pass.txt     # a conversation: the second file goes after the answer to the first one. With UDP, it goes to the port that answered, as TFTP needs
 gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image
@@ -19,6 +22,8 @@ gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```
 
 The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
+`--serve` and `--send` work with TCP and with UDP, and gander finds out which one the program uses. When a server has both on one port, as DNS does, `--send udp:53=query.bin` chooses. `notes` says when nobody got the file, for example because the server listens at another port.
+The program is not root, so a server that says that it cannot change its user or its group needs `--root`. Give a server its option to stay in the foreground, if it has one. Users come from `/etc/passwd` in the folder of `--libraries`.
 A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 
 Use it for what the listing does not say: a value, where a call through a register goes, or how often code runs. `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is
@@ -28,6 +33,22 @@ Numbers are decimal, and hexadecimal with `0x`: `--read rsp+16:8` and `--read rs
 Read `notes` in the last stop: it says if a limit ended the program, and which places of `--at` it never got to. `--at` also stops the processes that the program makes with `fork`,
 and `process` says which one it was. A process that ends well is not a stop. When a process starts another program with `exec`, `notes` has its name, and the places of `--at` wait until a process has the open file again. So this also works for a program that a script starts. Only a program that is not for x86-64 Linux leaves the debugger, such as `ls` without `--libraries`. At the end of the time, `stopped` and `threads` say what each thread waits for: `thread 13 waits for 0x404100, which thread 10 has`. Two threads that wait for each other are a deadlock. `threads` also has one line for each other process. The program can read its own folder and the
 current one, so a relative file in its arguments works, and it can only write in `/tmp`.
+
+## Writes outside of the heap
+
+A program with a damaged heap often crashes much later, in `free`. `--at bad-write` stops before the write that damages it:
+
+```
+stopped       it writes 16 bytes at 0x589300, right after the 1536 bytes that malloc gave
+block         0x588d00, 1536 bytes, given to sub_405310+0x4a
+calls
+  __memcpy_avx_unaligned_erms+0x1bb  0x461dbb
+  luaL_addvalue+0x51  0x407041
+```
+
+`given to` is the code that called `malloc`, and `freed by` the one that called `free`. The program keeps its own `malloc`, so its addresses do not change.
+Each instruction stops once for each block, because an overflow is most times a loop. It also works in static programs without names, when gander knows their libc.
+It does not see a write that goes over the end and into another block, bad reads, or a program with its own allocator. The program takes about twice the time.
 
 ## Conditions and addresses
 

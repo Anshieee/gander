@@ -16,10 +16,14 @@ export const SERVICE = join(FIXTURES, "service");
 export const STARTER = join(FIXTURES, "starter");
 /** It writes to its variables in many ways. It has debug information. */
 export const WRITES = join(FIXTURES, "writes");
+/** It writes to the heap in good and bad ways. It has debug information. */
+export const HEAP = join(FIXTURES, "heap");
 /** It writes to a variable three times, without libc. It has debug information. */
 export const STORES = join(FIXTURES, "stores");
 /** It answers at the port 8080, and never ends. It has debug information. */
 export const SERVER = join(FIXTURES, "server");
+/** It talks with UDP, as a server or as a client. It has debug information. */
+export const NETWORK = join(FIXTURES, "network");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

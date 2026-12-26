@@ -14,6 +14,8 @@ const PREFERENCE = { global: 0, weak: 1, local: 2 };
 export class Names {
   private readonly byAddress = new Map<Address, string>();
   private readonly sizes = new Map<Address, number>();
+  /** The addresses of `sizes`, in order. null: nobody asked yet. */
+  private starts: readonly Address[] | null = null;
   private readonly byName = new Map<string, Address[]>();
   /** The names of symbols that are not like the ones in the source. Only somebody who copies one looks for it. */
   private readonly byEncodedName = new Map<string, Address[]>();
@@ -66,6 +68,21 @@ export class Names {
     return this.sizes.get(at) ?? null;
   }
 
+  /** The last thing with a size that starts at an address or before it, when it has the address too. */
+  sizedAt(at: Address): { address: Address; size: number } | null {
+    const starts = (this.starts ??= [...this.sizes.keys()].sort((a, b) => (a < b ? -1 : 1)));
+    let [low, high] = [0, starts.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (starts[middle]! <= at) low = middle + 1;
+      else high = middle;
+    }
+    if (low === 0) return null;
+    const found = starts[low - 1]!;
+    const size = this.sizes.get(found)!;
+    return at < found + BigInt(size) ? { address: found, size } : null;
+  }
+
   /** The name to show of a function, or of a part of one. Without a name they get their address, as in `sub_401000` and `main.cold_402000`. */
   ofFunction(at: Address): string {
     const name = this.at(at);
@@ -87,6 +104,7 @@ export class Names {
     if (named.length + stubs.length > 0) return [...new Set([...named, ...stubs])];
     const number = /^(?:0x|sub_|.*\.cold_)([0-9a-f]+)$/i.exec(text);
     if (number) return [address(BigInt(`0x${number[1]}`))];
+    if (/^\d+$/.test(text)) return [address(BigInt(text))];
     const sections = this.sections.flatMap(({ name, address }) => (name === text && address !== null ? [address] : []));
     if (sections.length > 0) return sections;
     const [, start, sign, distance] = PLACE.exec(text) ?? [];

@@ -1,6 +1,7 @@
 import type { Decoder, Instruction, InstructionText, LoadedCode } from "../../decoder/index.ts";
 import { type CodeRange, findCodeRanges, type Image } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
+import type { Memory } from "../memory.ts";
 
 const FUNCTION_ALIGNMENT = 16n;
 /** The last byte of the instructions that compilers put between functions: int3, and nop of all sizes. */
@@ -17,11 +18,11 @@ export class Code {
   private readonly regions: Region[] = [];
   private readonly ranges: readonly CodeRange[];
 
-  constructor(readonly decoder: Decoder, image: Image, bytes: Uint8Array) {
+  constructor(readonly decoder: Decoder, image: Image, memory: Memory) {
     let first = 0;
     for (const { address: start, source, permissions } of image.mappings) {
       if (!permissions.execute || !source) continue;
-      const code = bytes.subarray(Number(source.offset), Number(source.offset + source.size));
+      const code = memory.readProgram(start, Number(source.size));
       this.regions.push({ start, end: start + source.size, first, loaded: decoder.load(start, code), bytes: code });
       first += code.length;
     }

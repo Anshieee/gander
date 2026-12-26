@@ -7,7 +7,7 @@ Names and comments stay for the user, who sees them in an open gander at once. A
 gander mark ./a.out parse_chunk suspicious --agent --reason "the length is not checked before memcpy"
 gander mark ./a.out get16 reviewed --agent --reason "both callers check that there are 2 bytes"
 gander comment ./a.out 0x401a58 --remove --agent --reason "the caller checks it"    # the same for rename and mark
-gander undo ./a.out --agent        # takes back your last edit
+gander undo ./a.out --agent        # takes back your last edit, and `redo` does it again
 gander comments ./a.out            # what is there already
 gander marks ./a.out unmarked      # the functions that nobody read. Without unmarked, the ones with a mark
 ```

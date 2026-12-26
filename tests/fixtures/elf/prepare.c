@@ -42,3 +42,8 @@ int resize(int size) {
   free(bytes + 1);
   return last;
 }
+
+struct inner { const char *text; const volatile int *numbers; };
+struct outer { int index; struct inner *in; };
+/* Reads through two structs. */
+int inner_letter(const struct outer *outer) { return outer->in->text[outer->index]; }

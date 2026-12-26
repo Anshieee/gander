@@ -88,6 +88,7 @@ because QEMU does not look at its connection then. Missing:
 - Conditions (`--if`) and functions of libraries on the screen. Only the command has them.
 - Stop at `memcpy` and others with many versions in libc. gander has to ask the program which one it uses.
 - `exec` with `gdbserver`, which says it only when the debugger asks for it. The QEMU of gander says it always.
+- In a diff of `changes`, a block that the compiler moved inside of its function is there as old and as new lines.
 - Variables, `--serve` and `--send` on the screen. Only the command has them.
 - Give the changes to QEMU that others need too: links that stay in the folder of `-L`, and threads that stop at the same moment (its issue 2465).
   A person has to write them, because QEMU does not take large changes that an LLM wrote.

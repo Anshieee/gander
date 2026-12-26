@@ -1,5 +1,5 @@
 [install]
-# Do not install a version published less than 7 days ago.
+# Do not install a version published less than 7 days ago, the same wait as the Dependabot cooldown in .github/dependabot.yml.
 minimumReleaseAge = 604800 # seconds
 # Fail when a package is missing, instead of fetching it while the program runs.
 auto = "disable"

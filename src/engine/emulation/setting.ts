@@ -16,6 +16,7 @@ export function parseSetting(open: OpenImage, text: string): Setting | { problem
   const at = found[0]!;
   const argument = parseArgument(value!, open.names);
   if ("problem" in argument) return argument;
+  if (argument.kind === "memory" && argument.parts?.length) return { problem: `${value} has an address in it, and only an argument can have one` };
   if (argument.kind === "memory") return { at, kind: "bytes", bytes: argument.bytes };
   if (argument.kind === "address") return { at, kind: "pointer", to: argument.at };
 

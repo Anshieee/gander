@@ -88,8 +88,12 @@ export function runCommand(command: string): Connected & { process: Bun.Subproce
     interrupt: null,
     channel: {
       send(bytes) {
-        process.stdin.write(bytes);
-        process.stdin.flush();
+        try {
+          process.stdin.write(bytes);
+          process.stdin.flush();
+        } catch (error) {
+          if ((error as { code?: string }).code !== "EPIPE") throw error; // the command ended, and `listen` says so after it has read why
+        }
       },
       async listen(onBytes, onEnd) {
         for await (const bytes of process.stdout) {

@@ -22,7 +22,7 @@ export const functionCommand: CodeCommand = {
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
-    const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened) || null }, `${hex(row.address)}  ${instructionText(row, opened)}`));
+    const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row, i, shown) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened, shown[i - 1]) || null }, `${hex(row.address)}  ${instructionText(row, opened, shown[i - 1])}`));
     const name = opened.names.ofFunction(address);
     // Who asks for the next lines has the rest already.
     return { length: rows.length, usual: USUAL_CODE, short: ["usedBy", "calls", "strings", "data"], report: (start, end): Row => (start > 0 ? { address: hex(address), name, code: codeBetween(start, end) } : {
@@ -63,16 +63,16 @@ function targetItem({ names, signatures }: OpenImage, to: CallTarget): Item {
   }
 }
 
-type DataReference = Extract<Reference, { kind: "symbol" | "address" }>;
+type DataReference = Extract<Reference, { kind: "symbol" | "inside" | "address" }>;
 
 const isData = ({ functions, memory }: OpenImage, reference: Reference): reference is DataReference => (
-  reference.kind === "symbol" || (reference.kind === "address" && functions.startOf(reference.address) === null && memory.mappingOf(reference.address) !== null)
+  reference.kind === "symbol" || reference.kind === "inside" || (reference.kind === "address" && functions.startOf(reference.address) === null && memory.mappingOf(reference.address) !== null)
 );
 
 function dataItem({ variables, debug }: OpenImage, reference: DataReference): Item {
   const { address } = reference;
-  const name = reference.kind === "symbol" ? reference.name : null;
+  const name = reference.kind === "address" ? null : reference.name;
   const variable = variables.at(address);
-  const type = variable ? typeText(debug.types, variable.type) : null;
+  const type = variable?.address === address ? typeText(debug.types, variable.type) : null;
   return new Item({ address: hex(address), name, type }, `${hex(address)} ${name ?? "(no name)"}${type ? `: ${type}` : ""}`);
 }

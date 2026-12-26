@@ -7,17 +7,19 @@ import { type CodeShape, shapeOf } from "./codeShape.ts";
 /** A caller can start to use another function at the same place, so the two must have at least this in common. */
 const MIN_ALIKE = 0.1;
 
-/** Why something is the same in both: somebody gave it the same name, the files do, only these two have that code, or the same code uses it. */
-export type Reason = "name" | "symbol" | "code" | "reference";
+/** Why something is the same in both: somebody gave it the same name, the files do, only these two have that code, the same code uses it, or it is the same function of a library that gander knows. "alike" is only from `pairAlike`. */
+export type Reason = "name" | "symbol" | "code" | "reference" | "library" | "alike";
 
 /** What is the same in two versions of a file. */
 export interface Matches {
-  /** The functions that are surely the same, by the start of the old one. */
+  /** The functions that are the same, by the start of the old one. */
   functions: ReadonlyMap<Address, { to: Address; why: Reason }>;
   /** The same for data. */
   data: ReadonlyMap<Address, Address>;
   /** What the new code uses where the old one used something, when it is not sure. */
   maybe: ReadonlyMap<Address, readonly Address[]>;
+  /** Other code says at least as many times that one of the two is something else. */
+  isContradicted: (from: Address, to: Address) => boolean;
   old: ReadonlyMap<Address, CodeShape>;
   next: ReadonlyMap<Address, CodeShape>;
 }
@@ -52,51 +54,63 @@ export function matchVersions(old: OpenImage, next: OpenImage): Matches {
   };
   const uses = new Votes();
   const usedBy = new Votes();
-  while (waiting.length > 0) {
-    const pairs = waiting;
-    waiting = [];
-    for (const [from, to] of pairs) {
-      const [one, other] = [oldShapes.get(from)!, nextShapes.get(to)!];
-      const places = alignCode(one, other);
-      const used = new Map(other.references.map((reference) => [reference.index, reference.to]));
-      for (const reference of one.references) {
-        const now = used.get(places[reference.index]!);
-        if (now === undefined) continue;
-        const [before, after] = [old.functions.realStart(reference.to), next.functions.realStart(now)];
-        uses.add(before, after);
-        usedBy.add(after, before);
+  /** Pairs what the code of the new pairs uses. */
+  const follow = () => {
+    while (waiting.length > 0) {
+      const pairs = waiting;
+      waiting = [];
+      for (const [from, to] of pairs) {
+        const [one, other] = [oldShapes.get(from)!, nextShapes.get(to)!];
+        const places = alignCode(one, other);
+        const used = new Map(other.references.map((reference) => [reference.index, reference.to]));
+        for (const reference of one.references) {
+          const now = used.get(places[reference.index]!);
+          if (now === undefined) continue;
+          const [before, after] = [old.functions.realStart(reference.to), next.functions.realStart(now)];
+          uses.add(before, after);
+          usedBy.add(after, before);
+        }
+      }
+      for (const [from, to] of uses.agreed(usedBy)) {
+        if (oldShapes.has(from) && nextShapes.has(to) && !functions.has(from) && !taken.has(to) && areBest(from, to)) pair(from, to, "reference");
       }
     }
-    for (const [from, to] of uses.agreed(usedBy)) {
-      if (oldShapes.has(from) && nextShapes.has(to) && !functions.has(from) && !taken.has(to) && areBest(from, to)) pair(from, to, "reference");
-    }
-  }
+  };
+  follow();
+  for (const [from, to] of sameKeys(knownIn(old), knownIn(next))) if (oldShapes.has(from) && nextShapes.has(to) && !functions.has(from) && !taken.has(to) && areBest(from, to)) pair(from, to, "library");
+  follow();
   const agreed = new Map(uses.agreed(usedBy));
   for (const [from, { to, why }] of functions) if (why === "reference" && agreed.get(from) !== to) functions.delete(from); // a later use said something else
   for (const [from, to] of agreed) if (!old.functions.has(from) && !next.functions.has(to)) data.set(from, to);
   for (const [from, to] of sameKeys(symbolsOf(old, "data"), symbolsOf(next, "data"))) data.set(from, to);
   for (const [from, to] of sameKeys(givenIn(old), givenIn(next))) if (!old.functions.has(from) && !next.functions.has(to)) data.set(from, to);
-  return { functions, data, maybe: uses.all, old: oldShapes, next: nextShapes };
+  return { functions, data, maybe: uses.all, isContradicted: (from, to) => uses.hasOther(from, to) || usedBy.hasOther(to, from), old: oldShapes, next: nextShapes };
 }
 
 /** What the other version uses at the same places. */
 class Votes {
-  private readonly found = new Map<Address, Set<Address>>();
+  private readonly found = new Map<Address, Map<Address, number>>();
 
   add(from: Address, to: Address): void {
-    this.found.set(from, (this.found.get(from) ?? new Set()).add(to));
+    const found = this.found.get(from) ?? new Map<Address, number>();
+    this.found.set(from, found.set(to, (found.get(to) ?? 0) + 1));
+  }
+
+  hasOther(from: Address, to: Address): boolean {
+    const found = this.found.get(from);
+    return found !== undefined && [...found].some(([at, count]) => at !== to && count >= (found.get(to) ?? 0));
   }
 
   /** The pairs where all the places say the same, in both directions. */
   *agreed(back: Votes): Generator<[Address, Address]> {
     for (const [from, found] of this.found) {
-      const [to] = found;
+      const [to] = found.keys();
       if (found.size === 1 && back.found.get(to!)!.size === 1) yield [from, to!];
     }
   }
 
   get all(): ReadonlyMap<Address, readonly Address[]> {
-    return new Map([...this.found].map(([from, found]) => [from, [...found]]));
+    return new Map([...this.found].map(([from, found]) => [from, [...found.keys()]]));
   }
 }
 
@@ -124,6 +138,12 @@ function keysOf(shapes: ReadonlyMap<Address, CodeShape>): Unique {
 
 /** The names of the user and of agents. */
 const givenIn = ({ edits }: OpenImage): Unique => new Map([...edits.names].map(([at, { value }]) => [value!, at]));
+
+function knownIn({ known }: OpenImage): Unique {
+  const found: Unique = new Map();
+  for (const [at, { name, kind }] of known.all) if (kind === "code") addTo(found, name, at);
+  return found;
+}
 
 function symbolsOf({ image }: OpenImage, wanted: "function" | "data"): Unique {
   const found: Unique = new Map();

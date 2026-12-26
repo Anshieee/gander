@@ -1,7 +1,6 @@
 #!/bin/sh
 # start.sh <libraries> <input> <peers> <name> <program> <count> [variables] [arguments]: runs a program in QEMU.
-#   <peers>: who talks with the program through the network, one in each line. `serve 80 file` answers each connection to
-#            the port with the file, and `send 80 file` connects to it, sends the file, and writes the answer to the output.
+#   <peers>: who talks with the program through the network, one in each line, such as `serve any 80 file` or `send udp 69 file1 file2`. talk.c does it.
 #   <name>: what the program sees as its own name.
 #   <count>: how many variables such as A=1 its environment gets.
 # stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
@@ -9,7 +8,8 @@
 libraries=$1 input=$2 peers=$3 name=$4 program=$5 count=$6
 shift 6
 folder=$(mktemp -d)
-trap 'kill -KILL $screen $talking 2>/dev/null; rm -rf "$folder"' EXIT
+chmod 711 "$folder" # a program of root can change its user, and the programs that it starts still have to find what GANDER_RECORD names
+trap 'kill -KILL $screen 2>/dev/null; rm -rf "$folder"' EXIT
 # Waits until $1 is there, while the process $2 lives.
 wait_for() {
   while [ ! -e "$1" ]; do
@@ -24,7 +24,7 @@ if [ ! -x "$program" ]; then # a file that came from the network often has no pe
 fi
 # The words of QEMU: `-E A=1` for each variable, the program, and its arguments. Each word goes from the start to the end.
 left=$#
-while [ $count -gt 0 ]; do
+while [ "$count" -gt 0 ]; do
   set -- "$@" -E "$1"
   shift
   count=$((count - 1)) left=$((left - 1))
@@ -36,28 +36,27 @@ while [ $left -gt 0 ]; do
   left=$((left - 1))
 done
 exec 3<&0 # a command in the background gets no input, unless it says so
-# Each peer keeps its side open until the program closes the connection, because some programs leave when the other side ends.
 relay=$(command -v gander-relay)
-talking= answers=
-while read -r kind port file; do
+answers='' met='' number=0
+while read -r kind how port files; do # only in the container
   [ -n "$kind" ] || continue
-  cp "$file" "$folder/$kind$port" || exit 1
+  number=$((number + 1))
+  met="$met $folder/met$number"
   if [ "$kind" = serve ]; then
-    socat -t 1000000 "TCP-LISTEN:$port,bind=127.0.0.1,reuseaddr,fork" "OPEN:$folder/$kind$port,rdonly!!OPEN:/dev/null" 3<&- &
-  elif [ -n "$relay" ]; then # it looks at the file to know that the program answered, or that the connection ended
-    answer=$folder/answer$port
-    answers="$answers $answer"
-    { socat -t 1000000 "OPEN:$folder/$kind$port,rdonly!!STDOUT" "TCP:127.0.0.1:$port,retry=1000000,interval=0.05,shut-none" 2>/dev/null | tee "$answer" >&2; echo >>"$answer"; } 3<&- &
+    # shellcheck disable=SC2086 # one word for each file, and their names have no spaces
+    gander-talk serve "$how" "$port" "$folder/met$number" - $files </dev/null >/dev/null 3<&- || exit 1
   else
-    socat -t 1000000 "OPEN:$folder/$kind$port,rdonly!!STDOUT" "TCP:127.0.0.1:$port,retry=1000000,interval=0.05,shut-none" 3<&- >&2 2>/dev/null &
+    answers="$answers $folder/answer$number"
+    # shellcheck disable=SC2086
+    gander-talk send "$how" "$port" "$folder/met$number" "$folder/answer$number" $files </dev/null >&2 3<&- &
   fi
-  talking="$talking $!"
 done <<END
 $peers
 END
 # The program always gets the same random numbers, so two runs are the same. The shell would make it ignore signals.
 set -- -L "$libraries" -seed 1 -0 "$name" -g "$folder/gdb" "$@"
 [ -z "$answers" ] || export GANDER_ANSWERS="$answers"
+[ -z "$met" ] || export GANDER_MET="$met"
 if [ -n "$relay" ]; then # our own QEMU, where each process that the program makes has a connection too
   exec gander-relay "$folder" env --default-signal qemu-x86_64 -U GANDER_PROCESSES -U GANDER_RECORD "$@" 5<"$input" 3<&-
 fi
@@ -76,7 +75,7 @@ connection=$!
 while kill -0 $connection 2>/dev/null; do wait $connection; done # a signal ends one wait
 kill -KILL $qemu 2>/dev/null
 wait $qemu 2>/dev/null
+# shellcheck disable=SC2016 # a packet of GDB, not a variable
 [ $? = 137 ] && printf '$X09#c1' 2>/dev/null # SIGKILL also ends QEMU, which cannot tell the debugger
-kill -KILL $talking 2>/dev/null
 exec 4>&-
 wait $screen 2>/dev/null

@@ -14,6 +14,12 @@ const MAX_WRITE = 2 ** 20;
 
 const hexByte = (value: number) => value.toString(16).padStart(2, "0");
 
+/** In the order of `HeapKind` in our QEMU. `usableSize`: after it, the program can use all the bytes of its result. `other`: it only changes what is free, such as `malloc_trim`. */
+const HEAP_FUNCTIONS = ["malloc", "calloc", "realloc", "alignedAlloc", "posixMemalign", "free", "usableSize", "other"] as const;
+export type HeapFunctionKind = (typeof HEAP_FUNCTIONS)[number];
+/** The code of a heap. `functions`: where each one starts. `own`: other code of it, which can write to any block. */
+export interface HeapCode { functions: readonly { kind: HeapFunctionKind; at: Address }[]; own: readonly { start: Address; end: Address }[] }
+
 /** The bytes of each register by its name, such as `rax`. The least significant byte is the first. */
 export type RegisterValues = ReadonlyMap<string, Uint8Array>;
 
@@ -145,6 +151,12 @@ export class Target {
   /** Stops when something writes there. false: the target cannot. */
   async watchWrites(at: Address, size: number): Promise<boolean> {
     return (await this.connection.ask(`Z2,${at.toString(16)},${size.toString(16)}`)) === "OK";
+  }
+
+  /** Stops when something writes outside of the blocks that these functions give, once for each instruction and block. false: the target cannot. Only the QEMU of gander can. */
+  async stopAtBadWrites({ functions, own }: HeapCode): Promise<boolean> {
+    const parts = [...functions.map(({ kind, at }) => `${HEAP_FUNCTIONS.indexOf(kind)},${at.toString(16)}`), ...own.map(({ start, end }) => `c,${start.toString(16)},${end.toString(16)}`)];
+    return (await this.connection.ask(`QGander.heap:${parts.join(";")}`)) === "OK";
   }
 
   /** The instruction did not write yet. A processor stops after it. */

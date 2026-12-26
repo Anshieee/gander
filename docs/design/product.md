@@ -31,6 +31,16 @@
 It reads one instruction after the other and does not make a function, so the analysis stays the same. When the address is in the
 middle of an instruction, the first ones are wrong. `disassemble` of gdb also needs a function there, and `x/20i` does not.
 
+## Two versions of a file
+
+`gander changes ./old ./new` gives the functions, the data and the strings that are not the same, and with a function, a diff of its code. BinDiff and
+Diaphora answer the same question. A security update of a library then has few rows: the one of libtiff for its PixarLog decoder has 6 functions and 2 strings.
+
+The functions are paired as `project update` does it: by name, by equal code, and by what equal code uses. Here gander also pairs those that are by far the most
+similar to each other, and says that it is only probable. `project update` does not, because a name of the user in a wrong place is worse than none.
+What the linker moves is not a change. A call that goes to another function is one, also when the bytes around it are equal.
+In a diff, a place of the stack that moved in the whole function is not a change either, and the answer lists these places.
+
 ## The screen
 
 Functions are on the left and the listing is in the centre. What uses the function is at the
@@ -305,6 +315,9 @@ glibc. Another call has its name, as in `it is in the call read of the system`.
 
 `--env NAME=value` gives it a variable, as a web server does for a CGI program. A program that uses the network talks with files:
 `--serve 80=answer.http` answers it when it connects to 127.0.0.1:80, and `--send 8080=request.http` connects to it and shows its answer.
+Both work with TCP and UDP: `run` waits until the program has the port, and Linux says of which kind it is. `udp:53=...` or `tcp:53=...` chooses one, for a server that has both.
+With UDP the file is one packet, of 65507 bytes at most, and `--serve` sends it for each packet that comes. When nobody got the file, the last stop says it, because a silent run looks like a server that ignored the request.
+The program is not root unless `--root` says it. Then it is root of the container, which has no network and can only read the folders, and it can change its user as in a real system.
 A server never ends, so `run` ends it when it gave its answer, or closed the connection, and then waits for half a second without work.
 One that takes long to answer still has all of `--seconds`.
 

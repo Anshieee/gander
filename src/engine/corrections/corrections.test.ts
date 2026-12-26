@@ -77,7 +77,7 @@ test("the targets of a jump are the ones that the user says, one by one or in a 
   };
   expect(jumpWith()).toEqual({ switches: [], sizes: [2], unknown: 1 });
   const targets = [at(4), at(2)];
-  const found = (table: Address | null) => ({ switches: [{ from: at(0), table, targets, size: "told" }], sizes: [3, 1], unknown: 0 });
+  const found = (table: Address | null) => ({ switches: [{ from: at(0), table, targets, first: null, otherwise: null, size: "told" }], sizes: [3, 1], unknown: 0 });
   expect(jumpWith({ kind: "addresses", addresses: targets })).toEqual(found(null) as never);
   const table = address(0x2000n);
   expect(jumpWith({ kind: "table", table, entries: 2 }, new BigUint64Array(targets))).toEqual(found(table) as never);

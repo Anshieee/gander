@@ -4,7 +4,7 @@ import { address } from "../../shared/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
 import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
-import { readExamples, readGuide, TOPICS } from "../skill/guide.ts";
+import { readExamples, readGuide, readTopic, TOPICS } from "../skill/guide.ts";
 import { countOf, readArguments } from "./arguments.ts";
 import { commandHelp } from "./help.ts";
 import { COMMON, OPTIONS, SCREEN } from "./options.ts";
@@ -42,6 +42,11 @@ test("each example of the guide is one that gander takes", async () => {
     expect([line, rest.length - 1 >= least && rest.length - 1 <= most]).toEqual([line, true]);
     expect([line, [...given.used].filter((option) => ![...(command.options ?? []), ...COMMON].includes(option))]).toEqual([line, []]);
   }
+});
+
+test("the guide says something about each command", async () => {
+  const guide = [await readGuide(), ...(await Promise.all(TOPICS.map(readTopic)))].join("\n");
+  expect(Object.keys(COMMANDS).filter((name) => !new RegExp(`gander ${name}\\b|\`${name}\``).test(guide))).toEqual([]);
 });
 
 test("the help of a command has only its options, and examples", async () => {

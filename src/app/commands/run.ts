@@ -12,11 +12,12 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- argument ...]",
-    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "record", "get", "libraries", "debug"],
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, server, record, gets }) => {
+    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "root", "record", "get", "libraries", "debug"],
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, isRoot, server, record, gets }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       const writes: WatchQuestion[] = [];
+      let badWrites = false;
       for (const text of at) {
         const [, call] = /^syscall:(.+)$/.exec(text) ?? [];
         if (call !== undefined) {
@@ -25,13 +26,17 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
+        if (text === "bad-write") {
+          badWrites = true;
+          continue;
+        }
         if (text.startsWith("write:")) {
           const watched = findWatched(opened, path, text);
           if ("problem" in watched) return watched;
           writes.push(watched);
           continue;
         }
-        const isExact = /^0x|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
+        const isExact = /^0x|^\d+$|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
         if (!isExact && opened.names.find(text).length === 0) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
@@ -58,17 +63,21 @@ export const runCommands: Record<string, ProcessCommand> = {
       }
       if (input !== null && !(await Bun.file(input).exists())) return { problem: `there is no file ${input}` };
       if (server !== null && (args.length > 0 || input !== null || variables.length + serve.length + send.length > 0)) return { problem: "with --debug, the arguments, the environment, the input and the network of the program go in the command of the server" };
+      if (server !== null && isRoot) return { problem: "--root is for the QEMU of gander. With --debug, the user is the one who starts the server" };
       if (server !== null && record !== null) return { problem: "only the QEMU of gander can record, so --record does not go with --debug" };
       if (record !== null && (await Bun.file(record).exists()) && !(await isRecording(record))) return { problem: `${record} is another file, and --record would write over it` };
       const strange = variables.find((variable) => !/^[^=]+=/.test(variable));
       if (strange !== undefined) return { problem: `${strange} is not a variable of the environment. It has a name and a value, such as LANG=C` };
-      const peers: Peer[] = [];
+      const peers: (Peer & { files: string[] })[] = [];
       for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
-        const [, port, file] = /^(\d{1,5})=(.+)$/s.exec(text) ?? [];
-        if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt` };
+        const [, protocol = "any", port, file] = /^(?:(tcp|udp):)?(\d{1,5})=(.+)$/s.exec(text) ?? [];
+        if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt or udp:53=answer.bin` };
         if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
-        if (peers.some((peer) => peer.port === Number(port) && peer.kind === kind)) return { problem: `there can only be one --${kind} for the port ${port}` };
-        peers.push({ kind, port: Number(port), file });
+        const known = peers.find((peer) => peer.port === Number(port));
+        if (known && (kind === "serve" || known.kind === "serve")) return { problem: `with --serve, there can only be one file for the port ${port}` };
+        if (known && known.protocol !== protocol) return { problem: `the files for the port ${port} are one conversation, so all of them need the same protocol` };
+        if (known) known.files.push(file);
+        else peers.push({ kind, protocol: protocol as Peer["protocol"], port: Number(port), files: [file] });
       }
       const wantedFiles = new Map<string, string>();
       for (const text of gets) {
@@ -84,8 +93,8 @@ export const runCommands: Record<string, ProcessCommand> = {
       };
       let recorded: Recorded | null = null;
       let left: ReadonlyMap<string, Uint8Array> = new Map();
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
-      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, badWrites, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
       for (const [from, to] of wantedFiles) {

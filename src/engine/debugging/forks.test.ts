@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
 import { readCode } from "../listing/readCode.ts";
 import { afterPrologue } from "./afterPrologue.ts";
@@ -18,7 +18,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 // A recording has the words of one process. This needs the real QEMU, which `gander run` builds the first time.
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 /** Each stop, with the number of its process from the first one that is there. */
 async function run(words: string, stops: number, seconds: number, program = FORKS, inLibrary: string | null = null, systemCalls: readonly number[] = [], condition: Condition | null = null) {

@@ -4,7 +4,7 @@ import type { Operand, Operation, Register } from "../../decoder/index.ts";
 export function registersRead(operation: Operation, operand: Operand | null): Register[] {
   const all = [operand?.base, operand?.index];
   switch (operation.kind) {
-    case "copy": case "store": case "add": all.push(operation.from); break;
+    case "copy": case "store": case "add": case "addSmall": all.push(operation.from); break;
     case "compareRegister": case "addNumber": case "jumpToRegister": all.push(operation.register); break;
     case "mask": all.push(operation.to); break;
     // Most of them join numbers, which says nothing about a parameter.

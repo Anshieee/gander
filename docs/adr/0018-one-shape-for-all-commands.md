@@ -46,5 +46,5 @@ gander comment ./a.out parse+0x12 --remove
 
 ## Consequences
 
-Comparing two versions of a file will be `gander changes ./old ./new`: the first word is still the file, and its answer is a list. Corrections by hand, such as
+Comparing two versions of a file is `gander changes ./old ./new`: the first word is still the file, and its answer is a list. Corrections by hand, such as
 a function that never returns, are commands that write, so they get `--remove`, `--reason` and `undo` with no more work.

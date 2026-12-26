@@ -74,7 +74,7 @@ function readOperation(view: DataView, at: number): Operation {
   const from = view.getUint8(at + 45);
   const immediate = view.getBigInt64(at + 24, true);
   switch (operation) {
-    case 1: return { kind: "copy", to, from };
+    case 1: return { kind: "copy", to, from, width: view.getUint8(at + 43) };
     case 2: return { kind: "load", to, from: readOperand(view, at), width: view.getUint8(at + 43) };
     case 3: return { kind: "address", to, of: readOperand(view, at) };
     case 4: return { kind: "add", to, from };
@@ -96,6 +96,7 @@ function readOperation(view: DataView, at: number): Operation {
     case 18: return { kind: "xorMemory", register: to, operand: readOperand(view, at), width: view.getUint8(at + 43) };
     case 19: return { kind: "orNumber", register: to, with: immediate };
     case 20: return { kind: "orRegister", register: to, from };
+    case 21: return { kind: "addSmall", to, from, number: immediate };
     default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
   }
 }

@@ -1,5 +1,11 @@
 import { type Address, address } from "../shared/index.ts";
 
+/** Memory that the program got from `malloc`. */
+export interface HeapBlock { at: Address; size: bigint; isFree: boolean }
+
+/** `givenTo` and `freedBy`: where the calls of `malloc` and `free` return. `freedBy` null: it is not free. */
+export interface KnownBlock extends HeapBlock { givenTo: Address; freedBy: Address | null }
+
 /** Why a program does not run now. */
 export type StopReason =
   /** One instruction ran, or the last step back got here. */
@@ -27,6 +33,8 @@ export type StopReason =
   | { kind: "entersSystem" | "leavesSystem"; call: number }
   /** Something writes to the memory of `Target.watchWrites`. `call`: the system call that wrote it. null: an instruction. */
   | { kind: "writes"; address: Address; call: number | null }
+  /** Something writes outside of the blocks of the heap, or to one that is free. Only with `Target.stopAtBadWrites`. `size`: how many bytes of the write, from `address`. `block`: the nearest one. `call`: as in `writes`. */
+  | { kind: "badWrite"; address: Address; size: number; block: KnownBlock | null; call: number | null }
   /** A signal ended the program. */
   | { kind: "killed"; signal: number };
 
@@ -73,11 +81,16 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
   }
   const program = fields.get("exec");
   if (program !== undefined) return { kind: "exec", path: Buffer.from(program, "hex").toString() };
-  const written = fields.get("watch");
-  if (written !== undefined) {
-    const call = fields.get("syscall_return");
-    return { kind: "writes", address: address(BigInt(`0x${written}`)), call: call === undefined ? null : parseInt(call, 16) };
+  const returned = fields.get("syscall_return");
+  const call = returned === undefined ? null : parseInt(returned, 16);
+  const bad = fields.get("gander.heap")?.split(",").map((digits) => BigInt(`0x${digits}`));
+  if (bad) {
+    const [at, size, start, blockSize, isFree, givenTo, freedBy] = bad;
+    const block = start === undefined ? null : { at: address(start), size: blockSize!, isFree: isFree === 1n, givenTo: address(givenTo!), freedBy: isFree === 1n ? address(freedBy!) : null };
+    return { kind: "badWrite", address: address(at!), size: Number(size), block, call };
   }
+  const written = fields.get("watch");
+  if (written !== undefined) return { kind: "writes", address: address(BigInt(`0x${written}`)), call };
   for (const [field, kind] of [["syscall_entry", "entersSystem"], ["syscall_return", "leavesSystem"]] as const) {
     const call = fields.get(field);
     if (call !== undefined) return { kind, call: parseInt(call, 16) };

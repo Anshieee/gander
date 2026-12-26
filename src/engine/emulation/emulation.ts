@@ -12,7 +12,8 @@ import { prepareCall, type SizePlace } from "./call.ts";
 import { chooseFunctions } from "./choose.ts";
 import { type FailedConstructor, runConstructors } from "./constructors.ts";
 import { placeHooks } from "./hooks.ts";
-import { ARGUMENTS, ARGUMENT_SPACING, HEAP, IMAGE, importIndex, isInLibc, RETURN, STACK_TOP, startOfThreadData, THREAD } from "./layout.ts";
+import { HEAP, IMAGE, importIndex, isInLibc, RETURN, STACK_TOP, startOfThreadData, THREAD } from "./layout.ts";
+import { type GivenMemory, placeMemory, placeOf } from "./givenMemory.ts";
 import { addGoroutine, loadProgram } from "./loadProgram.ts";
 import { loadLibc } from "./ownLibc.ts";
 import type { Setting } from "./setting.ts";
@@ -24,9 +25,6 @@ export type EmulationStop =
   | { kind: "import"; import: Import; how: "call" | "data"; by?: string }
   /** `by`: the function of libc that the program called, and that did it. */
   | (StopReason & { by?: string });
-
-/** Memory that the user gave as an argument. */
-export interface GivenMemory { index: number; at: Address; bytes: Uint8Array }
 
 export interface EmulationOptions {
   /** The results that the user gives to functions and to system calls, by their name. */
@@ -70,8 +68,8 @@ export class Emulation {
 
   /** Gets a function ready to run its first instruction. For one that chooses, such as `strlen` in a static program, that is the first one of the chosen function. */
   static async start(open: OpenImage, start: Address, given: readonly FuzzArgument[], { results = new Map(), settings = [], input = null }: EmulationOptions = {}): Promise<Emulation | { problem: string }> {
-    const memory = given.flatMap((argument, index) => (argument.kind === "memory" ? [{ index, at: placeOf(index), bytes: argument.bytes }] : []));
     const base = open.image.fixedAddress ? 0n : IMAGE;
+    const memory = placeMemory(given, base);
     const convention = conventionAt(open, start);
     const call = prepareCall(open.signatures.at(start), given, convention, (i) => {
       const argument = given[i]!;
@@ -279,5 +277,3 @@ export class Emulation {
   }
 }
 
-/** The first page is free, so going before the memory stops the program too. */
-export const placeOf = (index: number): Address => address(ARGUMENTS + BigInt(index) * ARGUMENT_SPACING + 0x1000n);

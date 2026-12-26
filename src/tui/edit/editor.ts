@@ -198,7 +198,7 @@ export class Editor {
     if (!current || !listing.page || listing.moving) return null;
     const reference = panel === "main" && listing.selected?.kind === "instruction" ? listing.selected.reference : null;
     if (reference?.kind === "function" || reference?.kind === "symbol") return { at: reference.address, text: realName(reference.name) };
-    if (reference?.kind === "address" && listing.selected?.kind === "instruction" && listing.selected.goesTo?.kind !== "code") return { at: reference.address, text: "" };
+    if ((reference?.kind === "address" || reference?.kind === "inside") && listing.selected?.kind === "instruction" && listing.selected.goesTo?.kind !== "code") return { at: reference.address, text: "" };
     return { at: current.function, text: realName(listing.page.name) };
   }
 

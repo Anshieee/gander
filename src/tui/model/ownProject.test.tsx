@@ -202,7 +202,9 @@ test("the open list of uses has the new names of all the files", async () => {
   await screen.until((text) => / 1 use in the project of hello *$/m.test(text));
   await screen.type("]");
   await screen.until(isAt("app", "run"));
+  await screen.click("push     rbp", "main"); // the selected row is a call, and its function has a name of its own
   await screen.type("n");
+  await screen.until("Name of 0x10014b0");
   await screen.typeAndEnter(`${"\x7f".repeat(3)}start_all`);
   await screen.until((text) => /1 +call start_all\+0xf/.test(text));
 });

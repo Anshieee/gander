@@ -76,6 +76,12 @@ export class Memory {
     return bytes;
   }
 
+  /** Those of `readLoaded` that the file has. There are fewer than asked for when the file ends before. */
+  readProgram(at: Address, size: number): Uint8Array {
+    const inFile = this.read(at, size);
+    return this.isWritten(at, inFile.length) ? this.readLoaded(at, inFile.length) : inFile;
+  }
+
   /** There are only zeros, and the system writes nothing there. */
   isZero(at: Address, size: number): boolean {
     return !this.isWritten(at, size) && this.read(at, size).every((byte) => byte === 0);

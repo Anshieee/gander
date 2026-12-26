@@ -31,7 +31,7 @@ test("the instructions of a switch say what they do with the registers", () => {
   expect(code.block(0).map(({ operation }) => operation)).toEqual([
     { kind: "compareRegister", register: 6, with: 0xf0n, width: 1 },
     { kind: "other" },
-    { kind: "copy", to: 0, from: 6 },
+    { kind: "copy", to: 0, from: 6, width: 1 },
     { kind: "address", to: 1, of: { base: null, index: null, scale: 1, displacement: start + 0x21n } },
     { kind: "load", to: 0, from: { base: 1, index: 0, scale: 4, displacement: 0n }, width: 4 },
     { kind: "add", to: 0, from: 1 },
@@ -47,11 +47,21 @@ test("the instructions of a switch say what they do with the registers", () => {
   // sub ecx, 0x1f compares before it changes the register.
   expect(load("83e91f").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "compareRegister", register: 1, with: 0x1fn, width: 4 }, 2]]);
   // cdqe is movsxd rax, eax.
-  expect(load("4898").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "copy", to: 0, from: 0 }, 1]]);
+  expect(load("4898").block(0).map(({ operation, writes }) => [operation, writes])).toEqual([[{ kind: "copy", to: 0, from: 0, width: 4 }, 1]]);
   // mov eax, ds; mov cr0, rax: these registers are not general. mov ecx, 0x2000 is a fixed address.
   expect(load("8cd8 0f22c0 b900200000").block(0).map(({ operation }) => operation)).toEqual([
     { kind: "other" }, { kind: "other" }, { kind: "address", to: 1, of: { base: null, index: null, scale: 0, displacement: 0x2000n } },
   ]);
+});
+
+test("a number that is added to a small register keeps its sign", () => {
+  // add edi, -5; add al, 0xfb; lea eax, [rdi-5]; dec edi; inc rdi; add r12d, 0x80
+  expect(load("83c7fb 04fb 8d47fb ffcf 48ffc7 4181c480000000").block(0).map(({ operation }) => operation)).toEqual([
+    { kind: "addSmall", to: 7, from: 7, number: -5n }, { kind: "addSmall", to: 0, from: 0, number: -5n }, { kind: "addSmall", to: 0, from: 7, number: -5n },
+    { kind: "addSmall", to: 7, from: 7, number: -1n }, { kind: "addNumber", register: 7, number: 1n, isSubtraction: false }, { kind: "addSmall", to: 12, from: 12, number: 0x80n },
+  ]);
+  // lea eax, [rdi+rsi-5]; lea eax, [rip+1]; add dword [rdi], 5; inc dword [rdi]; inc ah
+  expect(load("8d4437fb 8d0501000000 830705 ff07 fec4").block(0).map(({ operation }) => operation.kind)).toEqual(Array(5).fill("other"));
 });
 
 test("the instructions that move the stack and use memory say how", () => {

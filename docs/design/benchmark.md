@@ -50,17 +50,22 @@ Fixed after round 1:
   that did not decide it. We chose brackets with a type because `u32(rdi)` looks like a conversion.
 - **The guide was 21% of what an agent read.** It had 25,000 letters, and now it has 7,600 and one page for each topic. Words such as `dword ptr`, which some
   agents cut out, were only 2%, so they stay. The next round will say if agents still find what they need.
+- **`run` did not stop at the first write outside of a heap block**, and `script` needs it. Now `--at bad-write` does, and one command gives the answer of `script`.
+  Of 400 bad writes at places that we know, it found 400, and it stopped at no good one, with 15 kinds of glibc and musl, and in
+  programs of Debian such as Python with threads, Perl, sort and git.
+- **`emulate` showed a text as numbers** in a program without debug information. Now the size comes from the symbol: `flag = "01011100010001110000"`, and before it was three
+  numbers, the first one `0x3030313131303130`.
+- **`code` showed bytes that never run** when the loader writes code, and `bytes` showed the new ones without saying it. Now both show what the program has when it
+  starts, and say which relocation wrote it. `relocations` lists them. In `eldar`, `0xa290c2` was `add byte ptr [rax - 0x80], al`, and now it is `mov rdi, 0x404040`.
+- **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
+  In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
 
 Not fixed yet:
 
 | What | Seen in | Example |
 |---|---|---|
-| No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
-| `emulate` shows text as numbers | `rebug2` | `flag = 0x3030313131303130` in place of `"01011100"` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
-| No stop at the first write outside of a heap block | `script`, both groups | `emulate` has it, and `run` does not |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
-| The cases of a `switch` are not at their targets | `relay` | `case 3:` |
 | `main` of Go is not found | `archive` | the message could say `main.main` |
 
 ## What others do, and what we took
