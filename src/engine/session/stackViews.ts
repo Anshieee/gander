@@ -3,7 +3,7 @@ import type { Module } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { CrashStack } from "../crash/findCrash.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { Step } from "../routes/callers.ts";
+import { type Step, throughText } from "../routes/callers.ts";
 import type { Routes } from "../routes/findRoutes.ts";
 import type { Location } from "../project/linkScope.ts";
 import { shortPath } from "../project/pathFrom.ts";
@@ -33,11 +33,16 @@ export const crashViews = (open: OpenImage, stacks: readonly CrashStack[]): Stac
     title, used: null, frames: frames.map(({ index, at, name, module }) => ({ index, at, module: at === null ? module : null, where: at === null ? name ?? (module && basename(module.path)) : codePlaceText(open, at) })),
   }));
 
+const noteOf = (step: Step) => {
+  const note = step.isAddress ? "takes the address" : throughText(step);
+  return note && ` (${note})`;
+};
+
 /** Each route goes down two times from the function that reaches both: to the source, and to the target. */
 export function routeViews(open: OpenImage, target: Address, { routes }: Routes): StackView[] {
   const { names } = open;
   const goDown = (steps: readonly Step[], end: { at: Address | null; where: string }) =>
-    [...steps.map(({ at, isAddress }) => ({ at, where: `${codePlaceText(open, at)}${isAddress ? " (takes the address)" : ""}` })), end].map((frame, index) => ({ index, module: null, ...frame }));
+    [...steps.map((step) => ({ at: step.at, where: `${codePlaceText(open, step.at)}${noteOf(step)}` })), end].map((frame, index) => ({ index, module: null, ...frame }));
   const last = { at: target, where: names.ofFunction(target) };
   return routes.flatMap(({ from, meeting, toSource, toTarget }) => {
     const start = names.ofFunction(meeting);

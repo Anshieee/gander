@@ -8,6 +8,7 @@ import { describeFrame, type FramePlace, nameOfPlace, operandsOf, type UsedOpera
 import { type Node, offsetOf } from "./node.ts";
 import { globalPart, pointedPart, solveTypes, stackPart } from "./solveTypes.ts";
 import { isRecord, nameOfType, shapeOfTyped, type Field, type Width } from "./typed.ts";
+import { hasTooMuchCode } from "./tooMuchCode.ts";
 import type { ValueFlow } from "./valueFlow.ts";
 import { LocalVariables } from "./variables.ts";
 
@@ -28,21 +29,18 @@ export interface Meaning {
 /** `name`: null when the record says nothing about it. `size`: the bytes that the code uses. */
 export interface MeantMember { record: string; offset: number; name: string | null; size: number }
 
-/** In bytes. A function with more code has no meanings, because the screen would wait half a second or more. */
-const MAX_CODE = 100_000;
-
 export interface FunctionValues {
   /** What the instructions mean, by address. The ones that say nothing are left out. */
   meanings: ReadonlyMap<Address, Meaning>;
   /** How many bytes the function has on the stack before each instruction. Left out where it is not known. */
   depths: ReadonlyMap<Address, number>;
-  /** The places of the stack that it uses, in order of address. null: it has more than `MAX_CODE`. */
+  /** The places of the stack that it uses, in order of address. null: it has too much code. */
   frame: readonly FramePlace[] | null;
 }
 
 export function describeValues(open: OpenImage, entry: CodeFunction): FunctionValues {
   const meanings = new Map<Address, Meaning>();
-  if (entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return { meanings, depths: new Map(), frame: null };
+  if (hasTooMuchCode(entry)) return { meanings, depths: new Map(), frame: null };
   const flow = followValues(open, entry);
   const variables = new LocalVariables(open.debugFunctions.get(entry.address), open.debug.types, flow);
   solveTypes(open, flow, variables, open.declarations.spread?.hints(entry, flow));

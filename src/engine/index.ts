@@ -36,7 +36,7 @@ export { readStacks } from "./crash/readStacks.ts";
 export { codePlaceText, describeUse, entryText, placeText, type UseText } from "./uses/describeUse.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { findRoutes, type Route, type Routes } from "./routes/findRoutes.ts";
-export type { Step } from "./routes/callers.ts";
+export { type Step, throughText } from "./routes/callers.ts";
 export { locate } from "./session/place.ts";
 export { type Author, comment, rename } from "./edits/edit.ts";
 export type { CorrectionKind } from "./corrections/corrections.ts";

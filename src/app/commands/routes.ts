@@ -1,10 +1,9 @@
-import { findRoutes, type OpenImage, type Route, type Step } from "../../engine/index.ts";
+import { codePlaceText, findRoutes, type OpenImage, type Route, type Step, throughText } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 import { Item } from "../output.ts";
 import { findFunctionByText } from "./findFunction.ts";
-import { placeItem } from "./items.ts";
 
 export const routeCommands: Record<string, CodeCommand> = {
   routes: {
@@ -33,6 +32,11 @@ export const routeCommands: Record<string, CodeCommand> = {
 
 /** Such as `main+0x43 > parse+0x68 > put_item`. */
 function wayItem(opened: OpenImage, steps: readonly Step[], end: string): Item {
-  const places = steps.map(({ at, isAddress }) => placeItem(opened, at, isAddress));
+  const places = steps.map((step) => {
+    const { at, isAddress, through } = step;
+    const where = codePlaceText(opened, at);
+    const note = isAddress ? "address" : throughText(step);
+    return new Item({ where, address: hex(at), isAddress, table: through?.table == null ? null : hex(through.table), atFirst: through?.atFirst ?? false }, note ? `${where} (${note})` : where);
+  });
   return new Item([...places.map((place) => place.toJSON()), { where: end }], [...places, end].join(" > "));
 }

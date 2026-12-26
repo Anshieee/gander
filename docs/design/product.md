@@ -206,8 +206,15 @@ fread   main     main+0x52 > fread     main+0x8c > parse+0xac > put_item
 ```
 
 It follows calls and addresses of functions that code takes, and not the data, so a route does not prove that the data arrives.
-Calls through a register or a table are in no route, and `(pointer)` says where the callers end because only a pointer in the data has
-the function. On the screen, `i` shows the routes at the right.
+It also follows a call that takes the function from a table or a variable, when the values of the function that calls say it:
+
+```
+source  meeting  toSource            toFunction
+recv    handle   handle+0x1c > recv  handle+0x40 (in the table 0x5100) > do_add
+```
+
+`at first` says that the program can change the table. A pointer that goes to another function as an argument or through the heap is in no route, and
+`(pointer)` says where the callers end because no known call uses the data that has the function. On the screen, `i` shows the routes at the right.
 
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has

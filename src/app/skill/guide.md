@@ -80,8 +80,8 @@ gander routes ./a.out parse_chunk load_config  # from another function
 - `strings` does not have a text that the code compares or writes letter by letter. The notes of the code have it.
 - `the loader writes here` in the notes of `code` means that the file has other bytes there. On code it can be a trick:
   gander only shows the last address that the loader writes. `(not in these bytes)` is what gander does not know.
-- `routes` follows calls and not data, so read the code on the way before you say that an attacker controls something. No route does
-  not mean that nothing gets there: calls through a register are missing, and `(pointer)` rows say where the callers end.
+- `routes` follows calls and not data, so read the code on the way before you say that an attacker controls it. No route does
+  not mean that nothing gets there: some calls through pointers are missing, and `(pointer)` rows say where the callers end.
 - `one of 8 in 0x5100: ...`: the functions of a table. `at first`: the program can change it.
 - To look for dangerous code, read each function that uses `memcpy`, `system` and so on.
 - For the file itself there are `sections`, `mappings`, `symbols`, `hints` (where the file says that functions start), `switches` and `coverage` (what each byte is).

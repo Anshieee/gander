@@ -46,7 +46,7 @@ The user or an agent says a type in C, and gander takes it to the other function
 
 ## Stack frame
 
-Done. `followValues.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
+Done. `follower.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
 of the stack. `gander frame`, the listing and `ctrl+k` show it.
 
 1. The distance is the same as in `.eh_frame` in 1096422 instructions of the corpus, another one in 862, and not known in

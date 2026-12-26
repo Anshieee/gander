@@ -1,6 +1,7 @@
 import type { Address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { CallerIndex, Callers, type Step } from "./callers.ts";
+import { ComputedCalls } from "./computedCalls.ts";
 import { INPUTS } from "./inputs.ts";
 
 /** How data can get from a source to a function: one function calls both, or calls what calls them. */
@@ -18,7 +19,7 @@ export interface Route {
 export interface Routes {
   /** The shortest one from each source, and the shortest ones first. */
   routes: readonly Route[];
-  /** Where the callers end because only a pointer in the data has the function. The calls through them are in no route. */
+  /** Where the callers end because only a pointer in the data has the function, and no known call uses it. */
   pointers: readonly Address[];
 }
 
@@ -28,12 +29,12 @@ export interface Routes {
  */
 export function findRoutes(open: OpenImage, target: Address, source: Address | null): Routes {
   const { image, functions, names } = open;
-  const index = new CallerIndex(open);
+  const index = new CallerIndex(open, new ComputedCalls(open));
   const callers = new Callers(index, target);
   const sources = source !== null ? [source] : image.imports.flatMap(({ name }) => (INPUTS.has(name) ? names.find(name).slice(0, 1) : []));
   const found = [...new Set(sources)].flatMap((at) => {
     const imported = functions.importAt(at) ?? functions.importInSlot(at);
-    return routeFrom(new Callers(index, at), callers, imported ? { kind: "import", name: imported.sourceName } : { kind: "function", name: names.ofFunction(at) });
+    return routeFrom(new Callers(index, at, callers), callers, imported ? { kind: "import", name: imported.sourceName } : { kind: "function", name: names.ofFunction(at) });
   });
   if (source === null) found.push(...routeFromOutside(open, callers));
   found.sort((a, b) => a.cost - b.cost);

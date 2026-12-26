@@ -53,7 +53,7 @@ export async function measureSpread(path: string): Promise<SpreadMeasure | null>
   const uses = new Map<string, number>();
   for (const { type } of real) uses.set(nameOfType(type), (uses.get(nameOfType(type)) ?? 0) + 1);
   const chosen = [...uses].sort(([a, i], [b, j]) => j - i || (a < b ? -1 : 1)).slice(0, TYPES).map(([name]) => name);
-  const callers = new CallerIndex(open);
+  const callers = new CallerIndex(open, null);
   const declared = new Map<Address, DeclaredFunction>();
   for (const name of chosen) {
     const best = [...all.debugFunctions].filter(([at]) => open.functions.at(at)?.kind === "code" && takes(at, name))
