@@ -24,13 +24,25 @@ test("a function in a table has the name of its record, before or after it", () 
   expect(["sine", "cosine", "tangent", "root"].map((name) => entriesOf(name)[0])).toEqual(["sin", "cos", "tan", "sqrt"].map((name) => `entry "${name}"`));
 });
 
+test("a function does not get the name of the next record, also when another table follows", () => {
+  expect(["home", "status", "clients", "ports"].map((name) => entriesOf(name)[0])).toEqual(["/", "/status", "/clients", "/ports"].map((name) => `entry "${name}"`));
+});
+
+test("records without a function do not make two records look like one", () => {
+  expect(["always", "often", "never", "rarely"].map((name) => entriesOf(name)[0])).toEqual(["read", "write", "close", "sync"].map((name) => `entry "${name}"`));
+});
+
+test("a table of four functions that no code uses has names", () => {
+  expect(["processor", "space", "tasks", "files"].map((name) => entriesOf(name)[0])).toEqual(["cpu", "memory", "tasks", "files"].map((name) => `entry "${name}"`));
+});
+
 test("a text that is the same in all the records is not a name", () => {
   expect(["one", "two", "three", "four"].flatMap(entriesOf)).toEqual([]);
 });
 
 test("the pointer to a name says which function it is, and before the analysis ends there is nothing", () => {
   const names = [...open.pointers.to(0, 2 ** 32 - 1)].map(({ at }) => open.entries.at(at)).filter((entry) => entry?.pointsTo === "name").map((entry) => open.names.ofFunction(entry!.function));
-  expect(names.sort()).toEqual(["cosine", "del", "echo", "get", "ping", "root", "set", "sine", "tangent"]);
+  expect(names.sort()).toEqual(["always", "clients", "cosine", "del", "echo", "files", "get", "home", "never", "often", "ping", "ports", "processor", "rarely", "root", "set", "sine", "space", "status", "tangent", "tasks"]);
   const early = openImage(decoder, image, debug, bytes);
   expect([...early.pointers.to(0, 2 ** 32 - 1)].filter(({ at }) => early.entries.at(at) !== null)).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import type { Instruction, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
+import type { Called } from "./called.ts";
 import type { Placed } from "./convention.ts";
 import type { Node } from "./node.ts";
 
@@ -39,6 +40,8 @@ export interface ValueFlow {
   kept: ReadonlySet<Node>;
   /** The registers before each call to another function, and what it gives back. A jump to one gives back nothing here. */
   calls: ReadonlyMap<Address, { registers: readonly Node[]; result: Node | null }>;
+  /** What the calls and the jumps through a register or a place in memory reach. The ones that are not known are left out. */
+  called: ReadonlyMap<Address, Called>;
   /**
    * What a register had before a call that can change it, by the value that it has after. GCC reads such a register after the
    * call when it knows that the other function does not write there, so the two can be the same.

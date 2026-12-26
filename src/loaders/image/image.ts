@@ -8,7 +8,7 @@ import type { Copy } from "./copy.ts";
 import type { DebugSection } from "./debugSection.ts";
 import type { FunctionHint } from "./functionHint.ts";
 import type { Import } from "./import.ts";
-import type { Mapping } from "./mapping.ts";
+import type { AddressRange, Mapping } from "./mapping.ts";
 import type { Pointer } from "./pointer.ts";
 import type { Section } from "./section.ts";
 import type { ImageSymbol } from "./symbol.ts";
@@ -24,9 +24,13 @@ export interface Image {
   /** The system never moves the image, so it can hold addresses that `pointers` does not have. */
   fixedAddress: boolean;
   mappings: readonly Mapping[];
+  /** The parts that nobody can write after the system wrote the pointers there, although their mapping says so. */
+  sealed: readonly AddressRange[];
   sections: readonly Section[];
   symbols: readonly ImageSymbol[];
   imports: readonly Import[];
+  /** The slots of `imports` and `choices` that are variables of the program, as in `static void *(*get)(size_t) = malloc`. It can write another address there. */
+  variableSlots: readonly Address[];
   functionHints: readonly FunctionHint[];
   codeExtents: readonly CodeExtent[];
   /** The functions that do not take their arguments as C does. */

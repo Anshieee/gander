@@ -18,7 +18,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       const writes: WatchQuestion[] = [];
-      let badWrites = false;
+      const badUses = new Set<"read" | "write">();
       for (const text of at) {
         const [, call] = /^syscall:(.+)$/.exec(text) ?? [];
         if (call !== undefined) {
@@ -27,8 +27,8 @@ export const runCommands: Record<string, ProcessCommand> = {
           systemCalls.push(number);
           continue;
         }
-        if (text === "bad-write") {
-          badWrites = true;
+        if (text === "bad-write" || text === "bad-read") {
+          badUses.add(text === "bad-write" ? "write" : "read");
           continue;
         }
         if (text.startsWith("write:")) {
@@ -97,7 +97,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       let recorded: Recorded | null = null;
       let left: ReadonlyMap<string, Uint8Array> = new Map();
       const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, onOutput: written && written.add, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
-      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, badWrites, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
+      const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, badUses, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
       if (written !== null) answer.at(-1)!.notes.push(await orProblem(written.path, async () => `${written.path} has the ${written.close()} bytes that the program wrote`));
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));

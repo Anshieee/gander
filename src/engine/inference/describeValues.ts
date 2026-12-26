@@ -1,12 +1,14 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
+import { type Called, calledText } from "./called.ts";
 import { elementText } from "./element.ts";
 import { followValues } from "./followValues.ts";
 import { describeFrame, type FramePlace, nameOfPlace, operandsOf, type UsedOperand } from "./frame.ts";
 import { type Node, offsetOf } from "./node.ts";
 import { globalPart, pointedPart, solveTypes, stackPart } from "./solveTypes.ts";
 import { isRecord, nameOfType, shapeOfTyped, type Field, type Width } from "./typed.ts";
+import { hasTooMuchCode } from "./tooMuchCode.ts";
 import type { ValueFlow } from "./valueFlow.ts";
 import { LocalVariables } from "./variables.ts";
 
@@ -20,26 +22,25 @@ export interface Meaning {
   from: Address | null;
   /** The member of a declared record that the operand uses. */
   member: MeantMember | null;
+  /** What a call reaches, when the instruction does not have the address. */
+  called: Called | null;
 }
 
 /** `name`: null when the record says nothing about it. `size`: the bytes that the code uses. */
 export interface MeantMember { record: string; offset: number; name: string | null; size: number }
-
-/** In bytes. A function with more code has no meanings, because the screen would wait half a second or more. */
-const MAX_CODE = 100_000;
 
 export interface FunctionValues {
   /** What the instructions mean, by address. The ones that say nothing are left out. */
   meanings: ReadonlyMap<Address, Meaning>;
   /** How many bytes the function has on the stack before each instruction. Left out where it is not known. */
   depths: ReadonlyMap<Address, number>;
-  /** The places of the stack that it uses, in order of address. null: it has more than `MAX_CODE`. */
+  /** The places of the stack that it uses, in order of address. null: it has too much code. */
   frame: readonly FramePlace[] | null;
 }
 
 export function describeValues(open: OpenImage, entry: CodeFunction): FunctionValues {
   const meanings = new Map<Address, Meaning>();
-  if (entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return { meanings, depths: new Map(), frame: null };
+  if (hasTooMuchCode(entry)) return { meanings, depths: new Map(), frame: null };
   const flow = followValues(open, entry);
   const variables = new LocalVariables(open.debugFunctions.get(entry.address), open.debug.types, flow);
   solveTypes(open, flow, variables, open.declarations.spread?.hints(entry, flow));
@@ -54,15 +55,19 @@ export function describeValues(open: OpenImage, entry: CodeFunction): FunctionVa
     const operand = describeOperand(open, place, at, flow, variables);
     if (operand === null) continue;
     const { origin } = operand.provenance ?? {};
-    meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member });
+    meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member, called: null });
   }
   for (const [at, step] of flow.steps) {
     const element = elementText(open, entry, step);
-    if (element !== null && !meanings.has(at)) meanings.set(at, { operand: element, argument: null, from: null, member: null });
+    if (element !== null && !meanings.has(at)) meanings.set(at, { operand: element, argument: null, from: null, member: null, called: null });
+  }
+  for (const [at, called] of flow.called) {
+    const known = meanings.get(at);
+    meanings.set(at, { argument: null, from: null, member: null, ...known, operand: `${known?.operand ? `${known.operand}, ` : ""}${calledText(open, called)}`, called });
   }
   for (const { arguments: all } of flow.steps.values()) {
     for (const { name, writtenBy } of all) {
-      if (name !== null && writtenBy !== null) meanings.set(writtenBy, { operand: null, from: null, member: null, ...meanings.get(writtenBy), argument: name });
+      if (name !== null && writtenBy !== null) meanings.set(writtenBy, { operand: null, from: null, member: null, called: null, ...meanings.get(writtenBy), argument: name });
     }
   }
   return { meanings, depths, frame: describeFrame(flow, operands, variables) };

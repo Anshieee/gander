@@ -21,7 +21,7 @@ export function readRecord(view: DataView, at: number, base: number): Instructio
     size: view.getUint8(at + 38),
     flow,
     memory,
-    operation: flow.kind === "jump" && flow.to === null ? readJump(view, at) : readOperation(view, at),
+    operation: (flow.kind === "jump" || flow.kind === "call") && flow.to === null ? readJump(view, at) : readOperation(view, at),
     access: has & HAS_ACCESS ? { ...readOperand(view, at), width: view.getUint8(at + 43) } : null,
     writes: view.getUint16(at + 36, true),
     writesMemory: (has & WRITES_MEMORY) !== 0,
@@ -98,6 +98,7 @@ function readOperation(view: DataView, at: number): Operation {
     case 20: return { kind: "orRegister", register: to, from };
     case 21: return { kind: "addSmall", to, from, number: immediate };
     case 22: return { kind: "push", from: null, number: immediate };
+    case 23: return { kind: "multiply", to, from, by: immediate };
     default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
   }
 }

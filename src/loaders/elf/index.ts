@@ -14,12 +14,12 @@ import { ElfFile } from "./elfFile.ts";
 import { readGoFunctions } from "./goFunctions.ts";
 import { type ElfHeader, readHeader } from "./header.ts";
 import { describeDebugSections } from "./debugSections.ts";
-import { describeCopies, describeImports, describePointers } from "./imports.ts";
+import { describeCopies, describeImports, describePointers, findVariableSlots } from "./imports.ts";
 import { readBuildId } from "./notes.ts";
 import { linkObject } from "./object/linkObject.ts";
 import { readRelocations } from "./relocations.ts";
 import { describeSections, type ElfSection, hasOnlyDebugInfo, readSections } from "./sections.ts";
-import { readMappings, readSegments, type Segment, SegmentType } from "./segments.ts";
+import { readMappings, readSealed, readSegments, type Segment, SegmentType } from "./segments.ts";
 import { readStaticSymbols } from "./staticSymbols.ts";
 import { describeSymbols } from "./symbols.ts";
 import { describeThreadSlots, readThreadData } from "./threadData.ts";
@@ -29,7 +29,6 @@ import { readSymbolVersions } from "./versions.ts";
 
 const X86_64 = 62;
 const TYPES: Record<number, ElfDetails["type"]> = { 1: "object", 2: "executable", 3: "shared" };
-const UNSUPPORTED_TYPES: Record<number, string> = { 4: "it is a core dump, and not a program" };
 
 /** The names in a .dwo or a .dwp file. */
 const SPLIT_DEBUG = /^\.debug_.*\.dwo$/;
@@ -43,7 +42,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   if (!header) return { kind: "unsupported", reason: "the ELF header is not complete" };
   const type = TYPES[header.type];
   if (header.machine !== X86_64) return { kind: "unsupported", reason: `ELF machine ${header.machine} is not supported` };
-  if (!type) return { kind: "unsupported", reason: UNSUPPORTED_TYPES[header.type] ?? `ELF type ${header.type} is not supported` };
+  if (!type) return { kind: "unsupported", reason: `ELF type ${header.type} is not supported` };
 
   const headers = readSections(original, header);
   if (headers.some(({ name }) => SPLIT_DEBUG.test(name)) && !headers.some(({ name }) => name === ".debug_info" || name === ".text")) return { kind: "unsupported", reason: "it only has debug information. Open the program that was built with it" };
@@ -53,6 +52,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const elfSections = linked?.sections ?? headers;
   const segments = linked?.segments ?? readContent(file, header, elfSections);
   const mappings = readMappings(file, segments);
+  const sealed = readSealed(segments);
   // The file has the bytes of a section where its header says, also when `linkObject` needed them without compression.
   const sections = describeSections(original, elfSections.map((section, i) => (headers[i] ? { ...headers[i], address: section.address } : section)));
   const dynamic = readDynamic(file, segments, mappings);
@@ -76,6 +76,8 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     architecture: "x86-64",
     entry,
     mappings,
+    sealed,
+    variableSlots: findVariableSlots(linked?.symbols ?? dynamicSymbols, relocations, elfSections, mappings, sealed),
     fixedAddress: type !== "shared", // the code of an object can have the addresses that `linkObject` gave
     sections,
     symbols: withSourceNames(symbols),

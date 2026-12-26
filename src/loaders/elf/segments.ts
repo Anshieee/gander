@@ -1,9 +1,9 @@
 import { address, fileOffset } from "../../shared/index.ts";
-import type { Mapping } from "../image/mapping.ts";
+import type { AddressRange, Mapping } from "../image/mapping.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfHeader } from "./header.ts";
 
-export const SegmentType = { load: 1, dynamic: 2, interpreter: 3, note: 4, threadData: 7, unwindTable: 0x6474e550 } as const;
+export const SegmentType = { load: 1, dynamic: 2, interpreter: 3, note: 4, threadData: 7, unwindTable: 0x6474e550, readOnlyLater: 0x6474e552 } as const;
 
 export interface Segment { type: number; flags: number; offset: bigint; address: bigint; fileSize: bigint; memorySize: bigint; alignment: bigint }
 
@@ -45,4 +45,9 @@ export function readMappings(file: ElfFile, segments: readonly Segment[]): Mappi
       permissions: { read: (segment.flags & 4) !== 0, write: (segment.flags & 2) !== 0, execute },
     };
   });
+}
+
+/** The memory that the system lets nobody write after the relocations, such as `.data.rel.ro` and most times `.got`. */
+export function readSealed(segments: readonly Segment[]): AddressRange[] {
+  return segments.filter(({ type }) => type === SegmentType.readOnlyLater).map((segment) => ({ address: address(segment.address), size: segment.memorySize }));
 }

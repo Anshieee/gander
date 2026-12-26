@@ -1,4 +1,4 @@
-import type { HeapCode, Stop, Target } from "../../debugger/index.ts";
+import type { HeapCode, HeapUse, Stop, Target } from "../../debugger/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Location } from "../project/linkScope.ts";
 
@@ -20,7 +20,7 @@ export class Watches {
   private readonly watched = new Map<string, Watched & { bytes: Uint8Array | null }>();
   /** The threads that did not do their write yet. QEMU stops before the instruction, and a processor after it. */
   private readonly pending = new Set<string | null>();
-  private heap: HeapCode | null = null;
+  private heap: { code: HeapCode; uses: ReadonlySet<HeapUse> } | null = null;
   private last: (Watched & { before: Uint8Array | null; call: number | null }) | null = null;
 
   constructor(private readonly target: Target) {}
@@ -28,7 +28,7 @@ export class Watches {
   /** Those of a process that made this one with `fork`. */
   async take({ watched, heap }: Watches): Promise<void> {
     for (const each of watched.values()) await this.add(each);
-    if (heap) await this.addHeap(heap);
+    if (heap) await this.addHeap(heap.code, heap.uses);
   }
 
   /** false: the target cannot. */
@@ -39,10 +39,10 @@ export class Watches {
     return true;
   }
 
-  /** Also the writes outside of the blocks that it gives. false: the target cannot. */
-  addHeap(heap: HeapCode): Promise<boolean> {
-    this.heap = heap;
-    return this.target.stopAtBadWrites(heap);
+  /** Also these uses of memory outside of the blocks that it gives. false: the target cannot. */
+  addHeap(code: HeapCode, uses: ReadonlySet<HeapUse>): Promise<boolean> {
+    this.heap = { code, uses };
+    return this.target.stopAtBadUses(code, uses);
   }
 
   /** The process has other memory now. */

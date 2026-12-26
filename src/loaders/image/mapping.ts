@@ -2,6 +2,8 @@ import { type Address, type FileOffset, fileOffset } from "../../shared/index.ts
 
 export interface Permissions { read: boolean; write: boolean; execute: boolean }
 
+export interface AddressRange { address: Address; size: bigint }
+
 /** A range of addresses and where its bytes come from. */
 export interface Mapping {
   address: Address;

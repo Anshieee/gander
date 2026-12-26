@@ -38,14 +38,14 @@ export class PointerIndex {
   private unmarked(): References {
     const { fixedAddress, mappings, coverage } = this.image;
     if (!fixedAddress) return new Uint32Array();
-    const parts = mappings.flatMap((mapping) => splitByHighWord(mapping, this.memory.offsetOf(mapping.address)));
+    const parts = Map.groupBy(mappings.flatMap((mapping) => splitByHighWord(mapping, this.memory.offsetOf(mapping.address))).sort((a, b) => a.low - b.low), ({ high }) => high);
     const tables = coverage.filter(({ kind }) => kind === "decoded");
     const found: number[] = [];
     for (const mapping of mappings) if (!mapping.permissions.execute) this.findIn(mapping, parts, tables, found);
     return Uint32Array.from(found);
   }
 
-  private findIn({ address: start, source }: Mapping, parts: readonly Part[], tables: readonly CoverageRange[], found: number[]): void {
+  private findIn({ address: start, source }: Mapping, parts: ReadonlyMap<number, readonly Part[]>, tables: readonly CoverageRange[], found: number[]): void {
     const first = this.memory.offsetOf(start);
     if (!source || first === null) return;
     const bytes = this.memory.read(start, Number(source.size));
@@ -56,21 +56,33 @@ export class PointerIndex {
     const ends = tables.map(({ offset, size }) => Number(offset + size) - inFile);
     const starts = tables.map(({ offset }) => Number(offset) - inFile);
     for (let i = Number(-start & 7n); i + POINTER_SIZE <= bytes.length; i += POINTER_SIZE) {
-      const high = view.getUint32(i + 4, true);
+      const near = parts.get(view.getUint32(i + 4, true));
+      if (!near) continue;
       const low = view.getUint32(i, true);
-      for (const part of parts) {
-        if (high !== part.high || low < part.low || low >= part.end) continue;
-        while (table < ends.length && ends[table]! <= i) table++;
-        // The tables of the file format, such as the relocations, are not data of the program.
-        if (table === ends.length || i < starts[table]!) found.push(first + i, part.first + low - part.low);
-        break;
-      }
+      const part = partAt(near, low);
+      if (!part) continue;
+      while (table < ends.length && ends[table]! <= i) table++;
+      // The tables of the file format, such as the relocations, are not data of the program.
+      if (table === ends.length || i < starts[table]!) found.push(first + i, part.first + low - part.low);
     }
   }
 }
 
 /** The addresses of a mapping that have the same upper 32 bits, and the offset of the first one. */
 interface Part { high: number; low: number; end: number; first: number }
+
+/** `parts` are in order. The dump of a process can have thousands. */
+function partAt(parts: readonly Part[], low: number): Part | null {
+  let start = 0;
+  let end = parts.length;
+  while (start < end) {
+    const middle = (start + end) >> 1;
+    if (parts[middle]!.low <= low) start = middle + 1;
+    else end = middle;
+  }
+  const part = parts[start - 1];
+  return part && low < part.end ? part : null;
+}
 
 function splitByHighWord({ address, size }: Mapping, first: number | null): Part[] {
   const parts: Part[] = [];

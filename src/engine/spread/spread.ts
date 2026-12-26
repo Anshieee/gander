@@ -7,15 +7,13 @@ import type { Node } from "../inference/node.ts";
 import { decideGiven, decideNeeded, decideParameter, type Decision, type Evidence, isSameRecord, type Origin } from "../inference/evidence.ts";
 import { type Hint, type Hints, neededBy, solveTypes } from "../inference/solveTypes.ts";
 import { isRecord, shapeOfTyped } from "../inference/typed.ts";
+import { hasTooMuchCode } from "../inference/tooMuchCode.ts";
 import type { ValueFlow } from "../inference/valueFlow.ts";
 import { LocalVariables } from "../inference/variables.ts";
 import type { OpenImage } from "../openImage.ts";
 import { CallerIndex } from "../routes/callers.ts";
 import { NamedRecords } from "./namedRecords.ts";
 import { Parameters } from "./parameters.ts";
-
-/** In bytes, as in `describeValues.ts`. */
-const MAX_CODE = 100_000;
 
 /** A type that came to a function from another one. */
 export interface Arrival extends Evidence {
@@ -67,7 +65,7 @@ export class Spread {
 
   /** `declared`: the functions with a declaration, and the places of imports that have one. The types start there. */
   constructor(private readonly open: OpenImage, private readonly declared: readonly Address[]) {
-    this.callers = new CallerIndex(open);
+    this.callers = new CallerIndex(open, null);
     const { image: { guardedCode, imports, symbols }, classes } = open;
     // Not all the code of these languages has something to do after an exception, and not all the files have names.
     this.hasTemporaries = guardedCode.length > 0 || classes.all.length > 0 || [...imports, ...symbols].some(({ name }) => /^_[ZR]/.test(name));
@@ -237,7 +235,7 @@ export class Spread {
   private read(start: Address): Visited | null {
     const { functions, debugFunctions, debug } = this.open;
     const entry = functions.at(start);
-    if (entry?.kind !== "code" || entry.ranges.reduce((sum, { size }) => sum + size, 0) > MAX_CODE) return null;
+    if (entry?.kind !== "code" || hasTooMuchCode(entry)) return null;
     const flow = followValues(this.open, entry);
     return { entry, flow, variables: new LocalVariables(debugFunctions.get(start), debug.types, flow) };
   }

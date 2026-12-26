@@ -27,7 +27,7 @@ features. See [Workflows for security research](research-workflows.md).
 Before Windows came the [declared types](#declared-types), and then the [stack frame](#stack-frame). Both are done.
 
 Corrections by hand are done: a function never returns, a function starts here or does not, and the targets of a jump
-([ADR 0020](../adr/0020-corrections-by-hand.md)). Missing: the targets of a computed call, such as `call rax`.
+([ADR 0020](../adr/0020-corrections-by-hand.md)). Missing: a way to tell gander the targets of a computed call, such as `call rax`, when it does not find them.
 
 Later: recovery of structs, scripts in TypeScript, dSYM, `.gnu_debugdata`, Go metadata, Objective-C and Swift.
 
@@ -46,7 +46,7 @@ The user or an agent says a type in C, and gander takes it to the other function
 
 ## Stack frame
 
-Done. `followValues.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
+Done. `follower.ts` knows how far `rsp` is from its value at the start of the function, and which value is in each place
 of the stack. `gander frame`, the listing and `ctrl+k` show it.
 
 1. The distance is the same as in `.eh_frame` in 1096422 instructions of the corpus, another one in 862, and not known in

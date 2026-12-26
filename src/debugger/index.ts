@@ -6,5 +6,5 @@ export type { EmulatorControl, FuzzPlace, Hook } from "./gdb/emulatorControl.ts"
 export type { ProcessRegions, Region } from "./gdb/regions.ts";
 export { numberOf, type Thread, unescape } from "./gdb/threads.ts";
 export { ConnectionEnded } from "./gdb/connection.ts";
-export { type RegisterValues, Target, type HeapCode, type HeapFunctionKind } from "./target.ts";
-export type { HeapBlock, KnownBlock, Stop, StopReason } from "./stop.ts";
+export { type RegisterValues, Target, type HeapCode, type HeapFunctionKind, type MemoryFunctionKind } from "./target.ts";
+export type { HeapBlock, HeapUse, KnownBlock, Stop, StopReason } from "./stop.ts";

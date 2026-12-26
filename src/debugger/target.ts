@@ -6,19 +6,28 @@ import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
 import { ProcessRegions } from "./gdb/regions.ts";
 import { readThreads, type Thread } from "./gdb/threads.ts";
-import { parseStop, type Stop } from "./stop.ts";
+import { type HeapUse, parseStop, type Stop } from "./stop.ts";
 
 /** gdbserver ends when an answer would be longer than a packet of it, which has two letters for each byte. */
 const MAX_READ = 0x2000;
 const MAX_WRITE = 2 ** 20;
+/** How many places of the heap to say together. Each one has up to 40 letters, and a packet of QEMU 4096. */
+const HEAP_PARTS = 80;
 
 const hexByte = (value: number) => value.toString(16).padStart(2, "0");
 
 /** In the order of `HeapKind` in our QEMU. `usableSize`: after it, the program can use all the bytes of its result. `other`: it only changes what is free, such as `malloc_trim`. */
 const HEAP_FUNCTIONS = ["malloc", "calloc", "realloc", "alignedAlloc", "posixMemalign", "free", "usableSize", "other"] as const;
+/** Those that use memory of the program, also in the order of `HeapKind`. `find` is `memchr`, and `textFind` is `strchr`. */
+const MEMORY_FUNCTIONS = [
+  "copy", "set", "compare", "find", "findLast", "findAlways", "text", "textLimit", "textFind", "textSearch", "textSpan", "textSpanNot",
+  "textCompare", "textCompareLimit", "textCompareCase", "textCompareCaseLimit", "textCopy", "textCopyLimit", "textAdd", "textAddLimit",
+] as const;
+const KINDS: readonly string[] = [...HEAP_FUNCTIONS, ...MEMORY_FUNCTIONS];
 export type HeapFunctionKind = (typeof HEAP_FUNCTIONS)[number];
-/** The code of a heap. `functions`: where each one starts. `own`: other code of it, which can write to any block. */
-export interface HeapCode { functions: readonly { kind: HeapFunctionKind; at: Address }[]; own: readonly { start: Address; end: Address }[] }
+export type MemoryFunctionKind = (typeof MEMORY_FUNCTIONS)[number];
+/** The code of a heap, and of what uses its blocks. `functions`: where each one starts. `width`: how many bytes a letter has. `own`: other code of it, which can use any block. */
+export interface HeapCode { functions: readonly { kind: HeapFunctionKind | MemoryFunctionKind; at: Address; width?: 1 | 4 }[]; own: readonly { start: Address; end: Address }[] }
 
 /** The bytes of each register by its name, such as `rax`. The least significant byte is the first. */
 export type RegisterValues = ReadonlyMap<string, Uint8Array>;
@@ -153,10 +162,12 @@ export class Target {
     return (await this.connection.ask(`Z2,${at.toString(16)},${size.toString(16)}`)) === "OK";
   }
 
-  /** Stops when something writes outside of the blocks that these functions give, once for each instruction and block. false: the target cannot. Only the QEMU of gander can. */
-  async stopAtBadWrites({ functions, own }: HeapCode): Promise<boolean> {
-    const parts = [...functions.map(({ kind, at }) => `${HEAP_FUNCTIONS.indexOf(kind)},${at.toString(16)}`), ...own.map(({ start, end }) => `c,${start.toString(16)},${end.toString(16)}`)];
-    return (await this.connection.ask(`QGander.heap:${parts.join(";")}`)) === "OK";
+  /** Stops when something writes or reads outside of the blocks that these functions give, once for each instruction and block. false: the target cannot. Only the QEMU of gander can. */
+  async stopAtBadUses({ functions, own }: HeapCode, uses: ReadonlySet<HeapUse>): Promise<boolean> {
+    const parts = [...functions.map(({ kind, at, width }) => `${KINDS.indexOf(kind)},${at.toString(16)}${width === 4 ? ",4" : ""}`), ...own.map(({ start, end }) => `c,${start.toString(16)},${end.toString(16)}`), `${uses.has("write") ? "w" : ""}${uses.has("read") ? "r" : ""}`];
+    const answers: Promise<string>[] = [];
+    for (let i = 0; i < parts.length; i += HEAP_PARTS) answers.push(this.connection.ask(`QGander.heap:${parts.slice(i, i + HEAP_PARTS).join(";")}`));
+    return (await Promise.all(answers)).every((answer) => answer === "OK");
   }
 
   /** The instruction did not write yet. A processor stops after it. */

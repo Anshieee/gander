@@ -104,14 +104,21 @@ Fixed after round 1:
 - **A place with an index had no note.** Now `[rax*8 + 0x5100]` is `table[...]`, and `[rcx + rax*8]` too when `rcx` has the address. A program without symbols gets the
   address, as in `0x5100[...]`. In sqlite, lua, zlib and redis, 4,263 names are those of the relocations and 2 are not. The names do not say which element it is.
 
-From round 2, not fixed yet in `e5fcbf6`. The first ones cost most:
+Fixed after round 2:
+
+- **A handler in a table had the name of the next row.** gander did not take `"/"` for a name, and the table after it filled the hole. Now the code that uses a table says where it starts,
+  and gander compares each table with the same one moved by one row. In 661 programs with symbols, 43 of 18,630 names are wrong, and before 1,798 of 16,894 were.
+  In 263 more programs, which we did not use to choose the rule, 13 of 12,234, and before 308 of 11,743.
+- **No search for the code that uses an offset.** `offset program 0x150 write` finds it, also when an instruction writes 16 bytes and the offset is in the middle.
+  This found one more mistake: `movups [rdi], xmm0` and most of AVX looked like reads. Now LLVM and gander agree on the 3,478 kinds of instructions of five programs.
+- **No way to read the memory of a core.** `strings`, `bytes` and `uses` take a core dump, and `heap` says where its heap is broken. In `database` it is one command: the block at `0x642f80`.
+  In 20 core dumps with glibc 2.31, 2.39, 2.42 and 2.44, `heap` has the 7,040 blocks that the programs printed. Between two broken blocks it leaves some out, which was 8 of them.
+
+From round 2, not fixed yet. The first ones cost most:
 
 | What | Seen in | Example |
 |---|---|---|
 | `changes` has no order by importance | `versions`, all 8 agents | with other compiler options, first the pairs with another condition, constant or call |
-| No search for the code that uses an offset | `engine`, both groups | all reads and writes of `[reg+0x150]`, each kind apart |
-| **A wrong name:** a handler in a table gets the text of the next row | both of the router, 5 of 8 agents | `function webd 0x18f0` says `entry "wifi"`, and it is `/setup/clients` |
-| No way to read the memory of a core | `database`, both groups | `strings core` says "it is a core dump, and not a program". Also a walk of the heap that shows the first broken block |
 | Code of the C++ library fills a function | `ledger`, both groups | one line for each `std::string::push_back` |
 | One command for each function | most exercises | the code of all the own functions of a library, without stubs |
 | A table of virtual functions looks like a text | `ledger` | `lea rcx, [rip + 0x1ae783] ; "Pd@"`, and it is the one of `NewFormat` |

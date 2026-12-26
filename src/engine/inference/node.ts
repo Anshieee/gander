@@ -12,9 +12,11 @@ export type Source =
   | { kind: "stackSlot"; offset: number }
   | { kind: "globalAddress"; at: Address }
   | { kind: "global"; at: Address; width: number }
-  /** `scaled`: the program also adds an index times this number. */
-  | { kind: "load"; base: Node; offset: number; scaled: number | null; width: number }
-  | { kind: "address"; base: Node; offset: number; scaled: number | null }
+  /** `scaled`: the program also adds `index` times this number. */
+  | { kind: "load"; base: Node; offset: number; index: Node | null; scaled: number | null; width: number }
+  | { kind: "address"; base: Node; offset: number; index: Node | null; scaled: number | null }
+  /** `of` times a fixed number, as in an index into a table. */
+  | { kind: "times"; of: Node; by: bigint }
   /** One of several values, that come from different paths. */
   | { kind: "oneOf"; values: Set<Node> };
 
@@ -53,6 +55,5 @@ export const offsetOf = ({ source }: Node) => (source.kind === "stackAddress" ? 
 
 export function readGlobal({ memory, variables }: OpenImage, at: Address, width: number): Source {
   // The linker makes places with the address of a variable, so that the code of a library does not have it.
-  const isFromLinker = memory.hasPointer(at) && variables.at(at) === null;
-  return isFromLinker ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
+  return memory.hasPointer(at) && !memory.canChange(at) && variables.at(at) === null ? { kind: "globalAddress", at: memory.readPointer(at)! } : { kind: "global", at, width };
 }

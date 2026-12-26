@@ -51,12 +51,14 @@ export type Operation =
   | { kind: "addNumber"; register: Register; number: bigint; isSubtraction: boolean }
   /** Like `addNumber` in fewer than 8 bytes, so it cannot make an address. A subtraction with `sub` is a `compareRegister`. */
   | { kind: "addSmall"; to: Register; from: Register; number: bigint }
+  /** By a fixed number, also with a shift: `shl rax, 4` multiplies by 16. */
+  | { kind: "multiply"; to: Register; from: Register; by: bigint }
   /** A register, a number, or a value in memory when both are null. */
   | { kind: "push"; from: Register | null; number: bigint | null }
   | { kind: "pop"; register: Register }
   /** It takes the frame of the function away: rsp gets the value of rbp, and then rbp is popped. */
   | { kind: "leave" }
-  /** A jump to an address in a register or in memory. */
+  /** A jump or a call to an address in a register or in memory. */
   | { kind: "jumpToRegister"; register: Register }
   | { kind: "jumpToMemory"; from: Operand };
 

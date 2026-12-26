@@ -24,11 +24,5 @@ export function codeUseItem(opened: OpenImage, at: Address, how: "compare" | "wr
   return new Item({ how, where, address: hex(at), entry: null }, `${how} ${where}`);
 }
 
-/** Such as `main+0x12`, or `main+0x12 (address)` when the code there only takes the address of the next one. */
-export function placeItem(opened: OpenImage, at: Address, isAddress = false): Item {
-  const where = codePlaceText(opened, at);
-  return new Item({ where, address: hex(at), isAddress }, `${where}${isAddress ? " (address)" : ""}`);
-}
-
 /** The same thing can be there many times, and one is enough. */
 export const uniqueItems = (items: readonly Item[]): Item[] => [...new Map(items.map((item) => [String(item), item])).values()];

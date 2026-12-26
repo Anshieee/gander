@@ -197,6 +197,9 @@ same in a file, such as the code, so gander reads that from the program and the 
 also in the pages that protect the stack of a thread, where gdb shows zeros. The screen goes to the first call in the
 program and not to the one in libc, where gdb starts, because after `abort` that one says nothing. gander does not open a core dump of another build of the program, and gdb only warns.
 
+A core dump is also a file for the commands about data, as in Ghidra and `objdump`: `gander strings core`, `bytes`, `uses` and `mappings` read the memory of the process
+without the program. What Linux left out is missing there, and it is not zeros. `gander heap core` goes through the blocks of glibc and says where the first broken one is, as pwndbg does.
+
 `gander routes <file> <function>` shows how data from outside can get to a function. For each input of the program, such as
 `recv` or `fread`, it finds the closest function that reaches both:
 
@@ -206,12 +209,20 @@ fread   main     main+0x52 > fread     main+0x8c > parse+0xac > put_item
 ```
 
 It follows calls and addresses of functions that code takes, and not the data, so a route does not prove that the data arrives.
-Calls through a register or a table are in no route, and `(pointer)` says where the callers end because only a pointer in the data has
-the function. On the screen, `i` shows the routes at the right.
+It also follows a call that takes the function from a table or a variable, when the values of the function that calls say it:
+
+```
+source  meeting  toSource            toFunction
+recv    handle   handle+0x1c > recv  handle+0x40 (in the table 0x5100) > do_add
+```
+
+`at first` says that the program can change the table. A pointer that goes to another function as an argument or through the heap is in no route, and
+`(pointer)` says where the callers end because no known call uses the data that has the function. On the screen, `i` shows the routes at the right.
 
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has
-all of it. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
+all of it. For a call through a register or through a table it follows the values of the function, and says `strcmp`, or `one of 3 in 0x5100: do_add, do_list, do_quit`.
+When the function comes from data that the program can write, it says `at first`. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
 `gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it. The guide has what most work needs, and
 `gander skill run` prints one more page about `run`. An agent pays for all that it reads: when the guide was one text of 25,000 letters, it was
 a fifth of everything that the agents of [the benchmark](benchmark.md) read.

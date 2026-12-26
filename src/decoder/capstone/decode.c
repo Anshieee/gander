@@ -8,7 +8,7 @@ enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
 enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16, ASKS_EQUAL = 32 };
 // What gander needs to follow a value into a jump table, to know its type, or to join the parts of a text.
 enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER,
-  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL, PUSH_NUMBER };
+  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL, PUSH_NUMBER, MULTIPLY };
 enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE, EQUAL, NOT_EQUAL };
 enum { NO_REGISTER = 0xff };
 
@@ -101,6 +101,7 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
         return holds_value(a) || holds_value(b) ? COMPARE_WITH_MEMORY : OTHER;
       }
       return a->type == X86_OP_MEM ? COMPARE_MEMORY : holds_value(a) ? COMPARE_REGISTER : OTHER;
+    case X86_INS_SHL: return holds_value(a) && a->size >= 4 && b->type == X86_OP_IMM ? MULTIPLY : OTHER;
     case X86_INS_AND: return holds_value(a) && b->type == X86_OP_IMM ? MASK : OTHER;
     case X86_INS_XOR:
       if (!holds_value(a)) return OTHER;
@@ -112,6 +113,36 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
   }
 }
 
+// Capstone only says that some instructions write memory: it leaves out `movups [rdi], xmm0` and most of AVX.
+static bool writes_memory(const cs_insn *in, int operand) {
+  const cs_x86 *x86 = &in->detail->x86;
+  if (x86->operands[operand].access & CS_AC_WRITE) return true;
+  if (operand != 0) return false;
+  switch (in->id) {
+    case X86_INS_CMP: case X86_INS_TEST: case X86_INS_BT: case X86_INS_NOP: case X86_INS_UD0: case X86_INS_UD1:
+    case X86_INS_CMPSB: case X86_INS_CMPSW: case X86_INS_CMPSD: case X86_INS_CMPSQ:
+      return false;
+    case X86_INS_CMPXCHG8B: case X86_INS_CMPXCHG16B:
+    case X86_INS_INC: case X86_INS_DEC: case X86_INS_NEG: case X86_INS_NOT:
+    case X86_INS_ROL: case X86_INS_ROR: case X86_INS_RCL: case X86_INS_RCR: case X86_INS_SAL: case X86_INS_SHL: case X86_INS_SAR: case X86_INS_SHR:
+    case X86_INS_SETA: case X86_INS_SETAE: case X86_INS_SETB: case X86_INS_SETBE: case X86_INS_SETE: case X86_INS_SETG: case X86_INS_SETGE: case X86_INS_SETL:
+    case X86_INS_SETLE: case X86_INS_SETNE: case X86_INS_SETNO: case X86_INS_SETNP: case X86_INS_SETNS: case X86_INS_SETO: case X86_INS_SETP: case X86_INS_SETS:
+    case X86_INS_FST: case X86_INS_FSTP: case X86_INS_FIST: case X86_INS_FISTP: case X86_INS_FISTTP: case X86_INS_FBSTP:
+    case X86_INS_FNSTCW: case X86_INS_FNSTSW: case X86_INS_FNSTENV: case X86_INS_FNSAVE: case X86_INS_STMXCSR: case X86_INS_VSTMXCSR:
+    case X86_INS_FXSAVE: case X86_INS_FXSAVE64: case X86_INS_XSAVE: case X86_INS_XSAVE64: case X86_INS_XSAVEC: case X86_INS_XSAVEC64:
+    case X86_INS_XSAVEOPT: case X86_INS_XSAVEOPT64: case X86_INS_XSAVES: case X86_INS_XSAVES64:
+    case X86_INS_SGDT: case X86_INS_SIDT: case X86_INS_SLDT: case X86_INS_SMSW: case X86_INS_STR: case X86_INS_VMPTRST:
+      return true;
+    // With one operand, the others read it, as `div` and `call` do. With more, the first one is the result.
+    default: return x86->op_count > 1;
+  }
+}
+
+// `bts [rdi], rsi` writes one bit, which can be far from [rdi].
+static bool is_far_bit(const cs_insn *in) {
+  return (in->id == X86_INS_BT || in->id == X86_INS_BTS || in->id == X86_INS_BTR || in->id == X86_INS_BTC) && in->detail->x86.operands[1].type == X86_OP_REG;
+}
+
 static void describe_operands(const cs_insn *in, Record *r) {
   const cs_x86 *x86 = &in->detail->x86;
   bool known = true;
@@ -119,11 +150,12 @@ static void describe_operands(const cs_insn *in, Record *r) {
   for (int i = 0; i < x86->op_count; i++) {
     const cs_x86_op *op = &x86->operands[i];
     if (op->type == X86_OP_MEM) {
-      if (op->access & CS_AC_WRITE) r->has |= WRITES_MEMORY;
+      if (writes_memory(in, i)) r->has |= WRITES_MEMORY;
       r->width = op->size;
       bool used = in->id != X86_INS_LEA && in->id != X86_INS_NOP;
       // A register that is not general, or a segment, makes the address unknown.
-      known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER);
+      known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER)
+        && (op->mem.index == X86_REG_INVALID || general(op->mem.index) != NO_REGISTER) && !is_far_bit(in);
       if (!known) continue;
       r->base = general(op->mem.base);
       r->index = general(op->mem.index);
@@ -148,11 +180,19 @@ static void describe_operands(const cs_insn *in, Record *r) {
       r->from = b->type == X86_OP_MEM ? r->base : r->to;
       r->immediate = b->type == X86_OP_MEM ? b->mem.disp : (int64_t)((uint64_t)b->imm << (64 - a->size * 8)) >> (64 - a->size * 8);
     }
+    if (r->operation == MULTIPLY) {
+      r->from = r->to;
+      r->immediate = (int64_t)(1ull << (b->imm & (a->size * 8 - 1)));
+    }
     if (r->operation == COMPARE_WITH_MEMORY && a->type == X86_OP_MEM) r->to = r->from;
     if (r->operation == COMPARE_REGISTER) r->width = a->size;
     if (r->operation == COPY) r->width = b->size;
     // The compared number has the size of the operand: cmp al, 0xf0 compares with 240.
     if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;
+  } else if (in->id == X86_INS_IMUL && x86->op_count == 3 && holds_value(&x86->operands[0]) && x86->operands[0].size >= 4 && holds_value(&x86->operands[1])) {
+    r->operation = MULTIPLY;
+    r->to = general(x86->operands[0].reg);
+    r->from = general(x86->operands[1].reg);
   } else if (x86->op_count == 1 && x86->operands[0].type == X86_OP_REG) {
     r->from = general(x86->operands[0].reg);
     if (in->id == X86_INS_POP) r->operation = POP;
