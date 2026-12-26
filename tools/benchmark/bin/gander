@@ -1,0 +1,7 @@
+#!/bin/sh
+. "$(dirname "$0")/settings"
+note gander "$*"
+code=0
+XDG_DATA_HOME="$STATE/data/$(basename "$PWD")" bun "$GANDER/src/app/main.ts" "$@" || code=$?
+[ "$code" = 0 ] || note failed "$code $*"
+exit "$code"
