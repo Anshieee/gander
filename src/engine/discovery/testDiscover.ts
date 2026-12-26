@@ -23,9 +23,9 @@ export function discover(hex: string, {
   const mappings = [map(BASE, 0, code.length, true), map(0x2000n, code.length, data.byteLength, false)];
   const image: Image = {
     architecture: "x86-64", fixedAddress, entry: at(0), mappings, sections, symbols, imports, coverage: [], diagnostics: [], guardedCode: [], conventions: new Map(), choices, constructors: [], copies: [], threadData: null, threadSlots: [], codeExtents, pointers, functionHints, debugSections: [],
-    details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], otherSymbols: [] } },
+    details: { format: "elf", elf: { type: "executable", interpreter: null, needed: [], soname: null, buildId: null, relocations: [], relocationSymbols: [], otherSymbols: [] } },
   };
-  const open = () => new Functions(new Code(decoder, image, bytes), new Memory(image, bytes), image, [], () => CallFrames.read(bytes), corrections);
+  const open = () => new Functions(new Code(decoder, image, new Memory(image, bytes)), new Memory(image, bytes), image, [], () => CallFrames.read(bytes), corrections);
   const functions = open();
   for (const _ of functions.discover());
   const restored = open();

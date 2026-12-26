@@ -9,7 +9,8 @@ const PAGE = 4096;
 export function contentsOf(image: Image, info: DebugInfo | null, bytes: Uint8Array): Record<string, readonly unknown[]> {
   const { elf } = image.details;
   const { architecture, entry, fixedAddress, conventions, threadData, details: _, ...lists } = image;
-  const { relocations, otherSymbols, needed, ...header } = elf;
+  // The symbols of the relocations are those of `symbols`, `imports` and `otherSymbols` again.
+  const { relocations, relocationSymbols: _again, otherSymbols, needed, ...header } = elf;
   return {
     header: [{ architecture, entry, fixedAddress, needed, ...header, loaded: readLoadedFile(bytes.subarray(0, PAGE)) }],
     ...lists,

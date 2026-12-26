@@ -5,6 +5,7 @@ import { instructionOf, notesOf, numberNotes } from "./codeLine.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
 import { findAddress } from "./findAddress.ts";
+import { relocationsNote } from "./relocations.ts";
 
 /** How many instructions are printed without --limit. A function can have a hundred thousand. */
 const USUAL = 40;
@@ -53,7 +54,7 @@ function codeWithoutFunction(opened: OpenImage, at: Address, inside: string | nu
     length: null, usual: USUAL,
     slice: (start, end) => readCode(opened, at, end).slice(start).map(({ address, bytes, text, reference }) => ({
       address: hex(address), stack: null, bytes: bytes.toHex(), instruction: text ?? "(not code)",
-      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, reference) : [])].join("; ") || null, source: null,
+      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, reference) : []), relocationsNote(opened, address, bytes.length)].filter(Boolean).join("; ") || null, source: null,
     })),
   };
 }

@@ -4,6 +4,7 @@ import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
 import { findAddress } from "./findAddress.ts";
 import { codeUseItem, namedItem, uniqueItems, useItem, useRow } from "./items.ts";
+import { relocationItem } from "./relocations.ts";
 
 const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
@@ -48,7 +49,7 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   bytes: {
     needs: "code",
-    summary: "The bytes from a name or address. Without a size, those of the thing that is there",
+    summary: "The bytes from a name or address, as the program has them when it starts. fileBytes is what the file has, when it is something else. Without a size, those of the thing that is there",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
       const at = findAddress(opened, text!);
@@ -65,6 +66,8 @@ export const dataCommands: Record<string, CodeCommand> = {
           bytes: row.bytes.toHex(),
           text: Buffer.from(row.bytes).toString("latin1").replace(/[^ -~]/g, "."),
           inFile: row.inFile,
+          fileBytes: row.fileBytes && row.fileBytes.toHex(),
+          relocations: row.relocations.map(relocationItem),
           section: row.section,
           names: row.names.map(({ at, name }) => namedItem(at, name)),
           pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: referenceText(reference) }, `${hex(at)} ${referenceText(reference)}`)),
