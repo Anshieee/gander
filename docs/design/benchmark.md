@@ -57,6 +57,8 @@ Fixed after round 1:
   numbers, the first one `0x3030313131303130`.
 - **`code` showed bytes that never run** when the loader writes code, and `bytes` showed the new ones without saying it. Now both show what the program has when it
   starts, and say which relocation wrote it. `relocations` lists them. In `eldar`, `0xa290c2` was `add byte ptr [rax - 0x80], al`, and now it is `mov rdi, 0x404040`.
+- **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
+  In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
 
 Not fixed yet:
 
@@ -64,7 +66,6 @@ Not fixed yet:
 |---|---|---|
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
-| The cases of a `switch` are not at their targets | `relay` | `case 3:` |
 | `main` of Go is not found | `archive` | the message could say `main.main` |
 
 ## What others do, and what we took

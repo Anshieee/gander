@@ -44,9 +44,12 @@ export function referenceText(reference: Reference): string {
     case "inside": return reference.name;
     case "string": return JSON.stringify(reference.text);
     case "address": return hex(reference.address);
-    case "switch": return `switch with ${reference.switch.targets.length} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
+    case "switch": return `switch with ${countCases(reference.switch)} cases${reference.switch.size === "inferred" ? " (inferred)" : ""}`;
   }
 }
+
+/** How many values have their own place. Some entries of a table go where all other values go. */
+export const countCases = ({ targets, otherwise }: Switch) => targets.filter((to) => to !== otherwise).length;
 
 /** With the address of a place inside of a variable, because its name does not always work as one: `0x5637d8 (sc.files)`. */
 export const placedText = (reference: Reference) => (reference.kind === "inside" ? `${hex(reference.address)} (${reference.name})` : referenceText(reference));

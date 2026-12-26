@@ -3,7 +3,8 @@ import { type Address, address } from "../../shared/index.ts";
 
 /** What a register can hold, as far as a jump table needs it. Two equal objects are the same value. */
 export type Value =
-  | { kind: "unknown"; id: number }
+  /** `added`: the number that the code added last to another value to get this one. A subtraction has a negative one. */
+  | { kind: "unknown"; id: number; added: bigint }
   | { kind: "address"; at: Address }
   /** The address of one entry of a table. The table is at 0 until the code adds its address. */
   | { kind: "entryAddress"; table: Address; index: Value; scale: number }
@@ -17,15 +18,15 @@ const REGISTERS = 16;
 export const CHANGED_BY_CALLS = 0b0000_1111_1100_0111;
 let nextId = 0;
 
-/** "checked": the program compares it. "masked": it only keeps the low bits, so the real limit can be lower. */
-export interface Limit { below: bigint; from: "checked" | "masked" }
+/** "checked": the program compares it, and goes to `otherwise` when it is not below. "masked": it only keeps the low bits, so the real limit can be lower. */
+export type Limit = { below: bigint; from: "checked"; otherwise: Address } | { below: bigint; from: "masked" }
 
 /** A place in memory: a fixed distance from a value that does not change. */
 interface Place { key: string; base: Value | null; displacement: bigint; width: number }
 
 const NOWHERE = address(0n);
 const move = (at: Address, distance: bigint) => address(BigInt.asUintN(64, at + distance));
-const unknown = (): Value => ({ kind: "unknown", id: nextId++ });
+const unknown = (added = 0n): Value => ({ kind: "unknown", id: nextId++, added });
 
 /** The values on one path through a function. */
 export class PathValues {
@@ -36,18 +37,20 @@ export class PathValues {
     private readonly limits: Map<Value, Limit>,
     /** The low bits of a value, by value and mask. Two copies with the same mask are the same value. */
     private readonly masked: Map<string, Value>,
+    /** The values that the code uses with fewer than 4 bytes, by their size. */
+    private readonly narrow: Map<Value, number>,
     private compared: { value: Value; with: bigint } | null,
     /** What the registers had when the function started. */
     private readonly given: readonly Value[],
   ) {}
 
   static atStart(): PathValues {
-    const given = Array.from({ length: REGISTERS }, unknown);
-    return new PathValues([...given], new Map(), new Map(), new Map(), null, given);
+    const given = Array.from({ length: REGISTERS }, () => unknown());
+    return new PathValues([...given], new Map(), new Map(), new Map(), new Map(), null, given);
   }
 
   fork(): PathValues {
-    return new PathValues([...this.registers], new Map(this.loads), new Map(this.limits), new Map(this.masked), this.compared, this.given);
+    return new PathValues([...this.registers], new Map(this.loads), new Map(this.limits), new Map(this.masked), new Map(this.narrow), this.compared, this.given);
   }
 
   register(register: Register): Value {
@@ -65,9 +68,17 @@ export class PathValues {
     return this.limits.get(value) ?? null;
   }
 
+  /** The size of the value, when the code uses fewer than 4 of its bytes. */
+  narrowSizeOf(value: Value): number | null {
+    return this.narrow.get(value) ?? null;
+  }
+
   /** Follows one instruction, except for the choice of a conditional jump. */
   apply({ operation, writes, writesMemory, writesFlags, flow }: Instruction): void {
-    const result = "to" in operation ? { register: operation.to, value: this.resultOf(operation) } : null;
+    const result = "to" in operation ? { register: operation.to, value: this.resultOf(operation) }
+      : operation.kind === "addNumber" ? { register: operation.register, value: unknown(operation.number) }
+      // `sub edi, 5` compares, and writes the register too.
+      : operation.kind === "compareRegister" && writes !== 0 ? { register: operation.register, value: unknown(-BigInt.asIntN(operation.width * 8, operation.with)) } : null;
     if (writesFlags) this.compared = null;
     if (operation.kind === "compareRegister") this.compared = { value: this.register(operation.register), with: operation.with };
     if (operation.kind === "compareMemory") this.compared = { value: this.load(operation.operand, operation.width), with: operation.with };
@@ -81,12 +92,12 @@ export class PathValues {
     if (result) this.registers[result.register] = result.value;
   }
 
-  /** Learns from a conditional jump that the program took or did not take. */
-  choose({ flow }: Instruction, taken: boolean): void {
+  /** Learns from a conditional jump that the program took or did not take. `otherwise`: where the other choice goes. */
+  choose({ flow }: Instruction, taken: boolean, otherwise: Address): void {
     if (flow.kind !== "conditionalJump" || !this.compared) return;
     const { value, with: number } = this.compared;
-    if (flow.condition === (taken ? "below" : "aboveOrEqual")) this.limits.set(value, { below: number, from: "checked" });
-    if (flow.condition === (taken ? "belowOrEqual" : "above")) this.limits.set(value, { below: number + 1n, from: "checked" });
+    if (flow.condition === (taken ? "below" : "aboveOrEqual")) this.limits.set(value, { below: number, from: "checked", otherwise });
+    if (flow.condition === (taken ? "belowOrEqual" : "above")) this.limits.set(value, { below: number + 1n, from: "checked", otherwise });
   }
 
   /** The value at a place in memory. */
@@ -128,16 +139,21 @@ export class PathValues {
     const at = step === null ? start : this.add(start, scale === 1 ? step : { kind: "entryAddress", table: NOWHERE, index: step, scale });
     if (displacement === 0n) return at;
     if (at.kind === "address") return { kind: "address", at: move(at.at, displacement) };
-    return at.kind === "entryAddress" ? { ...at, table: move(at.table, displacement) } : unknown();
+    return at.kind === "entryAddress" ? { ...at, table: move(at.table, displacement) } : unknown(displacement);
   }
 
   private resultOf(operation: Extract<Operation, { to: Register }>): Value {
     switch (operation.kind) {
-      case "copy": return this.register(operation.from);
+      case "copy": {
+        const value = this.register(operation.from);
+        if (operation.width < 4) this.narrow.set(value, operation.width);
+        return value;
+      }
       case "load": return this.load(operation.from, operation.width);
       case "add": return this.add(this.register(operation.to), this.register(operation.from));
       case "mask": return operation.with < 0n ? unknown() : this.mask(this.register(operation.to), operation.with);
       case "address": return this.locate(operation.of);
+      case "addSmall": return unknown(operation.number);
     }
   }
 
