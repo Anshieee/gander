@@ -4,12 +4,13 @@ import type { OpenImage } from "../openImage.ts";
 import type { Emulation } from "./emulation.ts";
 import { readInteger } from "../run/integers.ts";
 import { argumentIndex, GOROUTINE, GOROUTINE_SIZE, HEAP, importIndex, isInLibc, RETURN, STACK, STACK_SIZE, THREAD } from "./layout.ts";
-import { systemCallOf } from "./outsideCalls.ts";
-import { textIn } from "../run/liveValues.ts";
+import { boundsText } from "./bounds.ts";
+import { systemCallOf } from "./systemCall.ts";
+import { readText } from "./programText.ts";
 import { threadText } from "./threadVariables.ts";
 
 /** Of a text that the program gives to the system. */
-const MAX_TEXT = 200n;
+const MAX_TEXT = 200;
 
 /** What a number means when it is an address: `main+0x12`, `argument 1+0x4` or `stack`. null: it is only a number. */
 export function meaningOf(open: OpenImage, emulation: Emulation, value: bigint): string | null {
@@ -63,8 +64,9 @@ export async function stopText(open: OpenImage, emulation: Emulation, at: Addres
   switch (stop.kind) {
     case "returned": return "it returned";
     case "import": return stop.how === "call" ? `${who} calls the import ${stop.import.sourceName}` : `${who} uses the import ${stop.import.sourceName}`;
-    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, and it cannot`;
-    case "writtenAfter": return `${stop.by} finds that ${afterText(text(stop.address), stop.size)}`;
+    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, ${(await boundsText(open, emulation, stop.address)) ?? "and it cannot"}`;
+    case "badFree": return `${who} gets ${text(stop.address)}, ${(await emulation.target.emulator.blockAt(stop.address))?.at === stop.address ? "which is free already" : "which malloc did not give"}`;
+    case "outOfMemory": return `${who} uses more memory than the emulator gives`;
     case "division": return `${who} divides by zero, or the result does not fit`;
     case "interrupted": return "it was stopped while it ran";
     case "systemCall": return `${who} calls ${await systemCallText(open, emulation)} of the system`;
@@ -83,11 +85,8 @@ async function systemCallText(open: OpenImage, emulation: Emulation): Promise<st
   const { name, values } = systemCallOf(await emulation.target.registers());
   const known = open.libc?.functions.find((entry) => entry.name === name)?.parameters?.length;
   const texts = values.slice(0, known).map(async (value) => {
-    const text = await emulation.tools.memory.readText(value, MAX_TEXT).then(textIn, () => null); // most numbers are not an address
+    const text = await readText(emulation.target, value, MAX_TEXT); // most numbers are not an address
     return text === null ? addressText(open, emulation, value) : JSON.stringify(text);
   });
   return `${name}(${(await Promise.all(texts)).join(", ")})`;
 }
-
-/** `at`: the first byte that the function wrote after memory of malloc. */
-export const afterText = (at: string, size: bigint) => `it wrote ${at}, after the ${size} bytes that malloc gave`;

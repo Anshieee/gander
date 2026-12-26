@@ -67,6 +67,13 @@ clang. The switch says `inferred` when this can happen.
 learned to follow more switches (202 to 208 in the file). They are in code that something jumps to. We did not look for
 the cause.
 
+### 27. Without `.eh_frame`, a case of a switch can count as a function
+
+`sigaction_handler` of `lighttpd_gcc17.0.0_O2` has a switch, and gander does not reach that function (`0x48d7a0`). So the table of the switch looks like a list of pointers to functions, and four of its cases behave like one:
+they use no register that they did not get, and they leave the stack as it was. Two of them are aligned and were already wrong.
+
+`debian-bookworm/usr/bin/python3.11` still misses 11548 of 2766311 bytes of code. We did not look for the cause.
+
 ## Object files
 
 ### 9. CREL relocations are not read

@@ -9,7 +9,7 @@ export async function runEach<Result>(script: string, entries: readonly Entry[],
   const left = [...entries];
   await Promise.all(Array.from({ length: Math.max(2, availableParallelism() - 2) }, async () => {
     for (let entry = left.pop(); entry; entry = left.pop()) {
-      const child = Bun.spawn(["bun", script, pathOf(entry), ...argumentsOf(entry)], { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+      const child = Bun.spawn(["bun", script, pathOf(entry), ...argumentsOf(entry)], { stdout: "pipe", stderr: "pipe", timeout: 180_000 });
       const [text, error] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
       results.set(entry, child.exitCode === 0 ? JSON.parse(text) : { kind: "failed", error: error.slice(0, 500) });
     }

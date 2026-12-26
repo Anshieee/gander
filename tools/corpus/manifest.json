@@ -1549,5 +1549,15 @@
   "why": [
    "a table of functions of Go without the start of the code, in a program that also has C"
   ]
+ },
+ {
+  "name": "debian-bookworm/usr/bin/python3.11",
+  "sha256": "9bee109da0dce17a7c9eeaca9f420cc6770a9fe143b9382d73bd22fe59b21a5f",
+  "url": "https://snapshot.debian.org/archive/debian-security/20261007T211318Z/pool/updates/main/p/python3.11/python3.11-minimal_3.11.2-6+deb12u9_amd64.deb",
+  "member": "usr/bin/python3.11",
+  "why": [
+   "an image that does not move, with hundreds of functions without alignment that only a pointer in the data uses",
+   "a jump through a table whose cases are in a part that the compiler moved away"
+  ]
  }
 ]

@@ -15,6 +15,8 @@ echo "$hash  musl.tar.gz" | shasum -a 256 -c - >/dev/null
 cd "musl-$version"
 mkdir -p src/gander
 cp "$here/gander.c" src/gander/
+# Linux gives each process code that reads the clock. There is none here, so the clock is a system call.
+grep -v VDSO_ arch/x86_64/syscall_arch.h >syscall_arch.h && mv syscall_arch.h arch/x86_64/
 [ -f config.mak ] || CC="zig cc -target x86_64-linux-musl" AR="zig ar" RANLIB="zig ranlib" ./configure --target=x86_64-linux-musl --disable-static --disable-wrapper >/dev/null
 
 printf 'include Makefile\nobjects: $(LOBJS)\n' >gander.mak

@@ -35,7 +35,7 @@ const describe = (name: string, emulation: Emulation) => describeEmulation(open,
 async function emulate(name: string, texts: readonly string[], options?: EmulationOptions) {
   const emulation = await start(name, texts, options);
   await emulation.run(20);
-  const { instructions: _, overTheEnd: _none, ...report } = await describe(name, emulation);
+  const { instructions: _, constructors: _none, ...report } = await describe(name, emulation);
   emulation.target.close();
   return report;
 }
@@ -74,7 +74,7 @@ emulatorTest("the function reads the input that the user gives", async () => {
 emulatorTest("a call to libc is one step, also when it goes back", async () => {
   const emulation = await start("hello", ["text:bob", "3"]);
   const seen: string[] = [];
-  const see = async () => `${(await describe("hello", emulation)).where} ${new TextDecoder().decode(emulation.output)}`;
+  const see = async () => `${(await describe("hello", emulation)).where} ${new TextDecoder().decode(await emulation.target.emulator.output())}`;
   while (emulation.stop.kind !== "returned") {
     seen.push(await see());
     expect(await emulation.runningCall()).toBeNull();
@@ -87,6 +87,6 @@ emulatorTest("a call to libc is one step, also when it goes back", async () => {
     expect(await see()).toBe(seen.pop()!);
   }
   await emulation.run(20);
-  expect(new TextDecoder().decode(emulation.output)).toBe("hello bob\n3 0.38");
+  expect(new TextDecoder().decode(await emulation.target.emulator.output())).toBe("hello bob\n3 0.38");
   emulation.target.close();
 });

@@ -9,26 +9,18 @@ import { type Address, address } from "../../shared/index.ts";
 /** Where an image goes when it can move. At its own addresses, a null pointer would point to it. */
 export const IMAGE = 0x5555_5555_0000n;
 
-/** The memory that the user gives as arguments. Each one is alone, so going over its end stops the program. */
+/** The memory that the user gives as arguments. Each one is alone, and the program can use only its bytes. */
 export const ARGUMENTS = 0x7e00_0000_0000n;
 export const ARGUMENT_SPACING = 0x1_0000_0000n;
 /** The argument that an address is of, also when it is before or after its memory. null: it is of none. */
 export const argumentIndex = (at: bigint): number | null => (at >= ARGUMENTS && at < IMPORTS ? Number((at - ARGUMENTS) / ARGUMENT_SPACING) : null);
-/**
- * What is in the bytes after an argument or memory of malloc, up to a multiple of 16. The memory starts at such
- * a multiple, so the function can write these bytes, and then they change.
- */
-const AFTER = 0xa5;
-export const bytesAfter = (size: number): Uint8Array => new Uint8Array(-size & 15).fill(AFTER);
-/** The first of these bytes that changed. -1: none. */
-export const findChangeAfter = (bytes: Uint8Array): number => bytes.findIndex((byte) => byte !== AFTER);
 
-/** Nothing is here. Each import has some addresses, and using one stops the program. */
+/** Each import has some addresses. Reading or writing there stops the program, and so does calling one that gander does not know. */
 export const IMPORTS = 0x7f00_0000_0000n;
 export const IMPORT_SPACING = 0x1_0000n;
 
 /** The memory that malloc gives. */
-export const HEAP = 0x7f80_0000_0000n;
+export const HEAP = address(0x7f80_0000_0000n);
 
 /** What `fs` points to. The variables of the thread are before it, and what libc knows about the thread is after it. */
 export const THREAD = 0x7ff0_0000_0000n;
@@ -45,18 +37,14 @@ export const startOfThreadData = ({ threadData }: Pick<Image, "threadData">): Ad
 export const LIBC = 0x7ff4_0000_0000n;
 export const isInLibc = (at: bigint): boolean => at >= LIBC && at < GOROUTINE;
 
-/** What gander needs. It is in the memory of the program, so it also goes back when the program does. */
-export const OWN = address(THREAD + 0x1_0000n);
-export const OWN_SIZE = 0x1000n;
-/** Where the next memory of malloc goes. */
-export const HEAP_END = OWN;
-
 /** The goroutine of a function of Go. It is all zeros, so the function thinks that its stack never ends. */
 export const GOROUTINE = 0x7ff8_0000_0000n;
 export const GOROUTINE_SIZE = 0x1000n;
 
 export const STACK = 0x7fff_0000_0000n;
 export const STACK_SIZE = 0x80_0000n;
+/** Where the first function finds its stack. Some code reads above its own part. */
+export const STACK_TOP = STACK + STACK_SIZE - 0x1000n;
 
 /** Nothing is here either. The function returns to this address. */
 export const RETURN = address(0x7fff_ffff_0000n);

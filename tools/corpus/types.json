@@ -4,8 +4,8 @@
 "angr/tests/x86_64/decompiler/fmt": {"pointers":188,"withoutLocals":{"typed":149,"firstPart":0,"wrong":0},"withoutDebug":{"typed":36,"firstPart":0,"wrong":0}},
 "angr/tests/x86_64/decompiler/lighttpd": {"pointers":5786,"withoutLocals":{"typed":5374,"firstPart":87,"wrong":34},"withoutDebug":{"typed":62,"firstPart":0,"wrong":0}},
 "angr/tests/x86_64/dwdiff": {"pointers":341,"withoutLocals":{"typed":312,"firstPart":0,"wrong":0},"withoutDebug":{"typed":17,"firstPart":0,"wrong":0}},
-"angr/tests/x86_64/go/go1.22.5/asserts": {"pointers":2158,"withoutLocals":{"typed":1844,"firstPart":7,"wrong":25},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
-"angr/tests/x86_64/go/go1.27.1/swap": {"pointers":2321,"withoutLocals":{"typed":1980,"firstPart":16,"wrong":28},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
+"angr/tests/x86_64/go/go1.22.5/asserts": {"pointers":2162,"withoutLocals":{"typed":1848,"firstPart":7,"wrong":25},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
+"angr/tests/x86_64/go/go1.27.1/swap": {"pointers":2324,"withoutLocals":{"typed":1983,"firstPart":16,"wrong":28},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
 "angr/tests/x86_64/lighttpd_gcc17.0.0_O2": {"pointers":5539,"withoutLocals":{"typed":5035,"firstPart":74,"wrong":54},"withoutDebug":{"typed":78,"firstPart":1,"wrong":0}},
 "angr/tests/x86_64/minigzip_gcc17.0.0_O2": {"pointers":2186,"withoutLocals":{"typed":1933,"firstPart":0,"wrong":357},"withoutDebug":{"typed":4,"firstPart":0,"wrong":0}},
 "angr/tests/x86_64/mv_0": {"pointers":1065,"withoutLocals":{"typed":947,"firstPart":2,"wrong":1},"withoutDebug":{"typed":57,"firstPart":0,"wrong":1}},
@@ -25,6 +25,6 @@
 "rizin/elf/analysis/6921737e-08e3-11e6-998c-a8ddd566ab1c.jpg": {"pointers":32,"withoutLocals":{"typed":0,"firstPart":0,"wrong":0},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
 "rizin/elf/dlang_pet": {"pointers":10,"withoutLocals":{"typed":9,"firstPart":0,"wrong":6},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
 "rizin/elf/hello-freebsd-x64": {"pointers":3,"withoutLocals":{"typed":1,"firstPart":0,"wrong":0},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}},
-"rizin/elf/libstdc++.so.6": {"pointers":21591,"withoutLocals":{"typed":20761,"firstPart":3,"wrong":37},"withoutDebug":{"typed":141,"firstPart":0,"wrong":18}},
+"rizin/elf/libstdc++.so.6": {"pointers":21591,"withoutLocals":{"typed":20749,"firstPart":3,"wrong":25},"withoutDebug":{"typed":141,"firstPart":0,"wrong":18}},
 "rizin/elf/rust_any": {"pointers":2,"withoutLocals":{"typed":2,"firstPart":0,"wrong":0},"withoutDebug":{"typed":0,"firstPart":0,"wrong":0}}
 }

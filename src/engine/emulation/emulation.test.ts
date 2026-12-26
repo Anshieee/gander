@@ -42,9 +42,9 @@ async function emulate(name: string, texts: readonly string[], { results = {}, s
   const emulation = await start(name, texts, results, settings);
   if ("problem" in emulation) return emulation.problem;
   await emulation.run(seconds);
-  const { stopped, where, result, changes, overTheEnd } = await describeEmulation(open, open.names.find(name)[0]!, emulation);
+  const { stopped, where, result, changes } = await describeEmulation(open, open.names.find(name)[0]!, emulation);
   emulation.target.close();
-  return [`stopped: ${stopped}`, ...(where === null ? [] : [`at: ${where}`]), ...(result === null ? [] : [`result: ${result}`]), ...changes.map(({ what, value }) => `${what}: ${value}`), ...overTheEnd.map((text) => `over the end: ${text}`)];
+  return [`stopped: ${stopped}`, ...(where === null ? [] : [`at: ${where}`]), ...(result === null ? [] : [`result: ${result}`]), ...changes.map(({ what, value }) => `${what}: ${value}`)];
 }
 
 emulatorTest("a function gets its arguments and gives its result", async () => {
@@ -68,29 +68,27 @@ emulatorTest("the functions of libc do the same as the real ones", async () => {
   expect(effects).toEqual(["stopped: it returned", `out: ${real.slice(0, 64)}`, "out+0x20: 0x210072756f666f6f"]);
 });
 
-emulatorTest("a write after an argument is told, also when it does not stop the function", async () => {
-  // `use_libc` writes 40 bytes. The byte 38 is a zero. The memory of 38 has 10 bytes after it, and the one of 32 has none.
-  expect(await emulate("use_libc", ["zeros:38"])).toContain("over the end: it wrote out+0x26, and out has 38 bytes");
-  expect((await emulate("use_libc", ["zeros:32"]))[0]).toMatch(/^stopped: \w+ writes argument 1\+0x20, and it cannot$/);
-  expect((await emulate("use_libc", ["zeros:16"]))[0]).toMatch(/^stopped: \w+ writes argument 1\+0x1\w, and it cannot$/);
+emulatorTest("a write after an argument stops the function at the first byte", async () => {
+  // `use_libc` writes 40 bytes.
+  for (const size of [39, 38, 32, 16]) expect((await emulate("use_libc", [`zeros:${size}`]))[0]).toMatch(new RegExp(`^stopped: \\w+ writes argument 1\\+0x${size.toString(16)}, and argument 1 has ${size} bytes$`));
+  expect((await emulate("use_libc", ["zeros:40"]))[0]).toBe("stopped: it returned");
 });
 
 emulatorTest("a function that uses memory in a wrong way stops there", async () => {
   expect(await emulate("read_it", ["0"])).toEqual(["stopped: it reads 0x0, and it cannot", expect.stringMatching(/^at: read_it/)]);
   expect(await emulate("fill", ["16"])).toEqual(["stopped: it returned", "result: 3", "last: 3"]);
-  expect((await emulate("fill", ["17"]))[0]).toMatch(/^stopped: it writes 0x\w+000 \(malloc\), and it cannot$/);
-  expect((await emulate("use_freed", []))[0]).toMatch(/^stopped: it reads 0x\w+ \(malloc\)/);
-  expect((await emulate("free_twice", []))[0]).toMatch(/^stopped: free writes 0x\w+ \(malloc\)/);
+  expect((await emulate("fill", ["17"]))[0]).toMatch(/^stopped: it writes 0x\w+ \(malloc\), right after the 16 bytes that malloc gave$/);
+  expect((await emulate("use_freed", []))[0]).toMatch(/^stopped: it reads 0x\w+ \(malloc\), in 16 bytes that are free already$/);
+  expect((await emulate("free_twice", []))[0]).toMatch(/^stopped: free gets 0x\w+ \(malloc\), which is free already$/);
   expect((await emulate("constant", []))[0]).toBe('stopped: strcpy writes "constant", and it cannot');
   expect((await emulate("divide", ["1", "0"]))[0]).toMatch(/^stopped: it divides by zero/);
 });
 
-emulatorTest("a write after memory of malloc is told, also when it does not stop the function", async () => {
-  const text = /it wrote 0x7f8\w+5 \(malloc\), after the 5 bytes that malloc gave$/;
+emulatorTest("a write after memory of malloc stops the function, also when it is one byte", async () => {
   expect(await emulate("clear", ["5", "5", "1"])).toEqual(["stopped: it returned"]);
   expect(await emulate("clear", ["5", "5", "0"])).toEqual(["stopped: it returned"]);
-  expect(await emulate("clear", ["5", "6", "1"])).toEqual([expect.stringMatching(/^stopped: free finds that it wrote 0x7f8\w+5 /)]);
-  expect(await emulate("clear", ["5", "6", "0"])).toEqual(["stopped: it returned", expect.stringMatching(text)]);
+  expect(await emulate("clear", ["5", "6", "1"])).toEqual([expect.stringMatching(/^stopped: \w+ writes 0x7f8\w+5 \(malloc\), right after the 5 bytes that malloc gave$/), expect.stringMatching(/^at: clear/)]);
+  expect(await emulate("clear", ["5", "6", "0"])).toEqual([expect.stringMatching(/right after the 5 bytes that malloc gave$/), expect.stringMatching(/^at: clear/)]);
 });
 
 emulatorTest("the user can give the variables of the file a value", async () => {

@@ -4,7 +4,7 @@ import { type Convention, isInMemory } from "../inference/convention.ts";
 import { hidesDictionary } from "../inference/goConvention.ts";
 import { nameOfRegister } from "../inference/variables.ts";
 import { isRecord, shapeOfTyped, sizeOfTyped } from "../inference/typed.ts";
-import type { Argument } from "./argument.ts";
+import type { FuzzArgument } from "./argument.ts";
 import { STACK_SIZE } from "./layout.ts";
 import { integerBytes } from "../run/integers.ts";
 import type { Shape } from "../values/shape.ts";
@@ -12,10 +12,13 @@ import type { Shape } from "../values/shape.ts";
 const MAX_RESULT = Number(STACK_SIZE / 2n);
 
 /** Where a call puts its arguments. Each entry of `stack` has 8 bytes. `resultSize`: the bytes of the stack where the function writes its results. */
-export interface Call { registers: Map<string, Uint8Array>; stack: bigint[]; resultSize: number }
+export interface Call { registers: Map<string, Uint8Array>; stack: bigint[]; resultSize: number; sizes: SizePlace[] }
+
+/** Where the function gets how many bytes a fuzzer gives it: a register, or an entry of the stack. */
+export type SizePlace = { register: string } | { entry: number };
 
 /** Puts the arguments where the function takes them. `addressOf`: the address that the function gets for an argument that is in memory. */
-export function prepareCall(signature: Signature | null, given: readonly Argument[], convention: Convention, addressOf: (index: number) => bigint): Call | { problem: string } {
+export function prepareCall(signature: Signature | null, given: readonly FuzzArgument[], convention: Convention, addressOf: (index: number) => bigint): Call | { problem: string } {
   const parameters = signature?.function.parameters;
   if (signature && given.length < parameters!.length) {
     return { problem: `it needs ${parameters!.length} arguments: ${parameters!.map(({ name }, i) => name ?? `argument ${i + 1}`).join(", ")}` };
@@ -30,6 +33,7 @@ export function prepareCall(signature: Signature | null, given: readonly Argumen
 
   const registers = new Map<string, Uint8Array>();
   const stack: bigint[] = [];
+  const sizes: SizePlace[] = [];
   let [integers, floats] = [0, 0];
   for (const [i, argument] of given.entries()) {
     const shape = shapeOf(parameters?.[i]?.type);
@@ -42,7 +46,8 @@ export function prepareCall(signature: Signature | null, given: readonly Argumen
       continue;
     }
     if (argument.kind === "float") return { problem: `the argument ${i + 1} cannot have a fraction` };
-    const value = argument.kind === "integer" ? argument.value : addressOf(i);
+    const value = argument.kind === "integer" ? argument.value : argument.kind === "size" ? 0n : addressOf(i);
+    if (argument.kind === "size") sizes.push(integers < convention.arguments.length ? { register: nameOfRegister(convention.arguments[integers]!) } : { entry: stack.length });
     if (integers < convention.arguments.length) registers.set(nameOfRegister(convention.arguments[integers++]!), integerBytes(value));
     else stack.push(value);
   }
@@ -52,7 +57,7 @@ export function prepareCall(signature: Signature | null, given: readonly Argumen
   const results = signature ? convention.allResultsOf(signature) : [];
   const resultSize = Math.max(0, ...results.map(({ place, type }) => ("stack" in place ? place.stack + sizeOfTyped(type!)! : 0)));
   if (resultSize > MAX_RESULT) return { problem: "its result does not fit in the stack" };
-  return { registers, stack, resultSize };
+  return { registers, stack, resultSize, sizes };
 }
 
 function floatBytes(value: number, size: number): Uint8Array {

@@ -1,15 +1,23 @@
 //! An emulator that a client controls with the GDB Remote Serial Protocol, on stdin and stdout.
 //! It starts with no memory. The packets that GDB does not have start with `QGander`.
+mod fuzz;
+mod heap;
 mod history;
+mod libc;
 mod machine;
+mod memory;
 mod packet;
+mod program;
 mod registers;
+mod setup;
 mod stop;
+mod system;
+mod world;
 mod x86;
 
-use std::{io::Write, path::PathBuf};
+use std::{io::Write, path::PathBuf, time::Duration};
 
-use machine::{Machine, Permissions};
+use machine::Machine;
 use packet::Input;
 use stop::Stop;
 
@@ -47,18 +55,20 @@ fn answer(machine: &mut Machine, packet: &[u8]) -> Option<String> {
         return (bytes.len() as u64 == size && machine.write(at, bytes)).then(|| OK.into());
     }
     let text = std::str::from_utf8(packet).ok()?;
-    if let Some(range) = text.strip_prefix("QGander.map:") {
-        let (range, permissions) = range.rsplit_once(',')?;
-        let (at, size) = two_numbers(range)?;
-        let has = |letter| permissions.contains(letter);
-        return machine.map(at, size, Permissions { read: has('r'), write: has('w'), execute: has('x') }).then(|| OK.into());
+    if let Some(rest) = text.strip_prefix("QGander.") {
+        let (name, value) = rest.split_once(':').unwrap_or((rest, ""));
+        return match name {
+            "run" => {
+                let fuzzer = machine.fuzz(Duration::from_millis(number(value)?))?;
+                Some(format!("{:x},{:x},{:x}", fuzzer.runs, fuzzer.corpus.len(), fuzzer.places.all.len()))
+            }
+            "back" => Some(stop_text(machine.back_to(number(value)?))),
+            _ => setup::change(machine, name, value).filter(|is_done| *is_done).map(|_| OK.into()),
+        };
     }
-    if let Some(range) = text.strip_prefix("QGander.unmap:") {
-        let (at, size) = two_numbers(range)?;
-        return machine.unmap(at, size).then(|| OK.into());
-    }
-    if let Some(steps) = text.strip_prefix("QGander.back:") {
-        return Some(stop_text(machine.back_to(u64::from_str_radix(steps, 16).ok()?)));
+    if let Some(rest) = text.strip_prefix("qGander.") {
+        let (name, value) = rest.split_once(':').unwrap_or((rest, ""));
+        return look(machine, name, value);
     }
     if let Some(range) = text.strip_prefix("qXfer:features:read:target.xml:") {
         let (at, size) = two_numbers(range)?;
@@ -67,7 +77,7 @@ fn answer(machine: &mut Machine, packet: &[u8]) -> Option<String> {
     match text {
         "QStartNoAckMode" => return Some(OK.into()),
         "?" => return Some(stop_text(&machine.last_stop)),
-        "g" => return Some(machine.registers().iter().map(|bytes| to_hex(bytes)).collect()),
+        "g" => return Some(all_to_hex(&machine.registers())),
         "c" => return Some(stop_text(machine.run())),
         "s" => return Some(stop_text(machine.step())),
         "bs" => return Some(stop_text(machine.step_back())),
@@ -93,10 +103,31 @@ fn answer(machine: &mut Machine, packet: &[u8]) -> Option<String> {
     }
 }
 
+/// What only our emulator knows. An empty answer: there is no such thing.
+fn look(machine: &mut Machine, name: &str, value: &str) -> Option<String> {
+    match name {
+        "output" => Some(to_hex(machine.output())),
+        "heapEnd" => Some(format!("{:x}", machine.heap_end())),
+        "block" => Some(machine.block_at(number(value)?).map_or(String::new(), |block| format!("{:x},{:x},{}", block.at, block.size, u8::from(block.is_free)))),
+        "call" => {
+            let call = machine.last_call(number(value)?);
+            Some(call.map_or(String::new(), |call| format!("{:x},{:x},{:x},{}", call.to, call.steps, call.stack, all_to_hex(&call.registers))))
+        }
+        "reached" => Some(machine.reached()?.iter().map(|range| format!("{:x},{:x};", range.start, range.end)).collect()),
+        "entry" => Some(to_hex(&machine.fuzzer.as_ref()?.corpus.get(number(value)? as usize)?.input)),
+        "place" => {
+            let place = machine.fuzzer.as_ref()?.places.all.get(number(value)? as usize)?;
+            Some(format!("{},{:x},{:x},{}", place.reason.describe().1, place.at, place.inputs, to_hex(&place.shortest)))
+        }
+        _ => None,
+    }
+}
+
 /// What stopped the program is in fields of our own, which other clients ignore.
 fn stop_text(stop: &Stop) -> String {
-    let mut text = format!("T{:02x}gander.reason:{};gander.steps:{:x};", stop.signal, stop.reason, stop.steps);
-    if let Some(address) = stop.address {
+    let (signal, reason) = stop.reason.describe();
+    let mut text = format!("T{signal:02x}gander.reason:{reason};gander.steps:{:x};", stop.steps);
+    if let Some(address) = stop.reason.address() {
         text += &format!("gander.address:{address:x};");
     }
     text
@@ -110,7 +141,15 @@ fn part_of(text: &str, at: usize, size: usize) -> String {
 /// Two hexadecimal numbers, as in `401000,20`.
 fn two_numbers(text: &str) -> Option<(u64, u64)> {
     let (first, second) = text.split_once(',')?;
-    Some((u64::from_str_radix(first, 16).ok()?, u64::from_str_radix(second, 16).ok()?))
+    Some((number(first)?, number(second)?))
+}
+
+fn number(text: &str) -> Option<u64> {
+    u64::from_str_radix(text, 16).ok()
+}
+
+fn all_to_hex(values: &[Vec<u8>]) -> String {
+    values.iter().map(|bytes| to_hex(bytes)).collect()
 }
 
 fn to_hex(bytes: &[u8]) -> String {

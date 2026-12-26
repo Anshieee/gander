@@ -7,6 +7,7 @@ import type { EncodedSymbol } from "../image/symbol.ts";
 import { withSourceNames } from "../names/sourceNames.ts";
 import type { LoadResult } from "../loadImage.ts";
 import { CHOSEN, type ElfDetails, type ElfRelocation } from "./details.ts";
+import { readConstructors } from "./constructors.ts";
 import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";
 import { ElfFile } from "./elfFile.ts";
@@ -67,6 +68,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   const { starts, extents, guardedCode } = readUnwindRecords(file, mappings, readUnwindTable(file, segments, mappings, elfSections));
   const choices = relocations.flatMap(({ address: slot, type, addend }) => (type === CHOSEN ? [{ slot, resolver: address(BigInt.asUintN(64, addend)) }] : []));
   const threadData = readThreadData(segments);
+  const pointers = linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections);
   const entry = header.entry === 0n ? null : address(header.entry);
   const soname = dynamic.value(DynamicTag.soname);
 
@@ -82,8 +84,9 @@ export function loadElf(bytes: Uint8Array): LoadResult {
     codeExtents: [...extents, ...symbols.filter(({ kind, size }) => kind === "function" && size > 0n).map(({ address: start, size }) => ({ start, size }))],
     guardedCode,
     conventions: go.conventions,
-    pointers: linked?.pointers ?? describePointers(dynamicSymbols, relocations, elfSections),
+    pointers,
     choices,
+    constructors: readConstructors(file, dynamic, elfSections, mappings, pointers),
     copies: describeCopies(dynamicSymbols, relocations),
     threadData,
     threadSlots: describeThreadSlots(threadData, dynamicSymbols, relocations),

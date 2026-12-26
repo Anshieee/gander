@@ -1,9 +1,10 @@
-import { type Address, address, type Channel } from "../shared/index.ts";
+import type { Address, Channel } from "../shared/index.ts";
 import { Connection } from "./gdb/connection.ts";
+import { EmulatorControl } from "./gdb/emulatorControl.ts";
 import { readFile } from "./gdb/files.ts";
 import { readObject } from "./gdb/object.ts";
 import { readRegisterPlaces, type RegisterPlace } from "./gdb/registers.ts";
-import { ProcessRegions, type Region } from "./gdb/regions.ts";
+import { ProcessRegions } from "./gdb/regions.ts";
 import { readThreads, type Thread } from "./gdb/threads.ts";
 import { parseStop, type Stop } from "./stop.ts";
 
@@ -11,21 +12,14 @@ import { parseStop, type Stop } from "./stop.ts";
 const MAX_READ = 0x2000;
 const MAX_WRITE = 2 ** 20;
 
-const PAGE = 0x1000n;
-const pageOf = (at: bigint) => address(at - (at % PAGE));
-
 const hexByte = (value: number) => value.toString(16).padStart(2, "0");
 
 /** The bytes of each register by its name, such as `rax`. The least significant byte is the first. */
 export type RegisterValues = ReadonlyMap<string, Uint8Array>;
 
-/** What the program can do with a range of memory. */
-interface Access { read: boolean; write: boolean; execute: boolean }
-
 /** Something that runs and can be controlled. All its addresses are those that the program sees. */
 export class Target {
-  /** What `map` added. */
-  private readonly mapped = new Map<Address, Region>();
+  readonly emulator: EmulatorControl;
 
   private constructor(
     private readonly connection: Connection, private readonly places: readonly RegisterPlace[],
@@ -35,7 +29,9 @@ export class Target {
     private readonly maxRead: number,
     /** QEMU can step the instruction of a breakpoint while the breakpoint is there. Others need it to go away, and then another thread can miss it. */
     readonly stepsBreakpoints: boolean,
-  ) {}
+  ) {
+    this.emulator = new EmulatorControl(connection, (name) => this.numberOf(name));
+  }
 
   static async connect(channel: Channel): Promise<Target> {
     const connection = new Connection(channel);
@@ -95,7 +91,11 @@ export class Target {
 
   /** The registers of the thread that stopped, or of the selected one. */
   async registers(): Promise<RegisterValues> {
-    const bytes = Uint8Array.fromHex(await this.connection.ask("g"));
+    return this.registersIn(Uint8Array.fromHex(await this.connection.ask("g")));
+  }
+
+  /** Reads the bytes of all of them. */
+  registersIn(bytes: Uint8Array): RegisterValues {
     return new Map(this.places.map(({ name, offset, size }) => [name, bytes.subarray(offset, offset + size)]));
   }
 
@@ -108,8 +108,11 @@ export class Target {
 
   /** `name` is one of `registers`. false: the target does not change it. */
   async setRegister(name: string, value: Uint8Array): Promise<boolean> {
-    const { number } = this.places.find((place) => place.name === name)!;
-    return (await this.connection.ask(`P${number.toString(16)}=${value.toHex()}`)) === "OK";
+    return (await this.connection.ask(`P${this.numberOf(name).toString(16)}=${value.toHex()}`)) === "OK";
+  }
+
+  private numberOf(register: string): number {
+    return this.places.find(({ name }) => name === register)!.number;
   }
 
   /** null: some of the memory does not exist. */
@@ -128,25 +131,6 @@ export class Target {
       answers.push(this.connection.ask(`X${(at + BigInt(start)).toString(16)},${part.length.toString(16)}:`, part));
     }
     return (await Promise.all(answers)).every((answer) => answer === "OK");
-  }
-
-  /** Adds memory with zeros. Only our emulator can. false: there is something at the address already. */
-  async map(at: Address, size: bigint, { read, write, execute }: Access): Promise<boolean> {
-    const letters = `${read ? "r" : ""}${write ? "w" : ""}${execute ? "x" : ""}`;
-    const isDone = (await this.connection.ask(`QGander.map:${at.toString(16)},${size.toString(16)},${letters}`)) === "OK";
-    if (isDone) this.mapped.set(pageOf(at), { start: pageOf(at), end: pageOf(at + size + PAGE - 1n), isCode: execute, name: "" });
-    return isDone;
-  }
-
-  /** Takes away memory that `map` added, in whole pages. */
-  async unmap(at: Address, size: bigint): Promise<void> {
-    this.mapped.delete(at);
-    await this.connection.ask(`QGander.unmap:${at.toString(16)},${size.toString(16)}`);
-  }
-
-  /** The memory that `map` added and is still there. */
-  get regions(): readonly Region[] {
-    return [...this.mapped.values()];
   }
 
   /** The memory of a process of Linux. */

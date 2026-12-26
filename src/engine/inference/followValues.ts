@@ -7,7 +7,7 @@ import { type Convention, conventionAt, type Placed } from "./convention.ts";
 import { type Origin, originOf } from "./evidence.ts";
 import { inOrderOfRun, readGraph } from "./graph.ts";
 import { createNode, type Node, offsetOf, readGlobal, type Source } from "./node.ts";
-import { registersRead } from "./registersRead.ts";
+import { registersRead } from "../code/registersRead.ts";
 import { RETURN_ADDRESS, stackRuleAt } from "./stackRule.ts";
 import { copyState, isSameState, mergeStates, RBP, REGISTERS, RSP, type State } from "./state.ts";
 import { pointedBy, sizeOfTyped } from "./typed.ts";

@@ -1,0 +1,77 @@
+import type { FuzzPlace } from "../../debugger/index.ts";
+import { type Address, address } from "../../shared/index.ts";
+import type { FuzzArgument } from "../emulation/argument.ts";
+import { Emulation, type EmulationOptions, placeOf } from "../emulation/emulation.ts";
+import { RETURN } from "../emulation/layout.ts";
+import type { OpenImage } from "../openImage.ts";
+import { registerValue } from "../run/liveValues.ts";
+
+const WORD = 8n;
+
+/** One emulator that fuzzes, with its own random numbers. */
+export class FuzzJob {
+  runs = 0;
+  /** They wait until the emulator ends what it does, so nobody else has to wait for it. */
+  private seeds: Uint8Array[] = [];
+  private inputs = 0;
+  private places = 0;
+
+  private constructor(private readonly emulation: Emulation) {}
+
+  /** `given`: one of them is the input. */
+  static async start(open: OpenImage, start: Address, given: readonly FuzzArgument[], options: EmulationOptions, longest: number, random: number): Promise<FuzzJob | { problem: string }> {
+    const emulation = await Emulation.start(open, start, given, options);
+    if ("problem" in emulation) return emulation;
+    const index = given.findIndex(({ kind }) => kind === "input");
+    const input = given[index] as Extract<FuzzArgument, { kind: "input" }>;
+    const { target } = emulation;
+    const top = registerValue(await target.registers(), "rsp");
+    const { mappings } = open.image;
+    const [first, last] = [mappings[0]!, mappings.at(-1)!];
+    const isStarted = await target.emulator.startFuzzer({
+      at: placeOf(index), longest, isText: input.isText, end: RETURN, random,
+      sizes: emulation.sizes.map((place) => ("register" in place ? place.register : address(top + WORD + BigInt(place.entry) * WORD))),
+      code: { start: emulation.toProgram(first.address), size: last.address + last.size - first.address },
+    });
+    if (!isStarted) {
+      target.close();
+      return { problem: "the input does not fit in the memory of the emulator" };
+    }
+    return new FuzzJob(emulation);
+  }
+
+  get failedConstructors() {
+    return this.emulation.failedConstructors;
+  }
+
+  /** Gives it inputs to start from, or that another one found. */
+  addSeeds(seeds: readonly Uint8Array[]): void {
+    this.seeds.push(...seeds);
+  }
+
+  /** Goes on for some time. `found`: inputs that run other code than the ones before. `stops`: the first input for each new place. */
+  async run(milliseconds: number): Promise<{ found: Uint8Array[]; stops: Uint8Array[] }> {
+    const { emulator } = this.emulation.target;
+    await Promise.all(this.seeds.splice(0).map((seed) => emulator.addSeed(seed)));
+    const { runs, inputs, places } = await emulator.fuzz(milliseconds);
+    const found = await Promise.all(Array.from({ length: inputs - this.inputs }, (_, i) => emulator.fuzzInput(this.inputs + i)));
+    const stops = await Promise.all(Array.from({ length: places - this.places }, (_, i) => emulator.fuzzPlace(this.places + i)));
+    [this.runs, this.inputs, this.places] = [runs, inputs, places];
+    return { found, stops: stops.map(({ shortest }) => shortest) };
+  }
+
+  /** Where inputs stopped the program. */
+  found(): Promise<FuzzPlace[]> {
+    return Promise.all(Array.from({ length: this.places }, (_, i) => this.emulation.target.emulator.fuzzPlace(i)));
+  }
+
+  /** The code of the file that ran. */
+  async reached(): Promise<{ start: Address; end: Address }[]> {
+    const ranges = await this.emulation.target.emulator.reached();
+    return ranges.map(({ start, end }) => ({ start: this.emulation.toImage(start)!, end: address(this.emulation.toImage(start)! + end - start) }));
+  }
+
+  close(): void {
+    this.emulation.target.close();
+  }
+}

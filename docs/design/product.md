@@ -209,20 +209,36 @@ system: a system call stops it. The answer has the result, and the arguments and
 ```
 $ gander emulate network.so add 7 text:bob
 stopped       it returned
-result        0x7f8000000fd0 (malloc)
+result        0x7f8000000020 (malloc)
 instructions  29
-clients       0x7f8000000fd0 (malloc)
+clients       0x7f8000000020 (malloc)
 ```
 
-The answer has only the words of an argument that changed, such as `argument 1+0x48`. It also tells when the function
-wrote in the few bytes between the end of an argument, or of memory of malloc, and the next multiple of 16.
+The answer has only the words of an argument that changed, such as `argument 1+0x48`. The function can use exactly the
+bytes of an argument or of memory of malloc. One byte more stops it: `it reads argument 1+0x3, and argument 1 has 3 bytes`.
+The constructors of the file run before the function, and the answer says which ones could not finish.
 `--set count=3` or `--set 0x4020=bytes:00ff` gives a global variable a value before the function runs.
 
-An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.
+An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64`, `file:in.bin` or a name in the file. A negative number goes after `--`.
 gander does what the common functions of libc do, such as `malloc` and `strcpy`. Any other import stops the
 function, unless `--returns getpid=5` says what it gives back. An import that is optional does not exist. A function of Go
 since 1.17 also runs, with a goroutine that is all zeros, and gives all its results: `half: 3, odd: true`. Still missing: structs that
 are not behind a pointer (also the strings and slices of Go), arguments of Go on the stack, closures of Go that use variables from outside, variables of a thread, C++ exceptions, and most AVX-512 instructions.
+
+`gander fuzz <file> <function> <arguments>` runs a function with many inputs, to find the ones that break it. `input` is where the
+bytes go that change, and `size` is how many there are:
+
+```
+$ gander fuzz cjson.so cJSON_ParseWithLength input size --seed a.json
+places        sub_7770+0x20: it reads argument 1+0x7, and argument 1 has 7 bytes (79 inputs), fuzz-cJSON_ParseWithLength/crashes/sub_7770+0x20-read.bin
+blocks        241 of 269, in the functions that it got to
+runs          485484
+inputs        1024 that run new code, in fuzz-cJSON_ParseWithLength/inputs. The next fuzz here starts from them
+again         gander emulate cjson.so cJSON_ParseWithLength file:fuzz-cJSON_ParseWithLength/crashes/sub_7770+0x20-read.bin 7
+note          one bug can have many places
+```
+
+It uses half of the processors, and 8 at most, for one minute without `--seconds`. Still missing: checksums, and starting from a program that the debugger stopped.
 
 On the screen, `m` emulates the function in the centre and asks for its arguments: `5 "hello" zeros:64`. The registers
 and the stack are at the right, with what each value means, and `<` marks the next instruction. `s` runs one instruction,

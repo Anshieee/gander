@@ -51,6 +51,13 @@ test("unwind records say where functions end, and where an exception continues",
   expect(load(await fixture("network.so")).pointers).toContainEqual({ at: address(0x2c00n), to: address(0x1810n), slot: true });
 });
 
+test("constructors are in the order in which they run, also in a program without a dynamic table", async () => {
+  const { constructors, symbols } = load(await fixture("prepare.so"));
+  expect(constructors.map((at) => symbols.find(({ address }) => address === at)?.name)).toEqual(["fill_table", "needs_library", "add_one"]);
+  const { constructors: ofStatic, symbols: names } = load(await fixture("own-malloc"));
+  expect(ofStatic.map((at) => names.find(({ address }) => address === at)?.name)).toEqual(["count_start"]);
+});
+
 test("a file without section headers gives the same image, except for its sections", () => {
   const bytes = hello.slice();
   bytes.fill(0, 0x28, 0x30); // where the section headers are

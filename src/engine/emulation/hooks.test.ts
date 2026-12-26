@@ -42,8 +42,12 @@ async function emulate(name: string, texts: readonly string[], results?: Record<
 emulatorTest("the malloc of a static program is the one of gander, and the user can give its result", async () => {
   expect(await emulate("copy", ["text:hello"])).toEqual({ stopped: "it returned", where: null, result: expect.stringMatching(/^0x7f8\w+ \(malloc\) "hello"$/) });
   expect(await emulate("copy", ["text:hello"], { malloc: 0n })).toEqual({ stopped: "it returned", where: null, result: "0x0" });
-  expect((await emulate("fill", ["17"])).stopped).toMatch(/^it writes 0x\w+000 \(malloc\), and it cannot$/);
-  expect(await emulate("free_twice", [])).toEqual({ stopped: expect.stringMatching(/^free writes 0x\w+ \(malloc\)/), where: expect.stringMatching(/^free_twice\+/), result: null });
+  expect((await emulate("fill", ["17"])).stopped).toMatch(/^it writes 0x\w+ \(malloc\), right after the 16 bytes that malloc gave$/);
+  expect(await emulate("free_twice", [])).toEqual({ stopped: expect.stringMatching(/^free gets 0x\w+ \(malloc\), which is free already$/), where: expect.stringMatching(/^free_twice\+/), result: null });
+});
+
+emulatorTest("the constructors of a static program run", async () => {
+  expect(await emulate("how_many_starts", [])).toEqual({ stopped: "it returned", where: null, result: "1" });
 });
 
 emulatorTest("the user sees the real malloc when they emulate it", async () => {

@@ -5,7 +5,7 @@ import { type Segment, SegmentType } from "./segments.ts";
 
 export const DynamicTag = {
   needed: 1, pltRelocationsSize: 2, hash: 4, strings: 5, symbols: 6, relocations: 7, relocationsSize: 8, stringsSize: 10,
-  initializer: 12, finalizer: 13, soname: 14, pltRelocations: 23, relrSize: 35, relr: 36,
+  initializer: 12, finalizer: 13, soname: 14, pltRelocations: 23, constructors: 25, constructorsSize: 27, relrSize: 35, relr: 36,
   androidRelocations: 0x60000011, androidRelocationsSize: 0x60000012, androidRelr: 0x6fffe000, androidRelrSize: 0x6fffe001,
   gnuHash: 0x6ffffef5, symbolVersions: 0x6ffffff0, neededVersions: 0x6ffffffe, neededVersionsCount: 0x6fffffff, definedVersions: 0x6ffffffc,
 } as const;

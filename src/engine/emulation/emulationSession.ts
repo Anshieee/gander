@@ -19,7 +19,7 @@ import { type EmulatedCall, readEmulatedCalls } from "./calls.ts";
 import { type Argument, parseArgument, splitArguments } from "./argument.ts";
 import { addressText, findPlace, meaningOf, stopText } from "./describe.ts";
 import { Emulation } from "./emulation.ts";
-import { systemCallOf } from "./outsideCalls.ts";
+import { systemCallOf } from "./systemCall.ts";
 import { outputText, resultText } from "./report.ts";
 
 /** A function that the screen emulates. */
@@ -35,7 +35,7 @@ export class EmulationSession implements Run {
 
   private constructor(private readonly open: OpenImage, private readonly path: string, private readonly emulation: Emulation, private readonly start: Address) {
     this.files = new ModuleFiles(async () => path);
-    this.live = new LiveMemory(emulation.target, async () => emulation.target.regions, {
+    this.live = new LiveMemory(emulation.target, () => emulation.target.emulator.regions(), {
       startingAt: (at) => {
         const inFile = emulation.toImage(at);
         return inFile && open.names.at(inFile);
@@ -72,6 +72,7 @@ export class EmulationSession implements Run {
   }
 
   async resume(how: Resume): Promise<RunView | { problem: string } | null> {
+    this.emulation.isInterrupted = false; // now, because the user can ask to stop while this waits for its turn
     try {
       return await this.turns.add(() => this.goOn(how));
     } catch (error) {
@@ -175,7 +176,7 @@ export class EmulationSession implements Run {
       waitsFor: stop.kind === "import" && stop.how === "call" ? stop.import.sourceName : stop.kind === "systemCall" ? systemCallOf(await target.registers()).name : null,
       ended: stop.kind === "returned",
       result: stop.kind === "returned" ? await resultText(open, start, emulation, registers) : null,
-      steps, output: outputText(emulation) ?? "", threads: [],
+      steps, output: (await outputText(emulation)) ?? "", threads: [],
       calls: this.calls.map(({ at }) => ({ at: { path: this.path, address: at }, module: null, where: codePlaceText(open, at) })),
       ...(await this.values.describe(registers, (top) => target.read(top, STACK_SIZE))),
     };

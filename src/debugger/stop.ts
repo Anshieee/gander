@@ -9,6 +9,10 @@ export type StopReason =
   | { kind: "interrupted" }
   /** An instruction uses memory in a way that it cannot. */
   | { kind: "badAccess"; how: "read" | "write" | "execute"; address: Address }
+  /** The program gave this address to `free` or `realloc`, and it is not of memory that it has. */
+  | { kind: "badFree"; address: Address }
+  /** The program uses more memory than the emulator gives. */
+  | { kind: "outOfMemory" }
   | { kind: "division" }
   | { kind: "systemCall" }
   | { kind: "notInstruction" }
@@ -62,6 +66,8 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
   switch (reason) {
     case "read": case "write": case "execute":
       return { kind: "badAccess", how: reason, address: address(BigInt(`0x${fields.get("gander.address")}`)) };
+    case "free": return { kind: "badFree", address: address(BigInt(`0x${fields.get("gander.address")}`)) };
+    case "memory": return { kind: "outOfMemory" };
     case "step": case "breakpoint": case "interrupted": case "division": case "systemCall": case "notInstruction": case "notSupported":
       return { kind: reason };
   }

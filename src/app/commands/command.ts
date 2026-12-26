@@ -3,6 +3,9 @@ import type { Image } from "../../loaders/index.ts";
 import type { OptionName } from "../cli/options.ts";
 import type { Report, Row, Rows } from "../output.ts";
 
+/** How long something can run when the user does not say it. */
+export const USUAL_SECONDS = 5;
+
 /** A command that cannot answer, for example because a name does not exist. */
 export interface Problem { problem: string }
 
@@ -25,8 +28,8 @@ export interface FileOptions { path: string; remove: boolean; libraries: readonl
 /** A command that needs the functions of the file and its debug information. */
 export interface CodeCommand extends Help { needs: "code"; run(opened: OpenImage, args: readonly string[], author: Author, options: FileOptions): Rows | Report | Problem | Promise<Rows | Report | Problem> }
 
-/** `input`: the file for stdin. `results`: such as `getpid=5`, for functions and system calls that do not run. `settings`: such as `count=3`, for what is in the image. */
-export interface RunOptions { seconds: number; input: string | null; results: readonly string[]; settings: readonly string[] }
+/** `path`: the file as the user wrote it. `seconds`: null when the user did not say it. `input`: the file for stdin. `seeds`: files and folders with inputs. `results`: such as `getpid=5`, for functions and system calls that do not run. `settings`: such as `count=3`, for what is in the image. */
+export interface RunOptions { path: string; seconds: number | null; input: string | null; seeds: readonly string[]; results: readonly string[]; settings: readonly string[] }
 
 /** A command that runs code of the file, in the emulator. */
 export interface RunCommand extends Help { needs: "emulator"; run(opened: OpenImage, args: readonly string[], options: RunOptions): Promise<Report | Problem> }

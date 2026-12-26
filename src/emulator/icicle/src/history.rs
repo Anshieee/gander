@@ -3,22 +3,25 @@ use std::rc::Rc;
 
 use icicle_vm::Snapshot;
 
+use crate::world::World;
+
 /// A snapshot has a list of all the pages, so one for each change would need too much memory.
 const CHANGES_PER_SNAPSHOT: usize = 1000;
 
 #[derive(Clone)]
 pub enum Change {
     Map { at: u64, size: u64, permissions: u8 },
-    Unmap { at: u64, size: u64 },
     Write { at: u64, bytes: Rc<[u8]> },
     Register { number: usize, value: Rc<[u8]> },
 }
+
+type State = (Snapshot, World);
 
 struct Moment {
     steps: u64,
     /// How many changes were made before it.
     changes: usize,
-    snapshot: Rc<Snapshot>,
+    state: Rc<State>,
 }
 
 /// Both lists are in the order of the steps.
@@ -38,10 +41,10 @@ impl History {
         self.moments.last().is_none_or(|last| self.changes.len() - last.changes >= CHANGES_PER_SNAPSHOT)
     }
 
-    pub fn add_snapshot(&mut self, steps: u64, snapshot: Snapshot) {
+    pub fn add_snapshot(&mut self, steps: u64, state: State) {
         let changes = self.changes.partition_point(|(at, _)| *at <= steps);
         let index = self.moments.partition_point(|moment| moment.steps <= steps);
-        self.moments.insert(index, Moment { steps, changes, snapshot: Rc::new(snapshot) });
+        self.moments.insert(index, Moment { steps, changes, state: Rc::new(state) });
     }
 
     pub fn add_change(&mut self, steps: u64, change: Change) {
@@ -55,9 +58,9 @@ impl History {
     }
 
     /// The last snapshot before or at a step, and the changes to make again to get there. None: nothing ran yet.
-    pub fn way_to(&self, steps: u64) -> Option<(Rc<Snapshot>, Vec<(u64, Change)>)> {
+    pub fn way_to(&self, steps: u64) -> Option<(Rc<State>, Vec<(u64, Change)>)> {
         let moment = self.moments.iter().rfind(|moment| moment.steps <= steps)?;
         let end = self.changes.partition_point(|(at, _)| *at <= steps);
-        Some((moment.snapshot.clone(), self.changes[moment.changes..end].to_vec()))
+        Some((moment.state.clone(), self.changes[moment.changes..end].to_vec()))
     }
 }
