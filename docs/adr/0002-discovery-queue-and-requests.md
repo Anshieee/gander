@@ -1,5 +1,10 @@
 # A discovery queue publishes facts, and requests compute on them
 
+**Status: partly done.** The **Discovery queue** exists (`src/engine/discovery/walker.ts`). It
+runs in stages, and a later stage can add work for functions that were already read. It
+does not publish **Batches**. **Requests** with recorded dependencies are not done: a **Correction** runs
+the whole discovery again. The rest of this page is the design.
+
 A **Discovery queue** finds code and publishes **Facts** in batches. Everything
 that is computed from those facts is a **Request**: it is answered when someone
 asks, it is remembered, and its dependencies are recorded. When a fact changes,

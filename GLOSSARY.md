@@ -120,14 +120,15 @@ What the user or an agent says about a function that they read: reviewed or susp
 _Avoid_: tag, bookmark, status
 
 **Discovery queue**:
-The work that finds code and publishes **Facts** in **Batches**.
+The work that finds code and adds **Facts**. New code adds more work to it.
 
 **Batch**:
-A group of **Facts** published together.
+A group of **Facts** published together. Planned, see ADR 0002.
 
 **Request**:
 A question the engine can answer from **Facts** and other **Requests**, such as
-"the types in this function". Its answer is remembered.
+"the types in this function". Planned: its answer is remembered until a **Fact** that it used changes,
+see ADR 0002.
 _Avoid_: pass, query, job
 
 **Use**:
@@ -136,8 +137,8 @@ writes or computes the address, or a pointer in the data.
 _Avoid_: xref, cross-reference
 
 **Call group**:
-Functions that call each other in a cycle, and so are solved together. Most groups
-hold one function.
+Functions that call each other in a cycle. Most groups hold one function. Planned: they are
+solved together, see ADR 0002.
 _Avoid_: SCC, component
 
 **Signature**:

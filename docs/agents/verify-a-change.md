@@ -21,10 +21,8 @@ through these steps, in this order, before its pull request opens.
    `llvm-readelf`, `llvm-objdump`, `llvm-pdbutil` or `llvm-dwarfdump`. A difference
    is either a bug or something you can explain.
    When it changes a loader, also run `bun tools/corpus/main.ts check`, which does this for many rare files.
-6. When the change touches a request or a fact, run the test that compares the
-   incremental result with an analysis from scratch.
-7. When the change shows on screen, make before and after images (see below).
-8. Write what you ran and what you saw in "Checks" of the pull request. Name each step you
+6. When the change shows on screen, make before and after images (see below).
+7. Write what you ran and what you saw in "Checks" of the pull request. Name each step you
    skipped, and why.
 
 Text-only changes need only step 1.
@@ -36,7 +34,7 @@ checks:   typecheck, bun run test (42 passed, 0 skipped)
 review:   2 bugs fixed; second review found nothing to remove
 live:     opened /bin/ls, 3 steps, all as expected
 compared: llvm-objdump agrees on all 146 imports
-skipped:  incremental test, because no request changed
+skipped:  images, because nothing changed on screen
 ```
 
 ## Changed tests
