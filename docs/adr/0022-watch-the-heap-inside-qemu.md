@@ -20,7 +20,7 @@ and each write or read looks at the marks. The program keeps its own `malloc`.
 - Fast functions such as `strlen` read more than the text on purpose. Valgrind and AddressSanitizer replace them with slow ones. gander says where they start, also the many
   that a resolver of IFUNC can choose, which are the addresses in its code. When one starts, QEMU looks at the bytes that it needs for its arguments, and then it can
   read and write anywhere. So one `memcpy` is one stop, with its real size.
-- Other code can do it too, and gander does not know it. An aligned read with one good byte is good, as in Valgrind, and one of 16 bytes or more also when it is up to 128 bytes from another
+- Other code can do it too, and gander does not know it. An aligned read with one good byte is good, as with `--partial-loads-ok` of Valgrind, and one of 16 bytes or more also when it is up to 128 bytes from another
   good one. So a loop of the program with such instructions can read up to 128 bytes too many without a stop.
 - The loader of glibc has its own copies of these functions, without names, so its code can use any memory.
 - A read of memory that nobody wrote yet is not a bad one. That needs a mark for each byte that the program copies, as in Valgrind.

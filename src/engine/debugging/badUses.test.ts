@@ -18,9 +18,9 @@ afterAll(() => rm(folder, { recursive: true }));
 const hasQemu = await hasImage();
 
 /** The stops of the program `heap`. `words`: the first letter says what it does. */
-async function run(words: string, condition: Condition | null = null, uses: readonly HeapUse[] = ["write"]): Promise<ProgramStop[]> {
+async function run(words: string, condition: Condition | null = null, uses: readonly HeapUse[] = ["write"], record: (() => void) | null = null): Promise<ProgramStop[]> {
   const open = await openProgram(HEAP);
-  const stops = await runProgram(open, HEAP, await qemuProgram(open.image, HEAP, [], { words }), async () => null, new LibraryStore(folder), { places: [], badUses: new Set(uses), condition, reads: [], stops: 50, seconds: 40 }, () => {});
+  const stops = await runProgram(open, HEAP, await qemuProgram(open.image, HEAP, [], { words, record }), async () => null, new LibraryStore(folder), { places: [], badUses: new Set(uses), condition, reads: [], stops: 50, seconds: 40 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   return stops;
 }
@@ -93,6 +93,12 @@ test.skipIf(!hasQemu)("the condition also chooses the bad writes", async () => {
   expect(texts(stops)).toEqual([END]);
   expect(stops[0]!.notes[0]).toStartWith("--if left out 1 stop");
 }, 60_000);
+
+test.skipIf(!hasQemu)("an atomic read counts, a text that is nowhere crashes the program and not QEMU, and what --record reads is not of the program", async () => {
+  expect(texts(await run("c", null, ["read"]))).toEqual(["it reads 4 bytes, in 64 bytes that are free already", END]);
+  expect(texts(await run("x", null, ["read"]))).toEqual(["SIGSEGV", "SIGSEGV ended it"]);
+  expect(texts(await run("i", null, ["read"], () => {}))).toEqual([END]);
+}, 90_000);
 
 test("a program without malloc says it", async () => {
   const open = await openProgram(STORES);

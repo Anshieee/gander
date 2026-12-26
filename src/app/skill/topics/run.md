@@ -48,7 +48,7 @@ calls
 ```
 
 `given to` is the code that called `malloc`, and `freed by` the one that called `free`. The program keeps its own `malloc`, so its addresses do not change.
-`--at bad-read` stops before a bad read, which most times does not crash: it gives data of another block to who asked, or uses a pointer from memory that is free. Use both together to see all.
+`--at bad-read` stops before a bad read, which most times does not crash: it gives data of another block to who asked, or uses a pointer from memory that is free. Use both together to see more.
 `memcpy`, `strlen` and the other functions of libc that use memory stop at their start, with all the bytes that they need. So `rdi`, `rsi` and `rdx` are the arguments, and the second row of `calls` is who called:
 
 ```
@@ -60,7 +60,7 @@ calls
 ```
 
 Each instruction stops once for each block, because an overflow is most times a loop. It also works in static programs without names, when gander knows their libc.
-It does not see a write or a read that starts inside of another block, or a program with its own allocator. Memory that nobody wrote yet is not a bad read. The program takes two to four times as long.
+It does not see a write or a read that starts inside of another block, or a program with its own allocator. Memory that nobody wrote yet is not a bad read. A read that has some good bytes can be on purpose, so `u32` at the last 2 bytes of a block does not stop, and a loop of the program that reads 16 bytes at a time can go 128 bytes too far. The program takes two to four times as long.
 
 ## Conditions and addresses
 

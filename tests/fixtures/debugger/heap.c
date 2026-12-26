@@ -139,6 +139,20 @@ int main(int count, char **words) {
     drop(memory);
     if (write(open("/dev/null", O_WRONLY), memory, 100) != 100) return 1;
   }
+  if (kind == 'c') { // an atomic operation after free, with two threads
+    pthread_t thread;
+    pthread_create(&thread, 0, work, (void *)1);
+    int *count = (int *)make(64);
+    drop((char *)count);
+    __atomic_fetch_sub(count + 6, 0, __ATOMIC_SEQ_CST);
+    pthread_join(thread, 0);
+  }
+  if (kind == 'x') return strlen((char *)-1); // as when mmap fails
+  if (kind == 'i') { // reads that the system does while --record writes them, and it is a write
+    char *memory = make(100);
+    drop(memory);
+    if (read(open("/dev/zero", O_RDONLY), memory, 100) != 100) return 1;
+  }
   if (kind == 'p') { // in a process that fork made
     char *memory = make(24);
     if (fork() == 0) {
@@ -166,6 +180,16 @@ int main(int count, char **words) {
     while (getline(&line, &size, file) > 0) KEEP(line);
     fclose(file);
     read_texts();
+    pthread_setname_np(pthread_self(), strdup("io")); // QEMU takes 16 bytes of the name
+    char *found = make(8); // it has no zero, and nobody goes that far
+    memcpy(found, "abcdefgh", 8);
+    KEEP(found);
+    if (strchr(found, 'h') != found + 7 || strstr(found, "cd") != found + 2) return 1;
+    char *lines = make(1 << 20); // a search of each line does not look at all the text
+    for (int i = 0; i < 1 << 20; i++) lines[i] = i % 50 ? 'x' : '\n';
+    lines[(1 << 20) - 1] = 0;
+    for (char *at = lines; (at = strchr(at, '\n')); at++) KEEP(at);
+    for (char *at = lines; (at = strstr(at, "\nx")); at++) KEEP(at);
     if (access(strdup("/"), F_OK)) return 1;
     if (fork() == 0) exit(work((void *)99) != 0);
     wait(0);

@@ -37,7 +37,7 @@ index da36a6d9f0f9293e48afd89b5b01f920c0fc4de5..59c822490c8836cb748ee1b025192847
  
  #ifndef IN_HELPER_PROTO
 diff --git a/accel/tcg/user-exec.c b/accel/tcg/user-exec.c
-index 14bf8abb1a1495e810a0e192c54b65451e45c4c5..f66d3f9e1f13ab0e49eaf13632669d4f93de4fc1 100644
+index 14bf8abb1a1495e810a0e192c54b65451e45c4c5..3a5db7e4a988ee1400e9d4729470e9603e865df4 100644
 --- a/accel/tcg/user-exec.c
 +++ b/accel/tcg/user-exec.c
 @@ -1017,6 +1017,9 @@ static int probe_access_internal(CPUArchState *env, vaddr addr,
@@ -72,8 +72,18 @@ index 14bf8abb1a1495e810a0e192c54b65451e45c4c5..f66d3f9e1f13ab0e49eaf13632669d4f
      ret = g2h(cpu, addr);
      set_helper_retaddr(ra);
      return ret;
+@@ -1558,6 +1569,9 @@ static void *atomic_mmu_lookup(CPUState *cpu, vaddr addr, MemOpIdx oi,
+     if (unlikely(watching_writes)) {
+         watch_writes_check(cpu, addr, size, retaddr);
+     }
++    if (unlikely(watching_reads)) {
++        watch_heap_check_read(cpu, addr, size, retaddr);
++    }
+     ret = g2h(cpu, addr);
+     set_helper_retaddr(retaddr);
+     return ret;
 diff --git a/accel/tcg/watch-heap.c b/accel/tcg/watch-heap.c
-index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0d44edb07 100644
+index aab5f87906ea99d806f3075101172ff2157d6bf4..836945a18417acc991a96089b1c36a30991e9762 100644
 --- a/accel/tcg/watch-heap.c
 +++ b/accel/tcg/watch-heap.c
 @@ -1,12 +1,19 @@
@@ -124,10 +134,11 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  #define PAGE_SHIFT_ 12
  #define MIDDLE_BITS 18
  #define TOP_BITS (47 - PAGE_SHIFT_ - MIDDLE_BITS)
-@@ -79,6 +87,12 @@ static uint64_t **marks[1 << TOP_BITS];
+@@ -79,6 +87,13 @@ static uint64_t **marks[1 << TOP_BITS];
  static __thread Call call;
  static __thread Report report;
  
++#define OTHER_STACK (1 << 20)
 +/* From this size on, a read can be one of strlen and others. */
 +#define LARGE 16
 +#define FAR 128
@@ -137,7 +148,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  static void __attribute__((constructor)) init_lock(void)
  {
      qemu_mutex_init(&lock);
-@@ -149,6 +163,11 @@ static bool find_mark(vaddr start, vaddr end, vaddr *found)
+@@ -149,6 +164,11 @@ static bool find_mark(vaddr start, vaddr end, vaddr *found)
          vaddr next = MIN(end, ROUND_UP(start + 1, 1 << PAGE_SHIFT_));
          const uint64_t *page = page_of(start, false);
  
@@ -149,7 +160,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
          for (vaddr at = start; page && at < next;) {
              unsigned word = (at >> 6) & (WORDS - 1), bit = at & 63;
              unsigned count = MIN(64 - bit, next - at);
-@@ -165,6 +184,19 @@ static bool find_mark(vaddr start, vaddr end, vaddr *found)
+@@ -165,6 +185,19 @@ static bool find_mark(vaddr start, vaddr end, vaddr *found)
      return false;
  }
  
@@ -169,7 +180,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  static Block *first_in(vaddr start, vaddr last)
  {
      IntervalTreeNode *node = interval_tree_iter_first(&blocks, start, last);
-@@ -234,15 +266,22 @@ static void free_block(Block *block, vaddr caller)
+@@ -234,15 +267,22 @@ static void free_block(Block *block, vaddr caller)
      mark(block->at, block->at + block->size, true);
  }
  
@@ -195,7 +206,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  }
  
  void watch_heap_remove_all(void)
-@@ -253,7 +292,7 @@ void watch_heap_remove_all(void)
+@@ -253,7 +293,7 @@ void watch_heap_remove_all(void)
      if (own_code) {
          g_array_set_size(own_code, 0);
      }
@@ -204,7 +215,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  }
  
  void watch_heap_add_code(vaddr start, vaddr end)
-@@ -277,56 +316,10 @@ static bool is_own_code(vaddr pc)
+@@ -277,65 +317,20 @@ static bool is_own_code(vaddr pc)
      return false;
  }
  
@@ -263,7 +274,10 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  }
  
  void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
-@@ -335,7 +328,7 @@ void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
+ {
+-    if (!call.active || sp < call.sp) {
++    /* One so far away is of a signal, which can have a stack of its own. */
++    if (!call.active || sp < call.sp || sp - call.sp > OTHER_STACK) {
          return;
      }
      call.active = false;
@@ -272,7 +286,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
          return;
      }
      if (call.kind == HEAP_POSIX_MEMALIGN) {
-@@ -345,7 +338,6 @@ void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
+@@ -345,7 +340,6 @@ void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
      QEMU_LOCK_GUARD(&lock);
      switch (call.kind) {
      case HEAP_FREE:
@@ -280,7 +294,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
          break;
      case HEAP_USABLE_SIZE: {
          Block *block = live_at(call.block);
-@@ -363,8 +355,8 @@ void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
+@@ -363,8 +357,8 @@ void watch_heap_leave(CPUState *cpu, vaddr sp, uint64_t result)
      }
  }
  
@@ -291,7 +305,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  {
      vaddr at;
  
-@@ -386,42 +378,307 @@ static bool find_bad(vaddr addr, vaddr len, uint64_t who)
+@@ -386,42 +380,335 @@ static bool find_bad(vaddr addr, vaddr len, uint64_t who)
              found = b;
          }
      }
@@ -332,8 +346,11 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +/* good: the first address after those that the program can read. */
 +static bool read_letter(vaddr at, unsigned width, uint32_t *letter, vaddr *good)
 +{
++    if (at > MAX_ADDRESS - width) {
++        return false;
++    }
 +    if (at + width > *good) {
-+        if (at > MAX_ADDRESS - width || !page_check_range(at, width, PAGE_READ)) {
++        if (!page_check_range(at, width, PAGE_READ)) {
 +            return false; /* the function crashes there, and says it better */
 +        }
 +        *good = ROUND_UP(at + width, TARGET_PAGE_SIZE);
@@ -343,6 +360,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +    return true;
 +}
 +
++/* Until the zero, or until *end, or until the first letter that is in the set or not. */
 +static Text text_at(vaddr at, unsigned width, uint64_t limit, const uint32_t *end, const uint8_t *set, bool in_set)
 +{
 +    Text text = { at, 0 };
@@ -383,18 +401,39 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +    return size;
 +}
 +
-+/* Where the text ends for a search: after the first place that has the other one. */
-+static Text searched_text(vaddr at, Text other, unsigned width)
++/* A text until its zero or a letter. A program can search each line of a large text, so this does not go on to the end. */
++static Text text_until(vaddr at, unsigned width, uint32_t end)
 +{
-+    Text text = whole_text(at, width, UINT64_MAX);
-+    if (width == 1 && other.size > 1 && text.size > 0) {
-+        const char *host = g2h_untagged(at);
-+        const char *found = memmem(host, text.size, g2h_untagged(other.at), other.size - 1);
-+        if (found) {
-+            text.size = found - host + other.size - 1;
++    Text text = { at, 0 };
++    uint32_t letter;
++    vaddr good = 0;
++
++    while (read_letter(at + text.size, width, &letter, &good)) {
++        text.size += width;
++        if (!letter || letter == end) {
++            break;
 +        }
 +    }
 +    return text;
++}
++
++/* Where the text ends for a search: after the first place that has the other one. */
++static Text searched_text(vaddr at, Text other)
++{
++    vaddr wanted = other.size ? other.size - 1 : 0;
++
++    for (uint64_t limit = MAX(256, 2 * wanted);; limit *= 2) {
++        Text text = whole_text(at, 1, limit);
++        const char *host = g2h_untagged(at);
++        const char *found = text.size > 0 ? memmem(host, text.size, g2h_untagged(other.at), wanted) : NULL;
++        if (found) {
++            text.size = MAX(found - host + wanted, 1);
++            return text;
++        }
++        if (text.size < limit || !host[text.size - 1]) {
++            return text;
++        }
++    }
 +}
 +
 +/* Stops at the start of a function that is going to use bad memory. */
@@ -435,12 +474,11 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +        first = whole_text(a, width, b);
 +        break;
 +    case USES_TEXT_FIND:
-+        first = whole_text(a, width, UINT64_MAX);
-+        first = text_at(a, width, first.size / width, &value, NULL, false);
++        first = text_until(a, width, value);
 +        break;
 +    case USES_TEXT_SEARCH:
 +        second = whole_text(b, width, UINT64_MAX);
-+        first = searched_text(a, second, width);
++        first = searched_text(a, second);
 +        break;
 +    case USES_TEXT_SPAN:
 +    case USES_TEXT_SPAN_NOT:
@@ -481,12 +519,13 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +    default:
 +        g_assert_not_reached();
 +    }
++    uint64_t who = caller | 1ull << 61; /* an instruction can have the same address */
 +    if (watching_reads) {
-+        stop_when_bad(cpu, first.at, first.size, caller, ra, true);
-+        stop_when_bad(cpu, second.at, second.size, caller, ra, true);
++        stop_when_bad(cpu, first.at, first.size, who, ra, true);
++        stop_when_bad(cpu, second.at, second.size, who, ra, true);
 +    }
 +    if (watching_bad_writes) {
-+        stop_when_bad(cpu, written.at, written.size, caller, ra, false);
++        stop_when_bad(cpu, written.at, written.size, who, ra, false);
 +    }
 +}
 +
@@ -494,8 +533,10 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +{
 +    HeapKind kind = (function >> 4) - 1;
 +
-+    /* One that is not under this stack never returned, such as after longjmp. */
-+    /* realloc can call malloc, and calloc can end with a jump to memset. */
++    /*
++     * One that is not under this stack never returned, such as after longjmp.
++     * realloc can call malloc, and calloc can end with a jump to memset.
++     */
 +    if (call.active && (sp < call.sp || (sp == call.sp && kind > HEAP_OTHER))) {
 +        return;
 +    }
@@ -586,13 +627,14 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +/* A call can write and read many places. The first bad one counts. */
  static __thread vaddr system_addr, system_len;
 +static __thread bool system_read;
++__thread bool watch_heap_quiet;
  
  void watch_heap_system_wrote(vaddr addr, vaddr len)
  {
      vaddr at;
  
 -    if (watching_heap && !call.active && !system_len && find_mark(addr, addr + len, &at)) {
-+    if (watching_bad_writes && !call.active && !system_len && find_mark(addr, addr + len, &at)) {
++    if (watching_bad_writes && !watch_heap_quiet && !call.active && !system_len && find_mark(addr, addr + len, &at)) {
 +        system_addr = addr;
 +        system_len = len;
 +        system_read = false;
@@ -603,14 +645,14 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
 +{
 +    vaddr at;
 +
-+    if (watching_reads && !call.active && !system_len && find_mark(addr, addr + len, &at)) {
++    if (watching_reads && !watch_heap_quiet && !call.active && !system_len && find_mark(addr, addr + len, &at)) {
          system_addr = addr;
          system_len = len;
 +        system_read = true;
      }
  }
  
-@@ -436,7 +693,7 @@ char *watch_heap_take(void)
+@@ -436,7 +723,7 @@ char *watch_heap_take(void)
          ? g_strdup_printf(",%" VADDR_PRIx ",%" VADDR_PRIx ",%d,%" VADDR_PRIx ",%" VADDR_PRIx,
                            b->at, b->size, b->is_free, b->given_to, b->freed_by)
          : g_strdup("");
@@ -619,7 +661,7 @@ index aab5f87906ea99d806f3075101172ff2157d6bf4..c3ffb190b1a67f312938ad301acd1be0
  }
  
  char *watch_heap_after_call(int num)
-@@ -444,7 +701,7 @@ char *watch_heap_after_call(int num)
+@@ -444,7 +731,7 @@ char *watch_heap_after_call(int num)
      vaddr len = system_len;
  
      system_len = 0;
@@ -680,7 +722,7 @@ index b5a2ef6781bb42cc2783c4c3e7b17663ccf42d85..82f43fe7594b29e6126408dae773f56a
              gdb_put_packet("E22");
              return;
 diff --git a/include/user/watch-heap.h b/include/user/watch-heap.h
-index 623a9fe933eb1a1a36512c8db5fdf1f885cdfa29..919e75d2bec1bce92a8dc8022e90a8f547642d8c 100644
+index 623a9fe933eb1a1a36512c8db5fdf1f885cdfa29..b24b23c67a5587f6b5b3e21aa4c92d5c401c7949 100644
 --- a/include/user/watch-heap.h
 +++ b/include/user/watch-heap.h
 @@ -1,5 +1,6 @@
@@ -691,7 +733,7 @@ index 623a9fe933eb1a1a36512c8db5fdf1f885cdfa29..919e75d2bec1bce92a8dc8022e90a8f5
   *
   * SPDX-License-Identifier: GPL-2.0-or-later
   */
-@@ -18,39 +19,70 @@ typedef enum {
+@@ -18,39 +19,72 @@ typedef enum {
      HEAP_FREE,           /* (block) */
      HEAP_USABLE_SIZE,    /* (block), and then the program can use the result */
      HEAP_OTHER,          /* it only changes what is free, such as malloc_trim */
@@ -757,6 +799,8 @@ index 623a9fe933eb1a1a36512c8db5fdf1f885cdfa29..919e75d2bec1bce92a8dc8022e90a8f5
 +/* The system wrote or read there for this thread. */
  void watch_heap_system_wrote(vaddr addr, vaddr len);
 +void watch_heap_system_read(vaddr addr, vaddr len);
++/* QEMU reads memory of the program for itself, and not for the system. */
++extern __thread bool watch_heap_quiet;
  
  /*
 - * The bad write that stops this thread now, in the words of the debugger.
@@ -769,6 +813,47 @@ index 623a9fe933eb1a1a36512c8db5fdf1f885cdfa29..919e75d2bec1bce92a8dc8022e90a8f5
  char *watch_heap_after_call(int num);
  
  /* There is other memory at these addresses, or nothing. */
+diff --git a/linux-user/syscall.c b/linux-user/syscall.c
+index e523d60d8fd9b8345b6380b496a6a834eb2c1040..7670dfe0f00480fb23bdd09a293f2b8cf429dd37 100644
+--- a/linux-user/syscall.c
++++ b/linux-user/syscall.c
+@@ -6689,10 +6689,16 @@ static abi_long do_prctl(CPUArchState *env, abi_long option, abi_long arg2,
+         }
+     case PR_SET_NAME:
+         {
++            /* The system reads no more after the zero. */
++            watch_heap_quiet = true;
+             void *name = lock_user(VERIFY_READ, arg2, 16, 1);
++            watch_heap_quiet = false;
+             if (!name) {
+                 return -TARGET_EFAULT;
+             }
++            if (unlikely(watching_reads)) {
++                watch_heap_system_read(arg2, MIN(strnlen(name, 16) + 1, 16));
++            }
+             ret = get_errno(prctl(PR_SET_NAME, (uintptr_t)name,
+                                   arg3, arg4, arg5));
+             unlock_user(name, arg2, 0);
+@@ -14565,7 +14571,9 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+     const abi_long args[] = { arg1, arg2, arg3, arg4, arg5, arg6 };
+     pid_t process = getpid();
+     if (call) {
++        watch_heap_quiet = true;
+         record_strace(cpu_env, call, num, NULL, args);
++        watch_heap_quiet = false;
+     }
+ 
+     if (unlikely(qemu_loglevel_mask(LOG_STRACE))) {
+@@ -14584,7 +14592,9 @@ abi_long do_syscall(CPUArchState *cpu_env, int num, abi_long arg1,
+     }
+ 
+     if (call && process == getpid()) { /* a child of fork also comes back from the call */
++        watch_heap_quiet = true;
+         record_strace(cpu_env, call, num, &ret, args);
++        watch_heap_quiet = false;
+     }
+     record_syscall_return(cpu, num, ret);
+     g_autofree char *bad = process == getpid() ? watch_heap_after_call(num) : NULL;
 diff --git a/linux-user/uaccess.c b/linux-user/uaccess.c
 index 27e841e65109ed74c2e282a9431bc83e81a45514..441a41a1784262216a741cd8b9ccd8c3ada69e3c 100644
 --- a/linux-user/uaccess.c

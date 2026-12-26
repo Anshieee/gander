@@ -37,7 +37,9 @@ export async function findHeapCode(open: OpenImage, path: string, libraries: rea
     const decoder = await openDecoder();
     const resolvers = new Set(open.image.choices.map(({ resolver }) => resolver));
     for (const [at, { name }] of functionsNamed(open, Object.keys(FUNCTIONS))) functions.push({ kind: FUNCTIONS[name]!, at: move(at) });
-    for (const [at, { name }] of functionsNamed(open, MEMORY_FUNCTIONS.keys())) {
+    // One of a program that uses a library is not of C, and can do something else.
+    const isStatic = open.image.imports.length === 0;
+    for (const [at, { name }] of functionsNamed(open, isStatic ? MEMORY_FUNCTIONS.keys() : [])) {
       for (const start of resolvers.has(at) ? choicesOf(decoder, open.memory, at) : [at]) functions.push({ ...MEMORY_FUNCTIONS.get(name)!, at: move(start) });
     }
   }

@@ -6,8 +6,8 @@ import { Memory } from "../../memory.ts";
 import type { Location } from "../../project/linkScope.ts";
 import type { MemorySource } from "../../run/pageMemory.ts";
 
-/** Second names of functions of C that have a better known one. */
-const OTHER_NAME = /^_|_l$|^(?:bcmp|index|rindex)$/;
+/** Second names of functions of C that have a better known one, such as `sinf64` for `sin`. */
+const OTHER_NAME = /^_|_l$|f\d+x?$|^(?:bcmp|index|rindex)$/;
 let decoder: Promise<Decoder> | undefined;
 
 /** The file of a module, with what the calls in it need. */
@@ -71,8 +71,8 @@ export class ModuleFile {
   private nameChosen(): Map<Address, string> {
     const names = new Map<Address, Set<string>>();
     for (const symbol of this.image.symbols) {
-      if (symbol.kind !== "resolver" || symbol.address === 0n || OTHER_NAME.test(symbol.name)) continue;
-      for (const at of this.startsOf(symbol)) names.set(at, (names.get(at) ?? new Set()).add(symbol.sourceName));
+      if (symbol.kind !== "resolver" || symbol.address === 0n || OTHER_NAME.test(symbol.name.replace(/@.*/, ""))) continue;
+      for (const at of this.startsOf(symbol)) names.set(at, (names.get(at) ?? new Set()).add(symbol.sourceName.replace(/@.*/, "")));
     }
     return new Map([...names].map(([at, found]) => [at, [...found].sort().join("/")]));
   }
