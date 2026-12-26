@@ -7,7 +7,7 @@ import { describeAddress, type Reference } from "./reference.ts";
 /** Up to `count` instructions from an address, also in data or in the middle of a function. There are fewer when the bytes of the file end. */
 export function readCode(open: OpenImage, start: Address, count: number): (DecodedInstruction & { reference: Reference | null })[] {
   const { code, memory } = open;
-  return decodeFrom(code.decoder, start, memory.read(start, sizeOfCode(count)), count).map((row) => {
+  return decodeFrom(code.decoder, start, memory.readProgram(start, sizeOfCode(count)), count).map((row) => {
     const { instruction } = row;
     const target = "to" in instruction.flow ? instruction.flow.to : null;
     const to = target ?? instruction.memory ?? numberReference(instruction, code, memory);

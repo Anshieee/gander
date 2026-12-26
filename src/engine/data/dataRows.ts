@@ -2,6 +2,7 @@ import type { Mapping } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import { describeAddress, readString, type Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
+import type { Relocation } from "../relocations/relocations.ts";
 
 const POINTER_SIZE = 8;
 /** A number that is the address of this many letters is a pointer. */
@@ -16,6 +17,10 @@ export interface DataRow {
   bytes: Uint8Array<ArrayBuffer>;
   /** How many of the bytes are in the file. The system fills the others with zeros. */
   inFile: number;
+  /** What the file has there. null: the same bytes. */
+  fileBytes: Uint8Array | null;
+  /** Those that write some of the bytes when the program starts. */
+  relocations: readonly Relocation[];
   section: string | null;
   /** The things with a name that start in the row. */
   names: readonly { at: Address; name: string }[];
@@ -43,9 +48,12 @@ export function createDataRow(open: OpenImage, mapping: Mapping, width: number, 
 export function describeData(open: OpenImage, start: Address, size: number): Omit<DataRow, "skip"> {
   const { image, memory, names, edits } = open;
   const bytes = memory.readLoaded(start, size);
+  const inFile = memory.read(start, size);
   const addresses = Array.from(bytes, (_, i) => address(start + BigInt(i)));
   return {
-    address: start, bytes, inFile: memory.read(start, size).length,
+    address: start, bytes, inFile: inFile.length,
+    fileBytes: Buffer.from(inFile).equals(bytes.subarray(0, inFile.length)) ? null : inFile,
+    relocations: open.relocations.ofLoader(start, size),
     section: image.sections.find((section) => section.address !== null && start >= section.address && start < section.address + section.size)?.name ?? null,
     names: addresses.flatMap((at) => {
       const name = names.at(at);

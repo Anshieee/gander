@@ -12,6 +12,7 @@ import { KnownParts } from "./known/knownParts.ts";
 import type { Shelf } from "./known/shelf.ts";
 import { Memory } from "./memory.ts";
 import { Names } from "./names.ts";
+import { Relocations } from "./relocations/relocations.ts";
 import { Signatures } from "./signatures/signatures.ts";
 import { CodeTexts } from "./texts/codeTexts.ts";
 import { PointerIndex } from "./uses/pointerIndex.ts";
@@ -24,6 +25,7 @@ export interface OpenImage {
   /** The functions of `debug` by their first address. */
   debugFunctions: ReadonlyMap<Address, DebugFunction>;
   memory: Memory;
+  relocations: Relocations;
   code: Code;
   names: Names;
   /** What comes from libraries that the linker copied into the program. */
@@ -53,8 +55,8 @@ interface Outside { edits?: Edits; libc?: DebugInfo | null; shelves?: readonly S
 
 /** Opens an image with the functions that the file names. `functions.discover` finds the others. */
 export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, bytes: Uint8Array, { edits = new Edits(), libc = null, shelves = [] }: Outside = {}): OpenImage {
-  const code = new Code(decoder, image, bytes);
   const memory = new Memory(image, bytes);
+  const code = new Code(decoder, image, memory);
   let callFrames: CallFrames | undefined;
   const readCallFrames = () => (callFrames ??= CallFrames.read(bytes));
   const functions = new Functions(code, memory, image, debug.functions, readCallFrames, edits.corrections);
@@ -68,6 +70,7 @@ export function openImage(decoder: Decoder, image: Image, debug: DebugInfo, byte
   return {
     get callFrames() { return readCallFrames(); },
     image, debug, declarations, memory, code, functions, names, known, classes, pointers, entries, edits, debugFunctions, libc,
+    relocations: new Relocations(image, memory),
     codeTexts: new CodeTexts(code, functions),
     signatures: new Signatures(image, debug, debugFunctions, libc, functions, names, known, declarations),
     variables: new Variables(debug, memory, names),

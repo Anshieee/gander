@@ -98,6 +98,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
       soname: soname === null ? null : dynamic.strings.at(Number(soname)),
       buildId: readBuildId(file, segments, elfSections),
       relocations,
+      relocationSymbols: linked?.symbols.map(({ name, section, size }) => ({ name: name || (elfSections[section]?.name ?? ""), size })) ?? dynamicSymbols,
       otherSymbols: [...fromStatic.other, ...fromDynamic.other],
     } },
     coverage: computeCoverage(bytes, file.claims.filter(({ offset }) => offset < BigInt(bytes.length))),

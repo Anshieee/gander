@@ -55,12 +55,13 @@ Fixed after round 1:
   programs of Debian such as Python with threads, Perl, sort and git.
 - **`emulate` showed a text as numbers** in a program without debug information. Now the size comes from the symbol: `flag = "01011100010001110000"`, and before it was three
   numbers, the first one `0x3030313131303130`.
+- **`code` showed bytes that never run** when the loader writes code, and `bytes` showed the new ones without saying it. Now both show what the program has when it
+  starts, and say which relocation wrote it. `relocations` lists them. In `eldar`, `0xa290c2` was `add byte ptr [rax - 0x80], al`, and now it is `mov rdi, 0x404040`.
 
 Not fixed yet:
 
 | What | Seen in | Example |
 |---|---|---|
-| No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
 | The cases of a `switch` are not at their targets | `relay` | `case 3:` |

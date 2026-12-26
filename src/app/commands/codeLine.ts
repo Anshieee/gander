@@ -1,4 +1,5 @@
 import { codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, referenceText } from "../../engine/index.ts";
+import { relocationsNote } from "./relocations.ts";
 
 /** Where the notes start. A longer instruction moves only its own. */
 const INSTRUCTION_WIDTH = 44;
@@ -19,13 +20,14 @@ export function numberNotes(instruction: string, reference: Reference | null): s
 }
 
 /** All that gander knows about a row of code. Empty: nothing more than the instruction. */
-export function notesOf(row: ListingRow, { names }: OpenImage): string {
+export function notesOf(row: ListingRow, opened: OpenImage): string {
   const notes = row.kind !== "instruction" ? [] : [
     ...numberNotes(instructionOf(row), row.reference),
     codeTextsNote(row.texts),
-    row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${names.ofFunction(row.meaning.from)})`}`,
+    row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${opened.names.ofFunction(row.meaning.from)})`}`,
     row.meaning?.argument,
     row.neverReturns && "never returns",
+    relocationsNote(opened, row.address, row.bytes.length),
   ];
   return [...notes, row.comment && `comment: ${JSON.stringify(row.comment)}`].filter(Boolean).join("; ");
 }
