@@ -25,7 +25,7 @@ import type { Links } from "./links.ts";
 import { locate, type Place, type Target } from "./place.ts";
 import type { DataLine, FramePage, FunctionListing, FunctionRow, Rows, UseRow, ValuePage } from "./rows.ts";
 import { type ValueQuestion, valuePage } from "./valuePage.ts";
-import { crashViews, routeViews, type StackView } from "./stackViews.ts";
+import { crashViews, routeViews, type StackView, useFrames } from "./stackViews.ts";
 
 const MAX_HITS = 50;
 
@@ -134,6 +134,17 @@ export class Session {
         return { ...described, address: use.from, goesTo: this.locate(use.from)!, entryText: described.entry && entryText(this.opened, described.entry) };
       }),
     };
+  }
+
+  /** What uses the thing at an address, as `useView` has it. */
+  useFrames(at: Address): StackView["frames"] {
+    return useFrames(this.opened, this.usesOf(this.locate(at)!));
+  }
+
+  /** The name of the thing in a place. null: it has none. */
+  nameOf(place: Place): string | null {
+    const { names, variables } = this.opened;
+    return place.kind === "code" ? names.ofFunction(place.function) : place.kind === "value" ? variables.at(place.variable)!.name : null;
   }
 
   search(text: string): SearchResult {

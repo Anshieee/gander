@@ -190,6 +190,23 @@ test("u shows the uses in all the files of the project, and goes to them", async
   await screen.until("No file of the project uses _start");
 });
 
+test("the open list of uses has the new names of all the files", async () => {
+  const { folder, read } = await start("project/app", "project/libgreet.so.1");
+  screen = await openScreen(join(folder, "libgreet.so.1"), SIZE, null, { own: read() });
+  await screen.click("greet_new");
+  await screen.until(isAt("libgreet.so.1", "greet_new"));
+  await screen.type("u");
+  await screen.until((text) => / 1 use in the project of greet_new *$/m.test(text));
+  await screen.type("n");
+  await screen.typeAndEnter(`${"\x7f".repeat(9)}hello`);
+  await screen.until((text) => / 1 use in the project of hello *$/m.test(text));
+  await screen.type("]");
+  await screen.until(isAt("app", "run"));
+  await screen.type("n");
+  await screen.typeAndEnter(`${"\x7f".repeat(3)}start_all`);
+  await screen.until((text) => /1 +call start_all\+0xf/.test(text));
+});
+
 test("a library that the user finds stays in the project", async () => {
   const { folder, read } = await start("values.so");
   await copyFile(join(FIXTURES, "project/app"), join(folder, "app"));
