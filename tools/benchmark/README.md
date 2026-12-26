@@ -41,5 +41,5 @@ Copy the output of both scripts to `~/.cache/gander/benchmark/built` too, but wi
 - Both groups get the same question, rules and model. Only the tools change.
 - Run at least three trials of each case. One can be luck.
 - Read the rows with something in `suspicious`: they may have broken a rule. The check only looks for words, so most are nothing.
-- For a trial that fails, read its transcript and write the `cause` by hand: `gander`, `guide`, `agent` or `case`.
+- For a trial that fails, read its transcript and write the `cause` by hand. It starts with `tools`, `guide`, `agent` or `case`.
 - Do not fix gander for one case. Fix what many programs need, and measure again with cases that nobody used to improve it.

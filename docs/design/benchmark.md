@@ -5,6 +5,46 @@ angr). A script checks each answer. How to run it is in [tools/benchmark](../../
 
 ## What we know so far
 
+- **Agents solve about the same with gander as with the usual tools:** 33 of 36 against 33 of 35. In round 1 nothing was wrong. In round 2, with harder
+  exercises, only the comparison of two versions of a program made them fail, in both groups.
+- **gander is not faster in general.** It is faster in some exercises and slower in others, and the notes of the agents say why.
+
+### Round 2: harder exercises
+
+2026-12-26, gander `220e11d`, Claude Opus 5.6, 6 exercises, 4 trials of each in both groups. The seconds are the middle, and then the shortest and the longest:
+
+| Exercise | gander: solved | gander: seconds | usual: solved | usual: seconds |
+|---|---|---|---|---|
+| `ledger`: write a converter between two file formats, from two C++ programs | 4 of 4 | **145** (116 to 193) | 4 of 4 | 317 (142 to 596) |
+| `firmware-page`: a write outside of a buffer, between two libraries of a router | 4 of 4 | **58** (53 to 97) | 4 of 4 | 70 (54 to 80) |
+| `firmware-wifi`: two libraries of a router that read one file in different ways | 4 of 4 | 76 (55 to 96) | 4 of 4 | **52** (44 to 162) |
+| `database`: from a core dump to the mistake in a changed SQLite | 4 of 4 | 91 (59 to 142) | 4 of 4 | **66** (62 to 69) |
+| `engine`: from a crash to the mistake in a changed JavaScript engine | 4 of 4 | 262 (87 to 375) | 4 of 4 | **190** (81 to 231) |
+| `versions`: the one changed function of Janet, between two builds with other compiler options | 1 of 4 | 2122 (1665 to 2592) | **2 of 4** | 2150 (126 to 3241) |
+
+- **Four trials are few.** The largest difference is in `ledger`, and there the ranges overlap too. 1 of 4 against 2 of 4 can be luck.
+- **`ledger`:** Ghidra gave up on `main` of both programs, and gander did not.
+- **`engine`:** the agents wanted all the code that uses `[state+0x150]`. gander cannot search for it, so some printed function after function: 233 commands
+  in the middle, against 18.
+- **`database`:** gander shows the stack of a core and not its memory, where the SQL is. The agents read it with Python.
+- **`versions`:** all 8 agents asked for the same: pair the functions of two programs. With gander they wrote that themselves, with about 3,000 commands each.
+  The 5 that failed gave no wrong answer: all said that they did not know.
+
+After the trials we tried a newer gander, `e5fcbf6`, which has `gander changes old new`. It pairs the right two functions, `0x418c00` and `0x423a20`, in 9 seconds. But it is one
+of 300 changed pairs, in order of address, with 1,266 more functions without a pair. So the answer is there, and the agent still has to find it.
+
+#### Why not to trust round 2 too much
+
+- **The lid of the computer was closed** during most of the trials of the usual group (00:57 to 09:38). The computer was in a sleep mode, so those times may be too long.
+- Tests of other work ran next to `t029`, `t030`, `t031`, `t032`, `t035`, `t041`, `t055` and `t067`, for a few minutes at most in each one.
+- `TASK.md` did not tell the usual group that `decompile <file> all` shows every function. Several asked for it. Now it says it.
+- The agents of `database` and `engine` knew the public source of the original, and some of `versions` too (`remembered: source`). `ledger` and the router are ours, so nobody knew them.
+- `database` is too easy: the SQL that breaks the program is in the core as text.
+- `t032` printed parts of logs of round 1, about another exercise, and said it. `t036` read 200 bytes of a report about `engine`. Neither was an answer to
+  their exercise. Now the files of finished trials are hidden.
+
+### Round 1: small exercises
+
 Round 1, 2026-12-25, gander `614b494`, Claude Opus 5.6, 12 exercises, one trial of each:
 
 | | gander | usual tools |
@@ -25,7 +65,7 @@ The last three rows leave out `weather`, the one that was stopped, in both group
 
 These are single trials, so a difference of a few seconds means nothing.
 
-### Why not to trust these numbers too much
+#### Why not to trust round 1 too much
 
 - The analysis of Ghidra was ready before its trials started. It takes 15 s to 3 minutes. gander analyzed during the trial.
 - The Linux of the usual tools is an emulated computer, so gdb is slow. On a real one, `script` would be faster.
@@ -60,11 +100,30 @@ Fixed after round 1:
 - **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
   In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
 
-Not fixed yet:
+From round 2, not fixed yet in `e5fcbf6`. The first ones cost most:
 
 | What | Seen in | Example |
 |---|---|---|
-| `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
+| `changes` has no order by importance | `versions`, all 8 agents | with other compiler options, first the pairs with another condition, constant or call |
+| No search for the code that uses an offset | `engine`, both groups | all reads and writes of `[reg+0x150]`, each kind apart |
+| **A wrong name:** a handler in a table gets the text of the next row | both of the router, 5 of 8 agents | `function webd 0x18f0` says `entry "wifi"`, and it is `/setup/clients` |
+| No way to read the memory of a core | `database`, both groups | `strings core` says "it is a core dump, and not a program". Also a walk of the heap that shows the first broken block |
+| Code of the C++ library fills a function | `ledger`, both groups | one line for each `std::string::push_back` |
+| One command for each function | most exercises | the code of all the own functions of a library, without stubs |
+| A table of virtual functions looks like a text | `ledger` | `lea rcx, [rip + 0x1ae783] ; "Pd@"`, and it is the one of `NewFormat` |
+| `run` and `links` want another folder in `--libraries` | `firmware-wifi` | `rootfs/lib` works in `links` and not in `run`. A folder without the loader is ignored without a message |
+| `write:` in `--at` does not take a sum | `engine` | `write:0x567960+0x150:4`, and `--read` takes it |
+| `strings` with a text leaves out short ones | `engine` | `strings program gc` does not show `"gc"` |
+| A string with one letter has no text in a note | `firmware-wifi` | `(no name)` in place of `"\\"` |
+| `run` keeps the end of a long output, and does not say it | `ledger`, `versions`, `crush` | an option to save all of it, as raw bytes |
+| `functions --own` starts with pieces of the stubs | `ledger` | about 30 rows such as `sub_40101e`, of 2 bytes |
+| `run --stdin /dev/null` fails | `versions` | "there is no file /dev/null" |
+| gander uses the default context of Docker | our own work | after Docker Desktop started, its images were not there |
+
+From round 1, not fixed yet:
+
+| What | Seen in | Example |
+|---|---|---|
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
 | `main` of Go is not found | `archive` | the message could say `main.main` |
 
@@ -81,16 +140,17 @@ Not fixed yet:
 
 ## Next
 
-1. Harder exercises of the work that gander is for: a crash in a large program, a bug between two libraries of a firmware image, the difference between two versions of a program.
-   In those, one function is not enough to see the answer.
-2. Three trials of each exercise, once some of them fail.
+1. Fix the first rows of the table of round 2, for all programs and not for these six.
+2. Repeat the 24 trials of gander with the new version. The 24 of the usual tools stay as they are.
+3. Two or three new exercises for both groups. The six of round 2 are now used to improve gander, so they only say if a fix works, and not if gander got better in general.
 
 These public exercises are for the end, and nobody should look at them to improve gander: `maze` and `steady_counting` (CSAW), `rabbithole` (CSAW), `sprint`, `dialtone` and `lay-z` (Google CTF).
 
 ## For a presentation
 
 - **The question:** can an agent do real reverse engineering in a terminal, without a decompiler?
-- **The honest answer today:** yes, it solved 12 of 12. On small programs it is not faster than with Ghidra. On memory bugs it can be.
+- **The honest answer today:** yes, it solved 33 of 36, and with Ghidra and gdb it solved 33 of 35. gander is faster in some exercises and slower in others.
+- **What is hard with every tool:** one changed function between two builds with other compiler options. 5 of 8 trials did not find it.
 - **A good demo:** `script`. A changed Lua, 1.3 MB without symbols, breaks its heap. In 109 s the agent found the comparison at `0x406e83`, and showed the exact limit:
   1536 letters write one byte outside, and 1535 write none.
 

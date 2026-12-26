@@ -22,7 +22,7 @@ const ABOUT: Record<Tools, string> = {
 - ../bin/cc is gcc for x86-64 Linux, to make a small library or program.
 Read and run the programs only with gander: no objdump, gdb, strings, readelf, docker, Ghidra, angr or capstone.`,
   usual: `- ../bin/linux '<command>' runs a command on x86-64 Linux, in a copy of your folder, and brings back what it writes. It has gdb, strace, ltrace, objdump, readelf, strings, radare2, gcc and Python 3 with z3. It is an emulated computer, so it is slow.
-- ../bin/decompile <file> lists the functions that Ghidra finds, and ../bin/decompile <file> <name or address> shows their C.
+- ../bin/decompile <file> lists the functions that Ghidra finds, and ../bin/decompile <file> <name or address> shows their C. It takes many names in one call, and all shows every function.
 - ../bin/python is Python 3 with z3, numpy and angr.
 - ../bin/cc is gcc for x86-64 Linux.
 Do not use the command gander.`,
