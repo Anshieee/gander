@@ -39,7 +39,7 @@ export function behavesLikeFunction({ ranges, switches }: Walk, start: number, c
       const instruction = code.block(position)[0]!;
       const { flow, offset, size } = instruction;
       seen.add(offset);
-      if (usesUnknown(instruction, state.written) || (flow.kind === "return" && state.height)) return false;
+      if (usesUnknown(instruction, state) || (flow.kind === "return" && state.height)) return false;
       state = after(instruction, state);
       if (state.height !== null && state.height > 0) return false; // it took what its caller has on the stack
       if (flow.kind === "jump" || flow.kind === "conditionalJump") {
@@ -53,9 +53,9 @@ export function behavesLikeFunction({ ranges, switches }: Walk, start: number, c
   return true;
 }
 
-function usesUnknown({ operation, access }: Instruction, written: number): boolean {
+function usesUnknown({ operation, access }: Instruction, { written, frame }: State): boolean {
   // To store a register on the stack can be a way to keep it, like a push.
-  const keeps = operation.kind === "store" && operation.at.base === RSP;
+  const keeps = operation.kind === "store" && (operation.at.base === RSP || (operation.at.base === RBP && frame !== null));
   const operand = access ?? (operation.kind === "address" ? operation.of : null);
   return registersRead(keeps ? { ...operation, from: null } : operation, operand).some((register) => !has(written, register));
 }
