@@ -61,8 +61,10 @@ function checkAt(rows: readonly Instruction[], index: number): { key: string; te
   return { key: `${mnemonic} ${shape} ${kindOfJump(jump)}`, text: `${mnemonic} ${operands} (${jump})`, isLimit: mnemonic === "cmp" && /, (?!-?[01]$)-?(?:0x)?[0-9a-f]+$/.test(operands) && !/, [a-d][hl]$/.test(operands) };
 }
 
-/** A fix can also be the same comparison without the sign. */
+/** The two jumps that ask the same: a compiler can take either. The other ones are another check, as `ja` and `jae`, or `ja` and `jg`. */
+const OPPOSITES: Readonly<Record<string, string>> = { be: "a", nb: "ae", b: "ae", c: "ae", nc: "ae", le: "g", l: "ge", nz: "e", ne: "e", z: "e", ns: "s", no: "o", np: "p" };
+
 function kindOfJump(mnemonic: string): string {
   const condition = mnemonic.replace(/^(?:j|set|cmov)/, "");
-  return /^n?[ab]/.test(condition) ? "without sign" : /^n?[gl]/.test(condition) ? "with sign" : /^n?[ez]$/.test(condition) ? "equal" : condition.replace(/^n/, "");
+  return OPPOSITES[condition] ?? condition;
 }

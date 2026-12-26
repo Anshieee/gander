@@ -20,6 +20,7 @@ PUBLIC int lines(int a) {
   if (a == 7) __assert_fail("a != 7", FILE, PICK(120, 131), "lines");
   if (a == 9) put_error(1, 2, a, FILE, PICK(122, 133));
   trace("%s[%s]:%d", FILE, "lines", PICK(125, 136));
+  trace("%s[%s]:%d", FILE, "ab", PICK(126, 137));
   return a * 3;
 }
 
@@ -39,6 +40,9 @@ PUBLIC int copies(char *to, const char *from, unsigned size) {
 
 // The limit is there in both, and the new one compares without the sign.
 PUBLIC int limits(int a) { if (PICK(a > 0x200, (unsigned)a > 0x200)) { ext(1); ext(2); return 7; } ext(a); return 8; }
+
+// The new one also refuses the number that is equal to the limit.
+PUBLIC int edge(int a, int max) { if (PICK(a > max, a >= max)) { ext(3); ext(4); return 5; } ext(a); return 6; }
 
 // All that use the field `end` read it 8 bytes later.
 struct thing { long start;

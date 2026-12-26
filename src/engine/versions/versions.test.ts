@@ -105,6 +105,7 @@ test("each changed function says what is new in it, and those with a new compari
   expect(found).toEqual([
     ["copies", { checks: ["cmp edx, 0x1000 (jbe)"], uses: [{ kind: "text", text: "chunk of %d bytes is too long" }, { kind: "import", text: "say" }], offsets: null }],
     ["limits", { checks: ["cmp edi, 0x201 (jb)"], uses: [], offsets: null }],
+    ["edge", { checks: ["cmp edi, esi (jl)"], uses: [], offsets: null }],
     ["number", { checks: [], uses: [], offsets: null }],
     ["element", { checks: [], uses: [], offsets: [{ from: 0x50, to: 0x4c }] }],
     ["field_a", { checks: [], uses: [], offsets }], ["field_b", { checks: [], uses: [], offsets }], ["field_c", { checks: [], uses: [], offsets }],
