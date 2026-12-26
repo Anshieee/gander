@@ -159,5 +159,59 @@
     "built": "script",
     "files": [],
     "question": "The program runs scripts of a well known language, and someone changed it: it has one mistake that the original does not have. With crash.lua it breaks the heap. Find the cause: the first write outside of a buffer, and the function that works out the wrong size. Write three files. function.txt has the address of the function with the mistake, such as 0x401000. trigger.lua is a script, as short as you can, that writes outside of the buffer. safe.lua is the same script but for one number, which is one less, or one more, and it writes nothing outside: so the two show the exact limit."
+  },
+  {
+    "name": "database",
+    "level": 4,
+    "source": "ours",
+    "about": "SQLite with a mistake added, and only a core dump",
+    "built": "database",
+    "files": [],
+    "question": "The program is a well known database with its shell, and someone changed it: it has one mistake that the original does not have. It reads SQL from its standard input. It broke its heap and ended, and core is the core dump of that moment. Nobody kept the SQL. Find the function that writes outside of its buffer because of the mistake. Write three files. function.txt has its address, such as 0x401000. trigger.sql is short SQL that makes that function write outside of the buffer. safe.sql is the same SQL but for one letter that is missing, or one number that is one less or one more, and it writes nothing outside: so the two show the exact limit."
+  },
+  {
+    "name": "engine",
+    "level": 4,
+    "source": "ours",
+    "about": "a JavaScript engine with a mistake added",
+    "built": "engine",
+    "files": [],
+    "question": "The program runs JavaScript files: program <file>. It is a known small engine, and someone changed it: it has one mistake that the original does not have, about when it can free memory. With crash.js it ends with a signal. Find the cause. Write two files. function.txt has the address of the built-in function with the mistake, such as 0x401000. trigger.js is a script of at most 300 bytes that makes the program use memory that it already freed, because of the same mistake. The original engine runs trigger.js without a problem."
+  },
+  {
+    "name": "versions",
+    "level": 5,
+    "source": "ours",
+    "about": "two versions of a language, with one function that changed",
+    "built": "versions",
+    "files": [],
+    "question": "old and new are two versions of a program that runs scripts of a known language, Janet: old <file>. In the source, only one internal function changed: the old one had a mistake, and the new one gives the right result. The compiler options changed too, so most of the bytes are different. Write two files. functions.txt has two lines: the address of that function in old, and the one in new, such as 0x401000. When the compiler copied it into its callers in one of them, any of these callers is right there. difference.janet is a short script that prints one text with old and another text with new, because of the mistake."
+  },
+  {
+    "name": "ledger",
+    "level": 4,
+    "source": "ours",
+    "about": "C++, two versions of a file format",
+    "built": "ledger",
+    "files": [],
+    "question": "old and new are two versions of an account book: old add book.old 2026-12-25 -1250 food \"bread and milk\", and old list book.old. Each version has its own file format, and new does not open the files of old. Write convert.py, for Python 3 with only its standard library: python3 convert.py <file of old> <file for new> writes the same entries in the format of new, so that new list prints what old list prints. It will be tried with other files, also empty and large ones."
+  },
+  {
+    "name": "firmware-page",
+    "level": 4,
+    "source": "ours",
+    "about": "a router: a bug between two libraries, with a crash",
+    "built": "firmware-page",
+    "files": [],
+    "question": "rootfs is a part of the firmware of a router. usr/sbin/webd is its web server: inetd runs it as webd <settings> <new settings>, with one HTTP request in its standard input, and the answer goes to its standard output. etc/settings has the settings of this router, so you know its session. With some requests, webd writes outside of a buffer. The cause is between two libraries: a function of one uses the result of a function of another in a wrong way. Write two files. request.bin is a request that makes webd write outside of the buffer, with these settings. function.txt has the library and the address of the function that uses the result in a wrong way, as in its symbol table, such as libx.so 0x1000."
+  },
+  {
+    "name": "firmware-wifi",
+    "level": 4,
+    "source": "ours",
+    "about": "a router: a bug between two libraries, with a wrong value",
+    "built": "firmware-wifi",
+    "files": [],
+    "question": "rootfs is a part of the firmware of a router. usr/sbin/webd is its web server: inetd runs it as webd <settings> <new settings>, with one HTTP request in its standard input. etc/settings has the settings of this router, so you know its session. usr/sbin/wifid <settings> starts the wifi with them, and usr/sbin/cfgtool <settings> <key> shows one. Some users say that after they change the password of the wifi in the web page, the wifi has another password. The cause is that two libraries do not agree. Write two files. request.bin is a request for webd that saves a password for which wifid then uses another one, with these settings. All the letters of that password but one must be from a to z, from A to Z or from 0 to 9. function.txt has the library and the address of a function that you would change to fix it, as in its symbol table, such as libx.so 0x1000."
   }
 ]

@@ -1,0 +1,9 @@
+# written by libcfg, do not change it by hand
+client.0a1b2c3d4e5f=printer
+client.0a1b2c3d4e60=kitchen%20radio
+time.server=pool.ntp.org
+time.zone=UTC
+web.session=5f1c0a7e9b
+wifi.channel=6
+wifi.password=changeme123
+wifi.ssid=router
