@@ -37,3 +37,13 @@ test("a command can say a lot after goodbye", async () => {
   await ended;
   expect(said).toBe("1\n2\n3\n4\n5\n6\n7\n8\n");
 }, 10_000);
+
+test("a command that ended before gander writes to it can still say why", async () => {
+  const { channel, ended, output } = runCommand("echo no such machine >&2");
+  Bun.sleepSync(200); // the command ends, and nothing here knows it yet
+  let ends = 0;
+  channel.listen(() => {}, () => ends++);
+  channel.send(new Uint8Array(1));
+  await ended;
+  expect({ ends, text: output.text }).toEqual({ ends: 1, text: "no such machine\n" });
+});
