@@ -1,4 +1,5 @@
 import { type Address, address } from "../../shared/index.ts";
+import { isIndexed } from "../discovery/numberReference.ts";
 import { decodeText } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { locate } from "../session/place.ts";
@@ -65,11 +66,13 @@ export function usesOfString(open: OpenImage, { address: at, text }: FoundString
 }
 
 /** The places of a range that something uses, in order, as distances from its start. */
-function usedIn({ memory, functions, pointers }: OpenImage, start: Address, size: number): number[] {
+function usedIn({ code, memory, functions, pointers }: OpenImage, start: Address, size: number): number[] {
   const first = memory.offsetOf(start);
   if (first === null) return [];
   const places = new Set<number>();
-  for (const { to } of functions.referencesTo(first, first + size)) places.add(to - first);
+  for (const { from, to } of functions.referencesTo(first, first + size)) {
+    if (to === first || !isIndexed(code, memory, from)) places.add(to - first);
+  }
   for (const { to } of pointers.to(first, first + size)) places.add(Number(to - start));
   return [...places].sort((a, b) => a - b);
 }

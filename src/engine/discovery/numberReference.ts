@@ -21,6 +21,19 @@ export function numberReference(instruction: Instruction, code: Code, memory: Me
   return code.isData(number) ? (memory.isFileTable(number) ? null : number) : code.looksLikeFunction(number) ? number : null;
 }
 
+/** The address in the instruction for an access with a register, as in `[rax*8 + 0x5100]`. That only happens in an image that never moves. */
+export function indexedReference({ access, operation }: Instruction, code: Code, memory: Memory): Address | null {
+  const operand = access ?? (operation.kind === "address" ? operation.of : null);
+  if (!memory.fixedAddress || !operand || (operand.base === null && operand.index === null) || operand.displacement <= 0n) return null;
+  const at = address(operand.displacement);
+  return memory.mappingOf(at) !== null && code.isData(at) && !memory.isFileTable(at) ? at : null;
+}
+
+/** The code at a position uses something through `indexedReference`, so the address can be a bit before what it reads. */
+export function isIndexed(code: Code, memory: Memory, position: number): boolean {
+  return memory.fixedAddress && indexedReference(code.block(position)[0]!, code, memory) !== null;
+}
+
 /** The numbers that turned out to be the address of a function, as what uses them. `starts`: where the functions start. */
 export function referencesOfNumbers(numbers: Walk["codeNumbers"], starts: ReadonlySet<number>, code: Code, memory: Memory): References {
   return Uint32Array.from(numbers.filter(({ to }) => starts.has(to)).flatMap(({ from, to }) => [from, memory.offsetOf(code.addressOf(to))!]));
