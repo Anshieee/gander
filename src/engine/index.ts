@@ -65,7 +65,7 @@ export { systemCallName, systemCallNumber } from "./debugging/systemCalls.ts";
 export type { FileNames } from "./debugging/expression.ts";
 export { type MemoryAnswer, type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
 export type { WatchQuestion, Write } from "./debugging/watches.ts";
-export { type ProgramStop, runProgram } from "./debugging/runProgram.ts";
+export { type ProgramStop, runProgram, type StopBlock } from "./debugging/runProgram.ts";
 export { findRan, Ran, type RanFunction } from "./recording/ran.ts";
 export { findRecorded, isRecording, readRecording, writeRecording } from "./recording/recordingFile.ts";
 export { describeEmulation } from "./emulation/report.ts";

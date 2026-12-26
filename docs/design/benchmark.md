@@ -50,6 +50,9 @@ Fixed after round 1:
   that did not decide it. We chose brackets with a type because `u32(rdi)` looks like a conversion.
 - **The guide was 21% of what an agent read.** It had 25,000 letters, and now it has 7,600 and one page for each topic. Words such as `dword ptr`, which some
   agents cut out, were only 2%, so they stay. The next round will say if agents still find what they need.
+- **`run` did not stop at the first write outside of a heap block**, and `script` needs it. Now `--at bad-write` does, and one command gives the answer of `script`.
+  Of 400 bad writes at places that we know, it found 400, and it stopped at no good one, with 15 kinds of glibc and musl, and in
+  programs of Debian such as Python with threads, Perl, sort and git.
 
 Not fixed yet:
 
@@ -58,7 +61,6 @@ Not fixed yet:
 | No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
 | `emulate` shows text as numbers | `rebug2` | `flag = 0x3030313131303130` in place of `"01011100"` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
-| No stop at the first write outside of a heap block | `script`, both groups | `emulate` has it, and `run` does not |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
 | The cases of a `switch` are not at their targets | `relay` | `case 3:` |
 | `main` of Go is not found | `archive` | the message could say `main.main` |

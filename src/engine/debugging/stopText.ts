@@ -1,4 +1,5 @@
 import { hex } from "../../shared/index.ts";
+import { blockText, countText } from "../run/blockText.ts";
 import { integerOf } from "../run/integers.ts";
 import type { Process } from "./process.ts";
 import { systemCallName } from "./systemCalls.ts";
@@ -20,6 +21,10 @@ export async function stopText({ stop: { reason, thread }, thread: active, targe
     case "exec": return `it started ${reason.path}`;
     case "entersSystem": return `it calls ${systemCallName(reason.call)} of the system`;
     case "writes": return `${reason.call === null ? "it writes" : `the call ${systemCallName(reason.call)} of the system wrote`} at ${hex(reason.address)}`;
+    case "badWrite": {
+      const where = reason.block && blockText(reason.block, reason.address);
+      return `${reason.call === null ? "it writes" : `the call ${systemCallName(reason.call)} of the system wrote`} ${countText(BigInt(reason.size))} at ${hex(reason.address)}, ${where ?? "which is not of a block that malloc gave"}`;
+    }
     case "interrupted": return "it was stopped while it ran";
     default: return "it is paused";
   }
