@@ -73,6 +73,17 @@ test("a number is an address of data only in an image that never moves", async (
   expect(header("0x1000000")).toEqual([]);
 });
 
+test("an access with an index uses the variable of the address in the instruction", async () => {
+  const indexed = await open("indexed");
+  expect(indexed("numbers")).toEqual(["1001334 read number+0x4", "1001384 address place+0x4", "10013ec address sum+0x4c", "1001409 read sum+0x69", "10014b0 address sum+0x110"]);
+  expect(indexed("record")).toEqual(["1001374 write part+0x4"]);
+  // `numbers[i - 1]` has an address inside `before`, but does not use it.
+  expect(indexed("before")).toEqual([]);
+  // movzx eax, byte ptr [rip + 0x11ca], in the place of the one with an index, reads the same address inside `before`.
+  const direct = await open("indexed", (bytes) => bytes.set(Uint8Array.fromHex("0fb605ca110000"), 0x327));
+  expect(direct("before")).toEqual(["1001327 read letter+0x7"]);
+});
+
 test("an import is used through its stub and through the place of its address", async () => {
   const hello = await open("hello");
   expect(hello("fprintf")).toEqual(["10016d4 call main+0x44"]);

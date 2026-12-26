@@ -48,10 +48,10 @@ A line of code has the address, the instruction and notes after `;`:
 The first line reads the member `ai_family` and prepares the parameter `domain` of the next call. A line without a note
 only means that gander does not know more. A number that is text says it, as in `cmp al, 0x6f  ; 'o'`.
 `0x5637d8 (sockets.used)` is an address inside of a variable: a member or an element when the file has its type, and `sockets+0x8` when not.
-A plain number such as `mov eax, 0x4000000` gets no such name, because it can be in the middle of a large variable by chance.
+`table[...]` is an element that the code chooses with an index. `table-0x8[...]` counts from 8 bytes before `table`.
+A plain number such as `mov eax, 0x4000000` gets no such name: it can be inside a variable by chance.
 
-`case 3, 5..7` says which values of a `switch` get to that place, and `default` is where all others go. `case 3 of 0x1639` names the jump of the `switch`,
-when there are several. After `switch with 9 cases (inferred)` the last cases can be wrong, because the code does not check the value.
+`case 3, 5..7` says which values of a `switch` get to that place, and `default` is where others go. `case 3 of 0x1639` says which jump. With `switch with 9 cases (inferred)` the last can be wrong.
 
 A place of the stack without a name in the file is `var_48`: 0x48 bytes under the return address. In `frame`, `room` is the number of bytes until the
 next place, so a write of more than `room` bytes changes that one. `size` is empty when the code only takes the address.

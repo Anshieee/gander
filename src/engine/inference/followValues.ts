@@ -129,7 +129,7 @@ class Follower {
     const { signature, origin } = this.signatures.get(address) ?? {};
     const convention = this.conventions.get(address) ?? this.convention;
     const step: Step = {
-      instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null,
+      instruction, base: operand && operand.base !== null ? state.registers[operand.base]! : null, index: operand && operand.index !== null ? state.registers[operand.index]! : null,
       stack: state.registers[RSP]!, frame: state.registers[RBP]!,
       arguments: signature ? this.argumentsAt(state, convention.argumentsOf(signature)) : [],
     };

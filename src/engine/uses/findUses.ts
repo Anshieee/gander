@@ -1,6 +1,8 @@
 import type { Address } from "../../shared/index.ts";
+import { isIndexed } from "../discovery/numberReference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Place } from "../session/place.ts";
+import { canBeOfNext } from "../values/canBeOfNext.ts";
 
 /** Something that refers to a thing: an instruction, or a pointer in the data. */
 export interface Use {
@@ -24,7 +26,9 @@ export function findUses(open: OpenImage, place: Place): Use[] {
     if (offset === null) continue;
     for (const { from, to } of functions.referencesTo(offset, offset + size)) {
       const address = code.addressOf(from);
-      found.set(address, { from: address, to: memory.addressOf(to), kind: "code" });
+      const used = memory.addressOf(to);
+      if (isIndexed(code, memory, from) && canBeOfNext(open, used)) continue;
+      found.set(address, { from: address, to: used, kind: "code" });
     }
     for (const { at, to } of open.pointers.to(offset, offset + size)) found.set(at, { from: at, to, kind: "pointer" });
   }
