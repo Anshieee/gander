@@ -53,13 +53,14 @@ Fixed after round 1:
 - **`run` did not stop at the first write outside of a heap block**, and `script` needs it. Now `--at bad-write` does, and one command gives the answer of `script`.
   Of 400 bad writes at places that we know, it found 400, and it stopped at no good one, with 15 kinds of glibc and musl, and in
   programs of Debian such as Python with threads, Perl, sort and git.
+- **`emulate` showed a text as numbers** in a program without debug information. Now the size comes from the symbol: `flag = "01011100010001110000"`, and before it was three
+  numbers, the first one `0x3030313131303130`.
 
 Not fixed yet:
 
 | What | Seen in | Example |
 |---|---|---|
 | No list of relocations, and `bytes` applies them without saying it | `eldar` | `bytes` and `code` show different bytes for `0xa290c2` |
-| `emulate` shows text as numbers | `rebug2` | `flag = 0x3030313131303130` in place of `"01011100"` |
 | `run` keeps only the end of the output | `crush` | an option to save all of it, as raw bytes |
 | A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
 | The cases of a `switch` are not at their targets | `relay` | `case 3:` |

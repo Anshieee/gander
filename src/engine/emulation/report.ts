@@ -35,6 +35,8 @@ const WORD = 8;
 const MAX_TEXT = 200;
 /** One letter is more often a small number. */
 const MIN_TEXT = 2;
+/** In a number, less letters are too often only a number. */
+const MIN_TEXT_IN_NUMBER = 4;
 
 /** What the program wrote, in the encoding of a terminal. null: nothing. */
 export async function outputText({ target }: Emulation): Promise<string | null> {
@@ -76,7 +78,7 @@ function changesOf(open: OpenImage, emulation: Emulation, name: string, before: 
     let end = start + WORD;
     while (end < now.length && end < start + MAX_BYTES && !isSame(end)) end += WORD;
     const bytes = now.subarray(start, end);
-    changes.push({ what: `${name}${offsetText(BigInt(start))}`, value: bytes.length === WORD ? addressText(open, emulation, integerOf(bytes)) : bytes.toHex() });
+    changes.push({ what: `${name}${offsetText(BigInt(start))}`, value: bytes.length === WORD ? wordText(open, emulation, bytes) : bytesText(bytes) });
     start = end - WORD;
   }
   return changes;
@@ -155,8 +157,9 @@ async function findChanges(open: OpenImage, emulation: Emulation): Promise<Chang
       const bytes = now.slice(start, end);
       const shape = variable?.shape;
       const name = variable?.name ?? addressText(open, emulation, first + BigInt(start));
-      const value = shape?.kind === "number" ? numberText(shape, { bits: null }, bytes) : [1, 2, 4, 8].includes(bytes.length) ? addressText(open, emulation, integerOf(bytes)) : bytesText(bytes);
-      changes.push({ what: name, value });
+      if (shape?.kind === "number") changes.push({ what: name, value: numberText(shape, { bits: null }, bytes) });
+      else if (shape?.kind !== "array" && [1, 2, 4, 8].includes(bytes.length)) changes.push({ what: name, value: wordText(open, emulation, bytes) });
+      else changes.push(...changesOf(open, emulation, name, before.subarray(start, end), bytes));
       i = end;
     }
   }
@@ -171,7 +174,18 @@ function variableAt(open: OpenImage, emulation: Emulation, at: bigint): { name: 
     return found && { ...found, shape: null };
   }
   const found = open.variables.at(inImage);
-  return found && { name: found.name, address: emulation.toProgram(found.address), size: found.size, shape: shapeOf(open.debug.types, found.type) };
+  if (!found) {
+    const symbol = open.names.sizedAt(inImage);
+    return symbol && { name: open.names.at(symbol.address), address: emulation.toProgram(symbol.address), size: symbol.size, shape: null };
+  }
+  return { name: found.name, address: emulation.toProgram(found.address), size: found.size, shape: shapeOf(open.debug.types, found.type) };
+}
+
+/** A number or an address, and its letters when it looks like a text: `0x3030313131303130 "01011100"`. */
+function wordText(open: OpenImage, emulation: Emulation, bytes: Uint8Array): string {
+  const value = integerOf(bytes);
+  const text = meaningOf(open, emulation, value) === null ? textIn(bytes) : null;
+  return `${addressText(open, emulation, value)}${text !== null && text.length >= MIN_TEXT_IN_NUMBER ? ` ${JSON.stringify(text)}` : ""}`;
 }
 
 /** Text when it is text, and the first bytes when it is not. */
