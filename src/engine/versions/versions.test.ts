@@ -127,5 +127,6 @@ test("a line with another register is the same only when the register has the sa
   const linesOf = (from: Address) => diffFunction(old, next, matches, from, matches.functions.get(from)!.to).lines.flatMap(({ in: where, row }) => (where === "new" ? [`${row.text.mnemonic} ${row.text.operands}`] : []));
   expect(changes.map(({ from }) => [old.names.ofFunction(from!), linesOf(from!)])).toEqual([
     ["other_variable", ["cmp ebx, r13d"]], ["one_path", ["lea r13d, [rsi + 0x21]"]], ["parameter", ["mov esi, ebx"]], ["result", ["lea ecx, [rdx + 0x36]"]],
+    ["other_number", ["mov r13d, edi", "mov r13d, 5", "cmp ebx, r13d"]], ["division", ["mov ecx, esi"]], ["part", ["mov r12b, 1", "cmp edx, r12d"]],
   ]);
 });

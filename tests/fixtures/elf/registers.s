@@ -99,3 +99,50 @@ start result
   mov dword ptr [rsi], edx
   ret
 .size result, . - result
+
+# Not the same: the new version puts another number in the register just before the comparison.
+start other_number
+  push r12
+  push r13
+  push rbx
+  pick "mov r12d, edi", "mov r13d, edi"
+  imul ebx, esi, 61
+  add ebx, 62
+  xor ebx, 63
+.ifdef NEW
+  mov r13d, 5
+.endif
+  pick "cmp ebx, r12d", "cmp ebx, r13d"
+  setl al
+  pop rbx
+  pop r13
+  pop r12
+  ret
+.size other_number, . - other_number
+
+# Not the same: the division uses eax, and its text does not say it.
+start division
+  mov ecx, 71
+  mov eax, 72
+  add edi, 73
+  pick "mov eax, esi", "mov ecx, esi"
+  cdq
+  idiv edi
+  add eax, 74
+  ret
+.size division, . - division
+
+# Not the same: only 8 bits have the same value, and the comparison reads 32.
+start part
+  push rbx
+  push r12
+  mov ebx, edi
+  lea r12d, [rsi + 81]
+  imul edx, edx, 82
+  pick "mov bl, 1", "mov r12b, 1"
+  pick "cmp edx, ebx", "cmp edx, r12d"
+  setl al
+  pop r12
+  pop rbx
+  ret
+.size part, . - part

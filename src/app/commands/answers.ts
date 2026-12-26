@@ -7,18 +7,19 @@ const WIDTH = 16;
 
 /** What a server said after one file of --send: a text as it is, and other bytes as a hex dump. */
 export function answerItem({ port, file, bytes }: { port: number; file: string; bytes: Uint8Array }): Item {
-  const lines = textLines(bytes) ?? dumpLines(bytes);
-  const more = bytes.length > SHOWN ? [`(${bytes.length - SHOWN} more bytes. --json has all)`] : [];
+  const isReadable = isText(bytes);
+  let end = Math.min(SHOWN, bytes.length);
+  while (isReadable && end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--; // not in the middle of a letter
+  const lines = isReadable ? new TextDecoder().decode(bytes.subarray(0, end)).trimEnd().split(/\r?\n/) : dumpLines(bytes);
+  const more = bytes.length > end ? [`(${bytes.length - end} more bytes. --json has all)`] : [];
   return new Item({ port, file, size: bytes.length, bytes: bytes.toHex() }, [`${port}, after ${basename(file)}: ${bytes.length} bytes`, ...[...lines, ...more].map((line) => `    ${line}`)].join("\n"));
 }
 
-/** null: it is not a text. */
-function textLines(bytes: Uint8Array): string[] | null {
+function isText(bytes: Uint8Array): boolean {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return /[^\P{Cc}\n\r\t]/u.test(text) ? null : text.slice(0, SHOWN).trimEnd().split(/\r?\n/);
+    return !/[^\P{Cc}\n\r\t]/u.test(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
-    return null;
+    return false;
   }
 }
 
