@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
@@ -37,6 +38,11 @@ test("each example of the guide is one that gander takes", async () => {
     expect([line, rest.length - 1 >= least && rest.length - 1 <= most]).toEqual([line, true]);
     expect([line, [...given.used].filter((option) => ![...(command.options ?? []), ...COMMON].includes(option))]).toEqual([line, []]);
   }
+});
+
+test("the guide says something about each command", async () => {
+  const guide = await Bun.file(join(import.meta.dir, "../skill/guide.md")).text();
+  expect(Object.keys(COMMANDS).filter((name) => !new RegExp(`gander ${name}\\b|\`${name}\``).test(guide))).toEqual([]);
 });
 
 test("the help of a command has only its options, and examples", async () => {

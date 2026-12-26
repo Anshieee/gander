@@ -1,6 +1,6 @@
 # gander
 
-Read and emulate x86-64 ELF binaries from the command line. gander shows assembly with
+Read, run, emulate and fuzz x86-64 ELF binaries from the command line. gander shows assembly with
 names, types and meanings. It does not decompile, and it never changes the file.
 
 Every command is `gander <command> <file> [arguments]`. `gander help` shows them all, and `gander help run`
@@ -93,6 +93,9 @@ gander routes ./a.out parse_chunk load_config  # from another function
 It follows calls and not data, so read the code on the way before you say that an attacker controls something. No route does
 not mean that nothing gets there: calls through a register are missing, and `(pointer)` rows say where the callers end.
 
+For the file itself there are `gander sections`, `gander mappings`, `gander symbols`, `gander hints` (where the file says that functions start), `gander switches` (the jumps through tables)
+and `gander coverage` (what each byte is). You need them when something is missing in the other answers, and not to start.
+
 To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`,
 and read each function that has one.
 
@@ -175,6 +178,7 @@ The answer says why the function stopped:
 - `it calls the import abort`, `exit` or `__chk_fail`: the program ends itself. `__chk_fail` is a write over the end that the compiler checks.
 - `fopen calls open("notes.txt", 0x8000) of the system`: `fopen` is what the function called. Give the result of the system call:
   `--returns open=-2` says that there is no such file, and `--returns open=0 --stdin notes.txt` gives it your file.
+- `it stops itself`: an instruction such as `ud2` or `int3`, which compilers put where the code must never get.
 - `it was stopped while it ran`: the time of `--seconds` ended.
 - `the emulator does not know this instruction`: most of AVX-512.
 
@@ -293,7 +297,7 @@ gander comment ./a.out 0x401a58 "the length is not checked" --agent --reason "no
 gander mark ./a.out parse_chunk suspicious --agent --reason "the length is not checked before memcpy"
 gander mark ./a.out get16 reviewed --agent --reason "both callers check that there are 2 bytes"
 gander comment ./a.out 0x401a58 --remove --agent --reason "the caller checks it"    # the same for rename and mark
-gander undo ./a.out --agent        # takes back your last edit
+gander undo ./a.out --agent        # takes back your last edit, and `redo` does it again
 gander comments ./a.out            # what is there already
 gander marks ./a.out unmarked      # the functions that nobody read. Without unmarked, the ones with a mark
 ```
