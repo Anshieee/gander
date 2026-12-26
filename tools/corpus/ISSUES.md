@@ -61,11 +61,17 @@ When the compiler knows that the index is valid, the program does not compare it
 data that the code uses, and takes a few entries of something else. It is 5 of the 6225 switches of `switches`, all of
 clang. The switch says `inferred` when this can happen.
 
-### 24. One large function of `0pack` is cut into pieces without `.eh_frame`
+### 24. `0pack` has 126 false starts without `.eh_frame`
 
-`LIEF::DEX::File::dex2dex_json_info` in `rizin/elf/0pack` has many false starts inside. There were 6 more when gander
-learned to follow more switches. The file now has 126, because code that continues a function is a part of it. They are in code that something jumps to. We did not look for
-the cause.
+That is half of those in the corpus, and they have several causes:
+
+- About 51 are entries of `.cold` parts. Several functions jump to different places of one part, and each place counts as a function.
+- About 21 run after an exception, such as `mov rbx, rax; jmp <a .cold part>`.
+- About 16 are pieces that their own function reaches, but gander took them for functions first.
+- Most of the others are where one of these false starts jumps to.
+
+We tried this rule: code that writes `rbx`, `rbp` or `r12` to `r15` before it keeps the old value is not a function. `0pack` goes from 126
+to 104, and no other file gets better. `gofmt` loses 32 functions, because Go does not keep those registers. So gander does not have the rule.
 
 ### 27. Without `.eh_frame`, a case of a switch can count as a function
 
