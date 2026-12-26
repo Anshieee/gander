@@ -5,7 +5,7 @@ import { loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { address } from "../../shared/index.ts";
 import { referenceText } from "../listing/reference.ts";
 import { analyzeImage } from "../openImage.ts";
-import { createDataRow, placeOfRow, sizeOfData } from "./dataRows.ts";
+import { createDataRow, describeData, placeOfRow, sizeOfData } from "./dataRows.ts";
 
 const decoder = await openDecoder();
 
@@ -37,6 +37,12 @@ test("rows start at round addresses, also when the memory starts or ends inside 
   expect(placeOfRow(mapping, 16, address(0n))).toEqual({ index: 0, total: 0xbf });
   expect(placeOfRow(mapping, 16, address(0x2510n))).toEqual({ index: 0x10, total: 0xbf });
   expect(placeOfRow(mapping, 16, address(2n ** 64n - 1n))).toEqual({ index: 0xbe, total: 0xbf });
+});
+
+test("the bytes of a place start there, and end where the user says", async () => {
+  const { opened } = await open("types.so");
+  const { bytes, ...rest } = describeData(opened, address(0x353cn), 4);
+  expect({ ...rest, bytes: bytes.toHex() }).toMatchObject({ address: 0x353cn, bytes: "05000000", inFile: 4, names: [{ at: 0x353cn, name: "count.calls" }] });
 });
 
 test("memory that is not in the file is zeros", async () => {

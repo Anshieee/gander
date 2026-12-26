@@ -20,7 +20,7 @@ export { createListing, type ListingRow } from "./listing/listing.ts";
 export { ENDS_OF_LISTING, findRow, orderInListing } from "./listing/rowOrder.ts";
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
 export { findStrings, type FoundString, usesOfString } from "./search/strings.ts";
-export { createDataRow, type DataRow, placeOfRow, sizeOfData } from "./data/dataRows.ts";
+export { createDataRow, type DataRow, describeData, placeOfRow, sizeOfData } from "./data/dataRows.ts";
 export { FileValues } from "./values/fileValues.ts";
 export { ValueLines } from "./values/valueLines.ts";
 export { findCrash } from "./crash/findCrash.ts";
