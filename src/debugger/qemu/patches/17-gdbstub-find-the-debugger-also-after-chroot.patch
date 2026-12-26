@@ -1,0 +1,23 @@
+gdbstub: find the debugger also after chroot
+
+A new process looked for the socket of the debugger by its path, which a program that changed its root or its user cannot reach. A name that starts with @ is now a socket without a file.
+
+
+diff --git a/gdbstub/user.c b/gdbstub/user.c
+index ee874ebfd78439d52daf465d74b83fb40080db34..d6272636be6194fc773696a1c67e4fff3b47604a 100644
+--- a/gdbstub/user.c
++++ b/gdbstub/user.c
+@@ -1056,8 +1056,12 @@ static int connect_to(const char *path)
+     struct sockaddr_un to = { .sun_family = AF_UNIX };
+     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+ 
++    /* `@name` is one without a file, which a program still finds when it changed its root or its user. */
+     pstrcpy(to.sun_path, sizeof(to.sun_path), path);
+-    if (fd >= 0 && connect(fd, (struct sockaddr *)&to, sizeof(to)) < 0) {
++    if (path[0] == '@') {
++        to.sun_path[0] = '\0';
++    }
++    if (fd >= 0 && connect(fd, (struct sockaddr *)&to, offsetof(struct sockaddr_un, sun_path) + strlen(path) + (path[0] != '@')) < 0) {
+         close(fd);
+         return -1;
+     }

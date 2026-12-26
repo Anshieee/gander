@@ -6,8 +6,7 @@
  *        `f`, `b` and `c` at the end, with GANDER_RECORD: a piece of each file where QEMU writes what the program did
  *        `g` at the end, for each path in the lines of GANDER_GET: an empty one when the program left that file, and
  *        then its pieces. The number is the one of the line
- *        `n` at the end, for each word of GANDER_EXPECTED without a file in `<folder>/met`: somebody that `start.sh` started and
- *        never met the program
+ *        `n` at the end, for each file of GANDER_MET: what it has, which talk.c wrote. The number is the one of the file
  *        `w` every half a second while the program waits for something after it answered to all of GANDER_ANSWERS, the files
  *        where `start.sh` writes what the program said to each `send`
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
@@ -23,6 +22,7 @@
 #include <limits.h>
 #include <poll.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -164,6 +164,7 @@ static int make_record(const char *folder)
         char path[PATH_MAX];
         snprintf(path, sizeof(path), "%s/%s", folder, records[i].name);
         recorded[i] = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (recorded[i] >= 0) fchmod(recorded[i], 0666); /* also for the programs that another user starts */
         if (recorded[i] < 0 || ftruncate(recorded[i], records[i].size) < 0) return 0; /* it only takes the memory that has something */
     }
     return setenv("GANDER_RECORD", folder, 1) == 0;
@@ -201,12 +202,17 @@ static void say_files(char *paths)
     }
 }
 
-static void say_alone(const char *folder, char *expected)
+static void say_met(char *paths)
 {
-    for (char *who; (who = strsep(&expected, " "));) {
-        char path[PATH_MAX];
-        snprintf(path, sizeof(path), "%s/met/%s", folder, who);
-        if (*who && access(path, F_OK) < 0) say('n', 0, who, strlen(who));
+    uint32_t number = 0;
+    for (char *path; (path = strsep(&paths, " "));) {
+        char text[256];
+        if (!*path) continue;
+        int fd = open(path, O_RDONLY | O_CLOEXEC); /* the program can remove it */
+        ssize_t got = fd < 0 ? -1 : read(fd, text, sizeof(text));
+        if (got >= 0) say('n', number, text, got);
+        if (fd >= 0) close(fd);
+        number++;
     }
 }
 
@@ -267,18 +273,18 @@ static int copy_screen(int screen)
 int main(int argc, char **argv)
 {
     static char data[MAX_DATA];
-    struct sockaddr_un children = address_of(argv[1], "processes"), first = address_of(argv[1], "gdb");
+    /* A socket without a file, because a process that changed its root or its user has to find it too. */
+    struct sockaddr_un children = { AF_UNIX, "\0gander" }, first = address_of(argv[1], "gdb");
     int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (argc < 3 || bind(listener, (struct sockaddr *)&children, sizeof(children)) < 0 || listen(listener, 128) < 0) return 1;
-    chmod(children.sun_path, 0777); /* a process can change its user before it makes another one */
-    setenv("GANDER_PROCESSES", children.sun_path, 1);
+    if (argc < 3 || bind(listener, (struct sockaddr *)&children, offsetof(struct sockaddr_un, sun_path) + sizeof("@gander") - 1) < 0 || listen(listener, 128) < 0) return 1;
+    setenv("GANDER_PROCESSES", "@gander", 1);
     if (getenv("GANDER_RECORD") && !make_record(argv[1])) return 1;
     char *wanted = getenv("GANDER_GET") ? strdup(getenv("GANDER_GET")) : NULL;
     unsetenv("GANDER_GET"); /* the program does not see it */
     char *answers = getenv("GANDER_ANSWERS") ? strdup(getenv("GANDER_ANSWERS")) : NULL;
     unsetenv("GANDER_ANSWERS");
-    char *expected = getenv("GANDER_EXPECTED") ? strdup(getenv("GANDER_EXPECTED")) : NULL;
-    unsetenv("GANDER_EXPECTED");
+    char *met = getenv("GANDER_MET") ? strdup(getenv("GANDER_MET")) : NULL;
+    unsetenv("GANDER_MET");
     int program = -1, screen = open_screen(&program);
     if (screen < 0 || !start_qemu(argv + 2, program)) return 1;
     signal(SIGPIPE, SIG_IGN);
@@ -350,6 +356,6 @@ int main(int argc, char **argv)
     }
     say_record();
     say_files(wanted);
-    say_alone(argv[1], expected);
+    say_met(met);
     return 0; /* the system ends all the others of the container */
 }

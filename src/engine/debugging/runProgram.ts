@@ -1,9 +1,9 @@
 import { basename } from "node:path";
-import type { Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Met, Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { Location } from "../project/linkScope.ts";
+import { keyOf } from "../project/linkScope.ts";
 import type { LiveValue, RunView } from "../run/run.ts";
 import type { Condition } from "./condition.ts";
 import { DebugSession } from "./debugSession.ts";
@@ -73,13 +73,13 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   let processes: Processes<NextStop> | null = null;
   let isLate = false;
   let isAnswered = false;
-  const alone: Peer[] = [];
+  const peerNotes: string[] = [];
   const onWait = () => {
     if (isLate || !processes?.areRunning) return;
     isLate = isAnswered = true;
     processes.interrupt();
   };
-  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onAlone: (peer) => alone.push(peer) }, [], findFile, store, say);
+  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)) }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
   processes = new Processes(run, (process) => nextStop(process, findFile, limits));
@@ -162,12 +162,16 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const { skipped, unread, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
-  last.notes.push(...alone.map(aloneNote), ...startedNotes(all));
+  last.notes.push(...peerNotes, ...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
 
-const aloneNote = ({ kind, port }: Peer) =>
-  kind === "send" ? `nothing listened at the port ${port}, so nobody got the file of --send` : `nothing connected to 127.0.0.1:${port}, so nobody got the file of --serve`;
+function peerNote({ kind, port }: Peer, how: Met): string[] {
+  if (how === "met") return [];
+  if (how === "alone") return [kind === "send" ? `nobody got the file of --send: nothing listened at the port ${port}, or the run ended right then` : `nobody got the file of --serve: nothing connected to 127.0.0.1:${port}`];
+  if (how === "otherToo") return [`the port ${port} listens with UDP and TCP, and the file of --send went with UDP. --send tcp:${port}=... sends it with TCP`];
+  return [`nobody got the file of --${kind} for the port ${port}: ${how.problem}`];
+}
 
 /** Which programs the processes started with `exec`, each one with how many times. */
 function startedNotes(all: readonly DebugSession[]): string[] {
@@ -204,8 +208,6 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
 const writeKey = (name: string) => `write to ${name}`;
 
 const callKey = (call: number) => `system call ${call}`;
-
-const keyOf = ({ path, address }: Location) => `${path} ${address}`;
 
 /** One line for each thread that did not stop, with its calls: a program that hangs can wait for another thread. */
 async function otherThreads(run: DebugSession, { threads }: RunView): Promise<string[]> {

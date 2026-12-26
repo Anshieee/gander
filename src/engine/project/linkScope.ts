@@ -7,6 +7,9 @@ import { LibraryFiles, LibraryReader } from "./libraryFiles.ts";
 /** An address in one of the files of a project. */
 export interface Location { path: string; address: Address }
 
+/** The same text for the same place. */
+export const keyOf = ({ path, address }: Location) => `${path} ${address}`;
+
 /** Where an import goes. */
 export type ImportLink =
   | { kind: "linked"; target: Location }

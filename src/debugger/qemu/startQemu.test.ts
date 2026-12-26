@@ -29,11 +29,11 @@ test("the program does not get all the files of the user, and no folder hides th
 test("the container gets new copies of the input and of what the peers say, because it can see the old size of a file", async () => {
   const [input, answer] = [join(folder, "input"), join(folder, "answer")];
   await Promise.all([Bun.write(input, "1"), Bun.write(answer, "2")]);
-  const peers = [{ kind: "serve", port: 80, file: answer }, { kind: "send", port: 8080, file: input }] as const;
+  const peers = [{ kind: "serve", protocol: "any", port: 80, file: answer }, { kind: "send", protocol: "udp", port: 8080, file: input }] as const;
   const [given, other] = [await copyGiven(join(folder, "running"), input, peers), await copyGiven(join(folder, "running"), null, [])];
   expect(await Promise.all(["input", "peer0", "peer1"].map((name) => Bun.file(join(given, name)).text()))).toEqual(["1", "2", "1"]);
   expect(other).not.toBe(given);
   const { options, command } = inContainer({ path: "/bin/sh", input, peers, system: null }, given, folder);
   expect(options).toContain(`--mount=type=bind,source=${given},target=/given,readonly`);
-  expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve 80 /given/peer0\nsend 8080 /given/peer1"]);
+  expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve any 80 /given/peer0\nsend udp 8080 /given/peer1"]);
 });

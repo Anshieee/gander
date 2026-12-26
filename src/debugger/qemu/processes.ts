@@ -19,15 +19,15 @@ export interface Wants {
   take?: ((files: ReadonlyMap<number, Uint8Array>) => void) | null;
   /** As in `QemuProgram`. */
   onWait?: (() => void) | null;
-  /** Gets each word of GANDER_EXPECTED that never met the program, before the end of the connection. */
-  onAlone?: ((who: string) => void) | null;
+  /** Gets what happened to each peer, before the end of the connection: its number, and what talk.c wrote. */
+  onMet?: ((peer: number, how: string) => void) | null;
 }
 
 /**
  * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
  * and its `onFork` gets the others.
  */
-export function splitProcesses(all: Connected, { record = null, take = null, onWait = null, onAlone = null }: Wants = {}): Connected {
+export function splitProcesses(all: Connected, { record = null, take = null, onWait = null, onMet = null }: Wants = {}): Connected {
   const lines: Line[] = [];
   const recorded = { f: [] as Uint8Array[], b: [] as Uint8Array[], c: [] as Uint8Array[] };
   const files = new Map<number, Uint8Array[]>();
@@ -68,7 +68,7 @@ export function splitProcesses(all: Connected, { record = null, take = null, onW
   const first = lineOf(0, () => all.channel.close());
   // The program can write until the end of the whole connection.
   first.connected.ended = all.ended;
-  if (record ?? take ?? onAlone) first.connected.recorded = all.ended;
+  if (record ?? take ?? onMet) first.connected.recorded = all.ended;
   lines.push(first);
   let rest = Buffer.alloc(0);
   all.channel.listen((bytes) => {
@@ -93,7 +93,7 @@ export function splitProcesses(all: Connected, { record = null, take = null, onW
       } else if (kind === "w") {
         onWait?.();
       } else if (kind === "n") {
-        onAlone?.(Buffer.from(data).toString());
+        onMet?.(id, Buffer.from(data).toString());
       } else if (kind === "g") {
         const parts = files.get(id);
         if (parts) parts.push(data);

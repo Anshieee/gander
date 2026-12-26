@@ -20,7 +20,7 @@ test.skipIf(!hasQemu)("a server ends when it waits after its answer, and a slow 
   const file = join(folder, "question");
   await Bun.write(file, "question\n");
   const answer = async (kind: string, seconds: number) => {
-    const program = await qemuProgram(open.image, SERVER, [folder], { words: kind, peers: [{ kind: "send", port: 8080, file }] });
+    const program = await qemuProgram(open.image, SERVER, [folder], { words: kind, peers: [{ kind: "send", protocol: "any", port: 8080, file }] });
     const stops = await runProgram(open, SERVER, program, async () => null, new LibraryStore(folder), { places: [{ text: "work", address: open.names.find("work")[0]! }], condition: null, reads: [], stops: 9, seconds }, () => {});
     if ("problem" in stops) throw new Error(stops.problem);
     const { stopped, output, notes } = stops.at(-1)!;

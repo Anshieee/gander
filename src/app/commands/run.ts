@@ -31,7 +31,7 @@ export const runCommands: Record<string, ProcessCommand> = {
           writes.push(watched);
           continue;
         }
-        const isExact = /^0x|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
+        const isExact = /^0x|^\d+$|[+-](0x[0-9a-f]+|\d+)$/i.test(text); // such as `main+0x12`
         if (!isExact && opened.names.find(text).length === 0) {
           stopAt.push({ text, address: null, isImport: false }); // a library can have it, and the process knows which ones there are
           continue;
@@ -65,11 +65,11 @@ export const runCommands: Record<string, ProcessCommand> = {
       if (strange !== undefined) return { problem: `${strange} is not a variable of the environment. It has a name and a value, such as LANG=C` };
       const peers: Peer[] = [];
       for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
-        const [, port, file] = /^(\d{1,5})=(.+)$/s.exec(text) ?? [];
-        if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt` };
+        const [, protocol = "any", port, file] = /^(?:(tcp|udp):)?(\d{1,5})=(.+)$/s.exec(text) ?? [];
+        if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt or udp:53=answer.bin` };
         if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
-        if (peers.some((peer) => peer.port === Number(port) && peer.kind === kind)) return { problem: `there can only be one --${kind} for the port ${port}` };
-        peers.push({ kind, port: Number(port), file });
+        if (peers.some((peer) => peer.port === Number(port))) return { problem: `there can only be one file for the port ${port}` };
+        peers.push({ kind, protocol: protocol as Peer["protocol"], port: Number(port), file });
       }
       const wantedFiles = new Map<string, string>();
       for (const text of gets) {

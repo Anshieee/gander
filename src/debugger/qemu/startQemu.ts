@@ -6,8 +6,11 @@ import { type Connected, runCommand } from "../connect.ts";
 import { splitProcesses } from "./processes.ts";
 import type { Recorded } from "./recorded.ts";
 
-/** Who talks with a program through the network, which has only that program, with TCP or UDP. `serve`: it answers each connection to the port with the file. `send`: it connects to the port and sends the file. */
-export interface Peer { kind: "serve" | "send"; port: number; file: string }
+/** Who talks with a program through the network, which has only that program, `protocol` "any": the one that the program uses. `serve`: it answers each connection to the port, and each packet of UDP, with the file. `send`: it connects to the port and sends the file. */
+export interface Peer { kind: "serve" | "send"; protocol: "tcp" | "udp" | "any"; port: number; file: string }
+
+/** "alone": nothing listened at its port, or nothing connected to it. "otherToo": the file went with one protocol, and the port has the other one too. `problem`: why the file could not go. */
+export type Met = "met" | "alone" | "otherToo" | { problem: string };
 
 /** A program of Linux for x86-64 to run in QEMU, on any computer. */
 export interface QemuProgram {
@@ -34,8 +37,8 @@ export interface QemuProgram {
   results: { paths: readonly string[]; give: (files: ReadonlyMap<string, Uint8Array>) => void } | null;
   /** Hears each half a second that the program waits for something after it answered to every `send`. */
   onWait?: () => void;
-  /** Hears each peer that never met the program, when all ended: nothing listened at its port, or nothing connected to it. */
-  onAlone?: (peer: Peer) => void;
+  /** Hears how each peer met the program, when all ended. */
+  onMet?: (peer: Peer, how: Met) => void;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";
@@ -52,15 +55,16 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, variables, peers, isRoot, loader, system, temporary, record, results, onWait, onAlone }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, peers, isRoot, loader, system, temporary, record, results, onWait, onMet }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
     if (record !== null) return { problem: "to record what the program runs, gander needs Docker or Podman" };
     if (results !== null) return { problem: "to get a file of the program, gander needs Docker or Podman. Without them, the program writes its files on this computer" };
     if (isRoot) return { problem: "to run a program as root, gander needs Docker or Podman" };
+    if (peers.length > 0) return { problem: "to talk with a program through the network, gander needs Docker or Podman" };
     if (process.platform !== "linux" || !Bun.which("qemu-x86_64") || !Bun.which("socat")) return { problem: "QEMU needs Docker or Podman. On Linux, qemu-user and socat are enough" };
-    return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", linesOf(peers), path, path, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
+    return start(`sh ${[SCRIPT, system ?? DEBIAN, input ?? "/dev/null", "", path, path, String(variables.length), ...variables].map(quote).join(" ")} ${words}`);
   }
   const image = await prepareImage(container, say);
   if (typeof image !== "string") return image;
@@ -73,7 +77,7 @@ export async function startQemu({ path, words, input, variables, peers, isRoot, 
   return splitProcesses(started, {
     record, onWait,
     take: results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))),
-    onAlone: peers.length === 0 || !onAlone ? null : (who) => { for (const peer of peers) if (`${peer.kind}${peer.port}` === who) onAlone(peer); },
+    onMet: peers.length === 0 || !onMet ? null : (peer, how) => onMet(peers[peer]!, readMet(how)),
   });
 }
 
@@ -102,7 +106,9 @@ export function inContainer({ path, input, peers, system }: Pick<QemuProgram, "p
   return { options, command: [system === null ? DEBIAN : "/system", input === null ? "/dev/null" : "/given/input", linesOf(peers.map((peer, index) => ({ ...peer, file: `/given/peer${index}` }))), path, join(placeOf(folder), basename(real))] };
 }
 
-const linesOf = (peers: readonly Peer[]) => peers.map(({ kind, port, file }) => `${kind} ${port} ${file}`).join("\n");
+const readMet = (how: string): Met => (how === "" ? "alone" : how.startsWith("met ") ? "met" : how.startsWith("both ") ? "otherToo" : { problem: how });
+
+const linesOf = (peers: readonly Peer[]) => peers.map(({ kind, protocol, port, file }) => `${kind} ${protocol} ${port} ${file}`).join("\n");
 
 const placeOf = (folder: string) => (OWN_FOLDERS.test(folder) ? `/host${folder}` : folder);
 
@@ -118,7 +124,7 @@ function start(command: string): Connected {
 export async function imageName(): Promise<string> {
   const hash = new Bun.CryptoHasher("sha256");
   const patches = [...new Bun.Glob("patches/*.patch").scanSync(import.meta.dir)].sort();
-  for (const file of ["Dockerfile", ...patches, "relay.c", "start.sh"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
+  for (const file of ["Dockerfile", ...patches, "relay.c", "start.sh", "talk.c"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
   return `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
 }
 

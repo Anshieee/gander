@@ -20,7 +20,7 @@ gander run ./a.out --debug "ssh box gdbserver - ./a.out"    # on a real computer
 ```
 
 The container has no network, only 127.0.0.1, so point a client there with its arguments or its configuration. To try a hostile answer, change the file and run it again.
-`--serve` and `--send` work with TCP and with UDP, and gander finds out which one the program uses. `notes` says when nobody got the file, for example because the server listens at another port.
+`--serve` and `--send` work with TCP and with UDP, and gander finds out which one the program uses. When a server has both on one port, as DNS does, `--send udp:53=query.bin` chooses. `notes` says when nobody got the file, for example because the server listens at another port.
 The program is not root, so a server that says that it cannot change its user or its group needs `--root`. Give a server its option to stay in the foreground, if it has one. Users come from `/etc/passwd` in the folder of `--libraries`.
 A program that reads commands from stdin can leave when the file ends, also before an answer comes.
 

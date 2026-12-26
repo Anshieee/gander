@@ -16,32 +16,48 @@ afterAll(() => rm(folder, { recursive: true }));
 // This needs the real QEMU, which `gander run` builds the first time.
 const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
 
-async function lastStop(words: string, peers: readonly Omit<Peer, "file">[], { size = 20000, seconds = 60, isRoot = false } = {}) {
+type Given = Pick<Peer, "kind" | "port"> & Partial<Peer>;
+
+async function run(words: string, peers: readonly Given[], { size = 20000, seconds = 60, isRoot = false, at = null as string | null, stops = 9 } = {}) {
   const file = join(folder, `${size}`);
-  await Bun.write(file, "answer".padEnd(size, "."));
+  await Bun.write(file, "answer".padEnd(size, ".").slice(0, size));
   const open = await openProgram(NETWORK);
-  const program = await qemuProgram(open.image, NETWORK, [folder], { words, isRoot, peers: peers.map((peer) => ({ ...peer, file })) });
-  const at = open.names.find("answer")[0]!;
-  const stops = await runProgram(open, NETWORK, program, async () => null, new LibraryStore(folder), { places: words === "server" ? [{ text: "answer", address: at }] : [], condition: null, reads: [], stops: 9, seconds }, () => {});
-  if ("problem" in stops) throw new Error(stops.problem);
-  const { stopped, output, notes } = stops.at(-1)!;
-  return { count: stops.length, stopped, output, notes };
+  const program = await qemuProgram(open.image, NETWORK, [folder], { words, isRoot, peers: peers.map((peer) => ({ protocol: "any", ...peer, file })) });
+  const all = await runProgram(open, NETWORK, program, async () => null, new LibraryStore(folder), { places: at === null ? [] : [{ text: at, address: open.names.find(at)[0]! }], condition: null, reads: [], stops, seconds }, () => {});
+  if ("problem" in all) throw new Error(all.problem);
+  const { stopped, output, notes } = all.at(-1)!;
+  return { count: all.length, stopped, output, notes };
 }
 
-test.skipIf(!hasQemu)("a server of UDP gets the file as one message, and its answer can come from another port", async () => {
-  const send = [{ kind: "send", port: 6969 }] as const;
-  const [user, root] = await Promise.all([lastStop("server", send), lastStop("server", send, { isRoot: true })]);
-  const notes = ["gander ended it when it waited for more after its answer to --send"];
+const TO_SERVER = [{ kind: "send", port: 6969 }] as const;
+const WAITS = "gander ended it when it waited for more after its answer to --send";
+const LATE = "gander ended it after 1 s. --seconds gives it more";
+
+test.skipIf(!hasQemu)("a server of UDP gets the file as one packet, and its answer can come from another port", async () => {
+  const [user, root, empty] = await Promise.all([run("server", TO_SERVER, { at: "answer" }), run("server", TO_SERVER, { at: "answer", isRoot: true }), run("server", TO_SERVER, { size: 0 })]);
   // The process that answers is a stop too, so gander still follows it.
-  expect(user).toMatchObject({ count: 2, output: ["20000 bytes, user the same"], notes });
-  expect(root).toMatchObject({ count: 2, output: ["20000 bytes, user changed"], notes });
+  expect(user).toMatchObject({ count: 2, output: ["20000 bytes, user the same"], notes: [WAITS] });
+  expect(root).toMatchObject({ count: 2, output: ["20000 bytes, user changed"], notes: [WAITS] });
+  expect(empty).toMatchObject({ output: ["0 bytes, user the same"], notes: [WAITS] });
 }, 30_000);
 
-test.skipIf(!hasQemu)("a client of UDP gets the file as one message", async () => {
-  expect(await lastStop("client", [{ kind: "serve", port: 5353 }])).toEqual({ count: 1, stopped: "it ended with 0", output: ["20000 bytes: answer"], notes: [] });
+test.skipIf(!hasQemu)("a client of UDP gets the file for each packet", async () => {
+  const twice = ["20000 bytes: answer", "20000 bytes: answer"];
+  for (const protocol of ["any", "udp"] as const) expect(await run("client", [{ kind: "serve", port: 5353, protocol }])).toEqual({ count: 1, stopped: "it ended with 0", output: twice, notes: [] });
 }, 30_000);
 
-test.skipIf(!hasQemu)("the last stop says which files nobody got", async () => {
-  const { notes } = await lastStop("nothing", [{ kind: "send", port: 6969 }, { kind: "serve", port: 80 }], { seconds: 1 });
-  expect(notes).toEqual(["gander ended it after 1 s. --seconds gives it more", "nothing listened at the port 6969, so nobody got the file of --send", "nothing connected to 127.0.0.1:80, so nobody got the file of --serve"]);
+test.skipIf(!hasQemu)("a port with UDP and TCP gets the one that the user says, also when it only takes IPv6", async () => {
+  const [udp, tcp] = await Promise.all((["udp", "tcp"] as const).map((protocol) => run("both", [{ kind: "send", port: 5353, protocol }], { seconds: 1 })));
+  expect(udp).toMatchObject({ output: ["UDP"], notes: [LATE] });
+  expect(tcp).toMatchObject({ output: ["TCP"], notes: [LATE] });
+}, 30_000);
+
+test.skipIf(!hasQemu)("the last stop says which files nobody got, and why", async () => {
+  const [nobody, large] = await Promise.all([run("nothing", [...TO_SERVER, { kind: "serve", port: 80 }], { seconds: 1 }), run("server", TO_SERVER, { size: 66000, seconds: 1 })]);
+  expect(nobody.notes).toEqual([LATE, "nobody got the file of --send: nothing listened at the port 6969, or the run ended right then", "nobody got the file of --serve: nothing connected to 127.0.0.1:80"]);
+  expect(large.notes).toEqual([LATE, "nobody got the file of --send for the port 6969: Message too long"]);
+}, 30_000);
+
+test.skipIf(!hasQemu)("gander follows a process that has another root and another user", async () => {
+  expect(await run("jail", [], { at: "in_jail", isRoot: true })).toMatchObject({ count: 2, stopped: "it ended with 0", output: ["in the jail"] });
 }, 30_000);
