@@ -92,7 +92,7 @@ test("a function on one line of the source has its arguments after the instructi
 });
 
 test("qemu has the arguments of the program, and any other text is a server", async () => {
-  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], isRoot: false, loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null });
+  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], isRoot: false, loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null, onOutput: null });
   expect(await readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
   expect(await readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
   expect((await qemuProgram(open.image, "/x/a.out", [folder])).system).toBeNull(); // it does not have the loader
@@ -104,4 +104,13 @@ test("qemu has the arguments of the program, and any other text is a server", as
   await Bun.write(join(folder, "root/lib/ld-2.13.so"), "");
   await symlink("/lib/ld-2.13.so", join(folder, "root/lib64/ld-linux-x86-64.so.2")); // it starts at the root of that system
   expect((await qemuProgram(open.image, "/x/a.out", [folder, join(folder, "root")])).system).toBe(join(folder, "root"));
+  const systemOf = async (...places: string[]) => (await qemuProgram(open.image, "/x/a.out", places.map((place) => join(folder, place)))).system;
+  expect(await systemOf("root/lib")).toBe(join(folder, "root"));
+  expect(await systemOf("root/lib/ld-2.13.so")).toBe(join(folder, "root")); // one library is enough
+  await mkdir(join(folder, "merged/usr/lib64"), { recursive: true });
+  await Bun.write(join(folder, "merged/usr/lib64/ld-linux-x86-64.so.2"), "");
+  expect(await systemOf("merged/usr/lib")).toBe(join(folder, "merged/usr"));
+  await symlink("usr/lib64", join(folder, "merged/lib64"));
+  expect(await systemOf("merged/usr/lib")).toBe(join(folder, "merged"));
+  expect(await systemOf("merged/usr/lib", "root")).toBe(join(folder, "root")); // the user gave this one
 });

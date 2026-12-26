@@ -71,7 +71,7 @@ export function splitProcesses(all: Connected, { record = null, take = null, onW
   const first = lineOf(0, () => all.channel.close());
   // The program can write until the end of the whole connection.
   first.connected.ended = all.ended;
-  if (record ?? take ?? onMet) first.connected.recorded = all.ended;
+  if (record ?? take ?? onMet ?? all.recorded) first.connected.recorded = all.ended;
   lines.push(first);
   let rest = Buffer.alloc(0);
   all.channel.listen((bytes) => {

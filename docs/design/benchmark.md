@@ -100,6 +100,7 @@ Fixed after round 1:
 - **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
   In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
 - **`main` of Go was not found**, and only some commands said which names are near. Now all of them do, also `run --at`, with `main.main` first.
+- **`run` kept only the end of a long output, and did not say it.** Now `notes` says how many bytes there were, and `--output` saves all of them. The lines that QEMU wrote there are gone.
 - **A place with an index had no note.** Now `[rax*8 + 0x5100]` is `table[...]`, and `[rcx + rax*8]` too when `rcx` has the address. A program without symbols gets the
   address, as in `0x5100[...]`. In sqlite, lua, zlib and redis, 4,263 names are those of the relocations and 2 are not. The names do not say which element it is.
 
@@ -113,6 +114,12 @@ Fixed after round 2:
 - **No way to read the memory of a core.** `strings`, `bytes` and `uses` take a core dump, and `heap` says where its heap is broken. In `database` it is one command: the block at `0x642f80`.
   In 20 core dumps with glibc 2.31, 2.39, 2.42 and 2.44, `heap` has the 7,040 blocks that the programs printed. Between two broken blocks it leaves some out, which was 8 of them.
 
+Fixed after round 2, each one a command that did not take what another one takes:
+- **`run` and `links` wanted another folder in `--libraries`.** `rootfs/lib` works in both now. When no folder has the loader, `run` says that the libraries are those of Debian.
+- **`write:` in `--at` did not take a sum.** `write:0x567960+0x150:4` works, as in `--read`.
+- **`strings program gc` did not show `"gc"`.** Strings of one to three letters are there for who looks for them, when something uses them.
+- **`run --stdin /dev/null` failed.** It works, and so does `<(...)` of a shell.
+
 From round 2, not fixed yet. The first ones cost most:
 
 | What | Seen in | Example |
@@ -121,13 +128,8 @@ From round 2, not fixed yet. The first ones cost most:
 | Code of the C++ library fills a function | `ledger`, both groups | one line for each `std::string::push_back` |
 | One command for each function | most exercises | the code of all the own functions of a library, without stubs |
 | A table of virtual functions looks like a text | `ledger` | `lea rcx, [rip + 0x1ae783] ; "Pd@"`, and it is the one of `NewFormat` |
-| `run` and `links` want another folder in `--libraries` | `firmware-wifi` | `rootfs/lib` works in `links` and not in `run`. A folder without the loader is ignored without a message |
-| `write:` in `--at` does not take a sum | `engine` | `write:0x567960+0x150:4`, and `--read` takes it |
-| `strings` with a text leaves out short ones | `engine` | `strings program gc` does not show `"gc"` |
 | A string with one letter has no text in a note | `firmware-wifi` | `(no name)` in place of `"\\"` |
-| `run` keeps the end of a long output, and does not say it | `ledger`, `versions`, `crush` | an option to save all of it, as raw bytes |
 | `functions --own` starts with pieces of the stubs | `ledger` | about 30 rows such as `sub_40101e`, of 2 bytes |
-| `run --stdin /dev/null` fails | `versions` | "there is no file /dev/null" |
 | gander uses the default context of Docker | our own work | after Docker Desktop started, its images were not there |
 
 ## What others do, and what we took

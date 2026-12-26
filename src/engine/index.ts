@@ -72,7 +72,7 @@ export { LibraryStore } from "./debugging/libraryStore.ts";
 export { qemuProgram } from "./debugging/qemuServer.ts";
 export { type Condition, parseCondition } from "./debugging/condition.ts";
 export { systemCallName, systemCallNumber } from "./debugging/systemCalls.ts";
-export type { FileNames } from "./debugging/expression.ts";
+export { type FileNames, parseNumber } from "./debugging/expression.ts";
 export { type MemoryAnswer, type MemoryQuestion, parseMemoryQuestion } from "./debugging/readMemory.ts";
 export type { WatchQuestion, Write } from "./debugging/watches.ts";
 export { type ProgramStop, runProgram, type StopBlock } from "./debugging/runProgram.ts";

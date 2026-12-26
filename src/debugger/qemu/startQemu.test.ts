@@ -38,9 +38,13 @@ test("the container gets new copies of the input and of what the peers say, beca
   expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve any 80 /given/peer0-0\nsend udp 8080 /given/peer1-0 /given/peer1-1"]);
 });
 
-test("the input can be a device", async () => {
-  const given = await copyGiven(join(folder, "running"), "/dev/null", []);
-  expect(await Bun.file(join(given, "input")).text()).toBe("");
+test("the input can be /dev/null, or what `<(...)` of a shell gives", async () => {
+  const pipe = join(folder, "pipe");
+  await Bun.$`mkfifo ${pipe}`;
+  const writer = Bun.spawn(["sh", "-c", 'echo hello > "$0"', pipe]); // the shell of Bun would wait here for the reader
+  const given = await copyGiven(join(folder, "running"), pipe, [{ kind: "send", protocol: "any", port: 80, files: ["/dev/null"] }]);
+  expect(await writer.exited).toBe(0);
+  expect(await Promise.all(["input", "peer0-0"].map((name) => Bun.file(join(given, name)).text()))).toEqual(["hello\n", ""]);
 });
 
 test("a Docker that does not answer is not one without the image", async () => {

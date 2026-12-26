@@ -53,6 +53,13 @@ test("a short one that nothing uses is only there for who looks for it", () => {
   expect(find("B c0\0long enough\0", [], "c0")).toEqual([[0, "B c0"]]);
 });
 
+test("one of two or three letters is there for who looks for it, when something uses it", () => {
+  expect(find("gc\0B\0mgc\0gc\0", [0, 6], "gc")).toEqual([[0, "gc"], [6, "gc"]]); // nothing uses the others
+  expect(find("\\\0", [0], "\\")).toEqual([[0, "\\"]]);
+  expect(find("gc\0long enough\0", [0])).toEqual([[3, "long enough"]]);
+  expect(find(Uint8Array.of(0x67, 0x63, 0xff, 0), [0], "gc")).toEqual([]); // it has no end
+});
+
 test("the strings of Rust and Go have no zero, and each one ends where the next starts", () => {
   expect(find("cannot read file -> Zero", [0, 12, 16])).toEqual([[0, "cannot read "], [12, "file"], [16, " -> Zero"]]);
   expect(find("cannot read file -> Zero\0", [0, 7, 12, 16, 20], "e")).toEqual([[7, "read "], [12, "file"], [20, "Zero"]]);

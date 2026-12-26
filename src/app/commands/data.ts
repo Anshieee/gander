@@ -23,7 +23,7 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   strings: {
     needs: "code", inProject: "eachFile",
-    summary: "The strings in the data, and what uses each one. Also the texts that the code compares or writes as numbers, with the address of the code. With a text, only those that have it. Without one, short ones that nothing uses are left out",
+    summary: "The strings in the data, and what uses each one. Also the texts that the code compares or writes as numbers, with the address of the code. With a text, only those that have it. Without one, those with less than 4 letters and short ones that nothing uses are left out",
     args: "[text]",
     run: (opened, [text = ""]) => {
       const found = findStrings(opened, text);

@@ -13,7 +13,7 @@ table: `gander uses ./a.out .data.rel.ro+0x138` says which code uses it.
 
 - `parse.cold` is a part of `parse` that the compiler moved away. It is at the end of its listing.
 - The column `uses` of `functions` finds the functions that many others use. `gander uses` has the rows that it counts.
-- `strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out short strings that nothing uses.
+- `strings` looks in any case, so `ERR` also finds `stderr`. Without a text it leaves out those with less than 4 letters, and short ones that nothing uses.
 - In Rust and Go a string has no end in the file, so gander ends it where the next one starts. A string can have more text than the program uses.
 - Every command also takes the name of the symbol, such as `_ZNK5Shape4areaEv`. Use that one when an answer says that a name can be many
   addresses: `symbols` and `imports` show both.

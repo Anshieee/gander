@@ -26,6 +26,8 @@ export const SERVER = join(FIXTURES, "server");
 export const NETWORK = join(FIXTURES, "network");
 /** It returns to a bad address, or calls one. */
 export const RETURNS = join(FIXTURES, "returns");
+/** It writes 20000 bytes, and then it crashes, or waits when it has an argument. It has debug information. */
+export const LOUD = join(FIXTURES, "loud");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 

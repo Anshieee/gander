@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { ConnectionEnded, numberOf, type QemuProgram, type StopReason } from "../../debugger/index.ts";
+import { ConnectionEnded, numberOf, type Output, type QemuProgram, type StopReason } from "../../debugger/index.ts";
 import { type Address, address, endsSoon, hex } from "../../shared/index.ts";
 import type { FindFile, ModuleFiles } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -205,7 +205,7 @@ export class DebugSession implements Run {
   }
 
   /** The last thing that the process wrote. After `stop` it is complete. */
-  get output(): string {
+  get output(): Output {
     return this.process.output;
   }
 
@@ -279,7 +279,7 @@ export class DebugSession implements Run {
     const { process } = this;
     const { reason } = process.stop;
     const common = { kind: "process", waitsFor: null, result: null, steps: null } as const;
-    if (process.ended) return { ...common, at: null, stopped: await stopText(process), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output };
+    if (process.ended) return { ...common, at: null, stopped: await stopText(process), isBad: reason.kind === "killed", ended: true, registers: [], stack: [], threads: [], calls: [], output: process.output.text };
     const [{ registers, memory, threads, frames, states }, stopped] = await Promise.all([takeSnapshot(process, this.places.files), stopText(process)]);
     this.live.stopped(memory);
     this.variablesOfCalls.stopped(states);
@@ -290,7 +290,7 @@ export class DebugSession implements Run {
     const calls = frames.map((frame) => this.places.callOf(frame));
     const first = calls[0]!;
     return {
-      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output, ...(await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE))),
+      ...common, ended: false, at: first.at, isBad: reason.kind === "signal", output: process.output.text, ...(await this.values.describe(registers, (at) => memory.read(at, STACK_SIZE))),
       threads: threads.map(({ id, name }) => ({ id, name: `${name} ${numberOf(id)}`.trim(), isActive: id === process.thread })),
       stopped: stoppedText(stopped, first), calls,
     };

@@ -1,4 +1,4 @@
-import { type Connected, numberOf, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, type Stop, Target, type Thread } from "../../debugger/index.ts";
+import { type Connected, numberOf, type Output, type ProcessRegions, type QemuProgram, type Region, type RegisterValues, type Stop, Target, type Thread } from "../../debugger/index.ts";
 import { type Decoder, openDecoder } from "../../decoder/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -62,7 +62,7 @@ export class Process {
       await process.close();
       return { problem: `the program ended before its first instruction${connected.output.text === "" ? "" : `: ${connected.output.text.trim()}`}` };
     }
-    if (typeof server === "string") connected.output.text = ""; // gdbserver wrote it, and not the program
+    if (typeof server === "string") connected.output.startAgain(); // gdbserver wrote it, and not the program
     return process;
   }
 
@@ -95,8 +95,8 @@ export class Process {
   }
 
   /** The last thing that the process wrote. */
-  get output(): string {
-    return this.connected.output.text;
+  get output(): Output {
+    return this.connected.output;
   }
 
   get ended(): boolean {
