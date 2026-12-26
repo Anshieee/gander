@@ -142,6 +142,13 @@ test("a table without a check ends where the code points to other data", () => {
   expect(entry).toMatchObject({ switches: [{ targets: [at(14), at(15)], size: "inferred" }], computedJumps: [] });
 });
 
+test("a table without a check ends where the table of another switch starts", () => {
+  // 0: test esi, esi; 2: je 11; 4: jmp [rdi*8 + 0x2000]; 11: cmp edi, 2; 14: jae 25; 16: mov eax, edi; 18: jmp [rax*8 + 0x2010]; 25: ret; 26: ret; 27: ret
+  const [entry] = discover("85f6 7407 ff24fd00200000 83ff02 7309 89f8 ff24c510200000 c3 c3 c3", {}, BigUint64Array.of(at(26), at(27), at(27), at(26)));
+  const switches = entry?.kind === "code" ? entry.switches.map(({ from, targets }) => ({ from, targets })) : [];
+  expect(switches.sort((a, b) => Number(a.from - b.from))).toEqual([{ from: at(4), targets: [at(26), at(27)] }, { from: at(18), targets: [at(27), at(26)] }]);
+});
+
 test("a case of a table without a check can be in code that is far from the function", () => {
   // 0: mov eax, [0x2020]; 7: jmp [rdi*8 + 0x2000]; 14: ret; 15: ret; 16: ret, another function; 17: ret; 18 is not code
   const hex = "8b042520200000 ff24fd00200000 c3 c3 c3 c3 06";

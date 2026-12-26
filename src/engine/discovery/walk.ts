@@ -22,7 +22,7 @@ export interface Walk {
   exits: { kind: "call" | "jump"; from: number; to: Address | null; slot: Address | null }[];
   switches: { from: number; table: Address | null; size: Switch["size"]; targets: Address[]; first: bigint | null; otherwise: Address | null }[];
   computedJumps: number[];
-  /** Data that the code points to. */
+  /** Data that the code points to, and the tables of its switches. */
   data: Address[];
   /** Code whose address the code computes, as when it gives a function to another one. */
   codeReferences: number[];
@@ -120,6 +120,7 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
 
   const choose = (found: Walk["switches"][number], values: PathValues) => {
     walk.switches.push(found);
+    if (found.table !== null) walk.data.push(found.table);
     const chosen = values.fork();
     for (const to of new Set(found.targets)) jump(found.from, to, chosen);
   };
