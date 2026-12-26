@@ -21,6 +21,9 @@ export interface Rows { length: number | null; usual?: number; ifEmpty?: string;
 /** One thing with a long part, such as the code of a function. `length` and the range are about the lines of that part, `usual` is how many are printed without a limit. `short`: the other lists that can be long, which the text cuts. */
 export interface Report { length: number; usual?: number; short?: readonly string[]; report(start: number, end: number): Row }
 
+/** What a file says can have letters that move the cursor or change the terminal. */
+export const forTerminal = (text: string) => text.replace(/[^\P{Cc}\n\t]/gu, (letter) => `\\x${letter.charCodeAt(0).toString(16).padStart(2, "0")}`);
+
 /** Longer cells, such as the names of C++ templates, move only their own row. */
 const MAX_WIDTH = 60;
 
@@ -29,7 +32,7 @@ const oneLine = (text: string) => (/[\n\r\t]|^ | $|^$/.test(text) ? JSON.stringi
 
 const isEmpty = (value: Value | undefined) => value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 
-const cellText = (value: Value | undefined) => cut(isEmpty(value) ? "-" : typeof value === "string" ? oneLine(value) : Array.isArray(value) ? value.map((each) => oneLine(String(each))).join(", ") : String(value));
+const cellText = (value: Value | undefined) => cut(forTerminal(isEmpty(value) ? "-" : typeof value === "string" ? oneLine(value) : Array.isArray(value) ? value.map((each) => oneLine(String(each))).join(", ") : String(value)));
 
 /** Some strings have thousands of letters. JSON has all of them. */
 const MAX_LETTERS = 300;
@@ -42,9 +45,6 @@ export function toText(rows: readonly Row[]): string {
   const widths = header.map((title, i) => cells.reduce((width, row) => Math.max(width, Math.min(MAX_WIDTH, row[i]!.length)), title.length));
   return [header, ...cells].map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd()).join("\n");
 }
-
-/** What a file says can have letters that move the cursor or change the terminal. */
-export const forTerminal = (text: string) => text.replace(/[^\P{Cc}\n\t]/gu, (letter) => `\\x${letter.charCodeAt(0).toString(16).padStart(2, "0")}`);
 
 const MAX_LINES = 40;
 

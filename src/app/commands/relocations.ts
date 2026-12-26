@@ -10,9 +10,13 @@ const USUAL = 100;
 /** Such as `0x3000 R_X86_64_COPY table (not in these bytes)`. */
 const relocationText = ({ address, type, symbol, isDone }: Relocation) => `${hex(address)} ${type}${symbol === null ? "" : ` ${symbol}`}${isDone ? "" : " (not in these bytes)"}`;
 
-/** For an instruction. null: the loader does not change it. */
-export function relocationsNote(opened: OpenImage, at: Address, size: number): string | null {
-  const found = opened.relocations.ofLoader(at, size);
+/** Bytes in the answer, such as those of an instruction. */
+interface Shown { address: Address; bytes: Uint8Array }
+
+/** For an instruction. `before`: the one in the row before, which already says what the loader writes in both. null: there is nothing to say. */
+export function relocationsNote(opened: OpenImage, { address: at, bytes }: Shown, before: Shown | null): string | null {
+  const isNext = before !== null && before.address + BigInt(before.bytes.length) === at;
+  const found = opened.relocations.ofLoader(at, bytes.length).filter(({ address }) => !isNext || address >= at);
   if (found.length === 0) return null;
   const nameOf = ({ to }: Relocation) => (to === null ? null : opened.names.at(to));
   return `the loader writes here: ${found.map((each) => [relocationText(each), nameOf(each)].filter(Boolean).join(" ")).join(", ")}`;

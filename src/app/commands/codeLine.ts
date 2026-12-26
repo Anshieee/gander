@@ -19,21 +19,21 @@ export function numberNotes(instruction: string, reference: Reference | null): s
   return [...(name && !instruction.includes(name) ? [name] : []), ...(letters ? [letters] : [])];
 }
 
-/** All that gander knows about a row of code. Empty: nothing more than the instruction. */
-export function notesOf(row: ListingRow, opened: OpenImage): string {
+/** All that gander knows about a row of code. `before`: the row before it in the answer, if there is one. Empty: nothing more than the instruction. */
+export function notesOf(row: ListingRow, opened: OpenImage, before?: ListingRow): string {
   const notes = row.kind !== "instruction" ? [] : [
     ...numberNotes(instructionOf(row), row.reference),
     codeTextsNote(row.texts),
     row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${opened.names.ofFunction(row.meaning.from)})`}`,
     row.meaning?.argument,
     row.neverReturns && "never returns",
-    relocationsNote(opened, row.address, row.bytes.length),
+    relocationsNote(opened, row, before?.kind === "instruction" ? before : null),
   ];
   return [...notes, row.comment && `comment: ${JSON.stringify(row.comment)}`].filter(Boolean).join("; ");
 }
 
 /** Such as `mov edi, dword ptr [r14 + 4]    ; addrinfo->ai_family; domain`. */
-export function instructionText(row: ListingRow, opened: OpenImage): string {
-  const notes = notesOf(row, opened);
+export function instructionText(row: ListingRow, opened: OpenImage, before?: ListingRow): string {
+  const notes = notesOf(row, opened, before);
   return notes ? `${instructionOf(row).padEnd(INSTRUCTION_WIDTH)}; ${notes}` : instructionOf(row);
 }

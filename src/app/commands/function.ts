@@ -22,7 +22,7 @@ export const functionCommand: CodeCommand = {
     const rows = createListing(opened, found);
     const references = rows.flatMap((row) => (row.kind === "instruction" && row.reference ? [row.reference] : []));
     const targets = found.kind === "code" ? found.calls.map(({ to }) => to) : [found.to];
-    const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened) || null }, `${hex(row.address)}  ${instructionText(row, opened)}`));
+    const codeBetween = (start: number, end: number) => rows.slice(start, end).map((row, i, shown) => new Item({ address: hex(row.address), instruction: instructionOf(row), note: notesOf(row, opened, shown[i - 1]) || null }, `${hex(row.address)}  ${instructionText(row, opened, shown[i - 1])}`));
     const name = opened.names.ofFunction(address);
     // Who asks for the next lines has the rest already.
     return { length: rows.length, usual: USUAL_CODE, short: ["usedBy", "calls", "strings", "data"], report: (start, end): Row => (start > 0 ? { address: hex(address), name, code: codeBetween(start, end) } : {

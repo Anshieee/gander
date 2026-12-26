@@ -189,4 +189,5 @@ test("two recordings show only what is not the same", async () => {
 
 test("the letters that control a terminal are not printed", () => {
   expect(forTerminal("a\x1b[2J\tb\n\x9bc")).toBe("a\\x1b[2J\tb\n\\x9bc");
+  expect(toText([{ name: "\x02", to: "main" }])).toBe("name  to\n\\x02  main"); // as wide as it is on the screen
 });
