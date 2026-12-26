@@ -2,13 +2,13 @@ import type { CallFrames, DebugFunction, Image } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
-import { behavesLikeFunction, isWholeFunction } from "./behavior.ts";
+import { behavesLikeFunction, continuesFunction, isWholeFunction } from "./behavior.ts";
 import { findNext, isInRanges, sortAddresses } from "./closest.ts";
 import type { Corrections } from "../corrections/corrections.ts";
 import { Endless } from "./endless.ts";
 import { Extents } from "./extents.ts";
 import { findPointers } from "./findPointers.ts";
-import { findGaps, functionsIn } from "./gaps.ts";
+import { findGaps, functionsIn, hasNoPadding } from "./gaps.ts";
 import { Jumps } from "./jumps.ts";
 import { Parts } from "./parts.ts";
 import { type Reference, referencesBetween, referencesIn, sortReferences } from "./references.ts";
@@ -51,10 +51,10 @@ export class Walker {
 
   constructor(private readonly code: Code, private readonly memory: Memory, private readonly image: Image, debugFunctions: readonly DebugFunction[], private readonly stubs: StubFinder, callFrames: () => CallFrames, corrections: Corrections) {
     this.extents = new Extents(code, [...image.codeExtents, ...debugFunctions.flatMap(({ ranges }) => ranges.slice(0, 1))]);
-    this.known = new Set(this.positions([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
+    this.known = new Set(this.code.positionsOf([...image.functionHints.map((hint) => hint.address), ...debugFunctions.map(({ ranges }) => ranges[0]!.start)]));
     this.told = new Told(code, memory, corrections);
     for (const [position, isStart] of this.told.starts) this.known[isStart ? "add" : "delete"](position);
-    this.entries = new Set(this.positions(image.guardedCode.map(({ landingPad }) => landingPad)));
+    this.entries = new Set(this.code.positionsOf(image.guardedCode.map(({ landingPad }) => landingPad)));
     this.starts = SortedPositions.from(this.known);
     this.endless = new Endless(code, memory, stubs, image.symbols, corrections);
     this.parts = new Parts(code, memory, image, stubs, callFrames, this.told);
@@ -75,13 +75,14 @@ export class Walker {
     yield* this.follow(this.starts);
     yield* this.closeTables();
     // Last, because a pointer can also lead to a case of a switch, which is not a function.
-    yield* this.followPointers(this.positions(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
-    yield* this.follow(this.add(this.positions([this.main]), "call")); // the function before it can seem to go on into it
+    yield* this.followPointers(this.code.positionsOf(this.image.pointers.map(({ to }) => to).filter((to) => !this.code.isData(to))));
+    yield* this.follow(this.add(this.code.positionsOf([this.main]), "call")); // the function before it can seem to go on into it
     const { likely, others } = findPointers(this.code, this.memory, this.stubs, this.image);
     yield* this.followPointers(likely);
-    yield* this.fillGaps();
+    const parts = yield* this.fillGaps();
     // After the gaps, because the function of a switch can be in one, and then its cases are not functions.
     yield* this.tryPointers(others);
+    yield* this.followParts(parts);
     yield* this.joinParts();
     const walks = [...this.walks.values()];
     this.finish({
@@ -115,7 +116,6 @@ export class Walker {
     return walk;
   }
 
-  /** The function that the start of the program gives to the libc to run as `main`. */
   get main(): Address | null {
     return findMain(this.image.entry, this.code, (start) => (this.stubs.stubAt(start) ? null : this.walkOf(start)));
   }
@@ -167,21 +167,33 @@ export class Walker {
     return isWholeFunction(walk, this.code, this.known, (place) => this.isReached(place)) ? walk : null;
   }
 
-  /** Finds the functions that nothing calls, in the code that nothing reached. */
-  private *fillGaps(): Generator<void, void> {
-    const functions = [...this.starts].filter((start) => !this.stubs.stubAt(start));
-    const isPacked = functions.filter((start) => this.code.isAligned(start)).length < functions.length / 2;
-    const reached = [...this.walks.values()].flatMap(({ ranges }) => ranges);
+  /** Finds the functions that nothing calls, in the code that nothing reached. Gives the places there that continue a function. */
+  private *fillGaps(): Generator<void, number[]> {
+    const isPacked = hasNoPadding([...this.starts].filter((start) => !this.stubs.stubAt(start)), this.code);
     const entries = SortedPositions.from(this.entries);
     const found: number[] = [];
-    for (const gap of findGaps(reached, this.code.places())) {
+    const parts: number[] = [];
+    for (const gap of findGaps([...this.walks.values()].flatMap(({ ranges }) => ranges), this.code.places())) {
       found.push(...this.stubs.unusedIn(gap));
-      found.push(...functionsIn(gap, this.code, isPacked, (position) => this.walkUnused(position, entries)));
+      for (const { position, walk } of functionsIn(gap, this.code, isPacked, (position) => this.walkUnused(position, entries))) {
+        (continuesFunction(walk, position, this.code) ? parts : found).push(position);
+      }
       yield;
     }
     yield* this.follow(this.add(found, "call"));
     yield* this.closeTables();
     yield* this.followPointers([]); // what the new code points to
+    return parts;
+  }
+
+  /** Gives the places that continue a function to the one before them. A function that jumps to one says better whose it is, so this is after all of them. */
+  private *followParts(parts: readonly number[]): Generator<void, void> {
+    yield* this.follow(this.addNew(parts.filter((position) => !this.isReached(position)), (position) => {
+      const start = this.starts.atOrBefore(position);
+      return start === undefined || this.stubs.stubAt(start) !== null || this.code.regionEnd(start) <= position;
+    }));
+    yield* this.closeTables();
+    yield* this.followPointers([]);
   }
 
   /** Takes the parts that the compiler moved away to their functions, now that everything that goes to them is known. */
@@ -218,7 +230,7 @@ export class Walker {
         for (const { kind, to, slot } of walk.exits) {
           const position = to === null ? null : this.code.positionOf(to);
           const target = this.stubs.reachedBy(to, slot);
-          if (target?.kind === "function") calls.push(...this.positions([target.address]));
+          if (target?.kind === "function") calls.push(...this.code.positionsOf([target.address]));
           if (position !== null) (kind === "call" ? calls : jumps).push(position);
           else if (kind === "jump") walk.canReturn = true;
         }
@@ -232,7 +244,8 @@ export class Walker {
       let changed = this.add(calls, "call");
       if (changed.length === 0) changed = this.endless.update(this.walks);
       if (changed.length === 0) {
-        changed = this.addJumps(waiting);
+        const { places, isFunction } = this.jumps.read(waiting, this.walks, this.starts, (position) => this.isReached(position));
+        changed = this.addNew(places, isFunction);
         waiting.clear();
       }
       if (changed.length === 0) return;
@@ -246,18 +259,10 @@ export class Walker {
     return walkFunction(pieces, {
       code, memory, dataAfter,
       otherEntries: pieces.flatMap((piece) => [...entries.between(piece.start + 1, piece.end)]),
-      importOf: ({ flow, memory: slot }) => {
-        const target = flow.kind === "call" ? stubs.reachedBy(flow.to, slot) : undefined;
-        return target?.kind === "import" ? target.import : null;
-      },
+      importOf: (instruction) => stubs.importCalledBy(instruction),
       toldTargets: (jump) => this.told.targetsAt(jump),
       neverReturns: (call) => this.endless.endsAt(start, call),
     });
-  }
-
-  private addJumps(from: ReadonlySet<number>): number[] {
-    const { places, isFunction } = this.jumps.read(from, this.walks, this.starts, (position) => this.isReached(position));
-    return this.addNew(places, isFunction);
   }
 
   /** Adds the places that are new, and gives the functions to walk because of them. */
@@ -291,10 +296,5 @@ export class Walker {
     const start = this.starts.atOrBefore(position);
     const walk = start === undefined ? undefined : this.walks.get(this.parts.functionOf(start));
     return walk?.ranges.some((range) => position >= range.start && position < range.end) ?? false;
-  }
-
-  /** The positions of the addresses that have code. */
-  private positions(addresses: readonly (Address | null)[]): number[] {
-    return addresses.map((at) => (at === null ? null : this.code.positionOf(at))).filter((position) => position !== null);
   }
 }

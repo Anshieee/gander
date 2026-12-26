@@ -15,6 +15,7 @@ test("a pointer to code without alignment leads to a function when the code uses
   expect(isFunction("48895c24f8 c3")).toBeTrue(); // mov [rsp - 8], rbx; ret, which only keeps rbx
   expect(isFunction("55 4889e5 48895df8 5d c3")).toBeTrue(); // push rbp; mov rbp, rsp; mov [rbp - 8], rbx; pop rbp; ret, which keeps it too
   expect(isFunction("55 4889fd 48895df8 5d c3")).toBeFalse(); // the same with mov rbp, rdi, so it gives rbx to someone else
+  expect(isFunction("53 488b03 5b c3")).toBeTrue(); // push rbx; mov rax, [rbx]; pop rbx; ret, which reads a variable that has no value
   expect(isFunction("488b00 c3")).toBeFalse(); // mov rax, [rax]; ret
   expect(isFunction("e8f9ffffff 488b00 c3")).toBeTrue(); // call 0; mov rax, [rax]; ret
   expect(isFunction("85ff 7404 488b03 c3 c3")).toBeFalse(); // test edi, edi; je +4; mov rax, [rbx]; ret; ret

@@ -25,20 +25,25 @@ export function findGaps(reached: readonly Piece[], places: readonly Piece[]): P
   return gaps;
 }
 
+/** Most functions of an image do not start at a multiple of 16, so it has no padding between them. */
+export function hasNoPadding(functions: readonly number[], code: Code): boolean {
+  return functions.filter((start) => code.isAligned(start)).length < functions.length / 2;
+}
+
 /**
  * The functions in a gap, one after the other. Other code can also be there, such as a case of a switch that gander does not
  * understand, so a function must start after padding, at a multiple of 16. `isPacked`: the functions of this image have no padding.
  * `walk` gives null when the code at a position cannot be a function.
  */
-export function functionsIn({ start, end }: Piece, code: Code, isPacked: boolean, walk: (position: number) => Walk | null): number[] {
-  const found: number[] = [];
+export function functionsIn({ start, end }: Piece, code: Code, isPacked: boolean, walk: (position: number) => Walk | null): { position: number; walk: Walk }[] {
+  const found: { position: number; walk: Walk }[] = [];
   let isAfterFunction = false;
   for (let from = start; from < end;) {
     const at = skipPadding(code, from, end);
     if (at === end) break;
     const canStart: boolean = isPacked || (code.isAligned(at) && (at > from || isAfterFunction));
     const walked: Walk | null = canStart ? walk(at) : null;
-    if (walked) found.push(at);
+    if (walked) found.push({ position: at, walk: walked });
     isAfterFunction = walked !== null;
     from = walked ? walked.ranges.findLast((range) => range.start < end)!.end : nextPadding(code, at, end);
   }
