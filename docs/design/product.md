@@ -197,7 +197,7 @@ also in the pages that protect the stack of a thread, where gdb shows zeros. The
 program and not to the one in libc, where gdb starts, because after `abort` that one says nothing. gander does not open a core dump of another build of the program, and gdb only warns.
 
 A core dump is also a file for the commands about data, as in Ghidra and `objdump`: `gander strings core`, `bytes`, `uses` and `mappings` read the memory of the process
-without the program. What Linux left out is missing there, and it is not zeros.
+without the program. What Linux left out is missing there, and it is not zeros. `gander heap core` goes through the blocks of glibc and says where the first broken one is, as pwndbg does.
 
 `gander routes <file> <function>` shows how data from outside can get to a function. For each input of the program, such as
 `recv` or `fread`, it finds the closest function that reaches both:

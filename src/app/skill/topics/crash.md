@@ -18,4 +18,14 @@ gander bytes core "/usr/bin/app+0x21dd88" 8    # a distance from the start of a 
 gander uses core 0x636888               # which places of memory have this address
 ```
 
+`heap` reads the blocks of malloc from glibc, also without symbols. When `free` or `malloc` crashes, it says where the heap is broken:
+
+```sh
+gander heap core                # each heap, and the first broken block. Most times the block before it wrote too much
+gander heap core 0x642f80       # the block that has this address, with the ones next to it, their bytes and who points to them
+gander heap core all --limit 50
+```
+
+`cached` is a block that the program freed and that waits in the cache of its thread. A small one that waits in another list looks `used`.
+
 A core dump needs the libraries of the computer that crashed. Without one, the calls end there, and `title` says which file is missing.

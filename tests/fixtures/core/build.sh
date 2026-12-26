@@ -51,3 +51,12 @@ env -i DEBUGINFOD_URLS= HOME=/ /usr/bin/gdb -q -batch -ex 'print first' -ex 'pri
   ./stateful dump 2>&1 | sed -n '/^\$1/,$p' > state.txt
 gzip -9 -c dump > stateful.core.gz
 rm dump
+
+# heap.txt and heap-broken.txt are the blocks that the program printed. In the second one it wrote over the end of a block.
+gcc -O0 -pthread heap.c -o heap
+for name in heap heap-broken; do
+  env -i ./heap $([ $name = heap ] || echo x) > $name.txt || true
+  gzip -9 -c dump > $name.core.gz
+  rm dump
+done
+rm heap
