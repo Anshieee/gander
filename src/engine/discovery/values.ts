@@ -74,7 +74,7 @@ export class PathValues {
   }
 
   /** Follows one instruction, except for the choice of a conditional jump. */
-  apply({ operation, writes, writesMemory, writesFlags, flow }: Instruction): void {
+  apply({ operation, access, writes, writesMemory, writesFlags, flow }: Instruction): void {
     const result = "to" in operation ? { register: operation.to, value: this.resultOf(operation) }
       : operation.kind === "addNumber" ? { register: operation.register, value: unknown(operation.number) }
       // `sub edi, 5` compares, and writes the register too.
@@ -84,7 +84,9 @@ export class PathValues {
     if (operation.kind === "compareMemory") this.compared = { value: this.load(operation.operand, operation.width), with: operation.with };
     if (operation.kind === "addNumber" && operation.isSubtraction && operation.number < 0n) this.compared = { value: this.register(operation.register), with: -operation.number };
     const stored = operation.kind === "store" && operation.from !== null && operation.width >= 4 ? this.register(operation.from) : null;
-    const place = operation.kind === "store" ? this.placeOf(operation.at, operation.width) : null;
+    // `rep stosq` writes many times, and its register goes with it.
+    const isOnePlace = access !== null && access.width > 0 && (access.base === null || ((writes >> access.base) & 1) === 0);
+    const place = operation.kind === "store" ? this.placeOf(operation.at, operation.width) : writesMemory && isOnePlace ? this.placeOf(access, access.width) : null;
     const changed = flow.kind === "call" ? CHANGED_BY_CALLS : writes;
     for (let register = 0; changed >> register; register++) if ((changed >> register) & 1) this.registers[register] = unknown();
     if (writesMemory || flow.kind === "call") this.forget(place);
