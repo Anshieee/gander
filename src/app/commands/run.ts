@@ -4,6 +4,7 @@ import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
 import { fileNames } from "./fileNames.ts";
+import { OutputFile } from "./outputFile.ts";
 import { describeStop } from "./stop.ts";
 import { findWatched } from "./watched.ts";
 
@@ -12,8 +13,8 @@ export const runCommands: Record<string, ProcessCommand> = {
     needs: "process",
     summary: "Run the program in QEMU: where it stops, with its calls, variables and registers",
     args: "[-- argument ...]",
-    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "root", "record", "get", "libraries", "debug"],
-    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, isRoot, server, record, gets }) => {
+    options: ["at", "if", "stops", "read", "seconds", "stdin", "env", "serve", "send", "root", "record", "get", "output", "libraries", "debug"],
+    run: async (opened, args, path, places, { at, condition, reads, stops, seconds, input, variables, serve, send, isRoot, server, record, gets, output }) => {
       const stopAt: { text: string; address: Address | null; isImport: boolean }[] = [];
       const systemCalls: number[] = [];
       const writes: WatchQuestion[] = [];
@@ -86,6 +87,8 @@ export const runCommands: Record<string, ProcessCommand> = {
         wantedFiles.set(from, to);
       }
       if (server !== null && gets.length > 0) return { problem: "only the QEMU of gander can give the files of the program, so --get does not go with --debug" };
+      if (server !== null && output !== null) return { problem: "with --debug, the server can write too, so --output does not go with it" };
+      const written = output === null ? null : new OutputFile(output);
       const scope = await LinkScope.open(path, places);
       const findFile = async (module: Parameters<LinkScope["findModule"]>[0]) => {
         const link = "problem" in scope ? null : await scope.findModule(module);
@@ -93,9 +96,10 @@ export const runCommands: Record<string, ProcessCommand> = {
       };
       let recorded: Recorded | null = null;
       let left: ReadonlyMap<string, Uint8Array> = new Map();
-      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
+      const program = server ?? await qemuProgram(opened.image, path, places, { words: args.map(quoteWord).join(" "), input, variables, peers, isRoot, record: record === null ? null : (all) => { recorded = all; }, onOutput: written && written.add, results: gets.length === 0 ? null : { paths: [...wantedFiles.keys()], give: (files) => { left = files; } } });
       const answer = await runProgram(opened, path, program, findFile, new LibraryStore(join(userFolders().cache, "libraries")), { places: stopAt, systemCalls, writes, badWrites, condition: wants, reads: wanted, stops, seconds }, (text) => console.error(`${basename(path)}: ${text}`));
       if ("problem" in answer) return answer;
+      if (written !== null) answer.at(-1)!.notes.push(await orProblem(written.path, async () => `${written.path} has the ${written.close()} bytes that the program wrote`));
       if (record !== null) answer.at(-1)!.notes.push(await orProblem(record, () => save(record, recorded, path)));
       for (const [from, to] of wantedFiles) {
         const bytes = left.get(from);

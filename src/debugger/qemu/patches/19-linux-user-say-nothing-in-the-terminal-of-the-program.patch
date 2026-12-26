@@ -1,0 +1,38 @@
+linux-user: say nothing in the terminal of the program
+
+QEMU wrote there when the debugger ended the program, and when a signal did. The debugger knows both, and the lines looked like output of the program.
+
+
+diff --git a/gdbstub/gdbstub.c b/gdbstub/gdbstub.c
+index a8d599049ca5ea0a0d3a3eb134508cbe2e134a87..94225f8e036786712d665ffc4e7ec18ed694a0cb 100644
+--- a/gdbstub/gdbstub.c
++++ b/gdbstub/gdbstub.c
+@@ -1433,7 +1433,6 @@ static void handle_v_kill(GArray *params, void *user_ctx)
+ {
+     /* Kill the target */
+     gdb_put_packet("OK");
+-    error_report("QEMU: Terminated via GDBstub");
+     gdb_exit(0);
+     gdb_qemu_exit(0);
+ }
+@@ -2087,7 +2086,6 @@ static int gdb_handle_packet(const char *line_buf)
+         break;
+     case 'k':
+         /* Kill the target */
+-        error_report("QEMU: Terminated via GDBstub");
+         gdb_exit(0);
+         gdb_qemu_exit(0);
+         break;
+diff --git a/linux-user/signal.c b/linux-user/signal.c
+index c68b4e6c208323bbac50ef49cf19eb18d0fe8442..25ea8895016f49efa2fc05b657489e9497c97546 100644
+--- a/linux-user/signal.c
++++ b/linux-user/signal.c
+@@ -837,8 +837,6 @@ void dump_core_and_abort(CPUArchState *env, int target_sig)
+         getrlimit(RLIMIT_CORE, &nodump);
+         nodump.rlim_cur=0;
+         setrlimit(RLIMIT_CORE, &nodump);
+-        (void) fprintf(stderr, "qemu: uncaught target signal %d (%s) - %s\n",
+-            target_sig, strsignal(host_sig), "core dumped" );
+     }
+ 
+     preexit_cleanup(env, 128 + target_sig);

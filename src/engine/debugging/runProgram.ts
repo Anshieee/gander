@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Heard, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Heard, KnownBlock, Met, Output, Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -14,6 +14,7 @@ import { MEMORY_SIGNALS } from "./signals.ts";
 import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
 import type { WatchQuestion, Write } from "./watches.ts";
+import { cutNotes, linesOf } from "./written.ts";
 
 /** `address` null: gander does not have its file. */
 export interface StopCall { where: string; address: Address | null }
@@ -76,8 +77,6 @@ const MAX_STARTED = 16;
 /** How long a server can take to stop the program and to describe it after the time of the user, in milliseconds. */
 const MAX_SILENCE = 3000;
 
-const linesOf = (text: string) => (text === "" ? [] : text.trimEnd().split("\n"));
-
 /** Runs a program from its start, and says what it had each time that it stopped. */
 export async function runProgram(open: OpenImage, path: string, server: string | QemuProgram, findFile: FindFile, store: LibraryStore, limits: RunLimits, say: (text: string) => void): Promise<ProgramStop[] | { problem: string }> {
   let processes: Processes<NextStop> | null = null;
@@ -96,7 +95,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   processes = new Processes(run, (process) => nextStop(process, findFile, limits));
   const stops: ProgramStop[] = [];
   let end: "ended" | "silent" | "late" | null = null;
-  let output = ""; // a server can say more when gander ends the program
+  let output: Pick<Output, "text" | "cutFrom"> = { text: "", cutFrom: null }; // a server can say more when gander ends the program
   let isGone = false;
   const silent = Promise.withResolvers<"silent">();
   const timers: Timer[] = [];
@@ -150,7 +149,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
-        if (view === null && process === run && stops.length === 0) return { problem: `the connection ended${run.output === "" ? "" : `: ${run.output.trim()}`}` };
+        if (view === null && process === run && stops.length === 0) return { problem: `the connection ended${run.output.text === "" ? "" : `: ${run.output.text.trim()}`}` };
         if (view === null && process === run) isGone = true;
         // A process that the program made can end well, or start another program. That happens all the time.
         if (view !== null && (process === run || view.isBad)) stops.push(numbered(found.stop, process));
@@ -165,7 +164,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       } else {
         stops.push(numbered(found.stop, process)); // after a signal it can go on, when it has a function for it
       }
-      output = run.output;
+      output = { ...run.output };
     }
   } finally {
     for (const timer of timers) clearTimeout(timer);
@@ -173,7 +172,8 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   }
   const last = stops.at(-1);
   if (!last) return { problem: `the server did not answer after ${limits.seconds} s` };
-  last.output = linesOf(end === null || end === "late" ? output : run.output);
+  if (end === "ended" || end === "silent") output = run.output;
+  last.output = linesOf(output.text);
   last.answers = answers;
   if (end === "ended" && isGone) last.notes.push("the connection ended after this stop");
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
@@ -183,7 +183,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
   if (skipped === 0 && isCrashed && missing.has(BAD_WRITE)) last.notes.push("so the crash is far from every block. It can still be a write outside of one, with an offset that is too large: bad-write does not see those");
-  last.notes.push(...peerNotes, ...startedNotes(all));
+  last.notes.push(...cutNotes(output, server), ...peerNotes, ...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
 

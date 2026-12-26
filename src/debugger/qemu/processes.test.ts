@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Connected } from "../connect.ts";
+import { Output } from "../output.ts";
 import { splitProcesses, type Wants } from "./processes.ts";
 
 function message(kind: string, id: number, data = "") {
@@ -15,7 +16,7 @@ function relay(wants?: Wants) {
   let say: (bytes: Uint8Array) => void = () => {};
   let end = () => {};
   const all: Connected = {
-    output: { text: "" }, ended: Promise.resolve(), interrupt: null,
+    output: new Output(), ended: Promise.resolve(), interrupt: null,
     channel: { send: (bytes) => { told.push(Buffer.from(bytes).toString("latin1")); }, listen: (onBytes, onEnd) => { say = onBytes; end = onEnd; }, close: () => {} },
   };
   return { first: splitProcesses(all, wants), told, say: (...parts: Buffer[]) => say(Buffer.concat(parts)), end: () => end() };

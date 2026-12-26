@@ -1,12 +1,8 @@
 import type { Channel } from "../shared/index.ts";
+import { Output } from "./output.ts";
 
-/** How much of the output to keep. */
-const MAX_OUTPUT = 4096;
 /** How long a command can say nothing after gander leaves it, in milliseconds. */
 const MAX_GOODBYE = 3000;
-
-/** The last thing that a command wrote, which is what gdbserver and the program say. */
-export interface Output { text: string }
 
 export interface Connected {
   channel: Channel;
@@ -56,7 +52,7 @@ async function connectTo(hostname: string, port: number): Promise<Connected | { 
       error: end,
     } });
     return {
-      output: { text: "" },
+      output: new Output(),
       ended: ended.promise,
       interrupt: null,
       channel: {
@@ -70,16 +66,18 @@ async function connectTo(hostname: string, port: number): Promise<Connected | { 
   }
 }
 
-/** The command is for the shell of the user, as if they had typed it. */
-export function runCommand(command: string): Connected & { process: Bun.Subprocess } {
+/** The command is for the shell of the user, as if they had typed it. `onOutput`: gets all that it writes to stderr. */
+export function runCommand(command: string, onOutput: ((bytes: Uint8Array) => void) | null = null): Connected & { process: Bun.Subprocess } {
   // Detached, it cannot ask for a password in the middle of the screen, and it lives until gander says goodbye when the terminal closes.
   const process = Bun.spawn(["/bin/sh", "-c", `exec ${command}`], { stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
-  const output: Output = { text: "" };
+  const output = new Output();
   const ended = Promise.withResolvers<void>();
   let goodbye: Timer | null = null;
   const reading = (async () => {
-    const decoder = new TextDecoder();
-    for await (const bytes of process.stderr) output.text = (output.text + decoder.decode(bytes, { stream: true })).slice(-MAX_OUTPUT);
+    for await (const bytes of process.stderr) {
+      output.add(bytes);
+      onOutput?.(bytes);
+    }
   })();
   return {
     process,

@@ -100,6 +100,7 @@ Fixed after round 1:
 - **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
   In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
 - **`main` of Go was not found**, and only some commands said which names are near. Now all of them do, also `run --at`, with `main.main` first.
+- **`run` kept only the end of a long output, and did not say it.** Now `notes` says how many bytes there were, and `--output` saves all of them. The lines that QEMU wrote there are gone.
 - **A place with an index had no note.** Now `[rax*8 + 0x5100]` is `table[...]`, and `[rcx + rax*8]` too when `rcx` has the address. A program without symbols gets the
   address, as in `0x5100[...]`. In sqlite, lua, zlib and redis, 4,263 names are those of the relocations and 2 are not. The names do not say which element it is.
 
@@ -118,7 +119,6 @@ From round 2, not fixed yet in `e5fcbf6`. The first ones cost most:
 | `write:` in `--at` does not take a sum | `engine` | `write:0x567960+0x150:4`, and `--read` takes it |
 | `strings` with a text leaves out short ones | `engine` | `strings program gc` does not show `"gc"` |
 | A string with one letter has no text in a note | `firmware-wifi` | `(no name)` in place of `"\\"` |
-| `run` keeps the end of a long output, and does not say it | `ledger`, `versions`, `crush` | an option to save all of it, as raw bytes |
 | `functions --own` starts with pieces of the stubs | `ledger` | about 30 rows such as `sub_40101e`, of 2 bytes |
 | `run --stdin /dev/null` fails | `versions` | "there is no file /dev/null" |
 | gander uses the default context of Docker | our own work | after Docker Desktop started, its images were not there |

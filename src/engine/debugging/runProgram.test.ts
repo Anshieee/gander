@@ -92,7 +92,7 @@ test("a function on one line of the source has its arguments after the instructi
 });
 
 test("qemu has the arguments of the program, and any other text is a server", async () => {
-  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], isRoot: false, loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null });
+  expect(await readServer("qemu a 'b c'", open.image, "/x/a.out", [])).toEqual({ path: "/x/a.out", words: "a 'b c'", input: null, variables: [], peers: [], isRoot: false, loader: "/lib64/ld-linux-x86-64.so.2", system: null, temporary: expect.any(String), record: null, results: null, onOutput: null });
   expect(await readServer("qemu-x86_64 a", open.image, "/x/a.out", [])).toBe("qemu-x86_64 a");
   expect(await readServer("box:5000", open.image, "/x/a.out", [])).toBe("box:5000");
   expect((await qemuProgram(open.image, "/x/a.out", [folder])).system).toBeNull(); // it does not have the loader

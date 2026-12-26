@@ -13,6 +13,7 @@ done
 #   docker run --rm -v "$PWD:/w" -w /w <image> x86_64-linux-gnu-gcc -O0 -g -nostdlib -static -fno-stack-protector -Wl,--build-id small.c -o small (and the same for signals, racing and oneline)
 #   GANDER_RECORD="docker run --rm -i -v $PWD:/w -w /w <image> sh -c" bun test --timeout 30000 src/engine/debugging/plainServer.test.ts src/engine/debugging/runProgram.test.ts
 # "forks", "service", "starter", "writes", "heap", "server" and "network" run in the real QEMU: docker run --rm --platform linux/amd64 -v "$PWD:/w" -w /w gcc:13 gcc -g -O1 forks.c -o forks (and the same for service, starter, writes, heap, server and network)
+# "loud" too: gcc:13 gcc -g -O1 -nostdlib -static -fno-stack-protector -fno-delete-null-pointer-checks -Wl,--build-id loud.c -o loud
 # The session of "racing" needs the QEMU of gander, because the one of Debian hangs with two threads:
 #   GANDER_RECORD="docker run --rm -i -v $PWD:/w -w /w --entrypoint sh gander-qemu:<hash> -c" bun test --timeout 30000 src/engine/debugging/runProgram.test.ts -t "two threads"
 # "stores" too: gcc:13 gcc -O0 -g -nostdlib -static -fno-stack-protector -Wl,--build-id stores.c -o stores. Its session is of a real processor:

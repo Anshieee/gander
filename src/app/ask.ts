@@ -41,7 +41,7 @@ export async function ask(command: Command, path: string, args: readonly string[
   switch (command.needs) {
     case "process": return command.run(file.image, args, path, libraries, {
       at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds: seconds ?? USUAL_SECONDS, input: values.stdin ?? null, variables: values.env ?? [],
-      serve: values.serve ?? [], send: values.send ?? [], isRoot: values.root ?? false, server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [],
+      serve: values.serve ?? [], send: values.send ?? [], isRoot: values.root ?? false, server: values.debug ?? null, record: values.record ?? null, gets: values.get ?? [], output: values.output ?? null,
     });
     case "emulator": return command.run(file.image, args, { path, seconds, input: values.stdin ?? null, seeds: values.seed ?? [], results: values.returns ?? [], settings: values.set ?? [] });
     case "code": {

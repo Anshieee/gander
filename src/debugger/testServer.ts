@@ -24,6 +24,8 @@ export const STORES = join(FIXTURES, "stores");
 export const SERVER = join(FIXTURES, "server");
 /** It talks with UDP, as a server or as a client. It has debug information. */
 export const NETWORK = join(FIXTURES, "network");
+/** It writes 20000 bytes, and then it crashes, or waits when it has an argument. It has debug information. */
+export const LOUD = join(FIXTURES, "loud");
 /** It frees the same memory twice. */
 export const CRASH = join(FIXTURES, "crash");
 
