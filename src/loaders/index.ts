@@ -12,7 +12,8 @@ export type { DebugType, EnumType, Member, RecordType, TypeId, TypeTable } from 
 export type { CallArgument } from "./debug/callSites.ts";
 export type { DebugVariable, Place } from "./debug/variables.ts";
 export { readLoadedFile } from "./elf/loadedFile.ts";
-export type { ElfDetails, ElfRelocation, OtherElfSymbol } from "./elf/details.ts";
+export { CHOSEN, type ElfDetails, type ElfRelocation, type OtherElfSymbol, RELATIVE, WRITES_ADDRESS } from "./elf/details.ts";
+export { type NamedRelocation, nameRelocation } from "./elf/relocationNames.ts";
 export { type LinkTarget, type ObjectLink, type ObjectName, type ObjectPart, readObjectParts } from "./elf/object/objectParts.ts";
 export { type CodeRange, findCodeRanges } from "./image/codeRanges.ts";
 export type { CallingConvention } from "./image/callingConvention.ts";

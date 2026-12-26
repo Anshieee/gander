@@ -25,6 +25,7 @@ export { ENDS_OF_LISTING, findRow, orderInListing } from "./listing/rowOrder.ts"
 export { type Hit, search, searchComments, type SearchResult } from "./search/search.ts";
 export { findStrings, type FoundString, usesOfString } from "./search/strings.ts";
 export { createDataRow, type DataRow, describeData, placeOfRow, sizeOfData } from "./data/dataRows.ts";
+export type { Relocation } from "./relocations/relocations.ts";
 export { FileValues } from "./values/fileValues.ts";
 export { ValueLines } from "./values/valueLines.ts";
 export { findCrash } from "./crash/findCrash.ts";
@@ -77,7 +78,7 @@ export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";
 export { typeText } from "./types/typeText.ts";
 export { describeValues, type Meaning, type MeantMember } from "./inference/describeValues.ts";
-export { type Reference, referenceText } from "./listing/reference.ts";
+export { describeAddress, type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";
 export type { Correction, FramePage, FrameRow, FunctionListing, FunctionRow, DataLine, UseRow, ValuePage, ValueRow, ListingLine, Rows } from "./session/rows.ts";
 export { Session } from "./session/session.ts";

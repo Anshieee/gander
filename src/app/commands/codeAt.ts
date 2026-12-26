@@ -5,6 +5,7 @@ import { instructionOf, notesOf, numberNotes } from "./codeLine.ts";
 import type { CodeCommand } from "./command.ts";
 import { describeLine } from "./describeLine.ts";
 import { findAddress } from "./findAddress.ts";
+import { relocationsNote } from "./relocations.ts";
 
 /** How many instructions are printed without --limit. A function can have a hundred thousand. */
 const USUAL = 40;
@@ -18,7 +19,7 @@ export const codeCommand: CodeCommand = {
     if (typeof at === "object") return at;
     const rows = rowsOfFunction(opened, at);
     const first = rows?.[0];
-    if (first?.address === at) return { length: rows!.length, usual: USUAL, slice: (start, end) => rows!.slice(start, end).map((row) => describeRow(row, opened)) };
+    if (first?.address === at) return { length: rows!.length, usual: USUAL, slice: (start, end) => rows!.slice(start, end).map((row, i, shown) => describeRow(row, opened, shown[i - 1])) };
     if (opened.memory.read(at, 1).length === 0) return { problem: `the file has no bytes at ${hex(at)}` };
     return codeWithoutFunction(opened, at, first ? `inside of ${first.kind === "instruction" ? "the instruction" : "the data"} at ${hex(first.address)}` : null);
   },
@@ -35,14 +36,14 @@ function rowsOfFunction(opened: OpenImage, at: Address): ListingRow[] | null {
   return rows.slice(rows[row - 1]?.address === at ? row - 1 : row);
 }
 
-function describeRow(row: ListingRow, opened: OpenImage): Row {
+function describeRow(row: ListingRow, opened: OpenImage, before: ListingRow | undefined): Row {
   const isCode = row.kind === "instruction";
   return {
     address: hex(row.address),
     stack: isCode && row.depth !== null ? signedHex(row.depth) : null,
     bytes: isCode ? row.bytes.toHex() : null,
     instruction: instructionOf(row),
-    note: notesOf(row, opened) || null,
+    note: notesOf(row, opened, before) || null,
     source: describeLine(isCode ? row.source : null),
   };
 }
@@ -51,9 +52,9 @@ function describeRow(row: ListingRow, opened: OpenImage): Row {
 function codeWithoutFunction(opened: OpenImage, at: Address, inside: string | null): Rows {
   return {
     length: null, usual: USUAL,
-    slice: (start, end) => readCode(opened, at, end).slice(start).map(({ address, bytes, text, reference }) => ({
+    slice: (start, end) => readCode(opened, at, end).slice(start).map(({ address, bytes, text, reference }, i, shown) => ({
       address: hex(address), stack: null, bytes: bytes.toHex(), instruction: text ?? "(not code)",
-      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, reference) : [])].join("; ") || null, source: null,
+      note: [...(address === at && inside ? [inside] : []), ...(text ? numberNotes(text, reference) : []), relocationsNote(opened, { address, bytes }, shown[i - 1] ?? null)].filter(Boolean).join("; ") || null, source: null,
     })),
   };
 }

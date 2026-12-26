@@ -1,13 +1,10 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { EncodedImport, ImportLibrary } from "../image/import.ts";
-import { type ElfRelocation, RELATIVE } from "./details.ts";
+import { type ElfRelocation, RELATIVE, WRITES_ADDRESS } from "./details.ts";
 import type { Copy } from "../image/copy.ts";
 import type { Pointer } from "../image/pointer.ts";
 import type { ElfSection } from "./sections.ts";
 import { type ElfSymbol, isUndefined, isWeak, symbolKind } from "./symbols.ts";
-
-/** The relocations of x86-64 that write the address of a symbol: 64, GLOB_DAT and JUMP_SLOT. */
-const WRITES_ADDRESS = new Set([1, 6, 7]);
 
 /** The ones for the places that only the code uses: GLOB_DAT and JUMP_SLOT. */
 const WRITES_SLOT = new Set([6, 7]);

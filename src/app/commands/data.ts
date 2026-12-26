@@ -4,6 +4,7 @@ import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
 import { findAddress } from "./findAddress.ts";
 import { codeUseItem, namedItem, uniqueItems, useItem, useRow } from "./items.ts";
+import { relocationItem } from "./relocations.ts";
 
 const commentItem = ({ at, comment }: { at: Address; comment: string }) => new Item({ address: hex(at), comment }, `${hex(at)} ${comment}`);
 
@@ -48,7 +49,7 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   bytes: {
     needs: "code",
-    summary: "The bytes from a name or address. Without a size, those of the thing that is there, such as a variable, a string or a whole section",
+    summary: "The bytes from a name or address, as the program has them when it starts. fileBytes is what the file has, when it is something else. Without a size, those of the thing that is there, such as a variable, a string or a whole section",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
       const at = findAddress(opened, text!);
@@ -64,6 +65,8 @@ export const dataCommands: Record<string, CodeCommand> = {
         bytes: row.bytes.length > WIDTH ? new Item(row.bytes.toHex(), `(${row.bytes.length} zeros)`) : row.bytes.toHex(),
         text: row.bytes.length > WIDTH ? null : Buffer.from(row.bytes).toString("latin1").replace(/[^ -~]/g, "."),
         inFile: row.inFile,
+        fileBytes: row.fileBytes && row.fileBytes.toHex(),
+        relocations: row.relocations.map(relocationItem),
         section: row.section,
         names: row.names.map(({ at, name }) => namedItem(at, name)),
         pointers: row.pointers.map(({ at, reference }) => new Item({ address: hex(at), to: referenceText(reference) }, `${hex(at)} ${referenceText(reference)}`)),
@@ -77,7 +80,7 @@ type DataRow = ReturnType<typeof describeData>;
 
 /** Makes one row of three or more that only have zeros, because hundreds of them hide the rest. */
 function withoutZeros(rows: readonly DataRow[]): DataRow[] {
-  const isEmpty = (row: DataRow | undefined, like: DataRow) => row !== undefined && row.section === like.section && row.names.length + row.pointers.length + row.comments.length === 0 && row.bytes.every((byte) => byte === 0);
+  const isEmpty = (row: DataRow | undefined, like: DataRow) => row !== undefined && row.section === like.section && row.fileBytes === null && row.names.length + row.pointers.length + row.comments.length + row.relocations.length === 0 && row.bytes.every((byte) => byte === 0);
   const result: DataRow[] = [];
   for (let i = 0; i < rows.length;) {
     const [row, start] = [rows[i]!, i++];

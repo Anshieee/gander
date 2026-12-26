@@ -10,4 +10,4 @@ export const fileOffset = (value: bigint) => value as FileOffset;
 export const hex = (value: bigint) => `0x${value.toString(16)}`;
 
 /** Such as `-0x18`. */
-export const signedHex = (value: number): string => (value < 0 ? `-${hex(BigInt(-value))}` : hex(BigInt(value)));
+export const signedHex = (value: number | bigint): string => (value < 0 ? `-${hex(BigInt(-value))}` : hex(BigInt(value)));

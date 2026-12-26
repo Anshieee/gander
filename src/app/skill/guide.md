@@ -62,7 +62,8 @@ gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
 gander value ./a.out table                  # a variable with its type
-gander bytes ./a.out 0x4020 64              # 64 bytes from there
+gander bytes ./a.out 0x4020 64              # 64 bytes from there, as the program has them when it starts
+gander relocations ./a.out 0x4020 64        # what the loader writes there. Without an address, all of them
 gander routes ./a.out parse_chunk              # how data from outside gets to it: from recv, read, getenv and others, and from exported functions
 gander routes ./a.out parse_chunk load_config  # from another function
 ```
@@ -72,6 +73,8 @@ gander routes ./a.out parse_chunk load_config  # from another function
 - Use `--limit` with commands that can give many rows. The answer says how many are left.
 - `--json` gives addresses, names and notes apart, in `answer`. Do not cut the text of a table to pieces.
 - `strings` does not have a text that the code compares or writes letter by letter. The notes of the code have it.
+- `the loader writes here` in the notes of `code` means that the file has other bytes there. Only the first instruction with those bytes says it. When a program has relocations on its code, it can be a trick:
+  the loader does them one after the other, and gander only shows the last address that each place gets. `(not in these bytes)` is what gander does not know.
 - `routes` follows calls and not data, so read the code on the way before you say that an attacker controls something. No route does
   not mean that nothing gets there: calls through a register are missing, and `(pointer)` rows say where the callers end.
 - To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`, and read each function that has one.

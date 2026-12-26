@@ -28,7 +28,7 @@ test("rows start at round addresses, also when the memory starts or ends inside 
   // This mapping has the 8 bytes from 0x3538.
   const { opened, rowAt } = await open("types.so");
   expect(rowAt(0x3538n) as object).toEqual({
-    address: 0x3538n, skip: 8, bytes: "0300000005000000", inFile: 8, section: ".data", pointers: [], comments: [],
+    address: 0x3538n, skip: 8, bytes: "0300000005000000", inFile: 8, fileBytes: null, relocations: [], section: ".data", pointers: [], comments: [],
     names: [{ at: 0x3538n, name: "total" }, { at: 0x353cn, name: "count.calls" }],
   });
   expect(rowAt(0x3538n, 8)).toMatchObject({ address: 0x3538n, skip: 0 });
