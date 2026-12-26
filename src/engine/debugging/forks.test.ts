@@ -23,7 +23,7 @@ const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspec
 async function run(words: string, stops: number, seconds: number, program = FORKS, inLibrary: string | null = null, systemCalls: readonly number[] = [], condition: Condition | null = null) {
   const open = await openProgram(program);
   const places = systemCalls.length > 0 ? [] : inLibrary === null ? [{ text: "work", address: afterPrologue(open, open.names.find("work")[0]!) }] : [{ text: inLibrary, address: null }];
-  const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, systemCalls, condition, reads: [{ text: "rip", size: "2", isCode: true }], stops, seconds }, () => {});
+  const found = await runProgram(open, program, await qemuProgram(open.image, program, [], { words }), async () => null, new LibraryStore(folder), { places, systemCalls, condition, reads: [{ text: "rip", at: null, size: "2", isCode: true }], stops, seconds }, () => {});
   if ("problem" in found) throw new Error(found.problem);
   const numbers = [...new Set(found.map(({ process }) => process))];
   return found.map(({ process, stopped, variables, threads, notes, memory }) => ({ code: (memory[0]?.code ?? []).map(({ instruction }) => instruction), process: numbers.indexOf(process), stopped, variables: variables.filter((text) => text.startsWith("number")), threads: threads.length, notes }));

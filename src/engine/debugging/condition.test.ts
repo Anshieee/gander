@@ -3,7 +3,7 @@ import { REGISTERS } from "../run/liveValues.ts";
 import { integerBytes } from "../run/integers.ts";
 import { findAddress } from "../run/findAddress.ts";
 import { parseCondition } from "./condition.ts";
-import { parseMemoryQuestion } from "./readMemory.ts";
+import { parseMemoryRequest } from "./readMemory.ts";
 
 /** rdi points to "hello", and the other registers are zero. */
 async function holds(text: string, rdi = 0x1000n): Promise<boolean> {
@@ -26,15 +26,21 @@ test("what is not a condition says so", () => {
 });
 
 test("the size can be a register, as in write(fd, rsi, rdx)", () => {
-  expect(parseMemoryQuestion("rsi:rdx")).toEqual({ text: "rsi", size: "rdx", isCode: false });
-  expect(parseMemoryQuestion("rip-2:20i")).toEqual({ text: "rip-2", size: "20", isCode: true });
+  expect(parseMemoryRequest("rsi:rdx")).toEqual({ text: "rsi", size: "rdx", isCode: false });
+  expect(parseMemoryRequest("rip-2:20i")).toEqual({ text: "rip-2", size: "20", isCode: true });
+});
+
+test("what to read can be a name, also one of C++", () => {
+  expect(parseMemoryRequest("counter")).toEqual({ text: "counter", size: null, isCode: false });
+  expect(parseMemoryRequest("shop::total")).toEqual({ text: "shop::total", size: null, isCode: false });
+  expect(parseMemoryRequest("shop::r8:rdx")).toEqual({ text: "shop::r8", size: "rdx", isCode: false });
 });
 
 test("a number is decimal without 0x, in places and in sizes", async () => {
   const registers = new Map(REGISTERS.map((name) => [name, integerBytes(0x1000n)]));
   expect(["rsp+16", "rsp+0x10", "rsp - 8 + 0x4", "4096"].map((text) => findAddress(text, registers))).toEqual([0x1010n, 0x1010n, 0xffcn, 0x1000n]);
   expect(await holds("rdi+4:1=0x6f")).toBe(true);
-  expect(parseMemoryQuestion("rsp+16:0x58")).toEqual({ text: "rsp+16", size: "0x58", isCode: false });
-  for (const text of ["7ffe10", "rsp+1f:8", "nothing:8", "rsp:x", ""]) expect(parseMemoryQuestion(text)).toMatchObject({ problem: expect.stringContaining("is not something to read") });
-  expect(parseMemoryQuestion("rsp:4097")).toMatchObject({ problem: expect.stringContaining("is too much") });
+  expect(parseMemoryRequest("rsp+16:0x58")).toEqual({ text: "rsp+16", size: "0x58", isCode: false });
+  for (const text of ["rsp:x", "rsp:", ":8", "counter:4:4", " ", ""]) expect(parseMemoryRequest(text)).toMatchObject({ problem: expect.stringContaining("is not something to read") });
+  expect(parseMemoryRequest("rsp:4097")).toMatchObject({ problem: expect.stringContaining("is too much") });
 });

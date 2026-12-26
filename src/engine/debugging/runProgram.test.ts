@@ -20,7 +20,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
   const ready = afterPrologue(small, start);
   const places = [{ text: "start", address: start }, { text: "ready", address: ready }];
-  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [{ text: "rsp", size: "4", isCode: false }, { text: "nothing", size: "4", isCode: false }], stops: 9, seconds: 60 }, () => {});
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [{ text: "rsp", at: null, size: "4", isCode: false }, { text: "nothing", at: null, size: "4", isCode: false }], stops: 9, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   while (!(await Bun.file(log).exists())) await Bun.sleep(20);
   // The first instruction of the function still has old bytes in the place of the argument.

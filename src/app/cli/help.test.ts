@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
+import { parseCondition, parseMemoryRequest } from "../../engine/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
 import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
@@ -17,7 +17,7 @@ test("each example of the guide is one that gander takes", async () => {
   for (const line of examples) {
     const given = readArguments(wordsOf(line));
     if ("problem" in given) throw new Error(`${line}: ${given.problem}`);
-    for (const read of given.values.read ?? []) expect([line, parseMemoryQuestion(read)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
+    for (const read of given.values.read ?? []) expect([line, parseMemoryRequest(read)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
     if (given.values.if !== undefined) expect([line, typeof parseCondition(given.values.if)]).toEqual([line, "function"]);
     const [name, ...rest] = given.words;
     if (name === "project") {

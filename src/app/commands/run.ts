@@ -1,8 +1,9 @@
 import { basename, join, resolve } from "node:path";
-import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, parseMemoryQuestion, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
+import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type MemoryQuestion, parseCondition, type Peer, qemuProgram, quoteWord, type Recorded, runProgram, systemCallNumber, userFolders, type WatchQuestion, writeRecording } from "../../engine/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
+import { findRead } from "./read.ts";
 import { describeStop } from "./stop.ts";
 import { findWatched } from "./watched.ts";
 
@@ -50,7 +51,7 @@ export const runCommands: Record<string, ProcessCommand> = {
       if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: MemoryQuestion[] = [];
       for (const read of reads) {
-        const question = parseMemoryQuestion(read);
+        const question = findRead(opened, path, read);
         if ("problem" in question) return question;
         wanted.push(question);
       }
