@@ -1,9 +1,10 @@
 import { type MemoryAnswer, type ProgramStop, type StopBlock, systemCallName, type Write } from "../../engine/index.ts";
 import { hex } from "../../shared/index.ts";
 import { Item, type Row } from "../output.ts";
+import { answerItem } from "./answers.ts";
 
 /** One stop of the program of `run`. */
-export function describeStop({ address, calls, registers, memory, written, block, ...stop }: ProgramStop): Row {
+export function describeStop({ address, calls, registers, memory, written, block, answers, ...stop }: ProgramStop): Row {
   const { process, stopped, variables, threads, output, notes } = stop;
   return {
     process, stopped, address: address && hex(address),
@@ -13,7 +14,7 @@ export function describeStop({ address, calls, registers, memory, written, block
     variables,
     registers: registers.map(({ label, value, meaning }) => new Item({ name: label, value, meaning }, `${label} = ${value}${meaning === null ? "" : `  ${meaning}`}`)),
     memory: memory.map(memoryItem),
-    threads, output, notes,
+    threads, output, answers: answers.map(answerItem), notes,
   };
 }
 

@@ -23,13 +23,13 @@ test.skipIf(!hasQemu)("a server ends when it waits after its answer, and a slow 
     const program = await qemuProgram(open.image, SERVER, [folder], { words: kind, peers: [{ kind: "send", protocol: "any", port: 8080, files: [file] }] });
     const stops = await runProgram(open, SERVER, program, async () => null, new LibraryStore(folder), { places: [{ text: "work", address: open.names.find("work")[0]! }], condition: null, reads: [], stops: 9, seconds }, () => {});
     if ("problem" in stops) throw new Error(stops.problem);
-    const { stopped, output, notes } = stops.at(-1)!;
-    return { count: stops.length, stopped, output: output.sort(), notes }; // the program and who talks with it write at the same time
+    const { stopped, output, answers, notes } = stops.at(-1)!;
+    return { count: stops.length, stopped, output, answers: answers.map(({ bytes }) => Buffer.from(bytes).toString().trim()), notes };
   };
   const waits = "gander ended it when it waited for more after its answer to --send";
   const [fast, slow, silent, late] = await Promise.all([answer("a", 60), answer("s", 60), answer("n", 60), answer("s", 1)]);
-  expect(fast).toEqual({ count: 2, stopped: "it was stopped, and it is in the call accept of the system", output: ["answer", "work"], notes: [waits] });
-  expect(slow).toEqual({ count: 2, stopped: "it was stopped, and it is in the call read of the system", output: ["answer", "work"], notes: [waits] });
-  expect(silent).toMatchObject({ count: 2, output: ["work"], notes: [waits] });
+  expect(fast).toEqual({ count: 2, stopped: "it was stopped, and it is in the call accept of the system", output: ["work"], answers: ["answer"], notes: [waits] });
+  expect(slow).toEqual({ count: 2, stopped: "it was stopped, and it is in the call read of the system", output: ["work"], answers: ["answer"], notes: [waits] });
+  expect(silent).toMatchObject({ count: 2, output: ["work"], answers: [], notes: [waits] });
   expect(late.notes).toContain("gander ended it after 1 s. --seconds gives it more");
 }, 30_000);

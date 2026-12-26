@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Heard, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -43,6 +43,8 @@ export interface ProgramStop {
   threads: string[];
   /** What the program wrote, in the last stop. */
   output: string[];
+  /** What the program answered to each file of --send. Only the last stop has it. */
+  answers: readonly (Heard & { port: number })[];
   /** Why there are no more stops, in the last one, when the program did not end. */
   notes: string[];
 }
@@ -82,12 +84,13 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   let isLate = false;
   let isAnswered = false;
   const peerNotes: string[] = [];
+  const answers: (Heard & { port: number })[] = [];
   const onWait = () => {
     if (isLate || !processes?.areRunning) return;
     isLate = isAnswered = true;
     processes.interrupt();
   };
-  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)) }, [], findFile, store, say);
+  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)), onHeard: ({ port }, all) => answers.push(...all.map((each) => ({ ...each, port }))) }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
   processes = new Processes(run, (process) => nextStop(process, findFile, limits));
@@ -171,6 +174,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const last = stops.at(-1);
   if (!last) return { problem: `the server did not answer after ${limits.seconds} s` };
   last.output = linesOf(end === null || end === "late" ? output : run.output);
+  last.answers = answers;
   if (end === "ended" && isGone) last.notes.push("the connection ended after this stop");
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
   else if (end === "late") last.notes.push(isAnswered ? "gander ended it when it waited for more after its answer to --send" : `gander ended it after ${limits.seconds} s. --seconds gives it more`);
@@ -273,6 +277,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     block: run.reason.kind === "badWrite" ? blockOf(run, run.reason.block) : null,
     threads: [],
     output: [],
+    answers: [],
     notes: [],
   };
 }

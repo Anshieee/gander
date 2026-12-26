@@ -48,7 +48,7 @@ while read -r kind how port files; do # only in the container
   else
     answers="$answers $folder/answer$number"
     # shellcheck disable=SC2086
-    gander-talk send "$how" "$port" "$folder/met$number" "$folder/answer$number" $files </dev/null >&2 3<&- &
+    gander-talk send "$how" "$port" "$folder/met$number" "$folder/answer$number" $files </dev/null >"$folder/heard$number" 3<&- &
   fi
 done <<END
 $peers
