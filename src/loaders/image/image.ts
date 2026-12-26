@@ -35,6 +35,8 @@ export interface Image {
   guardedCode: readonly GuardedCode[];
   pointers: readonly Pointer[];
   choices: readonly Choice[];
+  /** What runs before the program, or when the system loads the library, in order. */
+  constructors: readonly Address[];
   copies: readonly Copy[];
   /** null: it has no thread variables. */
   threadData: ThreadData | null;

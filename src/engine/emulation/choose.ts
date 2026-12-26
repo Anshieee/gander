@@ -3,7 +3,7 @@ import { startEmulator } from "../../emulator/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerBytes, integerOf } from "../run/integers.ts";
-import { RETURN, STACK, STACK_SIZE } from "./layout.ts";
+import { RETURN, STACK_TOP } from "./layout.ts";
 import { loadProgram } from "./loadProgram.ts";
 
 /** A function that chooses only looks at the processor. One that takes longer waits for something that is not here. */
@@ -30,7 +30,7 @@ async function runResolvers(open: OpenImage, base: bigint): Promise<ReadonlyMap<
   const target = await Target.connect(channel);
   try {
     if (!(await loadProgram(open, target, base, chosen, null))) return chosen;
-    const top = address(STACK + STACK_SIZE - 0x1000n - 8n);
+    const top = address(STACK_TOP - 8n);
     for (const resolver of resolvers) {
       await target.write(top, integerBytes(RETURN));
       await target.setRegister("rsp", integerBytes(top));

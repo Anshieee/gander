@@ -85,12 +85,12 @@ emulatorTest("a click on a register shows its memory, which stays there while th
   await openFunction("upper", "void upper");
   await screen.typeAndEnter('"ab c"');
   await screen.click('argument 1 "ab c"');
-  await screen.until((text) => /Memory  argument 1 /.test(text) && /61 62 20 63 00 a5/.test(text));
+  await screen.until((text) => /Memory  argument 1 /.test(text) && /61 62 20 63 00 00/.test(text));
   for (let steps = 1; steps <= 12; steps++) {
     await screen.type("s");
     await screen.until(` ${steps} instructions`);
   }
-  await screen.until("41 62 20 63 00 a5"); // it wrote the first letter
+  await screen.until("41 62 20 63 00 00"); // it wrote the first letter
   await screen.type("g");
   await screen.typeAndEnter("rsp+0x8");
   await screen.until("Memory  stack");

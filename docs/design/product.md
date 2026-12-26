@@ -209,13 +209,14 @@ system: a system call stops it. The answer has the result, and the arguments and
 ```
 $ gander emulate network.so add 7 text:bob
 stopped       it returned
-result        0x7f8000000fd0 (malloc)
+result        0x7f8000000020 (malloc)
 instructions  29
-clients       0x7f8000000fd0 (malloc)
+clients       0x7f8000000020 (malloc)
 ```
 
-The answer has only the words of an argument that changed, such as `argument 1+0x48`. It also tells when the function
-wrote in the few bytes between the end of an argument, or of memory of malloc, and the next multiple of 16.
+The answer has only the words of an argument that changed, such as `argument 1+0x48`. The function can use exactly the
+bytes of an argument or of memory of malloc. One byte more stops it: `it reads argument 1+0x3, and argument 1 has 3 bytes`.
+The constructors of the file run before the function, and the answer says which ones could not finish.
 `--set count=3` or `--set 0x4020=bytes:00ff` gives a global variable a value before the function runs.
 
 An argument is a number, `text:bob`, `bytes:00ff`, `zeros:64` or a name in the file. A negative number goes after `--`.

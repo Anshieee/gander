@@ -12,9 +12,9 @@ export async function emulate(cases: readonly Case[]): Promise<string[]> {
   if ("problem" in channel) throw new Error(channel.problem);
   const target = await Target.connect(channel);
   const data = makeData();
-  await target.map(DATA, BigInt(DATA_SIZE), { read: true, write: true, execute: false });
+  await target.emulator.map(DATA, BigInt(DATA_SIZE), { read: true, write: true, execute: false });
   await target.write(DATA, data);
-  await target.map(CODE, BigInt(cases.length * CODE_SIZE), { read: true, write: false, execute: true });
+  await target.emulator.map(CODE, BigInt(cases.length * CODE_SIZE), { read: true, write: false, execute: true });
   const placeOf = (i: number) => address(CODE + BigInt(i * CODE_SIZE));
   // An instruction that does not exist goes after each one, because the emulator translates all until the next jump.
   for (const [i, { code }] of cases.entries()) await target.write(placeOf(i), Buffer.concat([code, Uint8Array.of(0x0f, 0x0b)]));

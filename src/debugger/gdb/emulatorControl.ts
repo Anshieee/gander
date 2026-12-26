@@ -1,0 +1,106 @@
+import { type Address, address } from "../../shared/index.ts";
+import type { Connection } from "./connection.ts";
+import type { Region } from "./regions.ts";
+
+/** What the program can do with a range of memory. */
+interface Access { read: boolean; write: boolean; execute: boolean }
+
+/** What happens when the program gets to the first instruction of a function. */
+export interface Hook {
+  /** The emulator does what the function of libc with this name does, if it knows it. */
+  name?: string;
+  /** The function only gives this back. */
+  result?: bigint;
+  /** The function to run when the emulator does not know the name. */
+  otherwise?: Address;
+  /** The program has code at the address, which does not run. */
+  isInside?: boolean;
+}
+
+/** Memory that `malloc` gave. */
+export interface HeapBlock { at: Address; size: bigint; isFree: boolean }
+
+/** A call to a function that ran in the place of another one. `registers`: the bytes of all of them at the call. */
+export interface HookedCall { to: Address; steps: number; stack: bigint; registers: Uint8Array }
+
+/** A number as the packets have it. */
+const digits = (value: bigint) => value.toString(16);
+const PAGE = 0x1000n;
+const pageOf = (at: bigint) => address(at - (at % PAGE));
+
+/** What only the emulator of gander can do. */
+export class EmulatorControl {
+  private readonly mapped: Region[] = [];
+  private heapStart: Address | null = null;
+
+  constructor(private readonly connection: Connection) {}
+
+  /** Adds memory with zeros. The program can use exactly these bytes, but the rest of their pages is not free. false: there is something at the address already. */
+  async map(at: Address, size: bigint, { read, write, execute }: Access): Promise<boolean> {
+    const isDone = await this.change("map", `${digits(at)},${digits(size)},${read ? "r" : ""}${write ? "w" : ""}${execute ? "x" : ""}`);
+    if (isDone) this.mapped.push({ start: pageOf(at), end: pageOf(at + size + PAGE - 1n), isCode: execute, name: "" });
+    return isDone;
+  }
+
+  /** Says where `malloc` gives memory. */
+  async startHeap(at: Address): Promise<void> {
+    if (await this.change("heap", digits(at))) this.heapStart = at;
+  }
+
+  /** false: the emulator does not know what to do there. */
+  addHook(at: Address, { name, result, otherwise, isInside }: Hook): Promise<boolean> {
+    const parts = [digits(at)];
+    if (isInside) parts.push("inside");
+    if (name !== undefined && /^\w+$/.test(name)) parts.push(`name:${name}`);
+    if (result !== undefined) parts.push(`result:${digits(BigInt.asUintN(64, result))}`);
+    if (otherwise !== undefined) parts.push(`otherwise:${digits(otherwise)}`);
+    return this.change("hook", parts.join(";"));
+  }
+
+  /** What a system call gives back, by its number. */
+  async setResult(call: number, result: bigint): Promise<void> {
+    await this.change("result", `${call.toString(16)},${digits(BigInt.asUintN(64, result))}`);
+  }
+
+  /** What the program reads from its standard input. */
+  async setInput(bytes: Uint8Array): Promise<void> {
+    await this.change("input", bytes.toHex());
+  }
+
+  /** Says where the variables of the thread start. */
+  async setThreadStart(at: Address): Promise<void> {
+    await this.change("thread", digits(at));
+  }
+
+  /** The program is at its start now, so nobody can go back to what it did before. */
+  async begin(): Promise<void> {
+    await this.change("begin");
+  }
+
+  /** What the program wrote for the user to read. */
+  async output(): Promise<Uint8Array> {
+    return Uint8Array.fromHex(await this.connection.ask("qGander.output"));
+  }
+
+  /** The memory of `malloc` that has an address, or the nearest one. null: the address is not of `malloc`. */
+  async blockAt(at: Address): Promise<HeapBlock | null> {
+    const [start, size, isFree] = (await this.connection.ask(`qGander.block:${digits(at)}`)).split(",");
+    return size === undefined ? null : { at: address(BigInt(`0x${start}`)), size: BigInt(`0x${size}`), isFree: isFree === "1" };
+  }
+
+  /** The last call that a hook sent to another function and that did not return, for a top of the stack. */
+  async lastCall(top: bigint): Promise<HookedCall | null> {
+    const [to, steps, stack, registers] = (await this.connection.ask(`qGander.call:${digits(top)}`)).split(",");
+    return registers === undefined ? null : { to: address(BigInt(`0x${to}`)), steps: parseInt(steps!, 16), stack: BigInt(`0x${stack}`), registers: Uint8Array.fromHex(registers) };
+  }
+
+  /** The memory that the program has. */
+  async regions(): Promise<Region[]> {
+    const end = pageOf(BigInt(`0x${await this.connection.ask("qGander.heapEnd")}`) + PAGE - 1n);
+    return this.heapStart === null || end <= this.heapStart ? this.mapped : [...this.mapped, { start: this.heapStart, end, isCode: false, name: "" }];
+  }
+
+  private async change(what: string, value = ""): Promise<boolean> {
+    return (await this.connection.ask(`QGander.${what}:${value}`)) === "OK";
+  }
+}

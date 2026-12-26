@@ -1,7 +1,7 @@
 import { hex } from "../../shared/index.ts";
 import { systemCallNumber } from "../debugging/systemCalls.ts";
 import type { OpenImage } from "../openImage.ts";
-import { functionsNamed } from "./replaced.ts";
+import { functionsNamed } from "./hooks.ts";
 
 /** Reads `getpid=5`: what an import, a function of the file or a system call gives back, without running it. */
 export function parseResult(open: OpenImage, text: string): { name: string; value: bigint } | { problem: string } {

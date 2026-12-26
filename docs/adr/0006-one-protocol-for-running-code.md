@@ -29,9 +29,13 @@ also been tried. `gdbserver` 15.1 works.
 - Going back restores a snapshot and runs again, which would lose what the user changed. So the emulator
   remembers each change with its step, and makes it again at the same step. A snapshot after each change was
   simpler, but 10,000 calls to `malloc` and `free` needed 9 GB. With the list they need 0.2 GB.
-- The program in Rust (`src/emulator/icicle`) knows nothing about files or libraries. It starts with no memory, and
-  two packets of ours, `QGander.map` and `QGander.unmap`, add it and take it away. When it stops, fields of
-  ours say why and how many instructions ran. Everything else is standard, so the same client can talk to `gdbserver`.
+- The program in Rust (`src/emulator/icicle`) knows nothing about files. It starts with no memory, and packets of ours
+  that start with `QGander` add it, and say what is outside of the program: the functions that do not run their own code, the
+  results that the user gives, and the input. When it stops, fields of ours say why and how many instructions ran.
+  Everything else is standard, so the same client can talk to `gdbserver`.
+- What is outside of the program is in Rust too: `malloc`, the most common functions of libc and the system calls. It was in TypeScript before. There, each
+  call was a stop and some questions, so a function with many of them was 50 times slower, and a limit was a whole page.
+  The state of all this goes back with the program, as its memory does.
 - `gdbserver` needs more care than the protocol says. It ends when nobody asked where the program is before it
   describes the registers. It does not go on from a breakpoint of the client, so the client takes the breakpoint
   away for one instruction. With its own input and output, it does not notice that the client is gone, and
@@ -44,10 +48,14 @@ also been tried. `gdbserver` 15.1 works.
   system of the program, and most people only have one file. The behavior is the one of musl: `setlocale` gives other
   names, and `strerror` has a few other texts. The user sees a call to it as one instruction.
 - A system call stops the program, unless gander knows what it does without a system: writing to the terminal, and
-  reading the input that the user gives. The user can give the result of the others.
-- gander does the most common functions of libc itself (`src/engine/emulation/libc.ts`), because then it can say which
-  access was bad, and it does not wait for the translation of their code. In a static program it also does `malloc`, `calloc`, `realloc` and `free` in the place of the ones of the file, which need a libc that started. `malloc` gives memory
-  in its own pages, so going over the end or using memory after `free` stops the function.
+  reading the input that the user gives, and the clock, which counts instructions. The user can give the result of the others.
+- gander does the most common functions of libc itself (`src/emulator/icicle/src/libc.rs`), because then it can say which
+  access was bad, and it does not wait for the translation of their code. In a static program it also does `malloc`, `calloc`, `realloc` and `free` in the place of the ones of the file, which need a libc that started.
+- The program can use exactly the bytes that `malloc` gave, and no address is given twice. So the instruction that goes over the end, or that uses memory after
+  `free`, stops the function. A mark after each block, as we had, tells about a write only later, and never about a read.
+  Fast code reads 16 bytes at once over the end on purpose. As Valgrind does, we allow it when the address is a
+  multiple of the size and some of the bytes are good. The `strlen` of glibc does it at any address, so in a static program the functions
+  that the program chooses for the processor (IFUNC) run in our own code.
 - Icicle and the descriptions of Ghidra do not have every operation, and some of the ones they have are wrong:
   AVX of 32 bytes was missing, and `long double` read only 8 of its 10 bytes. We add and correct them in our own
   program (`src/emulator/icicle/src/x86`), through Icicle's public interface, and in our copy of the descriptions, where

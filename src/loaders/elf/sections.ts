@@ -3,7 +3,7 @@ import type { Section } from "../image/section.ts";
 import type { ElfFile } from "./elfFile.ts";
 import type { ElfHeader } from "./header.ts";
 
-export const SectionType = { null: 0, symbols: 2, relocations: 4, notes: 7, noBytes: 8, dynamicSymbols: 11, symbolSections: 18, compactRelocations: 0x40000014 } as const;
+export const SectionType = { null: 0, symbols: 2, relocations: 4, notes: 7, noBytes: 8, dynamicSymbols: 11, constructors: 14, symbolSections: 18, compactRelocations: 0x40000014 } as const;
 
 export interface ElfSection { name: string; type: number; flags: bigint; address: bigint; offset: bigint; size: bigint; link: number; info: number; alignment: bigint }
 

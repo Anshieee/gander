@@ -25,4 +25,8 @@ int fill(int count) {
 }
 int free_twice(void) { void *bytes = malloc(16); free(bytes); free(bytes); return 1; }
 
+static volatile int starts; // or the compiler runs the constructor itself
+__attribute__((constructor)) static void count_start(void) { starts++; }
+int how_many_starts(void) { return starts; }
+
 void _start(void) { copy("a"); fill(1); free_twice(); }

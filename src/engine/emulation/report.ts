@@ -5,11 +5,11 @@ import { shapeOfTyped, sizeOfTyped } from "../inference/typed.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type Shape, shapeOf } from "../values/shape.ts";
 import { numberText } from "../values/simpleValue.ts";
-import { addressText, afterText, findPlace, meaningOf, offsetText, stopText } from "./describe.ts";
+import { addressText, findPlace, meaningOf, offsetText, stopText } from "./describe.ts";
 import type { Emulation } from "./emulation.ts";
 import { integerOf } from "../run/integers.ts";
 import { registerValue, textIn } from "../run/liveValues.ts";
-import { bytesAfter, findChangeAfter } from "./layout.ts";
+import { readText } from "./programText.ts";
 import { threadVariableAt } from "./threadVariables.ts";
 
 /** Memory with another value than before, such as `req->len`. */
@@ -25,43 +25,39 @@ export interface EmulationReport {
   result: string | null;
   instructions: number;
   changes: Change[];
-  /** What it wrote after the end of the memory that it got. */
-  overTheEnd: string[];
+  /** What should run before the function, and could not. */
+  constructors: string[];
 }
 
 const MAX_BYTES = 32;
 const WORD = 8;
 /** Of a string that the function gives back. */
-const MAX_TEXT = 200n;
+const MAX_TEXT = 200;
 /** One letter is more often a small number. */
 const MIN_TEXT = 2;
 
 /** What the program wrote, in the encoding of a terminal. null: nothing. */
-export const outputText = ({ output }: Emulation): string | null => (output.length === 0 ? null : new TextDecoder().decode(output));
+export async function outputText({ target }: Emulation): Promise<string | null> {
+  const output = await target.emulator.output();
+  return output.length === 0 ? null : new TextDecoder().decode(output);
+}
 
 /** What an emulated function did until now: why it stopped, its result and the memory that it changed. */
 export async function describeEmulation(open: OpenImage, start: Address, emulation: Emulation): Promise<EmulationReport> {
   const registers = await emulation.registers();
   const changes: Change[] = [];
-  const overTheEnd: string[] = [];
   const at = await findPlace(open, emulation, registerValue(registers, "rip"), registerValue(registers, "rsp"));
   const result = emulation.stop.kind === "returned" ? await resultText(open, start, emulation, registers) : null;
   const parameters = open.signatures.at(start)?.function.parameters;
   for (const { index, at, bytes } of emulation.memory) {
     const name = parameters?.[index]?.name ?? `argument ${index + 1}`;
-    const now = (await emulation.target.read(at, bytes.length + bytesAfter(bytes.length).length))!;
-    changes.push(...changesOf(open, emulation, name, bytes, now.subarray(0, bytes.length)));
-    const after = findChangeAfter(now.subarray(bytes.length));
-    if (after >= 0) overTheEnd.push(`it wrote ${name}${offsetText(BigInt(bytes.length + after))}, and ${name} has ${bytes.length} bytes`);
-  }
-  // `free` already told about the one that stopped the function.
-  for (const { address, size } of await emulation.tools.heap.findAllWrittenAfter()) {
-    if (emulation.stop.kind !== "writtenAfter" || emulation.stop.address !== address) overTheEnd.push(afterText(addressText(open, emulation, address), size));
+    changes.push(...changesOf(open, emulation, name, bytes, (await emulation.target.read(at, bytes.length))!));
   }
   changes.push(...(await findChanges(open, emulation)));
   return {
     stopped: await stopText(open, emulation, at), where: at && addressText(open, emulation, emulation.toProgram(at)),
-    output: outputText(emulation), result, instructions: emulation.steps, changes, overTheEnd,
+    output: await outputText(emulation), result, instructions: emulation.steps, changes,
+    constructors: emulation.failedConstructors.map(({ at, why }) => `${open.names.ofFunction(at)} did not finish: ${why}`),
   };
 }
 
@@ -117,7 +113,7 @@ export async function resultText(open: OpenImage, start: Address, emulation: Emu
     // A string of Go has no zero at its end, so its pointer alone would show also the text after it.
     if (convention.language === "Go" && name?.endsWith(".str") && next?.name === `${name.slice(0, -4)}.len` && "register" in next.place) {
       const length = registerValue(registers, nameOfRegister(next.place.register));
-      const text = await emulation.target.read(address(value), Number(length < MAX_TEXT ? length : MAX_TEXT));
+      const text = await emulation.target.read(address(value), Math.min(Number(length), MAX_TEXT));
       if (text || length === 0n) {
         add(`${JSON.stringify(new TextDecoder().decode(text ?? new Uint8Array()))}${length > MAX_TEXT ? "..." : ""}`, own!.replace(/\.?str$/, ""));
         i++;
@@ -136,9 +132,11 @@ export async function resultText(open: OpenImage, start: Address, emulation: Emu
 async function pointerText(open: OpenImage, emulation: Emulation, value: bigint): Promise<string> {
   const address = addressText(open, emulation, value);
   if (meaningOf(open, emulation, value) !== "malloc") return address;
-  const text = await emulation.tools.memory.readText(value, MAX_TEXT + 1n).then((bytes) => textIn(bytes), () => null); // it can be free, or have no end
+  const block = await emulation.target.emulator.blockAt(BigInt.asUintN(64, value) as Address);
+  const isInside = block && !block.isFree && value >= block.at && value < block.at + block.size;
+  const text = isInside ? await readText(emulation.target, value, Math.min(MAX_TEXT + 1, Number(block.at + block.size - value))) : null;
   if (text === null || text.length < MIN_TEXT) return address;
-  return `${address} ${JSON.stringify(text.slice(0, Number(MAX_TEXT)))}${text.length > MAX_TEXT ? "..." : ""}`;
+  return `${address} ${JSON.stringify(text.slice(0, MAX_TEXT))}${text.length > MAX_TEXT ? "..." : ""}`;
 }
 
 /** The variables of the image that have another value than when it was loaded. */

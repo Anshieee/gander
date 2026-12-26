@@ -1,13 +1,14 @@
 import type { Target } from "../../debugger/index.ts";
-import type { Image } from "../../loaders/index.ts";
+import type { Image, Mapping } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
 import type { Memory } from "../memory.ts";
 import type { OpenImage } from "../openImage.ts";
 import { integerBytes } from "../run/integers.ts";
-import { GOROUTINE, GOROUTINE_SIZE, HEAP, HEAP_END, importAddress, LIBC, OWN, OWN_SIZE, STACK, STACK_SIZE, startOfThreadData, THREAD, THREAD_SIZE } from "./layout.ts";
+import { GOROUTINE, GOROUTINE_SIZE, importAddress, LIBC, STACK, STACK_SIZE, startOfThreadData, THREAD, THREAD_SIZE } from "./layout.ts";
 import { type OwnLibc, THREAD_NAME } from "./ownLibc.ts";
 
 const POINTER_SIZE = 8;
+const PAGE = 0x1000n;
 const DATA = { read: true, write: true, execute: false };
 
 /**
@@ -41,8 +42,8 @@ export async function loadProgram({ image, memory }: Pick<OpenImage, "image" | "
   }
 
   const steps = [
-    target.map(address(STACK), STACK_SIZE, DATA), target.map(OWN, OWN_SIZE, DATA), target.write(HEAP_END, integerBytes(HEAP)),
-    target.map(address(THREAD), THREAD_SIZE, DATA), target.setRegister("fs_base", integerBytes(THREAD)),
+    target.emulator.map(address(STACK), STACK_SIZE, DATA),
+    target.emulator.map(address(THREAD), THREAD_SIZE, DATA), target.setRegister("fs_base", integerBytes(THREAD)),
   ];
   const ofLibc = libc?.data.get(THREAD_NAME);
   if (library && ofLibc) steps.push(target.write(address(THREAD), library.read(ofLibc.address, Number(ofLibc.size))));
@@ -50,7 +51,7 @@ export async function loadProgram({ image, memory }: Pick<OpenImage, "image" | "
   const thread = image.threadData;
   const start = startOfThreadData(image);
   if (thread && start !== null) {
-    steps.push(target.map(start, thread.distance, DATA));
+    steps.push(target.emulator.map(start, thread.distance, DATA));
     // The first values can be pointers, which `program` already has.
     if (thread.initialized > 0n) steps.push(target.write(start, program.read(thread.start, Number(thread.initialized))));
   }
@@ -85,16 +86,23 @@ class Placed {
   }
 
   load(target: Target): Promise<boolean>[] {
-    const maps = this.image.mappings.map((mapping) => target.map(address(mapping.address + this.base), mapping.size, mapping.permissions));
+    const maps = this.image.mappings.map((mapping) => this.map(target, mapping));
     const writes = [...this.parts, ...this.late].filter(({ bytes }) => bytes.length > 0).map(({ address: at, bytes }) => target.write(address(at + this.base), bytes));
     return [...maps, ...writes];
+  }
+
+  /** The program can use whole pages, as in a real system. */
+  private map(target: Target, { address: at, size, permissions }: Mapping): Promise<boolean> {
+    const start = at - (at % PAGE);
+    const end = at + size + PAGE - 1n;
+    return target.emulator.map(address(start + this.base), end - (end % PAGE) - start, permissions);
   }
 }
 
 /** A function of Go has its goroutine in r14. After code with another convention, it takes it from the 8 bytes before the thread. */
 export async function addGoroutine(target: Target): Promise<void> {
-  await target.map(address(GOROUTINE), GOROUTINE_SIZE, DATA);
-  await target.map(address(THREAD - GOROUTINE_SIZE), GOROUTINE_SIZE, DATA);
+  await target.emulator.map(address(GOROUTINE), GOROUTINE_SIZE, DATA);
+  await target.emulator.map(address(THREAD - GOROUTINE_SIZE), GOROUTINE_SIZE, DATA);
   await target.write(address(THREAD - BigInt(POINTER_SIZE)), integerBytes(GOROUTINE));
   await target.setRegister("r14", integerBytes(GOROUTINE));
 }
