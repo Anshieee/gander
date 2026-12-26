@@ -109,6 +109,11 @@ export async function runProgram(open: OpenImage, path: string, server: string |
     }
     if (!(await run.stopAt(systemCalls, limits.condition))) return { problem: "this server cannot stop at system calls" };
     for (const call of systemCalls) missing.set(callKey(call), `get to syscall:${systemCallName(call)}`);
+    const first = started.view.at && places.get(keyOf(started.view.at));
+    if (first && await run.isWantedHere()) {
+      missing.delete(keyOf(started.view.at!));
+      stops.push(numbered({ ...await describe(run, await withNames(run, started.view, findFile), limits), stopped: `it got to ${first}` }, run));
+    }
     timers.push(setTimeout(() => { isLate = true; processes.interrupt(); }, limits.seconds * 1000));
     timers.push(setTimeout(() => silent.resolve("silent"), limits.seconds * 1000 + MAX_SILENCE));
     while (stops.length < limits.stops && end === null) {

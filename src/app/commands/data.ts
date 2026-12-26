@@ -48,12 +48,12 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   bytes: {
     needs: "code",
-    summary: "The bytes from a name or address. Without a size, those of the thing that is there",
+    summary: "The bytes from a name or address. Without a size, those of the thing that is there, such as a variable, a string or a whole section",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
       const at = findAddress(opened, text!);
       if (typeof at === "object") return at;
-      const size = sizeText === undefined ? sizeOfData(opened, at) : Number(sizeText);
+      const size = sizeText !== undefined ? Number(sizeText) : Number(opened.image.sections.find(({ name, address }) => name === text && address === at)?.size ?? sizeOfData(opened, at));
       if (!Number.isInteger(size) || size < 1) return { problem: `${sizeText} is not a size` };
 
       const mapping = opened.memory.mappingOf(at)!;

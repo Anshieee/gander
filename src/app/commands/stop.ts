@@ -34,6 +34,6 @@ function memoryItem({ read, address, bytes, cutFrom, code, problem }: MemoryAnsw
   const letters = bytes && Buffer.from(bytes).toString("latin1").replace(/[^ -~]/g, ".");
   const answer = { read, address: at, bytes: bytes && bytes.toHex(), text: letters, code: code.map((line) => ({ ...line, address: hex(line.address) })), problem };
   if (problem !== null) return new Item(answer, `${place}: ${problem}`);
-  if (bytes) return new Item(answer, `${place}: ${spaced(bytes)}  ${letters}${cutFrom === null ? "" : ` (the first ${bytes.length} of ${cutFrom})`}`);
+  if (bytes) return new Item(answer, `${place}: ${spaced(bytes)}  ${letters}${cutFrom === null ? "" : ` (only the first ${bytes.length} of ${cutFrom})`}`);
   return new Item(answer, [`${place}, as code:`, ...code.map(({ address, instruction, note }) => `    ${hex(address)}  ${instruction}${note === null ? "" : `  ; ${note}`}`)].join("\n"));
 }

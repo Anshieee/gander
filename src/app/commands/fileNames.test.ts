@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { imageName } from "../../debugger/qemu/startQemu.ts";
-import { PROGRAM, WRITES } from "../../debugger/testServer.ts";
+import { PROGRAM, STORES, WRITES } from "../../debugger/testServer.ts";
 import { openDecoder } from "../../decoder/index.ts";
 import { analyzeImage, type Condition, LibraryStore, type MemoryQuestion, parseCondition, parseMemoryQuestion, qemuProgram, runProgram } from "../../engine/index.ts";
 import { loadImage, readDebugInfo } from "../../loaders/index.ts";
@@ -25,8 +25,38 @@ test("a name has the size of the variable that starts there", async () => {
   const names = fileNames(await open(WRITES));
   expect(names.find("counter")).toBe(0x404080n as never);
   expect([names.sizeAt(address(0x404080n)), names.sizeAt(address(0x404081n)), names.has(address(0x404081n)), names.has(address(0x10n))]).toEqual([8, null, true, false]);
-  expect(names.find("nothing")).toEqual({ problem: expect.stringContaining("there is nothing at nothing") });
+  expect(names.find("nothing")).toEqual({ problem: "there is nothing at nothing. No name has these letters. The command imports shows what the file uses of libraries" });
 });
+
+test("a name that is not there says which ones are near, and a number without 0x is decimal", async () => {
+  const names = fileNames(await open(WRITES));
+  expect(names.find("count")).toEqual({ problem: "there is nothing at count. Names with these letters: counter" });
+  expect(names.find("COUNTE+0x4")).toEqual({ problem: "there is nothing at COUNTE+0x4. Names with these letters: counter" });
+  expect(names.find("c")).toEqual({ problem: "there is nothing at c. The command search finds names" });
+  expect(names.find(`${0x404080}`)).toBe(address(0x404080n));
+  expect(names.find("7")).toEqual({ problem: "there is nothing at 7. The command mappings shows which addresses there are" });
+});
+
+test.skipIf(!hasQemu)("a program can stop at its first instruction, and gives the part of the memory that it has", async () => {
+  const program = await open(STORES);
+  const entry = program.image.entry!;
+  const { address: start, size } = program.image.mappings.at(-1)!;
+  const end = (start + size + 4095n) / 4096n * 4096n; // the process has nothing in the next page
+  const run = async (condition: string | null) => {
+    const names = fileNames(program);
+    const stops = await runProgram(program, STORES, await qemuProgram(program.image, STORES, []), async () => null, new LibraryStore(folder), {
+      places: [{ text: "_start", address: entry }], condition: condition === null ? null : parseCondition(condition, names) as Condition, reads: [parseMemoryQuestion(`${hex(address(end - 16n))}:64`, names) as MemoryQuestion], stops: 9, seconds: 20,
+    }, () => {});
+    if ("problem" in stops) throw new Error(stops.problem);
+    return stops;
+  };
+  const [first, last] = await run(null);
+  expect(first).toMatchObject({ stopped: "it got to _start", address: entry });
+  expect(first!.memory).toMatchObject([{ bytes: { length: 16 }, cutFrom: 64n, problem: null }]);
+  expect(last!.notes).toEqual([]);
+  const [only] = await run("hit>=2");
+  expect(only!.notes).toEqual(["--if left out 1 stops at the places of --at"]);
+}, 30_000);
 
 test.skipIf(!hasQemu)("a place of the file is the same one in a program that moved", async () => {
   const program = await open(PROGRAM);

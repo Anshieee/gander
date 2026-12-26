@@ -108,6 +108,7 @@ test("a place of an answer works as an address", async () => {
   expect((await gander("code", NETWORK, "dial+110-2")).out).toBe((await gander("code", NETWORK, "0x187c")).out);
   expect((await gander("bytes", NETWORK, ".got.plt", "8")).out).toBe((await gander("bytes", NETWORK, ".got.plt+0", "8")).out);
   expect(JSON.parse((await gander("function", NETWORK, "dial+0x6c", "--json")).out).answer.name).toBe("dial");
+  expect((await gander("bytes", NETWORK, ".interp")).out).toBe((await gander("bytes", NETWORK, ".interp", "28")).out); // the whole section
   expect((await gander("bytes", NETWORK, "nothing+4")).error).toContain("there is nothing at nothing+4");
 });
 
