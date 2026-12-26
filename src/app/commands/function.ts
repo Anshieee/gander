@@ -63,16 +63,16 @@ function targetItem({ names, signatures }: OpenImage, to: CallTarget): Item {
   }
 }
 
-type DataReference = Extract<Reference, { kind: "symbol" | "address" }>;
+type DataReference = Extract<Reference, { kind: "symbol" | "inside" | "address" }>;
 
 const isData = ({ functions, memory }: OpenImage, reference: Reference): reference is DataReference => (
-  reference.kind === "symbol" || (reference.kind === "address" && functions.startOf(reference.address) === null && memory.mappingOf(reference.address) !== null)
+  reference.kind === "symbol" || reference.kind === "inside" || (reference.kind === "address" && functions.startOf(reference.address) === null && memory.mappingOf(reference.address) !== null)
 );
 
 function dataItem({ variables, debug }: OpenImage, reference: DataReference): Item {
   const { address } = reference;
-  const name = reference.kind === "symbol" ? reference.name : null;
+  const name = reference.kind === "address" ? null : reference.name;
   const variable = variables.at(address);
-  const type = variable ? typeText(debug.types, variable.type) : null;
+  const type = variable?.address === address ? typeText(debug.types, variable.type) : null;
   return new Item({ address: hex(address), name, type }, `${hex(address)} ${name ?? "(no name)"}${type ? `: ${type}` : ""}`);
 }

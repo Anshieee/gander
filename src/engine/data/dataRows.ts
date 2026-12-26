@@ -1,6 +1,6 @@
 import type { Mapping } from "../../loaders/index.ts";
 import { type Address, address } from "../../shared/index.ts";
-import { describeAddress, readString, type Reference } from "../listing/reference.ts";
+import { describeAddress, describePointer, readString, type Reference } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Relocation } from "../relocations/relocations.ts";
 
@@ -85,7 +85,7 @@ function pointerAt(open: OpenImage, at: Address): Reference | null {
   const { image, memory, names, functions } = open;
   const imported = functions.importInSlot(at);
   if (imported) return { kind: "import", import: imported };
-  if (memory.hasPointer(at)) return describeAddress(open, memory.readPointer(at)!);
+  if (memory.hasPointer(at)) return describePointer(open, memory.readPointer(at)!);
   // The system does not write pointers in an image that never moves, so only the value can say it.
   if (!image.fixedAddress || at % 8n !== 0n || memory.isFileTable(at)) return null;
   const to = memory.readPointer(at);

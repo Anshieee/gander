@@ -74,7 +74,7 @@ export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";
 export { typeText } from "./types/typeText.ts";
 export { describeValues, type Meaning, type MeantMember } from "./inference/describeValues.ts";
-export { describeAddress, type Reference, referenceText } from "./listing/reference.ts";
+export { describePointer, placedText, type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";
 export type { Correction, FramePage, FrameRow, FunctionListing, FunctionRow, DataLine, UseRow, ValuePage, ValueRow, ListingLine, Rows } from "./session/rows.ts";
 export { Session } from "./session/session.ts";
