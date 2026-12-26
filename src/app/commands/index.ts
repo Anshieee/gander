@@ -1,3 +1,4 @@
+import { changesCommands } from "./changes.ts";
 import { codeCommands } from "./code.ts";
 import type { Command } from "./command.ts";
 import { correctionCommands } from "./corrections.ts";
@@ -17,7 +18,7 @@ import { typeCommands } from "./types.ts";
 
 /** The commands, in the order of the help. */
 export const GROUPS: Record<string, Record<string, Command>> = {
-  "Code and data": { ...codeCommands, ...dataCommands, ...routeCommands, ...crashCommands },
+  "Code and data": { ...codeCommands, ...dataCommands, ...routeCommands, ...crashCommands, ...changesCommands },
   "Types and variables": typeCommands,
   "Run it": { ...runCommands, ...ranCommands, ...emulateCommands, ...fuzzCommands },
   "Write down what you find": { ...editCommands, ...markCommands, ...declareCommands, ...correctionCommands },

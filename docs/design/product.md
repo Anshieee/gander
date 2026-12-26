@@ -31,6 +31,16 @@
 It reads one instruction after the other and does not make a function, so the analysis stays the same. When the address is in the
 middle of an instruction, the first ones are wrong. `disassemble` of gdb also needs a function there, and `x/20i` does not.
 
+## Two versions of a file
+
+`gander changes ./old ./new` gives the functions, the data and the strings that are not the same, and with a function, a diff of its code. BinDiff and
+Diaphora answer the same question. A security update of a library then has few rows: the one of libtiff for its PixarLog decoder has 6 functions and 2 strings.
+
+The functions are paired as `project update` does it: by name, by equal code, and by what equal code uses. Here gander also pairs those that are by far the most
+similar to each other, and says that it is only probable. `project update` does not, because a name of the user in a wrong place is worse than none.
+What the linker moves is not a change. A call that goes to another function is one, also when the bytes around it are equal.
+In a diff, a place of the stack that moved in the whole function is not a change either, and the answer lists these places.
+
 ## The screen
 
 Functions are on the left and the listing is in the centre. What uses the function is at the

@@ -13,6 +13,7 @@ such as `gander skill run`. Read it before you do more than its examples here:
 - `emulate`: run one function alone. What each answer means
 - `fuzz`: find the inputs that break a function
 - `run`: run the whole program and stop where you say. A network client or server, which code ran, system calls
+- `changes`: what an update of a program changed, such as the fix of a bug
 - `edits`: names, comments and marks for the user, and corrections of what gander got wrong
 - `types`: declare structs and functions in C, or take them from a header
 - `project`: work with many files, and with new versions of them

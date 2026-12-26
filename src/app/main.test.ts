@@ -100,6 +100,17 @@ test("what the user wrote goes away only with --remove", async () => {
   expect((await gander("comments", CRASH)).out).toBe("(nothing)\n");
 });
 
+test("changes shows the lines that are not the same, and says when it does not know the other function", async () => {
+  const [old, next] = ["old", "new"].map((version) => join(import.meta.dir, `../../tests/fixtures/elf/rebuilt-${version}.so`)) as [string, string];
+  const diff = (await gander("changes", old, next, "0x1190")).out;
+  expect(diff).toContain("  + 0x11fb  cmp esi, 0x400\n  + 0x1201  jg 0x1258\n");
+  expect(diff).toContain("    (3 equal)\n");
+  expect((await gander("changes", old, next, "0x1290")).error).toContain("does not know which function");
+  expect((await gander("changes", old, next, "0x12c0", "0x1310")).out).toContain('"closed the new one %d\\n"');
+  expect((await gander("changes", old, old)).out).toBe("(nothing. The functions, the data and the strings are the same)\n");
+  expect((await gander("changes", old, "nothing.so")).error).toContain("there is no file nothing.so");
+});
+
 test("a place of an answer works as an address", async () => {
   const [at, place, section] = await Promise.all(["0x187c", "dial+108", ".text+0x6c"].map(async (where) => (await gander("bytes", NETWORK, where, "4")).out));
   expect(place).toMatch(/^0x187c +\w{8} /m); // these bytes, and not the row of 16 that has them

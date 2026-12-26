@@ -1,9 +1,23 @@
-import { type Author, libraryPlaces, LinkScope, loadDeclarations, openFile, type Project, readEdits, shortPath, spreadDeclarations, userFolders } from "../engine/index.ts";
+import { existsSync } from "node:fs";
+import { type Author, libraryPlaces, LinkScope, loadDeclarations, type OpenFile, openFile, type Project, readEdits, shortPath, spreadDeclarations, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
 import type { Values } from "./cli/arguments.ts";
 import { type Command, type Problem, USUAL_SECONDS } from "./commands/command.ts";
 import type { Report, Rows } from "./output.ts";
+
+/** Opens a file with its functions and what the user declared. */
+async function openCode(path: string, project: Project | null, diagnostics: Diagnostic[]): Promise<OpenFile | Problem> {
+  const file = await openFile(path, userFolders(), project);
+  if ("problem" in file) return { problem: file.problem };
+  for (const _ of file.image.functions.discover());
+  const problem = await file.saveAnalysis();
+  const undeclared = await loadDeclarations(file.image);
+  for (const _ of spreadDeclarations(file.image));
+  const { refusal } = file.image.edits;
+  diagnostics.push(...(refusal === null ? [] : [{ part: path, problem: refusal }]), ...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
+  return file;
+}
 
 /** Reads what a command needs of a file, and runs it. */
 export async function ask(command: Command, path: string, args: readonly string[], values: Values, project: Project | null, diagnostics: Diagnostic[]): Promise<Rows | Report | Problem> {
@@ -23,14 +37,8 @@ export async function ask(command: Command, path: string, args: readonly string[
     const scope = await LinkScope.open(path, libraries);
     return "problem" in scope ? scope : command.run(result.image, scope, (path) => (project ? shortPath(project.folder, path) : path));
   }
-  const file = await openFile(path, userFolders(), project);
-  if ("problem" in file) return { problem: file.problem };
-  for (const _ of file.image.functions.discover());
-  const problem = await file.saveAnalysis();
-  const undeclared = await loadDeclarations(file.image);
-  for (const _ of spreadDeclarations(file.image));
-  const { refusal } = file.image.edits;
-  diagnostics.push(...(refusal === null ? [] : [{ part: path, problem: refusal }]), ...file.diagnostics, ...(problem ? [{ part: "cache", problem }] : []), ...(undeclared ? [{ part: "declarations", ...undeclared }] : []));
+  const file = await openCode(path, project, diagnostics);
+  if ("problem" in file) return file;
   switch (command.needs) {
     case "process": return command.run(file.image, args, path, libraries, {
       at: values.at ?? [], condition: values.if ?? null, reads: values.read ?? [], stops: Number(values.stops ?? 10), seconds: seconds ?? USUAL_SECONDS, input: values.stdin ?? null, variables: values.env ?? [],
@@ -45,7 +53,12 @@ export async function ask(command: Command, path: string, args: readonly string[
         if (problem) diagnostics.push({ part: "cache", problem });
         return again.image;
       };
-      const answer = await command.run(file.image, args, author, { path, analyzeAgain, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
+      const openOther = async (path: string) => {
+        if (!existsSync(path)) return { problem: `there is no file ${path}` };
+        const other = await openCode(path, project, diagnostics);
+        return "problem" in other ? { problem: `${path}: ${other.problem}` } : other.image;
+      };
+      const answer = await command.run(file.image, args, author, { path, analyzeAgain, openOther, remove: values.remove ?? false, libraries, own: values.own ?? false, headers: { folders: [...(values.headers ?? []), ...(project?.headers ?? [])], macros: [...(project?.macros ?? []), ...(values.define ?? [])] } });
       const problem = await file.saveTexts();
       if (problem) diagnostics.push({ part: "cache", problem });
       return answer;
