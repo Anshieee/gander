@@ -27,7 +27,7 @@ export const OPTIONS = {
   remove: { type: "boolean", summary: "takes it away" },
   reason: { type: "string", value: "<text>", summary: "why the edit is right" },
   seconds: { type: "string", value: "<number>", summary: "how long it can take. Without it, 5, and 60 in fuzz" },
-  at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, a system call such as syscall:connect, memory that changes such as write:counter or write:0x4c5010:8, or bad-write for a write next to a block of malloc" },
+  at: { type: "string", multiple: true, value: "<place>", summary: "where to stop: a name, an address, a function of a library such as malloc or libc:malloc, a system call such as syscall:connect, memory that changes such as write:counter or write:0x4c5010:8, or bad-write and bad-read for what is outside of the blocks of malloc" },
   if: { type: "string", value: "<condition>", summary: "only stop there when it is true, such as rdi==5, u32[rsp+8]!=0, text[rdi]==\"hello\" or rdx>rcx && hit>=3" },
   stops: { type: "string", value: "<number>", summary: "how many times to stop at most. Without it, 10" },
   read: { type: "string", multiple: true, value: "<address>:<size>", summary: "memory to show at each stop, such as rsi:32, rsi:rdx, rsp+0x20:8, counter or u64[rdi+16]:32, or instructions, such as rip:20i" },

@@ -81,7 +81,7 @@ test("the instructions that move the stack and use memory say how", () => {
   // push rbx; sub rsp, 0x18; mov [rsp+8], edi; cmp byte [rbx+rcx*2-1], 3; lea rax, [rbx+8]; pop rbx; leave
   const code = load("53 4883ec18 897c2408 807c4bff03 488d4308 5b c9");
   expect(code.block(0).slice(0, 7).map(({ operation, access }) => [operation, access])).toEqual([
-    [{ kind: "push", from: 3 }, null],
+    [{ kind: "push", from: 3, number: null }, null],
     [{ kind: "addNumber", register: 4, number: -0x18n, isSubtraction: true }, null],
     [{ kind: "store", at: { base: 4, index: null, scale: 1, displacement: 8n }, from: 7, number: null, width: 4 }, { base: 4, index: null, scale: 1, displacement: 8n, width: 4 }],
     [{ kind: "compareMemory", operand: { base: 3, index: 1, scale: 2, displacement: -1n }, with: 3n, width: 1 }, { base: 3, index: 1, scale: 2, displacement: -1n, width: 1 }],
@@ -89,6 +89,11 @@ test("the instructions that move the stack and use memory say how", () => {
     [{ kind: "pop", register: 3 }, null],
     [{ kind: "leave" }, null],
   ]);
+});
+
+test("a push says which number it has", () => {
+  // push 0x402010; push -1; push qword [rax]; push qword fs:[0x28]
+  expect(load("6810204000 6aff ff30 64ff342528000000").block(0).map(({ operation }) => operation)).toEqual([0x402010n, -1n, null, null].map((number) => ({ kind: "push", from: null, number })));
 });
 
 test("a long block continues where the last part ended", () => {
@@ -117,4 +122,12 @@ test("the instructions that join the parts of a text say which numbers they use"
     "asks",
   ]);
   expect(code.block(0)[10]!.flow).toMatchObject({ condition: "notEqual" });
+});
+
+test("a call says which register has the address, and a shift multiplies", () => {
+  // call r12; call qword [rbx+8]; shl rax, 4; imul rcx, rdx, 0x38; shl eax, 1; shl rax, cl
+  expect(load("41ffd4 ff5308 48c1e004 486bca38 d1e0 48d3e0").block(0).map(({ operation }) => operation)).toEqual([
+    { kind: "jumpToRegister", register: 12 }, { kind: "jumpToMemory", from: { base: 3, index: null, scale: 1, displacement: 8n } },
+    { kind: "multiply", to: 0, from: 0, by: 16n }, { kind: "multiply", to: 1, from: 2, by: 0x38n }, { kind: "multiply", to: 0, from: 0, by: 2n }, { kind: "other" },
+  ]);
 });

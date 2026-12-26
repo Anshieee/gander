@@ -79,11 +79,12 @@ gander routes ./a.out parse_chunk load_config  # from another function
 - Use `--limit` with commands that can give many rows. The answer says how many are left.
 - `--json` gives addresses, names and notes apart, in `answer`.
 - `strings` does not have a text that the code compares or writes letter by letter. The notes of the code have it.
-- `the loader writes here` in the notes of `code` means that the file has other bytes there. On code it can be a trick,
-  because the loader can write a place many times, and gander only shows the last address that it gets. `(not in these bytes)` is what gander does not know.
+- `the loader writes here` in the notes of `code` means that the file has other bytes there. On code it can be a trick:
+  gander only shows the last address that the loader writes. `(not in these bytes)` is what gander does not know.
 - `routes` follows calls and not data, so read the code on the way before you say that an attacker controls something. No route does
   not mean that nothing gets there: calls through a register are missing, and `(pointer)` rows say where the callers end.
-- To look for dangerous code, ask for the uses of what it must call, such as `memcpy` or `system`, and read each function that has one.
+- `one of 8 in 0x5100: ...`: the functions of a table. `at first`: the program can change it.
+- To look for dangerous code, read each function that uses `memcpy`, `system` and so on.
 - For the file itself there are `sections`, `mappings`, `symbols`, `hints` (where the file says that functions start), `switches` and `coverage` (what each byte is).
 
 ## Check an idea by running it
@@ -110,7 +111,7 @@ gander run ./a.out --at parse_header --read counter --read table+0x10:8    # var
 gander run ./a.out --at malloc --if 'rdi>0x10000'           # who asks for so much? malloc is in libc
 gander run ./a.out --at parse_header --if 'u32[rdi+8]>64 && text[rsi] contains "GET"'    # u32[...] and text[...] are what is in memory there
 gander run ./a.out --at write:counter                       # who changes this variable?
-gander run ./a.out --at bad-write                           # the first write next to a block of malloc, or after free
+gander run ./a.out --at bad-write --at bad-read             # what it uses next to a block of malloc, or after free
 ```
 
 `stopped` says why, such as `it got to parse_header`, and the first row of `calls` is where. After a signal the program goes on, and

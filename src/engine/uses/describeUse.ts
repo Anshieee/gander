@@ -1,4 +1,5 @@
 import { type Address, hex } from "../../shared/index.ts";
+import { numberIn } from "../discovery/numberReference.ts";
 import type { NamedEntry } from "../entries/namedEntries.ts";
 import type { OpenImage } from "../openImage.ts";
 import type { Use } from "./findUses.ts";
@@ -14,7 +15,7 @@ export interface UseText {
   entry: NamedEntry | null;
 }
 
-export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
+export function describeUse(open: OpenImage, { from, to, kind }: Use): UseText {
   const { code, functions, image, names, variables } = open;
   if (kind === "pointer") {
     const entry = open.entries.at(from);
@@ -24,9 +25,12 @@ export function describeUse(open: OpenImage, { from, kind }: Use): UseText {
     return { how: "pointer", where: names.at(from) ?? section?.name ?? hex(from), offset: names.at(from) || !section ? 0 : Number(from - section.address!), entry };
   }
   const start = functions.partOf(from) ?? from;
-  const { flow, writesMemory, operation } = code.block(code.positionOf(from)!)[0]!;
+  const instruction = code.block(code.positionOf(from)!)[0]!;
+  const { flow, writesMemory, operation } = instruction;
+  // `mov qword ptr [rax], 0x401000` writes what is in rax, and takes the address of the function.
+  const isNumber = instruction.memory !== to && numberIn(instruction, open.memory) === to;
   const how = flow.kind === "call" ? "call" : flow.kind === "jump" || flow.kind === "conditionalJump" ? "jump"
-    : operation.kind === "address" ? "address" : writesMemory ? "write" : "read";
+    : operation.kind === "address" || isNumber ? "address" : writesMemory ? "write" : "read";
   return { how, where: names.ofFunction(start), offset: Number(from - start), entry: null };
 }
 

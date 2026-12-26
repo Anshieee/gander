@@ -156,6 +156,7 @@ export class PathValues {
       case "mask": return operation.with < 0n ? unknown() : this.mask(this.register(operation.to), operation.with);
       case "address": return this.locate(operation.of);
       case "addSmall": return unknown(operation.number);
+      case "multiply": return unknown();
     }
   }
 

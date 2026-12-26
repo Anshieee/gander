@@ -1,3 +1,4 @@
+import type { Address } from "../../shared/index.ts";
 import type { Mapping } from "../image/mapping.ts";
 import { BadData, Cursor } from "./cursor.ts";
 import { ElfFile } from "./elfFile.ts";
@@ -67,6 +68,18 @@ export class CallFrames {
       this.run(instructions, shared, state, first, address - entry.start);
       const { returnRegister, isSignalReturn } = shared;
       return state.frameAddress && { frameAddress: state.frameAddress, registers: state.registers, argumentsSize: state.argumentsSize, returnRegister, isSignalReturn };
+    } catch (error) {
+      if (!(error instanceof BadData)) throw error;
+      return null;
+    }
+  }
+
+  /** Where the code that has the same rules as an address starts, which is most times a function. */
+  startOf(address: bigint): Address | null {
+    const entry = this.entries[this.countUpTo(address) - 1];
+    if (!entry) return null;
+    try {
+      return address < entry.start + readUnwindRecord(this.file, this.mappings, entry.record, this.shared).size ? entry.start : null;
     } catch (error) {
       if (!(error instanceof BadData)) throw error;
       return null;

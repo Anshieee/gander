@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Heard, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Heard, HeapUse, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -37,7 +37,7 @@ export interface ProgramStop {
   memory: MemoryAnswer[];
   /** What the instruction or the system call changed, for a stop at memory of `writes`. */
   written: Write | null;
-  /** The block of `malloc` that a bad write is about. */
+  /** The block of `malloc` that a bad write or read is about. */
   block: StopBlock | null;
   /** The calls of the other threads, when a signal or the time stopped the program. */
   threads: string[];
@@ -56,9 +56,9 @@ export interface RunLimits {
   systemCalls?: readonly number[];
   /** The memory where a write stops it. */
   writes?: readonly WatchQuestion[];
-  /** Also stop when something writes outside of the blocks of `malloc`. */
-  badWrites?: boolean;
-  /** Which stops at `places`, `writes`, `badWrites` and `systemCalls` to give. null: all of them. */
+  /** Also stop when something writes or reads outside of the blocks of `malloc`. */
+  badUses?: ReadonlySet<HeapUse>;
+  /** Which stops at `places`, `writes`, `badUses` and `systemCalls` to give. null: all of them. */
   condition: Condition | null;
   /** What to read at each stop. */
   reads: readonly MemoryQuestion[];
@@ -114,15 +114,15 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       places.set(keyOf(at), text);
       await run.setBreakpoint(at, true);
     }
-    const { systemCalls = [], writes = [], badWrites = false } = limits;
+    const { systemCalls = [], writes = [], badUses = new Set() } = limits;
     for (const wanted of writes) {
       if (!(await run.memoryStops.add(wanted))) return { problem: `this server cannot stop when something writes ${wanted.size} bytes at ${wanted.name}` };
       missing.set(writeKey(wanted.name), `write to ${wanted.name}`);
     }
-    if (badWrites) {
-      const watched = await run.memoryStops.addHeap();
+    if (badUses.size > 0) {
+      const watched = await run.memoryStops.addHeap(badUses);
       if (watched !== true) return watched;
-      missing.set(BAD_WRITE, "write next to a block of malloc, or in one that is free");
+      for (const use of badUses) missing.set(badKey(use), `${use} next to a block of malloc, or in one that is free`);
     }
     if (!(await run.stopAt(systemCalls, limits.condition))) return { problem: "this server cannot stop at system calls" };
     for (const call of systemCalls) missing.set(callKey(call), `get to syscall:${systemCallName(call)}`);
@@ -145,7 +145,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if (view?.at) missing.delete(keyOf(view.at));
       if (view && found.stop.written) missing.delete(writeKey(found.stop.written.name));
       if (found.view?.at && found.stop.written === null && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? hex(found.view.at.address)}`;
-      if (process.reason.kind === "badWrite") missing.delete(BAD_WRITE);
+      if (process.reason.kind === "badUse") missing.delete(badKey(process.reason.how));
       if (process.reason.kind === "signal" && MEMORY_SIGNALS.has(process.reason.signal)) isCrashed = true;
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
@@ -182,7 +182,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const { skipped, unread, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
-  if (skipped === 0 && isCrashed && missing.has(BAD_WRITE)) last.notes.push("so the crash is far from every block. It can still be a write outside of one, with an offset that is too large: bad-write does not see those");
+  if (skipped === 0 && isCrashed && limits.badUses?.size && [...limits.badUses].every((use) => missing.has(badKey(use)))) last.notes.push(crashNote(limits.badUses));
   last.notes.push(...peerNotes, ...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
@@ -216,9 +216,9 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   const stop = await describe(run, named, limits);
   if (view.ended) return { view, stop };
   const { kind } = run.reason;
-  const { places, systemCalls = [], writes = [], badWrites = false } = limits;
+  const { places, systemCalls = [], writes = [], badUses = new Set() } = limits;
   // The registers of a place mean nothing where the time stopped the program.
-  if (kind === "interrupted" && (places.length + systemCalls.length + writes.length > 0 || badWrites)) stop.memory = stop.memory.filter(({ problem }) => problem === null);
+  if (kind === "interrupted" && (places.length + systemCalls.length + writes.length > 0 || badUses.size > 0)) stop.memory = stop.memory.filter(({ problem }) => problem === null);
   const where = kind === "interrupted" ? inSystemText(await run.inSystem(named.calls)) : null;
   if (where !== null) {
     stop.stopped = `it was stopped, and it ${where}`;
@@ -232,7 +232,13 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   return { view, stop, where };
 }
 
-const BAD_WRITE = "bad write";
+const badKey = (use: HeapUse) => `bad ${use}`;
+
+/** What can be the cause of a crash when there was none of `uses`. */
+function crashNote(uses: ReadonlySet<HeapUse>): string {
+  const other = uses.size > 1 ? null : uses.has("write") ? "read" : "write";
+  return `the crash can still come from one with an offset that is too large, because gander only sees those next to a block${other ? `. Or from a bad ${other}: --at bad-${other} sees those` : ""}`;
+}
 
 const writeKey = (name: string) => `write to ${name}`;
 
@@ -274,7 +280,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     registers: view.registers.filter(({ label, value }) => value !== "" && !label.startsWith("xmm")).map(({ label, value, meaning }) => ({ label, value, meaning })),
     memory: view.ended ? [] : await Promise.all(reads.map((read) => run.read(read))),
     written: null,
-    block: run.reason.kind === "badWrite" ? blockOf(run, run.reason.block) : null,
+    block: run.reason.kind === "badUse" ? blockOf(run, run.reason.block) : null,
     threads: [],
     output: [],
     answers: [],

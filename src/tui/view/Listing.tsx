@@ -70,7 +70,7 @@ function blockMark(row: ListingLine): string {
 
 /** Not a component, because React in development cannot take props with lists of bigints. */
 function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace: Workspace) {
-  const { text, target, reference, goesTo, meaning } = row;
+  const { text, target, reference, number, goesTo, numberGoesTo, meaning } = row;
   const follow = goesTo && (() => workspace.open(goesTo));
   // The name takes the place of the address in `call 0x401000`, and goes after the instruction in any other.
   const address = target === null ? "" : hex(target);
@@ -89,6 +89,7 @@ function renderInstruction(row: ListingLine & { kind: "instruction" }, workspace
       </box>
       {meaning ? <text fg={meaning.from === null ? theme.muted : theme.dim} wrapMode="none" flexShrink={0}>{describeMeaning(row, reference !== null && !inOperands)}</text> : null}
       {reference && !inOperands ? <ReferenceText kind={reference.kind} text={referenceText(reference)} onFollow={follow} /> : null}
+      {number ? <box flexShrink={0} paddingLeft={2}><ReferenceText kind={number.kind} text={referenceText(number)} onFollow={numberGoesTo && (() => workspace.open(numberGoesTo))} /></box> : null}
       {letters ? <text fg={theme.data} wrapMode="none" flexShrink={0} paddingLeft={meaning || (reference && !inOperands) ? 2 : 0} paddingRight={2}>{letters}</text> : null}
       {row.neverReturns && !row.corrected.some(isAboutReturns) ? <text fg={theme.dim} wrapMode="none" flexShrink={0} paddingLeft={reference && !inOperands ? 2 : 0} paddingRight={2}>never returns</text> : null}
     </>

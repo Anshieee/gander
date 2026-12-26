@@ -54,6 +54,7 @@
    "fingerprints": {
     "header": "f8afc96b9c",
     "mappings": "7b0a442683",
+    "sealed": "c71bf3a6cf",
     "sections": "68aeed1729",
     "symbols": "5d9d379fb8",
     "functionHints": "6a17332adf",
@@ -90,6 +91,7 @@
    "fingerprints": {
     "header": "2dc6760289",
     "mappings": "ad9d95664a",
+    "sealed": "35b1236b39",
     "sections": "8def86b0ca",
     "symbols": "d3e071dad0",
     "imports": "60f0847289",
@@ -173,6 +175,7 @@
    "fingerprints": {
     "header": "634a8c84bf",
     "mappings": "e9e29f7fd7",
+    "sealed": "f22a8d59eb",
     "sections": "9fb0026467",
     "imports": "0199909eb5",
     "functionHints": "2244b5129f",
@@ -215,6 +218,7 @@
    "fingerprints": {
     "header": "94ee3170a1",
     "mappings": "26f5f057e9",
+    "sealed": "1955c30957",
     "sections": "17f00a4626",
     "symbols": "a7b089ca52",
     "functionHints": "a341ba8fa3",
@@ -253,6 +257,7 @@
    "fingerprints": {
     "header": "3493d2402d",
     "mappings": "06dad0e5ca",
+    "sealed": "249b233850",
     "sections": "a180a3f51c",
     "symbols": "09f5928b33",
     "imports": "d50e44f7bb",
@@ -295,6 +300,7 @@
    "fingerprints": {
     "header": "eca52f5183",
     "mappings": "e282562054",
+    "sealed": "844d2e4665",
     "sections": "b4027668cc",
     "symbols": "f1263810d4",
     "imports": "227b749500",
@@ -342,6 +348,7 @@
    "fingerprints": {
     "header": "523efa2eb8",
     "mappings": "22a69852bd",
+    "sealed": "dc4b5f90f8",
     "sections": "c4c71530e2",
     "symbols": "bae26574e3",
     "imports": "a5a1ec6270",
@@ -384,6 +391,7 @@
    "fingerprints": {
     "header": "4dfc7d2396",
     "mappings": "d81b9fd94a",
+    "sealed": "b28577f93d",
     "sections": "9f5a82ce0d",
     "symbols": "d3edf59975",
     "imports": "ba02d4daf0",
@@ -459,6 +467,7 @@
    "fingerprints": {
     "header": "10d861961a",
     "mappings": "fe467fd07e",
+    "sealed": "d72390a0b4",
     "sections": "3d4f630da8",
     "symbols": "3b1e8386d8",
     "imports": "88768263f0",
@@ -502,6 +511,7 @@
    "fingerprints": {
     "header": "b36bf05802",
     "mappings": "987724bc66",
+    "sealed": "590b946ecb",
     "sections": "1131717b9d",
     "symbols": "e9c25ee231",
     "imports": "27af469e1d",
@@ -547,6 +557,7 @@
    "fingerprints": {
     "header": "19a688bf74",
     "mappings": "954b50c303",
+    "sealed": "c24713a526",
     "sections": "bd21ce06a3",
     "symbols": "c921293174",
     "imports": "826a3ebd25",
@@ -590,6 +601,7 @@
    "fingerprints": {
     "header": "67cb087631",
     "mappings": "e3971e39f8",
+    "sealed": "35e269d187",
     "sections": "92ee1ba1ff",
     "symbols": "a742110330",
     "imports": "8b60cc0d77",
@@ -632,6 +644,7 @@
    "fingerprints": {
     "header": "70f7c1fe40",
     "mappings": "85e6707a9f",
+    "sealed": "6bb33a0a4e",
     "sections": "c00e5edbdf",
     "symbols": "fc81e1842f",
     "imports": "b66d9aa85a",
@@ -807,6 +820,7 @@
    "fingerprints": {
     "header": "0e05f1756c",
     "mappings": "bb181bdf0b",
+    "sealed": "ecf199f395",
     "sections": "0910990d20",
     "symbols": "7d9bef6426",
     "imports": "e9e42a2a6f",
@@ -843,6 +857,7 @@
    "fingerprints": {
     "header": "4317538afc",
     "mappings": "de43e06c05",
+    "sealed": "0fffeebe75",
     "sections": "8d615f2dd1",
     "symbols": "79dcf90c8a",
     "imports": "9a714a0fb8",
@@ -880,6 +895,7 @@
    "fingerprints": {
     "header": "67d3bd475c",
     "mappings": "3f4ad67e10",
+    "sealed": "ecf199f395",
     "sections": "570a760355",
     "symbols": "3d840c60ca",
     "imports": "9557afecb0",
@@ -916,6 +932,7 @@
    "fingerprints": {
     "header": "9638a65416",
     "mappings": "07db7b629b",
+    "sealed": "e19a211033",
     "sections": "c7e2422cd2",
     "symbols": "09cbdd911f",
     "imports": "aaa97e884c",
@@ -958,6 +975,7 @@
    "fingerprints": {
     "header": "3aec099e25",
     "mappings": "eeb3b511bb",
+    "sealed": "ff4e21ad14",
     "sections": "ddd46c2fe8",
     "symbols": "a07cff14b7",
     "functionHints": "734b2ec4f1",
@@ -1005,6 +1023,7 @@
    "fingerprints": {
     "header": "9d5f5c22ca",
     "mappings": "a00720a89f",
+    "sealed": "b65813b2a5",
     "sections": "4f69a242f8",
     "symbols": "6876444138",
     "imports": "e544780303",
@@ -1088,6 +1107,7 @@
    "fingerprints": {
     "header": "10b5fbf15e",
     "mappings": "1f7c457340",
+    "sealed": "c54694272d",
     "sections": "d5e1bef7da",
     "symbols": "ce4958f6c7",
     "imports": "0d6df0cec9",
@@ -1135,6 +1155,7 @@
    "fingerprints": {
     "header": "2bb5682a21",
     "mappings": "f9d74f34af",
+    "sealed": "62ba0ffd1b",
     "sections": "88faacf486",
     "symbols": "192be84158",
     "imports": "13a966608e",
@@ -1178,6 +1199,7 @@
    "fingerprints": {
     "header": "3f6125cae7",
     "mappings": "08fba00619",
+    "sealed": "5d05967fb1",
     "sections": "cba50aa6d2",
     "imports": "07a40f326f",
     "functionHints": "0e7a09801b",
@@ -1220,6 +1242,7 @@
    "fingerprints": {
     "header": "09fe377eb4",
     "mappings": "c3dd3152ca",
+    "sealed": "96755d8b4c",
     "sections": "010155fed4",
     "symbols": "b29bedf19a",
     "imports": "2eb90abe53",
@@ -1267,6 +1290,7 @@
    "fingerprints": {
     "header": "8d226d6489",
     "mappings": "f0e0630bca",
+    "sealed": "7453a9a79e",
     "sections": "433f19c462",
     "symbols": "53389b205c",
     "imports": "9f110580ff",
@@ -1314,6 +1338,7 @@
    "fingerprints": {
     "header": "c0cf826b65",
     "mappings": "9ae2c369b6",
+    "sealed": "864791be2d",
     "sections": "5cd0d40f3f",
     "symbols": "acd0f5d8a1",
     "imports": "7710267dcc",
@@ -1356,6 +1381,7 @@
    "fingerprints": {
     "header": "2f45d2a188",
     "mappings": "b3ba314815",
+    "sealed": "ecf199f395",
     "sections": "40c780eda2",
     "symbols": "28aa3b6e1a",
     "imports": "9fe1bf2fec",
@@ -1392,6 +1418,7 @@
    "fingerprints": {
     "header": "5b8831f24a",
     "mappings": "2c1283b302",
+    "sealed": "e5f2675ac8",
     "sections": "8b1b1c2fa4",
     "symbols": "22120b5f9f",
     "imports": "ef118a1bc6",
@@ -1429,6 +1456,7 @@
    "fingerprints": {
     "header": "ee25d11884",
     "mappings": "661ae3006d",
+    "sealed": "cb56be70f2",
     "sections": "3750a6cd2a",
     "symbols": "5bfd2b39fc",
     "imports": "27910c69cc",
@@ -1466,6 +1494,7 @@
    "fingerprints": {
     "header": "7c53084da8",
     "mappings": "a3a4ea590e",
+    "sealed": "30b91c948c",
     "sections": "63dafdd925",
     "symbols": "fefff8c761",
     "imports": "b40475cdac",
@@ -1503,6 +1532,8 @@
    "fingerprints": {
     "header": "74c3a1064d",
     "mappings": "b91e39a017",
+    "sealed": "d363455a16",
+    "variableSlots": "fcbaa8a92d",
     "sections": "6a6d489bbc",
     "symbols": "c4c404191e",
     "imports": "7c07ccb2f2",
@@ -1620,6 +1651,7 @@
    "fingerprints": {
     "header": "4ce98f6a1a",
     "mappings": "fa4946f3b6",
+    "sealed": "4a6fa2dea4",
     "sections": "3f0fb100b5",
     "symbols": "9c1a2e9e5a",
     "imports": "f99c702840",
@@ -2419,6 +2451,7 @@
    "fingerprints": {
     "header": "48f6367a3e",
     "mappings": "b5aae5e31f",
+    "sealed": "b00493631d",
     "sections": "8f4e5e6906",
     "symbols": "d574a1befe",
     "imports": "5c34ab2c2e",
@@ -2457,6 +2490,7 @@
    "fingerprints": {
     "header": "ed939f0922",
     "mappings": "7f1df38079",
+    "sealed": "eca3767a45",
     "sections": "9fcdbda7c9",
     "symbols": "b3fd34f82e",
     "imports": "db4ace812e",
@@ -2567,6 +2601,7 @@
    "fingerprints": {
     "header": "19d1df2858",
     "mappings": "81592e445a",
+    "variableSlots": "6e3ff29f2e",
     "sections": "d44ed0edde",
     "symbols": "67af62b806",
     "imports": "b777a590b5",
@@ -3058,6 +3093,7 @@
    "fingerprints": {
     "header": "e42adc2b08",
     "mappings": "25fd3fa1f3",
+    "variableSlots": "1a48d88cee",
     "sections": "57e656bfc6",
     "symbols": "247b83462a",
     "imports": "113b80f9a0",
@@ -3323,6 +3359,7 @@
    "fingerprints": {
     "header": "c60bfb8789",
     "mappings": "f07766827b",
+    "sealed": "3d3b60f90e",
     "sections": "455fc9e941",
     "symbols": "179b01d6fe",
     "imports": "a3287ecba5",
@@ -3360,6 +3397,8 @@
    "fingerprints": {
     "header": "a6967c89e3",
     "mappings": "0dc94c045e",
+    "sealed": "e3c232c7eb",
+    "variableSlots": "644458e29d",
     "sections": "d7dcff34fd",
     "symbols": "0b384ec896",
     "imports": "dcd20068e7",
@@ -3401,6 +3440,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "7410746acc",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3447,6 +3487,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "db35c99a08",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3493,6 +3534,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "7f484b7684",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3539,6 +3581,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "2ecb2ab461",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3585,6 +3628,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "fde317dc2c",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3631,6 +3675,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "3e08713911",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -3672,6 +3717,7 @@
    "fingerprints": {
     "header": "7d7ebf909e",
     "mappings": "1f76f4eec8",
+    "sealed": "85a8bb96df",
     "sections": "b1685abf75",
     "symbols": "10cf5386a5",
     "imports": "82d994668e",
@@ -3709,6 +3755,7 @@
    "fingerprints": {
     "header": "11d0ebeb32",
     "mappings": "58211708c6",
+    "sealed": "85a8bb96df",
     "sections": "c7182b2e75",
     "symbols": "10cf5386a5",
     "imports": "4a5a58cd97",
@@ -3746,6 +3793,7 @@
    "fingerprints": {
     "header": "0fd7559bf0",
     "mappings": "9274662a53",
+    "sealed": "d21c497619",
     "sections": "22736c41ce",
     "symbols": "704238f63d",
     "functionHints": "5757e60226",
@@ -3778,6 +3826,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "symbols": "01b7b9c4de",
     "imports": "6fa37bb04e",
     "functionHints": "8a9987b9b8",
@@ -3922,6 +3971,7 @@
    "fingerprints": {
     "header": "da9dd4f6df",
     "mappings": "3fdc55bb3d",
+    "variableSlots": "3ac0d3d913",
     "sections": "623dc9aac5",
     "symbols": "863ea363eb",
     "imports": "4ae955d622",
@@ -3968,6 +4018,7 @@
    "fingerprints": {
     "header": "2bbeb3235d",
     "mappings": "d1659dbcd7",
+    "sealed": "f4d7721a7a",
     "sections": "db2b7b8d48",
     "symbols": "1b115e9613",
     "imports": "7ca34b945c",
@@ -4058,6 +4109,7 @@
    "fingerprints": {
     "header": "407bfcc639",
     "mappings": "965fc03e64",
+    "sealed": "fc38b9970e",
     "sections": "46ea0557aa",
     "symbols": "f140e22136",
     "functionHints": "45b95718b8",
@@ -4103,6 +4155,7 @@
    "fingerprints": {
     "header": "407bfcc639",
     "mappings": "965fc03e64",
+    "sealed": "fc38b9970e",
     "sections": "b12a5adc3d",
     "symbols": "f140e22136",
     "functionHints": "45b95718b8",
@@ -4147,6 +4200,7 @@
    "fingerprints": {
     "header": "4bfe837c9f",
     "mappings": "14f0ee4c65",
+    "sealed": "e327f9d4fd",
     "sections": "516ed3fb34",
     "symbols": "e925a9e60d",
     "pointers": "38d0e5aed6",
@@ -4178,6 +4232,7 @@
    "fingerprints": {
     "header": "4411c6dad8",
     "mappings": "7843b8a983",
+    "sealed": "2bd7bf5d4b",
     "sections": "4e411d7047",
     "symbols": "02260e9371",
     "imports": "33e2541ab8",
@@ -4219,6 +4274,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "554d1c820c",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -4265,6 +4321,7 @@
    "fingerprints": {
     "header": "3f12397a4c",
     "mappings": "2ddc8be667",
+    "sealed": "a57c7f4a19",
     "sections": "ed45d304ac",
     "symbols": "0b9f8e5494",
     "imports": "6fa37bb04e",
@@ -4402,6 +4459,7 @@
    "fingerprints": {
     "header": "d85bb1238d",
     "mappings": "ef3bbfda6b",
+    "sealed": "526891c957",
     "sections": "2ec0b73261",
     "symbols": "88e26abab9",
     "imports": "6bf5e18f18",
@@ -4443,6 +4501,7 @@
    "fingerprints": {
     "header": "6ce51617b5",
     "mappings": "06e1d2f82a",
+    "sealed": "e19a211033",
     "sections": "957856c41c",
     "symbols": "0be935f60c",
     "imports": "ae35c4cc58",
@@ -4490,6 +4549,7 @@
    "fingerprints": {
     "header": "1321933378",
     "mappings": "06e1d2f82a",
+    "sealed": "e19a211033",
     "sections": "c68bc7e8b8",
     "symbols": "0be935f60c",
     "imports": "ae35c4cc58",
@@ -4537,6 +4597,7 @@
    "fingerprints": {
     "header": "828bf43f62",
     "mappings": "06e1d2f82a",
+    "sealed": "e19a211033",
     "sections": "48090fa9be",
     "symbols": "0be935f60c",
     "imports": "ae35c4cc58",
@@ -4588,6 +4649,7 @@
    "fingerprints": {
     "header": "9801395190",
     "mappings": "06e1d2f82a",
+    "sealed": "e19a211033",
     "sections": "982792be0c",
     "symbols": "0be935f60c",
     "imports": "ae35c4cc58",
@@ -4639,6 +4701,7 @@
    "fingerprints": {
     "header": "3d76a1646e",
     "mappings": "2e6e4e2c8d",
+    "sealed": "574c2067c5",
     "sections": "c83c80f11f",
     "symbols": "1e25df5120",
     "imports": "10506a8c5c",
@@ -4690,6 +4753,7 @@
    "fingerprints": {
     "header": "2999806193",
     "mappings": "ef93ee6cc1",
+    "sealed": "00b17ed203",
     "sections": "6bd01f40a9",
     "symbols": "f2161a1e02",
     "imports": "dd325ac0e9",
@@ -4735,6 +4799,7 @@
    "fingerprints": {
     "header": "8d2fc3804f",
     "mappings": "09c955be3b",
+    "sealed": "b552f73be1",
     "sections": "c47d54af20",
     "symbols": "7851e3b450",
     "imports": "b7c07259ae",
@@ -4843,6 +4908,7 @@
    "fingerprints": {
     "header": "0a4ca003de",
     "mappings": "a40fd45841",
+    "sealed": "6cb0d66357",
     "sections": "73c0a81242",
     "symbols": "a440486378",
     "imports": "a13acf0f0c",
@@ -4913,6 +4979,7 @@
    "fingerprints": {
     "header": "18ef4aff17",
     "mappings": "83e0dbad23",
+    "sealed": "cd8b9e5444",
     "sections": "62933f7227",
     "symbols": "57c1ee8fe9",
     "imports": "0931a00520",
@@ -4947,6 +5014,7 @@
    "fingerprints": {
     "header": "1fc3c90128",
     "mappings": "8943a6ef01",
+    "sealed": "c89b224705",
     "sections": "f6f20d173b",
     "symbols": "9ce123a715",
     "imports": "4332217a8e",
@@ -4988,6 +5056,7 @@
    "fingerprints": {
     "header": "3812cc6b25",
     "mappings": "cf20c4f558",
+    "sealed": "8f55ca9407",
     "sections": "3ef8b7b7e9",
     "symbols": "2a802c4616",
     "imports": "56bef63a21",
@@ -5039,6 +5108,8 @@
    "fingerprints": {
     "header": "4c76ba75b1",
     "mappings": "324be272d1",
+    "sealed": "29146c7a90",
+    "variableSlots": "634d80c5f5",
     "sections": "757a971a22",
     "symbols": "dc62aa342c",
     "imports": "4fcabde2da",
@@ -5083,6 +5154,7 @@
    "fingerprints": {
     "header": "53d3e754e4",
     "mappings": "29db1e54f7",
+    "sealed": "ecf199f395",
     "sections": "9d5299ad72",
     "symbols": "e3689b46b3",
     "imports": "2bd86c607e",
@@ -5124,6 +5196,7 @@
    "fingerprints": {
     "header": "d3ac430abe",
     "mappings": "5634bb538e",
+    "sealed": "aba8121faf",
     "sections": "6d39a3bf1d",
     "symbols": "da980a08ee",
     "imports": "803acf4a24",
@@ -5167,6 +5240,7 @@
    "fingerprints": {
     "header": "5e191f5222",
     "mappings": "6871117ec4",
+    "sealed": "e19a211033",
     "sections": "298e2597cd",
     "symbols": "380fbe1d17",
     "imports": "062228ae95",
@@ -5211,6 +5285,7 @@
    "fingerprints": {
     "header": "fb7a058aca",
     "mappings": "114e21f5a1",
+    "sealed": "868f589b46",
     "sections": "ec508d3751",
     "symbols": "4cbff2fc05",
     "imports": "fc3989a519",
@@ -5413,6 +5488,7 @@
    "fingerprints": {
     "header": "cd9bf92839",
     "mappings": "36e67ab6a4",
+    "sealed": "fcddc7a65e",
     "sections": "6aee0adca9",
     "symbols": "f332c11e5b",
     "imports": "125bccd9ee",
@@ -5457,6 +5533,7 @@
    "fingerprints": {
     "header": "ca97603833",
     "mappings": "c2671ea839",
+    "sealed": "ecf199f395",
     "sections": "1a4e03a255",
     "imports": "89f7a8b1a5",
     "functionHints": "b4ad40ed28",
@@ -5491,6 +5568,7 @@
    "fingerprints": {
     "header": "2ba3d13cee",
     "mappings": "05870fa11d",
+    "sealed": "ffae66276d",
     "sections": "e94d1754bd",
     "symbols": "c80a3d0b2e",
     "imports": "706cfc2081",
@@ -5549,6 +5627,7 @@
    "fingerprints": {
     "header": "d525560520",
     "mappings": "affeaeab99",
+    "sealed": "28871b5b8e",
     "sections": "450b3a0f8f",
     "symbols": "6f2638fe5b",
     "imports": "7777f5c61c",
@@ -5598,6 +5677,7 @@
    "fingerprints": {
     "header": "bd7a262a07",
     "mappings": "19f807ac4d",
+    "sealed": "e175e9887e",
     "sections": "e2d7c3c51f",
     "symbols": "191a715c08",
     "imports": "e61e83c5c3",
@@ -5654,6 +5734,7 @@
    "fingerprints": {
     "header": "6fa50ec9ec",
     "mappings": "07b8079a38",
+    "sealed": "b28577f93d",
     "sections": "64b4869fa9",
     "symbols": "b591625b20",
     "functionHints": "be9e84dc0f",
@@ -5693,6 +5774,7 @@
    "fingerprints": {
     "header": "c82e8ea1ec",
     "mappings": "1ff5f6b8d2",
+    "sealed": "df9b6de5f1",
     "sections": "0398fc0ed6",
     "imports": "d6df7e204a",
     "functionHints": "9218d571d0",
@@ -5732,6 +5814,7 @@
    "fingerprints": {
     "header": "799c8614d5",
     "mappings": "7e10f4107d",
+    "sealed": "6acb1b715c",
     "sections": "036e00f1d6",
     "symbols": "3d5cb09eca",
     "imports": "bed01ea52b",
@@ -5823,6 +5906,7 @@
    "fingerprints": {
     "header": "5166e0e078",
     "mappings": "8284143387",
+    "sealed": "4defd4e859",
     "sections": "4dc46c61b8",
     "symbols": "afda5e3181",
     "imports": "e05ff811d8",
@@ -5864,6 +5948,7 @@
    "fingerprints": {
     "header": "a21ff2217e",
     "mappings": "ecbaa056a7",
+    "sealed": "1730fb30c9",
     "sections": "7e91111107",
     "symbols": "ed0cc6b0cc",
     "functionHints": "853d9160f6",
@@ -5904,6 +5989,7 @@
    "fingerprints": {
     "header": "b9589f1182",
     "mappings": "625eec1910",
+    "sealed": "b2a8bfdd4d",
     "sections": "5c3a74d792",
     "symbols": "8bd4510f1d",
     "imports": "7c79ed575c",
@@ -5949,6 +6035,7 @@
    "fingerprints": {
     "header": "572a94cc4f",
     "mappings": "d6c2f48a54",
+    "sealed": "c999fdd6de",
     "sections": "7da7ffefa2",
     "symbols": "40205b3e81",
     "imports": "2e6045eea1",
@@ -5985,6 +6072,7 @@
    "fingerprints": {
     "header": "ae9dcf95c0",
     "mappings": "8b1d88e3f7",
+    "sealed": "2529160e5f",
     "sections": "759684fa13",
     "symbols": "c2dcb35405",
     "imports": "7dc867babb",
@@ -6029,6 +6117,7 @@
    "fingerprints": {
     "header": "a05b717482",
     "mappings": "67927edbd9",
+    "sealed": "8d65b9e4ab",
     "sections": "15c92243cd",
     "symbols": "e586d4cb72",
     "imports": "f0fa46b1b5",
@@ -6073,6 +6162,7 @@
    "fingerprints": {
     "header": "72e0d6186c",
     "mappings": "2c6d9b7861",
+    "sealed": "8c933531cb",
     "sections": "d2789b90ab",
     "imports": "7df0e1434c",
     "functionHints": "3338b83123",
@@ -6110,6 +6200,7 @@
    "fingerprints": {
     "header": "abdbebeab3",
     "mappings": "e4d280844c",
+    "sealed": "53ef6f28c8",
     "sections": "88cc2d16f4",
     "symbols": "f55b252f12",
     "imports": "ba02d4daf0",
@@ -6147,6 +6238,7 @@
    "fingerprints": {
     "header": "61272a0b0e",
     "mappings": "74b599ecb5",
+    "sealed": "6acb1b715c",
     "sections": "1644bcad12",
     "symbols": "f72c0f9f3e",
     "imports": "4059c8fce9",
@@ -6183,6 +6275,7 @@
    "fingerprints": {
     "header": "1597f6a4ed",
     "mappings": "0f39e31380",
+    "sealed": "ecf199f395",
     "sections": "a0c88d3d25",
     "symbols": "e2e8434c9e",
     "imports": "c012ce9d60",
@@ -6219,6 +6312,7 @@
    "fingerprints": {
     "header": "86dab5a82c",
     "mappings": "f18eeee259",
+    "sealed": "ba07d5d85f",
     "sections": "9ec2699601",
     "symbols": "5c44b9d378",
     "imports": "0956ecbaf1",
@@ -6286,6 +6380,7 @@
    "fingerprints": {
     "header": "dd4dd41b78",
     "mappings": "567913bbc6",
+    "sealed": "6e3e920c81",
     "sections": "8b1a770524",
     "symbols": "517490a3b5",
     "imports": "cfabf47430",
@@ -6323,6 +6418,7 @@
    "fingerprints": {
     "header": "b11a352c9e",
     "mappings": "cbe481e3a0",
+    "sealed": "22ca4cdab7",
     "sections": "f163dfdb02",
     "symbols": "750891dd6c",
     "imports": "024bcc3e53",
@@ -6365,6 +6461,7 @@
    "fingerprints": {
     "header": "b6d1094642",
     "mappings": "05907a0420",
+    "sealed": "e19a211033",
     "sections": "16062f5fa3",
     "symbols": "be6aab54b6",
     "imports": "062228ae95",
@@ -6406,6 +6503,7 @@
    "fingerprints": {
     "header": "a95d04ed57",
     "mappings": "5b4f86cf56",
+    "sealed": "35f8adf1f1",
     "sections": "de6545ac20",
     "symbols": "93f7fdf720",
     "imports": "246d91472f",
@@ -6443,6 +6541,7 @@
    "fingerprints": {
     "header": "eacd7c61fc",
     "mappings": "c44ae16136",
+    "variableSlots": "cc79f4ddf6",
     "sections": "885502d1fa",
     "functionHints": "4bb2d344d3",
     "pointers": "0d2d33f027",
@@ -6489,6 +6588,7 @@
    "fingerprints": {
     "header": "5b39513c31",
     "mappings": "67c39f9adb",
+    "sealed": "ecf199f395",
     "sections": "f0e40d425f",
     "symbols": "8743986103",
     "imports": "56dee3a361",
@@ -6558,6 +6658,7 @@
    "fingerprints": {
     "header": "e8752f7d48",
     "mappings": "3696d07cd6",
+    "sealed": "da6b164ef3",
     "sections": "c069be3b6d",
     "symbols": "0621af9f76",
     "imports": "34ff4f234e",
@@ -6605,6 +6706,7 @@
    "fingerprints": {
     "header": "41c8f16793",
     "mappings": "4cd3b007a0",
+    "sealed": "5cf41260c6",
     "sections": "782f28f07d",
     "symbols": "a8c2fa15e3",
     "imports": "b319d9f6da",
@@ -6653,6 +6755,7 @@
    "fingerprints": {
     "header": "58b31b1960",
     "mappings": "4cd3b007a0",
+    "sealed": "5cf41260c6",
     "sections": "4acf8bfa63",
     "symbols": "c296a5537b",
     "imports": "e84d60695c",
@@ -6768,6 +6871,7 @@
    "fingerprints": {
     "header": "5b39513c31",
     "mappings": "67c39f9adb",
+    "sealed": "ecf199f395",
     "sections": "f2fae3a1ff",
     "imports": "56dee3a361",
     "functionHints": "a614601a52",
@@ -6815,6 +6919,7 @@
    "fingerprints": {
     "header": "571c67ba03",
     "mappings": "53b5bcc154",
+    "sealed": "4e1cce1063",
     "sections": "17c2b59ff3",
     "symbols": "2a6c1d617f",
     "imports": "2018bfab9b",
@@ -6895,6 +7000,7 @@
    "fingerprints": {
     "header": "5a2fc0ca61",
     "mappings": "6c98f27643",
+    "sealed": "a219ed2d5a",
     "sections": "0c9bd265a5",
     "symbols": "72c006e67b",
     "imports": "31388623b5",
@@ -6932,6 +7038,7 @@
    "fingerprints": {
     "header": "ebb5b7545f",
     "mappings": "761bf911ef",
+    "sealed": "3f4e3dcb4e",
     "sections": "57ba9a4913",
     "imports": "c55d655151",
     "functionHints": "5752105002",
@@ -6967,6 +7074,7 @@
    "fingerprints": {
     "header": "cbc228e3d5",
     "mappings": "65110f9372",
+    "sealed": "ee05eded8e",
     "sections": "105725bc02",
     "symbols": "19d11991c6",
     "imports": "4c70760d07",

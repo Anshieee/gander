@@ -15,7 +15,7 @@ function openData(data: string | Uint8Array, used: readonly number[], pointers: 
   const bytes = new Uint8Array(Buffer.from(data));
   const image = {
     mappings: [{ address: address(START), size: BigInt(bytes.length), source: { offset: fileOffset(0n), size: BigInt(bytes.length) }, permissions: { read: true, write: false, execute: false } }],
-    pointers: pointers.map((at) => ({ at: address(START + BigInt(at)), to: address(START), slot: false })), imports: [], coverage: [],
+    pointers: pointers.map((at) => ({ at: address(START + BigInt(at)), to: address(START), slot: false })), imports: [], choices: [], variableSlots: [], sealed: [], coverage: [],
   } as unknown as Image;
   const between = (start: number, end: number) => used.filter((to) => to >= start && to < end).map((to) => ({ from: 0, to }));
   return { image, memory: new Memory(image, bytes), code: { isData: () => true, addressOf: (at: number) => address(BigInt(at)) }, functions: { referencesTo: between, functionInSlot: () => null, importInSlot: () => null }, pointers: { to: () => [] }, codeTexts: { all: () => [] } } as unknown as OpenImage;

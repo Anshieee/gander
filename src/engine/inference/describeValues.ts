@@ -1,6 +1,7 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
+import { type Called, calledText } from "./called.ts";
 import { elementText } from "./element.ts";
 import { followValues } from "./followValues.ts";
 import { describeFrame, type FramePlace, nameOfPlace, operandsOf, type UsedOperand } from "./frame.ts";
@@ -20,6 +21,8 @@ export interface Meaning {
   from: Address | null;
   /** The member of a declared record that the operand uses. */
   member: MeantMember | null;
+  /** What a call reaches, when the instruction does not have the address. */
+  called: Called | null;
 }
 
 /** `name`: null when the record says nothing about it. `size`: the bytes that the code uses. */
@@ -54,15 +57,19 @@ export function describeValues(open: OpenImage, entry: CodeFunction): FunctionVa
     const operand = describeOperand(open, place, at, flow, variables);
     if (operand === null) continue;
     const { origin } = operand.provenance ?? {};
-    meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member });
+    meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member, called: null });
   }
   for (const [at, step] of flow.steps) {
     const element = elementText(open, entry, step);
-    if (element !== null && !meanings.has(at)) meanings.set(at, { operand: element, argument: null, from: null, member: null });
+    if (element !== null && !meanings.has(at)) meanings.set(at, { operand: element, argument: null, from: null, member: null, called: null });
+  }
+  for (const [at, called] of flow.called) {
+    const known = meanings.get(at);
+    meanings.set(at, { argument: null, from: null, member: null, ...known, operand: `${known?.operand ? `${known.operand}, ` : ""}${calledText(open, called)}`, called });
   }
   for (const { arguments: all } of flow.steps.values()) {
     for (const { name, writtenBy } of all) {
-      if (name !== null && writtenBy !== null) meanings.set(writtenBy, { operand: null, from: null, member: null, ...meanings.get(writtenBy), argument: name });
+      if (name !== null && writtenBy !== null) meanings.set(writtenBy, { operand: null, from: null, member: null, called: null, ...meanings.get(writtenBy), argument: name });
     }
   }
   return { meanings, depths, frame: describeFrame(flow, operands, variables) };

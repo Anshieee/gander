@@ -8,7 +8,7 @@ enum Flow { NEXT, JUMP, CONDITIONAL_JUMP, CALL, RETURN, STOP, INVALID };
 enum { HAS_TARGET = 1, HAS_MEMORY = 2, WRITES_MEMORY = 4, WRITES_FLAGS = 8, HAS_ACCESS = 16, ASKS_EQUAL = 32 };
 // What gander needs to follow a value into a jump table, to know its type, or to join the parts of a text.
 enum Operation { OTHER, COPY, LOAD, ADDRESS, ADD, COMPARE_REGISTER, COMPARE_MEMORY, MASK, STORE, ADD_NUMBER, PUSH, POP, LEAVE, SUBTRACT_NUMBER,
-  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL };
+  COMPARE_REGISTERS, COMPARE_WITH_MEMORY, XOR_NUMBER, XOR_REGISTER, XOR_MEMORY, OR_NUMBER, OR_REGISTER, ADD_SMALL, PUSH_NUMBER, MULTIPLY };
 enum Condition { ANY, BELOW, BELOW_OR_EQUAL, ABOVE_OR_EQUAL, ABOVE, EQUAL, NOT_EQUAL };
 enum { NO_REGISTER = 0xff };
 
@@ -101,6 +101,7 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
         return holds_value(a) || holds_value(b) ? COMPARE_WITH_MEMORY : OTHER;
       }
       return a->type == X86_OP_MEM ? COMPARE_MEMORY : holds_value(a) ? COMPARE_REGISTER : OTHER;
+    case X86_INS_SHL: return holds_value(a) && a->size >= 4 && b->type == X86_OP_IMM ? MULTIPLY : OTHER;
     case X86_INS_AND: return holds_value(a) && b->type == X86_OP_IMM ? MASK : OTHER;
     case X86_INS_XOR:
       if (!holds_value(a)) return OTHER;
@@ -179,11 +180,19 @@ static void describe_operands(const cs_insn *in, Record *r) {
       r->from = b->type == X86_OP_MEM ? r->base : r->to;
       r->immediate = b->type == X86_OP_MEM ? b->mem.disp : (int64_t)((uint64_t)b->imm << (64 - a->size * 8)) >> (64 - a->size * 8);
     }
+    if (r->operation == MULTIPLY) {
+      r->from = r->to;
+      r->immediate = (int64_t)(1ull << (b->imm & (a->size * 8 - 1)));
+    }
     if (r->operation == COMPARE_WITH_MEMORY && a->type == X86_OP_MEM) r->to = r->from;
     if (r->operation == COMPARE_REGISTER) r->width = a->size;
     if (r->operation == COPY) r->width = b->size;
     // The compared number has the size of the operand: cmp al, 0xf0 compares with 240.
     if ((r->operation == COMPARE_REGISTER || r->operation == COMPARE_MEMORY) && a->size < 8) r->immediate &= (1ll << (a->size * 8)) - 1;
+  } else if (in->id == X86_INS_IMUL && x86->op_count == 3 && holds_value(&x86->operands[0]) && x86->operands[0].size >= 4 && holds_value(&x86->operands[1])) {
+    r->operation = MULTIPLY;
+    r->to = general(x86->operands[0].reg);
+    r->from = general(x86->operands[1].reg);
   } else if (x86->op_count == 1 && x86->operands[0].type == X86_OP_REG) {
     r->from = general(x86->operands[0].reg);
     if (in->id == X86_INS_POP) r->operation = POP;
@@ -193,7 +202,7 @@ static void describe_operands(const cs_insn *in, Record *r) {
       r->immediate = in->id == X86_INS_INC ? 1 : -1;
     }
   }
-  if (in->id == X86_INS_PUSH) r->operation = PUSH;
+  if (in->id == X86_INS_PUSH) r->operation = x86->operands[0].type == X86_OP_IMM ? PUSH_NUMBER : PUSH;
   if (in->id == X86_INS_LEAVE) r->operation = LEAVE;
   // cdqe is movsxd rax, eax, but it has no operands.
   if (in->id == X86_INS_CDQE) {

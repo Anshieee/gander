@@ -97,7 +97,7 @@ that computes its address, and pointers in the data. A wide screen has it from t
 import are those of its stubs and of the places where the system writes its address, so
 `gander uses <file> recv` finds all the direct calls to `recv`.
 
-In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010`,
+In a file that never moves, code can have an address as a plain number, as in `mov edi, 0x402010` or `mov qword ptr [rdi + 8], 0x401310`,
 or with an index, as in `[rax*8 + 0x5100]`.
 gander takes it as an address when the program has data there, so a few big constants can look like one.
 
@@ -214,7 +214,8 @@ the function. On the screen, `i` shows the routes at the right.
 
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has
-all of it. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
+all of it. For a call through a register or through a table it follows the values of the function, and says `strcmp`, or `one of 3 in 0x5100: do_add, do_list, do_quit`.
+When the function comes from data that the program can write, it says `at first`. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
 `gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it. The guide has what most work needs, and
 `gander skill run` prints one more page about `run`. An agent pays for all that it reads: when the guide was one text of 25,000 letters, it was
 a fifth of everything that the agents of [the benchmark](benchmark.md) read.

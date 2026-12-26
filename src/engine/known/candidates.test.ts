@@ -13,7 +13,7 @@ test("a function that reads a table is not one where the linker could not have w
     const bytes = Uint8Array.fromHex(hex.replaceAll(" ", ""));
     const size = BigInt(bytes.length);
     const mappings = [{ address: address(0x1000n), size, source: { offset: fileOffset(0n), size }, permissions: { read: true, write: false, execute: true } }];
-    const program = new Program({ mappings }, new Memory({ mappings, pointers: [], imports: [], coverage: [] } as unknown as Image, bytes));
+    const program = new Program({ mappings }, new Memory({ mappings, pointers: [], imports: [], choices: [], variableSlots: [], sealed: [], coverage: [] } as unknown as Image, bytes));
     const part: Part = {
       kind: "code", names: ["jump_far"], isCopied: false, section: 0, offset: 0, size: 8, fixed: 2, links,
       start: { size: 2, hash: addToHash(addToHash(FIRST_HASH, 0x89), 0xd2) }, hash: hashWhole(Uint8Array.of(0x89, 0xd2), 0, fixedRanges(8, links).slice(0, 1)),

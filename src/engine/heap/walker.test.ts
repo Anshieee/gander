@@ -14,7 +14,7 @@ function heap(size: number, blocks: readonly (readonly [number, number])[], word
   for (const [at, word] of [...blocks.map(([at, word]) => [at + 8, word] as const), ...words]) view.setBigUint64(at, BigInt(word), true);
   const bytes = new Uint8Array(view.buffer, 0, kept);
   const mapping: Mapping = { address: address(START), size: BigInt(size), source: { offset: 0n as FileOffset, size: BigInt(kept) }, permissions: { read: true, write: true, execute: false } };
-  const image = { mappings: [mapping], pointers: [], imports: [], coverage: [] } as unknown as ConstructorParameters<typeof Memory>[0];
+  const image = { mappings: [mapping], pointers: [], imports: [], choices: [], variableSlots: [], coverage: [] } as unknown as ConstructorParameters<typeof Memory>[0];
   return readHeaps({ image, memory: new Memory(image, bytes) } as unknown as Parameters<typeof readHeaps>[0]).flatMap((found) => found.blocks);
 }
 const states = (blocks: readonly HeapBlock[]) => blocks.map(({ address: at, state }) => [Number(at - START) - 16, state]);

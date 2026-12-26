@@ -6,6 +6,9 @@ export interface HeapBlock { at: Address; size: bigint; isFree: boolean }
 /** `givenTo` and `freedBy`: where the calls of `malloc` and `free` return. `freedBy` null: it is not free. */
 export interface KnownBlock extends HeapBlock { givenTo: Address; freedBy: Address | null }
 
+/** What a program can do with memory of the heap. */
+export type HeapUse = "read" | "write";
+
 /** Why a program does not run now. */
 export type StopReason =
   /** One instruction ran, or the last step back got here. */
@@ -33,8 +36,8 @@ export type StopReason =
   | { kind: "entersSystem" | "leavesSystem"; call: number }
   /** Something writes to the memory of `Target.watchWrites`. `call`: the system call that wrote it. null: an instruction. */
   | { kind: "writes"; address: Address; call: number | null }
-  /** Something writes outside of the blocks of the heap, or to one that is free. Only with `Target.stopAtBadWrites`. `size`: how many bytes of the write, from `address`. `block`: the nearest one. `call`: as in `writes`. */
-  | { kind: "badWrite"; address: Address; size: number; block: KnownBlock | null; call: number | null }
+  /** Something writes or reads outside of the blocks of the heap, or in one that is free. Only with `Target.stopAtBadUses`. `size`: how many bytes of it, from `address`. `block`: the nearest one. `call`: as in `writes`. */
+  | { kind: "badUse"; how: HeapUse; address: Address; size: number; block: KnownBlock | null; call: number | null }
   /** A signal ended the program. */
   | { kind: "killed"; signal: number };
 
@@ -83,11 +86,12 @@ function describeReason(signal: number, fields: ReadonlyMap<string, string>): St
   if (program !== undefined) return { kind: "exec", path: Buffer.from(program, "hex").toString() };
   const returned = fields.get("syscall_return");
   const call = returned === undefined ? null : parseInt(returned, 16);
-  const bad = fields.get("gander.heap")?.split(",").map((digits) => BigInt(`0x${digits}`));
-  if (bad) {
+  for (const [field, how] of [["gander.heap", "write"], ["gander.read", "read"]] as const) {
+    const bad = fields.get(field)?.split(",").map((digits) => BigInt(`0x${digits}`));
+    if (!bad) continue;
     const [at, size, start, blockSize, isFree, givenTo, freedBy] = bad;
     const block = start === undefined ? null : { at: address(start), size: blockSize!, isFree: isFree === 1n, givenTo: address(givenTo!), freedBy: isFree === 1n ? address(freedBy!) : null };
-    return { kind: "badWrite", address: address(at!), size: Number(size), block, call };
+    return { kind: "badUse", how, address: address(at!), size: Number(size), block, call };
   }
   const written = fields.get("watch");
   if (written !== undefined) return { kind: "writes", address: address(BigInt(`0x${written}`)), call };

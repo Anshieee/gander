@@ -20,6 +20,12 @@ async function gander(...args: string[]) {
   return { out, error, code };
 }
 
+test("a command that needs a function says which names are near", async () => {
+  const names = join(import.meta.dir, "../../tests/fixtures/elf/names.so");
+  const errors = await Promise.all([gander("function", names, "area"), gander("emulate", names, "area", "1"), gander("code", names, "area")]);
+  for (const { error, code } of errors) expect([code, error]).toEqual([1, expect.stringContaining("Names with these letters: Square::area")]);
+});
+
 test("one command has what is needed to understand a function", async () => {
   await gander("comment", NETWORK, "0x187c", "no socket", "--agent", "--reason", "a test");
   const { out } = await gander("function", NETWORK, "dial", "--json");
@@ -28,7 +34,7 @@ test("one command has what is needed to understand a function", async () => {
     signature: "int dial(const char *host, const char *port)", source: "/src/network.c:13",
     usedBy: [{ how: "call", where: "main+0x10", address: "0x19d0", entry: null }, { how: "pointer", where: ".got.plt+0x18", address: "0x2c00", entry: null }], strings: [],
   });
-  expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)" });
+  expect(dial.calls).toContainEqual({ kind: "import", address: null, name: "socket", signature: "int socket(int domain, int type, int protocol)", table: null, atFirst: false });
   expect(dial.code).toContainEqual({ address: "0x1869", instruction: "mov edi, dword ptr [r14 + 4]", note: "addrinfo->ai_family; domain" });
   expect((await gander("function", NETWORK, "dial")).out).toContain(`\n  0x187c  test eax, eax                               ; comment: "no socket"\n`);
 });
