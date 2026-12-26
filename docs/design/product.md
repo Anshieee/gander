@@ -201,7 +201,9 @@ the function. On the screen, `i` shows the routes at the right.
 `gander function <file> <function>` gives in one answer what is needed to understand a function: its signature,
 what uses it, what it calls, its strings, its data and its code. The text cuts a long list, and `--json` has
 all of it. With `--limit` and `--skip`, any command gives its rows in parts and says how many are left.
-`gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it.
+`gander skill` prints the guide for LLM agents, and `gander skill setup` installs a skill that leads to it. The guide has what most work needs, and
+`gander skill run` prints one more page about `run`. An agent pays for all that it reads: when the guide was one text of 25,000 letters, it was
+a fifth of everything that the agents of [the benchmark](benchmark.md) read.
 
 `gander emulate <file> <function> [arguments]` runs one function in an emulator. The function never touches the
 system: a system call stops it. The answer has the result, and the arguments and variables that changed:
@@ -272,8 +274,9 @@ $ gander run ./a.out --at parse --stdin input.bin --read rsi:8 -- argument
 It gives the calls, the variables, the registers and the memory of each stop, and what the program wrote. As `break` in gdb, a
 name stops after the first instructions of the function, when it has its arguments in place. An address stops exactly there.
 `--read rip:20i` shows 20 instructions of the memory in the place of the bytes, as `x/20i $rip` of gdb. That is how to read code that the program unpacked.
-A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi=16`
-leaves out the stops where it is not true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
+A name that the program does not have, or only imports, is looked for in its libraries, so `--at malloc` and `--at libc:malloc` work. `--if rdi==16`
+leaves out the stops where it is not true. `u32[rsp+8]` is what is in memory there and `text[rdi]` the text: the type says the size and the sign, and
+the brackets say memory, as in assembly. `u32(rdi)` would look like a conversion, so it is an error that says what to write, as is `edi<0`, which is never true. `--at syscall:connect` stops when the program calls the system, from any function and also in a
 static program without names.
 
 `--at write:counter` stops at each write to a variable, and `--at write:0x7f3a10:8` at each one to 8 bytes of the process, such as the heap:
@@ -326,10 +329,14 @@ The recording also has the system calls, and `gander syscalls` lists them as str
 result. A call that never came back has no result. When its 128 MB are full, the list says how many are missing. It does not say which function
 made the call, because that is most times one of libc: `--at syscall:` gives all the callers.
 
-The image has QEMU 10.0.13 with fifteen changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
+`--read` takes the same places as `--at`, and registers: `--read counter`, `--read 0x4040:8` or `--read rsp+0x10:8`. An address of the file is the same place in a program that
+the system moved, and any other number is an address of the process.
+
+The image has QEMU 10.0.13 with sixteen changes, one file each in `src/debugger/qemu/patches` ([ADR 0016](../adr/0016-our-own-qemu.md)). Two threads that stop at the same moment take turns.
 Without that they mix their answers, and gander waits for ever. The end of a process also has its turn. When gander steps one thread, only that one runs, as gdbserver does. A link to `/lib/libc.so.6` in the folder of `--libraries` stays in that folder.
 The connection stays when a daemon closes all its descriptors. gander can ask for
-memory that has nothing behind it, such as after the end of a file, which ended QEMU before. A program gets its own
+memory that has nothing behind it, such as after the end of a file, which ended QEMU before. The memory of a program is under 47 bits, as on a real x86-64 computer,
+because Go keeps other things in the bits over them. A program gets its own
 `int3`, which gdb keeps, so its function for it runs. `ptrace(PTRACE_TRACEME)` still fails in QEMU, and a program can see the debugger with it.
 Without `--at`, it stops at a signal, such as a crash, and then goes on: the next stop says if the signal ended the program or
 if it has a function for it. After `--seconds` it says where the program was. The last stop has `notes` when a limit ended

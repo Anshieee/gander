@@ -1,0 +1,17 @@
+#!/bin/bash
+# Runs a command on x86-64 Linux, in a copy of the folder of the trial: linux '<command>'. What it writes comes back.
+set -eu
+. "$(dirname "$0")/settings"
+name=$(basename "$PWD")
+remote="ssh -F $VM_CONFIG -l agent -o ControlPath=$STATE/ssh-agent"
+note linux "$*"
+rsync -a --delete -e "$remote" ./ "gander-local:$name/"
+said=$(mktemp -d)
+code=0
+$remote gander-local "cd '$name' && timeout -k 5 300 bash -c $(printf %q "$*")" </dev/null >"$said/out" 2>"$said/err" || code=$?
+rsync -a -e "$remote" "gander-local:$name/" ./
+# Only now, because rsync would write the old file over one that gets this output: linux '...' > out.txt
+cat "$said/out"
+cat "$said/err" >&2
+rm -r "$said"
+exit "$code"

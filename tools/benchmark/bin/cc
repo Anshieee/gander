@@ -1,0 +1,9 @@
+#!/bin/bash
+# gcc of x86-64 Linux, for a small library or program: cc -shared -o libx.so x.c
+set -eu
+. "$(dirname "$0")/settings"
+name=$(basename "$PWD")
+remote="ssh -F $VM_CONFIG -l agent -o ControlPath=$STATE/ssh-agent"
+rsync -a -e "$remote" ./ "gander-local:$name/"
+$remote gander-local "cd '$name' && gcc $(printf '%q ' "$@")" </dev/null
+rsync -a -e "$remote" "gander-local:$name/" ./

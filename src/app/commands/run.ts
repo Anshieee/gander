@@ -3,6 +3,7 @@ import { afterPrologue, findRecorded, isRecording, LibraryStore, LinkScope, type
 import type { Address } from "../../shared/index.ts";
 import type { ProcessCommand } from "./command.ts";
 import { findAddress } from "./findAddress.ts";
+import { fileNames } from "./fileNames.ts";
 import { describeStop } from "./stop.ts";
 import { findWatched } from "./watched.ts";
 
@@ -45,12 +46,13 @@ export const runCommands: Record<string, ProcessCommand> = {
           stopAt.push(...(stubs.length > 0 ? stubs : [found]).map((address) => ({ text, address, isImport: false })));
         } else stopAt.push({ text, address: afterPrologue(opened, found), isImport: opened.functions.importAt(found) !== null }); // an address means exactly that instruction
       }
-      const wants = condition === null ? null : parseCondition(condition);
+      const names = fileNames(opened);
+      const wants = condition === null ? null : parseCondition(condition, names);
       if (wants !== null && "problem" in wants) return wants;
       if (wants !== null && at.length === 0) return { problem: "--if needs a place where to look, with --at" };
       const wanted: MemoryQuestion[] = [];
       for (const read of reads) {
-        const question = parseMemoryQuestion(read);
+        const question = parseMemoryQuestion(read, names);
         if ("problem" in question) return question;
         wanted.push(question);
       }

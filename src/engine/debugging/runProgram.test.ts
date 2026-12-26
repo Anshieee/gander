@@ -8,8 +8,9 @@ import { afterPrologue } from "./afterPrologue.ts";
 import { DebugSession } from "./debugSession.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram, readServer } from "./qemuServer.ts";
+import { type MemoryQuestion, parseMemoryQuestion } from "./readMemory.ts";
 import { runProgram } from "./runProgram.ts";
-import { open, openProgram } from "./testProgram.ts";
+import { NO_FILE, open, openProgram } from "./testProgram.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
@@ -20,7 +21,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   const start = small.functions.addresses(0, 100).find((at) => small.names.ofFunction(at) === "twice")!;
   const ready = afterPrologue(small, start);
   const places = [{ text: "start", address: start }, { text: "ready", address: ready }];
-  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [{ text: "rsp", size: "4", isCode: false }, { text: "nothing", size: "4", isCode: false }], stops: 9, seconds: 60 }, () => {});
+  const stops = await runProgram(small, SMALL, serverCommand("qemu-run", log, qemu("small")), async () => null, new LibraryStore(folder), { places, condition: null, reads: [parseMemoryQuestion("rsp:4", NO_FILE) as MemoryQuestion], stops: 9, seconds: 60 }, () => {});
   if ("problem" in stops) throw new Error(stops.problem);
   while (!(await Bun.file(log).exists())) await Bun.sleep(20);
   // The first instruction of the function still has old bytes in the place of the argument.
@@ -32,7 +33,7 @@ test("a program gives each stop with what it has, and what it wrote at the end",
   const [first] = stops;
   expect(first!.calls.slice(0, 2)).toEqual([{ where: "twice", address: start }, { where: expect.stringMatching(/^_start\+0x/), address: expect.anything() }]);
   expect(first!.registers).toContainEqual({ label: "rdi", value: "0x1", meaning: null });
-  expect(first!.memory).toMatchObject([{ read: "rsp", bytes: { length: 4 }, problem: null }, { read: "nothing", bytes: null, problem: "it is not a register or an address" }]);
+  expect(first!.memory).toMatchObject([{ read: "rsp", bytes: { length: 4 }, problem: null }]);
   expect(stops.at(-1)).toMatchObject({ stopped: "it ended with 6", output: expect.arrayContaining(["ready"]), notes: [] });
 });
 

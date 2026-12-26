@@ -1,8 +1,8 @@
-import { join } from "node:path";
 import type { Command } from "../commands/command.ts";
 import { COMMANDS, GROUPS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
 import { actionUsage, PROJECT_ACTIONS } from "../project/projectCommands.ts";
+import { readExamples, TOPICS } from "../skill/guide.ts";
 import { COMMON, type Option, type OptionName, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
 
@@ -19,7 +19,7 @@ gander <command> <folder> [arguments]  the same about all the files of a project
 gander help <command>               its options, with examples
 gander project                      the project of this folder: its files, and what you wrote about them. gander help project says more
 gander learn [libfoo.a ...]          learn the functions of a library, to name them in programs without symbols. gander help learn says more
-gander skill                        print the guide for agents
+gander skill [topic]                print the guide for agents, or its page about ${TOPICS.join(", ")}
 gander skill setup [folder]         put a skill that leads to the guide in ~/.claude/skills or another folder. remove takes it away
 
 ${groups.join("\n\n")}
@@ -39,25 +39,24 @@ export async function projectHelp(): Promise<string> {
   return [
     actions.map(({ summary }, i) => `${usages[i]!.padEnd(width)}${summary}`).join("\n"),
     `Options:\n${optionLines([...new Set(actions.flatMap(({ options }) => options)), ...COMMON])}`,
-    `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander project")).map((line) => `  ${line}`).join("\n")}`,
+    ...(await exampleParts("gander project")),
   ].join("\n\n");
 }
 
 export async function learnHelp(): Promise<string> {
   return [
     `${LEARN.usage}\n\n${LEARN.summary}`, `Options:\n${optionLines([...LEARN.options, ...COMMON])}`,
-    `Examples:\n${(await readExamples()).filter((example) => example.startsWith("gander learn")).map((line) => `  ${line}`).join("\n")}`,
+    ...(await exampleParts("gander learn")),
   ].join("\n\n");
 }
 
 /** One command, with its options and what the guide does with it. */
 export async function commandHelp(name: string): Promise<string> {
   const command = COMMANDS[name]!;
-  const examples = (await readExamples()).filter((example) => example.startsWith(`gander ${name} `));
   return [
     `${usageOf(name, command)}\n\n${command.summary}${command.inProject ? ". With a folder of a project for the file, it is about all the files of the project there" : ""}`,
     `Options:\n${optionLines([...(command.options ?? []), ...COMMON])}`,
-    ...(examples.length > 0 ? [`Examples:\n${examples.map((line) => `  ${line}`).join("\n")}`] : []),
+    ...(await exampleParts(`gander ${name} `)),
   ].join("\n\n");
 }
 
@@ -66,10 +65,13 @@ export function unknownCommand(name: string): string {
   return `there is no command or file ${name}. ${near.length > 0 ? `Did you mean ${near.join(" or ")}?` : "gander help shows the commands"}`;
 }
 
-/** The commands in the guide, so an example is only in one place. */
-export async function readExamples(): Promise<string[]> {
-  const guide = await Bun.file(join(import.meta.dir, "../skill/guide.md")).text();
-  return [...guide.matchAll(/^```sh\n(.*?)^```/gms)].flatMap(([, block]) => block!.split("\n")).filter((line) => line.startsWith("gander "));
+/** The examples of the guide that start with some words, and which pages say more. */
+async function exampleParts(start: string): Promise<string[]> {
+  const { examples, topics } = await readExamples(start);
+  return [
+    ...(examples.length > 0 ? [`Examples:\n${examples.map((line) => `  ${line}`).join("\n")}`] : []),
+    ...(topics.length > 0 ? [`${topics.map((topic) => `gander skill ${topic}`).join(" and ")} ${topics.length > 1 ? "say" : "says"} more`] : []),
+  ];
 }
 
 function optionLines(names: readonly OptionName[]): string {

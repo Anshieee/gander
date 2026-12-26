@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, rmdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { readGuide, readTopic, TOPICS } from "./guide.ts";
 
 const MARK = `Installed by "gander skill setup"`;
 /** How an agent runs this gander, when it is not installed with its name. */
@@ -17,14 +18,14 @@ Run \`${COMMAND} skill\` and follow the guide it prints. The guide comes from th
 installed gander, so it describes the commands available in that version.
 `;
 
-/** Prints the guide for agents, or puts in a folder of skills the file that leads to it. */
+/** Prints the guide for agents or one of its topics, or puts in a folder of skills the file that leads to it. */
 export async function runSkill([action, folder = join(homedir(), ".claude/skills")]: readonly string[]): Promise<string | { problem: string }> {
   const place = join(folder, "gander");
   const path = join(place, "SKILL.md");
   const isOther = existsSync(path) && !(await Bun.file(path).text()).includes(MARK);
   switch (action) {
     case undefined: {
-      const guide = await Bun.file(join(import.meta.dir, "guide.md")).text();
+      const guide = await readGuide();
       return COMMAND === "gander" ? guide : `Here, \`gander\` is \`${COMMAND}\`.\n\n${guide}`;
     }
     case "setup":
@@ -37,6 +38,8 @@ export async function runSkill([action, folder = join(homedir(), ".claude/skills
       await rm(path);
       await rmdir(place).catch(() => {}); // the user has something else there
       return `Removed ${path}`;
-    default: return { problem: `there is no skill ${action}. It can be setup or remove` };
+    default:
+      if (TOPICS.includes(action)) return readTopic(action);
+      return { problem: `there is no page about ${action}. There is one about ${TOPICS.join(", ")}` };
   }
 }

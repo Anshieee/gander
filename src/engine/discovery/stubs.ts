@@ -1,4 +1,5 @@
-import type { Image } from "../../loaders/index.ts";
+import type { Instruction } from "../../decoder/index.ts";
+import type { Image, Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { SlotTarget, Stub } from "./function.ts";
@@ -38,6 +39,11 @@ export class StubFinder {
     const position = to === null ? null : this.code.positionOf(to);
     if (position !== null) return this.stubAt(position)?.to;
     return slot === null ? undefined : this.bySlot.get(slot);
+  }
+
+  importCalledBy({ flow, memory: slot }: Instruction): Import | null {
+    const target = flow.kind === "call" ? this.reachedBy(flow.to, slot) : undefined;
+    return target?.kind === "import" ? target.import : null;
   }
 
   /** The stub at a position, if the code there only jumps through a slot. */

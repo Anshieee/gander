@@ -64,7 +64,7 @@ clang. The switch says `inferred` when this can happen.
 ### 24. One large function of `0pack` is cut into pieces without `.eh_frame`
 
 `LIEF::DEX::File::dex2dex_json_info` in `rizin/elf/0pack` has many false starts inside. There were 6 more when gander
-learned to follow more switches (202 to 208 in the file). They are in code that something jumps to. We did not look for
+learned to follow more switches. The file now has 126, because code that continues a function is a part of it. They are in code that something jumps to. We did not look for
 the cause.
 
 ### 27. Without `.eh_frame`, a case of a switch can count as a function
@@ -72,7 +72,13 @@ the cause.
 `sigaction_handler` of `lighttpd_gcc17.0.0_O2` has a switch, and gander does not reach that function (`0x48d7a0`). So the table of the switch looks like a list of pointers to functions, and four of its cases behave like one:
 they use no register that they did not get, and they leave the stack as it was. Two of them are aligned and were already wrong.
 
-`debian-bookworm/usr/bin/python3.11` still misses 11548 of 2766311 bytes of code. We did not look for the cause.
+`debian-bookworm/usr/bin/python3.11` still misses 10171 of 2766311 bytes of code. We did not look for the cause.
+
+### 28. Without `.eh_frame`, a function that gets a value in `rbx` counts as a part of the one before it
+
+It is `0x4ea200` of `rizin/elf/analysis/pid_stripped`, which starts with `mov rsp, rbx`: it is where a new thread starts, and the
+thread that made it gives it `rbx`. A C function never gets a value there, so for gander this is code that runs after an exception, or a loop.
+gander shows the code, but as a part of another function.
 
 ## Object files
 

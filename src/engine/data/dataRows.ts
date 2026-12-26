@@ -32,16 +32,20 @@ export function placeOfRow(mapping: Pick<Mapping, "address" | "size">, width: nu
 }
 
 export function createDataRow(open: OpenImage, mapping: Mapping, width: number, index: number): DataRow {
-  const { image, memory, names, edits } = open;
   const firstColumn = startOfRow(mapping.address, width) + BigInt(index * width);
   const skip = Math.max(0, Number(mapping.address - firstColumn));
   const start = address(firstColumn + BigInt(skip));
   const size = Math.min(width - skip, Number(mapping.address + mapping.size - start));
-  const bytes = memory.readLoaded(start, size);
+  return { skip, ...describeData(open, start, size) };
+}
 
+/** Bytes that are all in one mapping, and what gander knows about each one. */
+export function describeData(open: OpenImage, start: Address, size: number): Omit<DataRow, "skip"> {
+  const { image, memory, names, edits } = open;
+  const bytes = memory.readLoaded(start, size);
   const addresses = Array.from(bytes, (_, i) => address(start + BigInt(i)));
   return {
-    address: start, skip, bytes, inFile: memory.read(start, size).length,
+    address: start, bytes, inFile: memory.read(start, size).length,
     section: image.sections.find((section) => section.address !== null && start >= section.address && start < section.address + section.size)?.name ?? null,
     names: addresses.flatMap((at) => {
       const name = names.at(at);

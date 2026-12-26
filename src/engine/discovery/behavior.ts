@@ -1,4 +1,4 @@
-import type { Instruction, Register } from "../../decoder/index.ts";
+import type { Instruction, Operation, Register } from "../../decoder/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import { registersRead } from "../code/registersRead.ts";
@@ -10,8 +10,10 @@ const RBP = 5;
 const WORD = 8;
 /** What has a value when a C function starts, with one bit for each register: rcx, rdx, rsp, rsi, rdi, r8 and r9. */
 const GIVEN = 0b0000_0011_1101_0110;
+/** What a function must give back as it was: rbx, rbp, r12, r13, r14 and r15. */
+const KEPT = 0b1111_0000_0010_1000;
 
-/** What one path did so far. Heights count from where `rsp` is at the start. null: gander does not know it. */
+/** What one path did so far. `written` has the registers that got a value, and those that it keeps on the stack. Heights count from where `rsp` is at the start. null: gander does not know it. */
 interface State { height: number | null; frame: number | null; written: number }
 
 /** All of it is instructions that nothing else has, and it does not go to the middle of other functions. `starts`: where the known functions start. */
@@ -28,10 +30,28 @@ export function isWholeFunction({ ranges, exits, invalid }: Walk, code: Code, st
  * The walk of a place behaves like a whole function, and not like the middle of one: it does not use a register that nobody gave a
  * value to, and when it ends, the stack is as it was at the start. A case of a switch rarely does both.
  */
-export function behavesLikeFunction({ ranges, switches }: Walk, start: number, code: Code): boolean {
+export function behavesLikeFunction(walk: Walk, start: number, code: Code): boolean {
+  for (const { instruction, before, after } of steps(walk, start, code)) {
+    if (usesUnknown(instruction, before, ~GIVEN) || (instruction.flow.kind === "return" && before.height)) return false;
+    if (after.height !== null && after.height > 0) return false; // it took what its caller has on the stack
+  }
+  return true;
+}
+
+/**
+ * The walk of a place uses a register that a function must keep, before it keeps it or puts a value there. So another part of the same
+ * function did that, and this can be a loop, or what runs after an exception. `behavesLikeFunction` asks for more, but functions in assembly
+ * can get values in the other registers.
+ */
+export function continuesFunction(walk: Walk, start: number, code: Code): boolean {
+  return steps(walk, start, code).some(({ instruction, before }) => usesUnknown(instruction, before, KEPT));
+}
+
+/** Each instruction of a walk once, with what the path to it did. */
+function* steps({ ranges, switches }: Walk, start: number, code: Code): Generator<{ instruction: Instruction; before: State; after: State }, void> {
   const cases = new Map(switches.map(({ from, targets }) => [from, targets]));
   const seen = new Set<number>();
-  const queue: { position: number; state: State }[] = [{ position: start, state: { height: 0, frame: null, written: GIVEN } }];
+  const queue: { position: number; state: State }[] = [{ position: start, state: { height: 0, frame: null, written: 0 } }];
   while (queue.length > 0) {
     let { position, state } = queue.pop()!;
     // The walk stopped after a call that never returns, so what is after one is not in its ranges.
@@ -39,9 +59,9 @@ export function behavesLikeFunction({ ranges, switches }: Walk, start: number, c
       const instruction = code.block(position)[0]!;
       const { flow, offset, size } = instruction;
       seen.add(offset);
-      if (usesUnknown(instruction, state.written) || (flow.kind === "return" && state.height)) return false;
-      state = after(instruction, state);
-      if (state.height !== null && state.height > 0) return false; // it took what its caller has on the stack
+      const before = state;
+      state = stateAfter(instruction, before);
+      yield { instruction, before, after: state };
       if (flow.kind === "jump" || flow.kind === "conditionalJump") {
         const targets: readonly Address[] = flow.to === null ? cases.get(offset) ?? [] : [flow.to];
         for (const to of new Set(targets)) queue.push({ position: code.positionOf(to) ?? -1, state });
@@ -50,20 +70,28 @@ export function behavesLikeFunction({ ranges, switches }: Walk, start: number, c
       position = offset + size;
     }
   }
-  return true;
 }
 
-function usesUnknown({ operation, access }: Instruction, written: number): boolean {
-  // To store a register on the stack can be a way to keep it, like a push.
-  const keeps = operation.kind === "store" && operation.at.base === RSP;
+/** `unknown`: the registers that have no value at the start. */
+function usesUnknown({ operation, access }: Instruction, { written, frame }: State, unknown: number): boolean {
+  const kept = keptBy(operation, frame);
   const operand = access ?? (operation.kind === "address" ? operation.of : null);
-  return registersRead(keeps ? { ...operation, from: null } : operation, operand).some((register) => !has(written, register));
+  return registersRead(operation, operand).some((register) => register !== kept && has(unknown & ~written, register));
 }
 
-function after({ operation, writes, flow }: Instruction, state: State): State {
+/** The register that an instruction puts on the stack, which can be a way to keep it. */
+function keptBy(operation: Operation, frame: number | null): Register | null {
+  if (operation.kind === "push") return operation.from;
+  const isOnStack = operation.kind === "store" && (operation.at.base === RSP || (operation.at.base === RBP && frame !== null));
+  return isOnStack ? operation.from : null;
+}
+
+function stateAfter({ operation, writes, flow }: Instruction, state: State): State {
   const { height, frame } = state;
   const changed = flow.kind === "call" ? CHANGED_BY_CALLS : writes;
-  const next: State = { height, frame, written: state.written | changed };
+  // A function that kept a register can use it. When it has no value there, that is a variable of the source without one.
+  const kept = keptBy(operation, frame);
+  const next: State = { height, frame, written: state.written | changed | (kept === null ? 0 : 1 << kept) };
   const plus = (from: number | null, distance: number) => (from === null ? null : from + distance);
   const heightOf = (register: Register | null) => (register === RSP ? height : register === RBP ? frame : null);
   switch (operation.kind) {

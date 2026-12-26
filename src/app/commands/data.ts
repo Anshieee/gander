@@ -1,4 +1,4 @@
-import { createDataRow, FileValues, findStrings, findUses, locate, placeOfRow, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
+import { describeData, FileValues, findStrings, findUses, locate, referenceText, sizeOfData, usesOfString, ValueLines } from "../../engine/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import type { CodeCommand } from "./command.ts";
 import { Item } from "../output.ts";
@@ -48,7 +48,7 @@ export const dataCommands: Record<string, CodeCommand> = {
   },
   bytes: {
     needs: "code",
-    summary: "The bytes at a name or address, in whole rows. Without a size, those of the thing that is there",
+    summary: "The bytes from a name or address. Without a size, those of the thing that is there",
     args: "<address> [size]",
     run: (opened, [text, sizeText]) => {
       const at = findAddress(opened, text!);
@@ -57,10 +57,9 @@ export const dataCommands: Record<string, CodeCommand> = {
       if (!Number.isInteger(size) || size < 1) return { problem: `${sizeText} is not a size` };
 
       const mapping = opened.memory.mappingOf(at)!;
-      const { index: first } = placeOfRow(mapping, WIDTH, at);
-      const { index: last } = placeOfRow(mapping, WIDTH, address(at + BigInt(size) - 1n));
-      return Array.from({ length: last - first + 1 }, (_, i) => {
-        const row = createDataRow(opened, mapping, WIDTH, first + i);
+      const length = Math.min(size, Number(mapping.address + mapping.size - at));
+      return Array.from({ length: Math.ceil(length / WIDTH) }, (_, i) => {
+        const row = describeData(opened, address(at + BigInt(i * WIDTH)), Math.min(WIDTH, length - i * WIDTH));
         return {
           address: hex(row.address),
           bytes: row.bytes.toHex(),
