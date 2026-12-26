@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyGiven, inContainer } from "./startQemu.ts";
+import { copyGiven, findImage, inContainer } from "./startQemu.ts";
 
 const folder = await realpath(await mkdtemp(join(tmpdir(), "gander-")));
 afterAll(() => rm(folder, { recursive: true }));
@@ -36,4 +36,13 @@ test("the container gets new copies of the input and of what the peers say, beca
   const { options, command } = inContainer({ path: "/bin/sh", input, peers, system: null }, given, folder);
   expect(options).toContain(`--mount=type=bind,source=${given},target=/given,readonly`);
   expect(command.slice(0, 3)).toEqual(["/usr/x86_64-linux-gnu", "/given/input", "serve any 80 /given/peer0\nsend udp 8080 /given/peer1"]);
+});
+
+test("a Docker that does not answer is not one without the image", async () => {
+  const fake = async (name: string, script: string) => {
+    await Bun.write(join(folder, name), `#!/bin/sh\n${script}\n`);
+    await chmod(join(folder, name), 0o755);
+    return findImage(join(folder, name), "gander-qemu:1", 2);
+  };
+  expect(await Promise.all([fake("stuck", "exec sleep 60"), fake("without", "exit 1"), fake("with", "exit 0")])).toEqual(["noAnswer", "missing", "found"]);
 });

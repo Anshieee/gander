@@ -47,6 +47,8 @@ const DEBIAN_LOADER = "/lib64/ld-linux-x86-64.so.2";
 const ROOT = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID", "SYS_CHROOT"];
 /** Folders that the container has for itself. Those of the user with the same name go to another place. */
 const OWN_FOLDERS = /^\/(?:bin|dev|etc|given|lib\w*|proc|run|sbin|sys|system|tmp$|usr|var$)(?:\/|$)/;
+/** Docker answers in much less than a second. When its virtual machine sleeps, it needs some seconds more. */
+const ANSWER_SECONDS = 20;
 const SCRIPT = join(import.meta.dir, "start.sh");
 
 export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
@@ -121,17 +123,32 @@ function start(command: string): Connected {
 }
 
 /** Another one when a file of it changes. */
-export async function imageName(): Promise<string> {
+async function imageName(): Promise<string> {
   const hash = new Bun.CryptoHasher("sha256");
   const patches = [...new Bun.Glob("patches/*.patch").scanSync(import.meta.dir)].sort();
   for (const file of ["Dockerfile", ...patches, "relay.c", "start.sh", "talk.c"]) hash.update(await Bun.file(join(import.meta.dir, file)).bytes());
   return `gander-qemu:${hash.digest("hex").slice(0, 12)}`;
 }
 
+/** "noAnswer": Docker is there, but its server is stuck, and would keep gander waiting forever. */
+export async function findImage(container: string, image: string, seconds = ANSWER_SECONDS): Promise<"found" | "missing" | "noAnswer"> {
+  const asked = Bun.spawn([container, "image", "inspect", image], { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: seconds * 1000, killSignal: "SIGKILL" });
+  const code = await asked.exited;
+  return code === 0 ? "found" : asked.signalCode === "SIGKILL" ? "noAnswer" : "missing";
+}
+
+/** For the tests that need QEMU. */
+export async function hasImage(): Promise<boolean> {
+  const docker = Bun.which("docker");
+  return docker !== null && (await findImage(docker, await imageName())) === "found";
+}
+
 /** Builds the image the first time, and again when its files change. */
 async function prepareImage(container: string, say: (text: string) => void): Promise<string | { problem: string }> {
   const image = await imageName();
-  if ((await Bun.$`${container} image inspect ${image}`.quiet().nothrow()).exitCode === 0) return image;
+  const found = await findImage(container, image);
+  if (found === "noAnswer") return { problem: `${container} does not answer after ${ANSWER_SECONDS} seconds. Look if it works with: ${basename(container)} ps` };
+  if (found === "found") return image;
   say("Building the image with QEMU. This happens only once, and takes a minute or two");
   const built = await Bun.$`${container} build -t ${image} ${import.meta.dir}`.quiet().nothrow();
   return built.exitCode === 0 ? image : { problem: `${container} cannot build the image with QEMU: ${built.stderr.toString().trim().split("\n").slice(-3).join(" ")}` };

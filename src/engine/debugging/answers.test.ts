@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { SERVER } from "../../debugger/testServer.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram } from "./qemuServer.ts";
@@ -13,7 +13,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 // This needs the real QEMU, which `gander run` builds the first time.
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 test.skipIf(!hasQemu)("a server ends when it waits after its answer, and a slow one has the time to give it", async () => {
   const open = await openProgram(SERVER);

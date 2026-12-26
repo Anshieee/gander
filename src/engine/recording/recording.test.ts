@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { FORKS, SERVICE, STARTER } from "../../debugger/testServer.ts";
 import type { Recorded, RecordedFile } from "../../debugger/index.ts";
 import { LibraryStore } from "../debugging/libraryStore.ts";
@@ -14,7 +14,7 @@ import { findRecorded, readRecording, writeRecording } from "./recordingFile.ts"
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 test("an instruction ran as many times as all the blocks that have it", async () => {
   const { image } = await openProgram(FORKS);

@@ -23,6 +23,10 @@ export class ModuleFile {
     return page;
   }
 
+  get symbols(): readonly ImageSymbol[] {
+    return this.image.symbols;
+  }
+
   /** The variables that other files can use. */
   get sharedVariables(): ImageSymbol[] {
     return sharedVariablesOf(this.image);

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Peer } from "../../debugger/index.ts";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { NETWORK } from "../../debugger/testServer.ts";
 import { LibraryStore } from "./libraryStore.ts";
 import { qemuProgram } from "./qemuServer.ts";
@@ -14,7 +14,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 // This needs the real QEMU, which `gander run` builds the first time.
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 type Given = Pick<Peer, "kind" | "port"> & Partial<Peer>;
 

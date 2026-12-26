@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { QemuProgram } from "../../debugger/index.ts";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { serverCommand, STORES, WRITES } from "../../debugger/testServer.ts";
 import type { Condition } from "./condition.ts";
 import { LibraryStore } from "./libraryStore.ts";
@@ -15,7 +15,7 @@ const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
 
 // A recording has the words of one process. This needs the real QEMU, which `gander run` builds the first time.
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 /** What each write did to a variable, and how the program ended. */
 async function writesTo(name: string, size: number, server: string | QemuProgram, condition: Condition | null = null, path = WRITES) {

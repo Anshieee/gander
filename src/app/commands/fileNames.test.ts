@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { imageName } from "../../debugger/qemu/startQemu.ts";
+import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { PROGRAM, STORES, WRITES } from "../../debugger/testServer.ts";
 import { openDecoder } from "../../decoder/index.ts";
 import { analyzeImage, type Condition, LibraryStore, type MemoryQuestion, parseCondition, parseMemoryQuestion, qemuProgram, runProgram } from "../../engine/index.ts";
@@ -12,7 +12,7 @@ import { fileNames } from "./fileNames.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "gander-"));
 afterAll(() => rm(folder, { recursive: true }));
-const hasQemu = Bun.which("docker") !== null && (await Bun.$`docker image inspect ${await imageName()}`.quiet().nothrow()).exitCode === 0;
+const hasQemu = await hasImage();
 
 async function open(path: string) {
   const bytes = await Bun.file(path).bytes();
