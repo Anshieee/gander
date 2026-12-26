@@ -1,9 +1,9 @@
 import type { Address } from "../../shared/index.ts";
-import type { Corrections } from "../corrections/corrections.ts";
+import { type Corrections, CORRECTION_KINDS, isCorrection, parseTargets } from "../corrections/corrections.ts";
 import type { AddressEdit, Edit, EditFile, Editor, NewEdit, PrototypeEdit, TypeEdit } from "./editFile.ts";
 
 /** What the messages call it. */
-const wordOf = ({ kind }: NewEdit) => (kind === "returns" ? "correction" : kind);
+const wordOf = ({ kind }: NewEdit) => (isCorrection(kind) ? "correction" : kind);
 
 /** What the edit is about: an address, or the name of a type. */
 const keyOf = (edit: NewEdit) => (edit.kind === "type" ? edit.name : edit.address);
@@ -11,7 +11,7 @@ const keyOf = (edit: NewEdit) => (edit.kind === "type" ? edit.name : edit.addres
 /** What the user and agents wrote, and how to go back. */
 export class Edits {
   /** The edit that counts for each subject. */
-  private readonly current = { name: new Map<Address, AddressEdit>(), comment: new Map<Address, AddressEdit>(), mark: new Map<Address, AddressEdit>(), returns: new Map<Address, AddressEdit>(), prototype: new Map<Address, PrototypeEdit>(), type: new Map<string, TypeEdit>() };
+  private readonly current = { name: new Map<Address, AddressEdit>(), comment: new Map<Address, AddressEdit>(), mark: new Map<Address, AddressEdit>(), returns: new Map<Address, AddressEdit>(), start: new Map<Address, AddressEdit>(), targets: new Map<Address, AddressEdit>(), prototype: new Map<Address, PrototypeEdit>(), type: new Map<string, TypeEdit>() };
   private all: Edit[] = [];
   private readonly objects = new Map<string, Uint8Array<ArrayBuffer>>();
 
@@ -35,14 +35,19 @@ export class Edits {
     return this.current.mark;
   }
 
-  /** "never" or "always", for functions, imports and calls. */
-  get returns(): ReadonlyMap<Address, AddressEdit> {
-    return this.current.returns;
+  /** The ones that change the analysis, in order of address. */
+  get corrected(): readonly AddressEdit[] {
+    return CORRECTION_KINDS.flatMap((kind) => [...this.current[kind].values()]).sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
   }
 
   /** What an analysis that starts now has to use. */
   get corrections(): Corrections {
-    return { returns: new Map([...this.returns].map(([at, { value }]) => [at, value === "always"])) };
+    const { returns, start, targets } = this.current;
+    return {
+      returns: new Map([...returns].map(([at, { value }]) => [at, value === "always"])),
+      starts: new Map([...start].map(([at, { value }]) => [at, value === "yes"])),
+      targets: new Map([...targets].map(([at, { value }]) => [at, parseTargets(value!)])),
+    };
   }
 
   /** What functions take and return, in C, in the order in which they were declared. */

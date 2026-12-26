@@ -1,4 +1,5 @@
 import type { Address } from "../../shared/index.ts";
+import { parseTargets, targetsText } from "../corrections/corrections.ts";
 import { type AddressEdit, type Edit, subjectOf } from "../edits/editFile.ts";
 import type { Edits } from "../edits/edits.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -26,15 +27,29 @@ export function moveEdits(edits: readonly Edit[], old: OpenImage, next: OpenImag
     const place = places.of(edit.address);
     const other = edit.kind === "name" ? next.names.find(edit.value!).find((at) => place.kind === "doubtful" || at !== place.at) : undefined;
     const before = codePlaceText(old, edit.address);
+    const value = edit.kind === "targets" ? moveTargets(edit.value!, places) : edit.value;
     if (other !== undefined) left.push({ edit, before, why: "something else has that name now", candidates: [other] });
     else if (place.kind === "doubtful") left.push({ edit, before, why: place.why, candidates: place.candidates });
     else if (edit.kind === "mark" && edit.value === "reviewed" && !place.isEqual && !next.edits.marks.has(place.at)) left.push({ edit, before, why: "the code changed after somebody read it", candidates: [place.at] });
     else if (taken.has(subjectOf({ ...edit, address: place.at }))) left.push({ edit, before, why: `the new version has another ${edit.kind} there, or had one`, candidates: [place.at] });
-    else moved.push({ ...edit, address: place.at });
+    else if (value === undefined) left.push({ edit, before, why: "a target has no sure place", candidates: [place.at] });
+    else moved.push({ ...edit, address: place.at, value });
   }
   return { moved, left };
 }
 
+/** undefined: one of them has no sure place. */
+function moveTargets(text: string, places: NewPlaces): string | undefined {
+  const targets = parseTargets(text);
+  const from = targets.kind === "table" ? [targets.table] : targets.addresses;
+  const to = from.flatMap((at) => {
+    const place = places.of(at);
+    return place.kind === "sure" ? place.at : [];
+  });
+  if (to.length < from.length) return undefined;
+  return targetsText(targets.kind === "table" ? { ...targets, table: to[0]! } : { ...targets, addresses: to });
+}
+
 /** The edits that count, in the order in which they were made. */
-export const currentEdits = ({ names, comments, marks, returns, prototypes, types }: Edits): Edit[] =>
-  [names, comments, marks, returns, prototypes, types].flatMap((each) => [...each.values()] as Edit[]).sort((a, b) => a.id - b.id);
+export const currentEdits = ({ names, comments, marks, corrected, prototypes, types }: Edits): Edit[] =>
+  [...corrected, ...[names, comments, marks, prototypes, types].flatMap((each) => [...each.values()] as Edit[])].sort((a, b) => a.id - b.id);

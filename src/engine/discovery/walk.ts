@@ -3,6 +3,7 @@ import type { Import } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
+import type { Switch } from "./function.ts";
 import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
 import { numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
@@ -17,7 +18,7 @@ export interface Walk {
   otherEntries: readonly number[];
   /** Calls, and jumps that leave the function. `to` is null when the program computes it. */
   exits: { kind: "call" | "jump"; from: number; to: Address | null; slot: Address | null }[];
-  switches: { from: number; table: JumpTable; targets: Address[] }[];
+  switches: { from: number; table: Address | null; size: Switch["size"]; targets: Address[] }[];
   computedJumps: number[];
   /** Data that the code points to. */
   data: Address[];
@@ -44,6 +45,8 @@ export interface Surroundings {
   otherEntries: readonly number[];
   /** The first data after a table that something else points to. null: it is too early to say. */
   dataAfter: ((table: Address) => Address | null) | null;
+  /** What the user says about the targets of a jump. */
+  toldTargets(jump: number): Pick<Walk["switches"][number], "table" | "targets"> | null;
   /** What a call reaches in another library. */
   importOf(call: Instruction): Import | null;
   /** The code after a call does not run. */
@@ -57,7 +60,7 @@ export type WalkSummary = Pick<Walk, "ranges" | "openTables" | "references" | "c
 };
 
 /** Follows the code of one function from its start. `pieces`: what it owns until the next function starts, and then the same for its parts. */
-export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntries, dataAfter, importOf, neverReturns }: Surroundings): Walk {
+export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntries, dataAfter, importOf, neverReturns, toldTargets }: Surroundings): Walk {
   const walk: Walk = { ranges: [], otherEntries, exits: [], switches: [], computedJumps: [], data: [], codeReferences: [], references: NO_REFERENCES, codeNumbers: [], openTables: [], invalid: [], main: null, canReturn: false };
   const references: number[] = [];
   const refer = (from: number, at: Address) => {
@@ -101,6 +104,12 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
       targets.push(to);
     }
     return targets.length > 1 ? targets : null;
+  };
+
+  const choose = (found: Walk["switches"][number], values: PathValues) => {
+    walk.switches.push(found);
+    const chosen = values.fork();
+    for (const to of new Set(found.targets)) jump(found.from, to, chosen);
   };
 
   while (queue.length > 0) {
@@ -158,17 +167,16 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
         } else if (flow.kind === "jump") {
           findMain(null, values);
           const known = knownTarget(instruction, code, values);
-          if (flow.to !== null) jump(offset, flow.to, values.fork());
+          const told = flow.to === null ? toldTargets(offset) : null;
+          if (told) choose({ from: offset, ...told, size: "told" }, values);
+          else if (flow.to !== null) jump(offset, flow.to, values.fork());
           else if (known !== null) jump(offset, known, values.fork());
           else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });
           else {
             const table = findJumpTable(instruction, values);
             const targets = table && targetsOf(table);
-            if (targets) {
-              walk.switches.push({ from: offset, table, targets });
-              const chosen = values.fork();
-              for (const to of new Set(targets)) jump(offset, to, chosen);
-            } else {
+            if (targets) choose({ from: offset, table: table.address, size: table.limit.kind === "exact" ? "checked" : "inferred", targets }, values);
+            else {
               walk.computedJumps.push(offset);
               walk.canReturn = true;
             }

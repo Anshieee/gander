@@ -3,6 +3,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import { SortedPositions } from "./sorted.ts";
 import type { StubFinder } from "./stubs.ts";
+import type { Told } from "./told.ts";
 import type { Walk } from "./walk.ts";
 
 /** `jumps`: where the ones that leave the function go. */
@@ -32,7 +33,8 @@ export class Parts {
   private last: { starts: SortedPositions; functions: SortedPositions } | null = null;
   private readonly named: ReadonlySet<number | null>;
 
-  constructor(private readonly code: Code, private readonly memory: Memory, { symbols }: Image, private readonly stubs: StubFinder, private readonly callFrames: () => CallFrames) {
+  constructor(private readonly code: Code, private readonly memory: Memory, { symbols }: Image, private readonly stubs: StubFinder, private readonly callFrames: () => CallFrames, { starts }: Told) {
+    for (const [start, isStart] of starts) if (isStart) this.known.set(start, false);
     this.named = new Set(symbols.filter(({ name }) => PART_NAME.test(name)).map(({ address }) => code.positionOf(address)));
   }
 

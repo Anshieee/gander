@@ -57,7 +57,7 @@ export const codeCommands: Record<string, CodeCommand> = {
     needs: "code", inProject: "eachFile",
     summary: "The classes of C++ with virtual functions, also without symbols: what they come from, and their functions in order",
     run: ({ classes, names }) => classes.all.map(({ name, bases, table, typeInfo, virtual, imported }) => ({
-      name, bases, table: table === null ? null : hex(table), typeInfo: hex(typeInfo),
+      name, bases, table: table === null ? null : table && hex(table), typeInfo: hex(typeInfo),
       virtual: virtual.map((at, index) => (at === null ? imported[index] ?? "(none)" : namedItem(at, names.ofFunction(at)))),
     })),
   },
@@ -74,7 +74,7 @@ export const codeCommands: Record<string, CodeCommand> = {
       [...opened.functions].flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
         address: hex(from),
         where: codePlaceText(opened, from),
-        table: hex(table),
+        table: table && hex(table),
         size,
         cases: targets.length,
         targets: targets.map(hex),

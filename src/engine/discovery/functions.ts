@@ -206,9 +206,7 @@ export class Functions {
       otherEntries,
       guarded: otherEntries.flatMap((entry) => this.guardedBy.get(entry) ?? []).sort((a, b) => (a.start < b.start ? -1 : 1)),
       calls: walk.exits.map((exit) => ({ from: code.addressOf(exit.from), to: this.describeTarget(exit) })),
-      switches: walk.switches.map(({ from, table, targets }) => ({
-        from: code.addressOf(from), table: table.address, targets, size: table.limit.kind === "exact" ? "checked" : "inferred",
-      })),
+      switches: walk.switches.map((found) => ({ ...found, from: code.addressOf(found.from) })),
       computedJumps: walk.computedJumps.map((position) => code.addressOf(position)),
       invalid: walk.invalid.map((position) => code.addressOf(position)),
     };

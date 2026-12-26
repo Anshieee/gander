@@ -274,6 +274,8 @@ these, because a function that is gone can have been right:
 ```sh
 gander returns ./a.out fatal never --agent --reason "all its paths call exit"
 gander returns ./a.out main+0x40a never --agent --reason "error with a status that is not 0"    # only this call
+gander start ./a.out 0x401a20 --agent --reason "a table has this address"      # a function starts here. With no at the end, none does
+gander targets ./a.out 0x401b10 table:0x4a2000:60 --agent --reason "cmp eax, 59 before the jump"     # or the targets one by one
 gander corrections ./a.out         # what is there already. --remove takes one away
 ```
 

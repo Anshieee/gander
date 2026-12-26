@@ -6,7 +6,7 @@ The user or an agent can say three things that gander got wrong or cannot know:
 gander returns ./a.out fatal never             # or always. A function, an import, or one call
 gander start ./a.out 0x401a20                  # a function starts here. With "no", none does
 gander targets ./a.out 0x401b10 0x401b20 0x401b48
-gander targets ./a.out 0x401b10 --table 0x4a2000 --count 60
+gander targets ./a.out 0x401b10 table:0x4a2000:60
 gander corrections ./a.out
 ```
 
