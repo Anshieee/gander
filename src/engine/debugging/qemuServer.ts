@@ -8,7 +8,7 @@ import { userFolders } from "../storage/folders.ts";
 export async function qemuProgram(image: Image, path: string, places: readonly string[], { words = "", input = null, variables = [], peers = [], isRoot = false, record = null, results = null }: Partial<Pick<QemuProgram, "words" | "input" | "variables" | "peers" | "isRoot" | "record" | "results">> = {}): Promise<QemuProgram> {
   const { interpreter } = image.details.elf;
   const system = await findSystem(places, interpreter === null ? OF_A_SYSTEM : [interpreter]);
-  return { path: resolve(path), words, input: input && resolve(input), variables, peers: peers.map((peer) => ({ ...peer, file: resolve(peer.file) })), isRoot, loader: interpreter, system: system === undefined ? null : resolve(system), temporary: join(userFolders().cache, "running"), record, results };
+  return { path: resolve(path), words, input: input && resolve(input), variables, peers: peers.map((peer) => ({ ...peer, files: peer.files.map((file) => resolve(file)) })), isRoot, loader: interpreter, system: system === undefined ? null : resolve(system), temporary: join(userFolders().cache, "running"), record, results };
 }
 
 /** A static program has no loader, and it still reads files of its system and starts its programs. */

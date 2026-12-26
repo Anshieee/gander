@@ -22,7 +22,7 @@ async function run(words: string, peers: readonly Given[], { size = 20000, secon
   const file = join(folder, `${size}`);
   await Bun.write(file, "answer".padEnd(size, ".").slice(0, size));
   const open = await openProgram(NETWORK);
-  const program = await qemuProgram(open.image, NETWORK, [folder], { words, isRoot, peers: peers.map((peer) => ({ protocol: "any", ...peer, file })) });
+  const program = await qemuProgram(open.image, NETWORK, [folder], { words, isRoot, peers: peers.map((peer) => ({ protocol: "any", files: [file], ...peer })) });
   const all = await runProgram(open, NETWORK, program, async () => null, new LibraryStore(folder), { places: at === null ? [] : [{ text: at, address: open.names.find(at)[0]! }], condition: null, reads: [], stops, seconds }, () => {});
   if ("problem" in all) throw new Error(all.problem);
   const { stopped, output, notes } = all.at(-1)!;
@@ -39,6 +39,14 @@ test.skipIf(!hasQemu)("a server of UDP gets the file as one packet, and its answ
   expect(user).toMatchObject({ count: 2, output: ["20000 bytes, user the same"], notes: [WAITS] });
   expect(root).toMatchObject({ count: 2, output: ["20000 bytes, user changed"], notes: [WAITS] });
   expect(empty).toMatchObject({ output: ["0 bytes, user the same"], notes: [WAITS] });
+}, 30_000);
+
+test.skipIf(!hasQemu)("several files are one conversation: each one goes after the answer to the one before, to the port that answered", async () => {
+  const files = ["first", "second"].map((name) => join(folder, name));
+  await Promise.all(files.map((file, i) => Bun.write(file, ["first", "second"][i]!)));
+  const [udp, tcp] = await Promise.all([run("transfer", [{ kind: "send", port: 6969, files }]), run("login", [{ kind: "send", port: 2121, files }])]);
+  expect(udp).toEqual({ count: 1, stopped: "it ended with 0", output: ["nextthen second", "done"], notes: [] });
+  expect(tcp).toEqual({ count: 1, stopped: "it ended with 0", output: ["got first", "password?got second"], notes: [] });
 }, 30_000);
 
 test.skipIf(!hasQemu)("a client of UDP gets the file for each packet", async () => {

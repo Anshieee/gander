@@ -33,7 +33,7 @@ export const OPTIONS = {
   read: { type: "string", multiple: true, value: "<address>:<size>", summary: "memory to show at each stop, such as rsi:32, rsi:rdx, rsp+0x20:8, counter or u64[rdi+16]:32, or instructions, such as rip:20i" },
   stdin: { type: "string", value: "<file>", summary: "what the program reads from stdin" },
   serve: { type: "string", multiple: true, value: "<port>=<file>", summary: "answers with the file each time that the program connects to the port of 127.0.0.1, or sends it a packet of UDP. udp:53=... or tcp:53=... is only one of them" },
-  send: { type: "string", multiple: true, value: "<port>=<file>", summary: "sends the file when the program listens at the port, with TCP or UDP, and shows its answer. udp:53=... or tcp:53=... chooses one" },
+  send: { type: "string", multiple: true, value: "<port>=<file>", summary: "sends the file when the program listens at the port, with TCP or UDP, and shows its answer. Again for the same port: the next message, which goes after the answer to the one before. udp:53=... or tcp:53=... chooses one" },
   root: { type: "boolean", summary: "the program is root in its container, for a server that changes its user when it starts" },
   env: { type: "string", multiple: true, value: "<name>=<value>", summary: "a variable of the environment, such as LANG=C" },
   record: { type: "string", value: "<file>", summary: "writes which code ran, and the system calls, for the commands ran and syscalls" },

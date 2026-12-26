@@ -1,6 +1,6 @@
 #!/bin/sh
 # start.sh <libraries> <input> <peers> <name> <program> <count> [variables] [arguments]: runs a program in QEMU.
-#   <peers>: who talks with the program through the network, one in each line, such as `serve any 80 file` or `send udp 69 file`. talk.c does it.
+#   <peers>: who talks with the program through the network, one in each line, such as `serve any 80 file` or `send udp 69 file1 file2`. talk.c does it.
 #   <name>: what the program sees as its own name.
 #   <count>: how many variables such as A=1 its environment gets.
 # stdin and stdout are the connection for the debugger, and what the program writes goes to stderr.
@@ -38,15 +38,15 @@ done
 exec 3<&0 # a command in the background gets no input, unless it says so
 relay=$(command -v gander-relay)
 answers= met= number=0
-while read -r kind how port file; do # only in the container
+while read -r kind how port files; do # only in the container
   [ -n "$kind" ] || continue
   number=$((number + 1))
   met="$met $folder/met$number"
   if [ "$kind" = serve ]; then
-    gander-talk serve "$how" "$port" "$file" "$folder/met$number" </dev/null >/dev/null 3<&- || exit 1
+    gander-talk serve "$how" "$port" "$folder/met$number" - $files </dev/null >/dev/null 3<&- || exit 1
   else
     answers="$answers $folder/answer$number"
-    gander-talk send "$how" "$port" "$file" "$folder/met$number" "$folder/answer$number" </dev/null >&2 3<&- &
+    gander-talk send "$how" "$port" "$folder/met$number" "$folder/answer$number" $files </dev/null >&2 3<&- &
   fi
 done <<END
 $peers

@@ -68,13 +68,16 @@ export const runCommands: Record<string, ProcessCommand> = {
       if (record !== null && (await Bun.file(record).exists()) && !(await isRecording(record))) return { problem: `${record} is another file, and --record would write over it` };
       const strange = variables.find((variable) => !/^[^=]+=/.test(variable));
       if (strange !== undefined) return { problem: `${strange} is not a variable of the environment. It has a name and a value, such as LANG=C` };
-      const peers: Peer[] = [];
+      const peers: (Peer & { files: string[] })[] = [];
       for (const [kind, texts] of [["serve", serve], ["send", send]] as const) for (const text of texts) {
         const [, protocol = "any", port, file] = /^(?:(tcp|udp):)?(\d{1,5})=(.+)$/s.exec(text) ?? [];
         if (file === undefined || Number(port) < 1 || Number(port) > 65535) return { problem: `${text} is not a port and a file, such as 80=answer.txt or udp:53=answer.bin` };
         if (!(await Bun.file(file).exists())) return { problem: `there is no file ${file}` };
-        if (peers.some((peer) => peer.port === Number(port))) return { problem: `there can only be one file for the port ${port}` };
-        peers.push({ kind, protocol: protocol as Peer["protocol"], port: Number(port), file });
+        const known = peers.find((peer) => peer.port === Number(port));
+        if (known && (kind === "serve" || known.kind === "serve")) return { problem: `with --serve, there can only be one file for the port ${port}` };
+        if (known && known.protocol !== protocol) return { problem: `the files for the port ${port} are one conversation, so all of them need the same protocol` };
+        if (known) known.files.push(file);
+        else peers.push({ kind, protocol: protocol as Peer["protocol"], port: Number(port), files: [file] });
       }
       const wantedFiles = new Map<string, string>();
       for (const text of gets) {

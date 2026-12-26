@@ -13,7 +13,8 @@ gander run ./a.out --at bad-write                           # the first write ou
 gander run ./login.cgi --env REQUEST_METHOD=GET --env 'QUERY_STRING=user=a'   # as a web server starts it
 gander run ./client --serve 80=answer.http --at parse_answer       # it connects to 127.0.0.1:80, and gets the file
 gander run ./httpd --send 8080=request.http --at recv       # it listens at 8080, gets the file, and `output` has its answer. It ends soon after the answer. The file can have many requests for one connection
-gander run ./syslogd --root --send 514=packet.bin -- -n         # the same with UDP: the file is one packet. --root is for a server that changes its user when it starts
+gander run ./syslogd --root --send 514=packet.bin -- -n         # the same with UDP: each file is one packet. --root is for a server that changes its user when it starts
+gander run ./ftpd --send 21=user.txt --send 21=pass.txt     # a conversation: the second file goes after the answer to the first one. With UDP, it goes to the port that answered, as TFTP needs
 gander run ./pack --get /tmp/out=out.bin -- in.txt /tmp/out  # it can only write in /tmp, and this brings the file here
 gander run ./a.out --seconds 2                              # it hangs: in which loop, or which thread waits for another?
 gander run ./httpd --libraries ./rootfs                     # with the libraries of a firmware image

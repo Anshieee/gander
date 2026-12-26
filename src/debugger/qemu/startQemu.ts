@@ -6,8 +6,8 @@ import { type Connected, runCommand } from "../connect.ts";
 import { splitProcesses } from "./processes.ts";
 import type { Recorded } from "./recorded.ts";
 
-/** Who talks with a program through the network, which has only that program, `protocol` "any": the one that the program uses. `serve`: it answers each connection to the port, and each packet of UDP, with the file. `send`: it connects to the port and sends the file. */
-export interface Peer { kind: "serve" | "send"; protocol: "tcp" | "udp" | "any"; port: number; file: string }
+/** Who talks with a program through the network, which has only that program, `protocol` "any": the one that the program uses. `serve`: it answers each connection to the port, and each packet of UDP, with the file. `send`: it sends the files to the port in one conversation, each one after the answer to the one before. */
+export interface Peer { kind: "serve" | "send"; protocol: "tcp" | "udp" | "any"; port: number; files: readonly string[] }
 
 /** "alone": nothing listened at its port, or nothing connected to it. "otherToo": the file went with one protocol, and the port has the other one too. `problem`: why the file could not go. */
 export type Met = "met" | "alone" | "otherToo" | { problem: string };
@@ -90,7 +90,7 @@ export async function startQemu({ path, words, input, variables, peers, isRoot, 
 export async function copyGiven(temporary: string, input: string | null, peers: readonly Peer[]): Promise<string> {
   await mkdir(temporary, { recursive: true });
   const given = realpathSync(await mkdtemp(join(temporary, "given-")));
-  const files = [...(input === null ? [] : [{ file: input, name: "input" }]), ...peers.map(({ file }, index) => ({ file, name: `peer${index}` }))];
+  const files = [...(input === null ? [] : [{ file: input, name: "input" }]), ...peers.flatMap(({ files }, index) => files.map((file, i) => ({ file, name: `peer${index}-${i}` })))];
   await Promise.all(files.map(({ file, name }) => copyFile(file, join(given, name), constants.COPYFILE_FICLONE))); // most disks do not copy the data
   return given;
 }
@@ -105,12 +105,12 @@ export function inContainer({ path, input, peers, system }: Pick<QemuProgram, "p
   options.push(mount(given, "/given"));
   if (system !== null) options.push(mount(realpathSync(system), "/system"));
   options.push(`--workdir=${placeOf(work)}`);
-  return { options, command: [system === null ? DEBIAN : "/system", input === null ? "/dev/null" : "/given/input", linesOf(peers.map((peer, index) => ({ ...peer, file: `/given/peer${index}` }))), path, join(placeOf(folder), basename(real))] };
+  return { options, command: [system === null ? DEBIAN : "/system", input === null ? "/dev/null" : "/given/input", linesOf(peers.map((peer, index) => ({ ...peer, files: peer.files.map((_, i) => `/given/peer${index}-${i}`) }))), path, join(placeOf(folder), basename(real))] };
 }
 
 const readMet = (how: string): Met => (how === "" ? "alone" : how.startsWith("met ") ? "met" : how.startsWith("both ") ? "otherToo" : { problem: how });
 
-const linesOf = (peers: readonly Peer[]) => peers.map(({ kind, protocol, port, file }) => `${kind} ${protocol} ${port} ${file}`).join("\n");
+const linesOf = (peers: readonly Peer[]) => peers.map(({ kind, protocol, port, files }) => `${kind} ${protocol} ${port} ${files.join(" ")}`).join("\n");
 
 const placeOf = (folder: string) => (OWN_FOLDERS.test(folder) ? `/host${folder}` : folder);
 
