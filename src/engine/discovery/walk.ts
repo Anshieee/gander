@@ -96,10 +96,20 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
     const end = dataAfter?.(table.address);
     walk.openTables.push({ table: table.address, end });
     if (end === undefined) return null;
+    // A case can be in a part that the compiler moved away. After the last case of the function, the entries belong to something else.
     const targets: Address[] = [];
+    let outside: { position: number; to: Address }[] = [];
     for (const to of readTargets(memory, table, end)) {
-      if (to === null || !pieceOf(code.positionOf(to) ?? -1)) break;
-      targets.push(to);
+      const position = to === null ? null : code.positionOf(to);
+      if (position === null) break;
+      if (!pieceOf(position)) {
+        if (table.base !== null) break; // past the end of a table of distances, each entry gives some address that has code
+        outside.push({ position, to: to! });
+        continue;
+      }
+      if (outside.some((other) => code.block(other.position)[0]!.flow.kind === "invalid")) break;
+      targets.push(...outside.map((other) => other.to), to!);
+      outside = [];
     }
     return targets.length > 1 ? targets : null;
   };

@@ -111,6 +111,25 @@ test("a table without a check ends where the code points to other data", () => {
   expect(entry).toMatchObject({ switches: [{ targets: [at(14), at(15)], size: "inferred" }], computedJumps: [] });
 });
 
+test("a case of a table without a check can be in code that is far from the function", () => {
+  // 0: mov eax, [0x2020]; 7: jmp [rdi*8 + 0x2000]; 14: ret; 15: ret; 16: ret, another function; 17: ret; 18 is not code
+  const hex = "8b042520200000 ff24fd00200000 c3 c3 c3 c3 06";
+  const functionHints = [at(0), at(16)].map((address) => ({ address, origin: "entry" }) as const);
+  const first = (...table: number[]) => discover(hex, { functionHints }, BigUint64Array.of(...table.map(at), 0n))[0];
+  // The last entry is after the cases of the function, so it can belong to something else.
+  expect(first(17, 14, 15, 17)).toMatchObject({ switches: [{ targets: [at(17), at(14), at(15)] }], computedJumps: [] });
+  expect(first(18, 14, 15, 17)).toMatchObject({ switches: [], computedJumps: [at(7)] });
+});
+
+test("a table of distances without a check ends at the first one that leaves the function", () => {
+  // 0: mov eax, [0x2010]; 7: lea rdx, [0x2000]; 14: movsxd rax, [rdx + rdi*4]; 18: add rax, rdx; 21: jmp rax; 23: ret; 24: ret; 25: ret, another function
+  const hex = "8b042510200000 488d15f20f0000 486304ba 4801d0 ffe0 c3 c3 c3";
+  const functionHints = [at(0), at(25)].map((address) => ({ address, origin: "entry" }) as const);
+  const distances = Int32Array.of(...[23, 24, 25, 23].map((offset) => Number(at(offset)) - 0x2000), 0, 0);
+  const [entry] = discover(hex, { functionHints }, new BigUint64Array(distances.buffer));
+  expect(entry).toMatchObject({ switches: [{ targets: [at(23), at(24)] }], computedJumps: [] });
+});
+
 test("a jump into the middle of a function that the file describes does not start a new one", () => {
   // 0: jmp 5; 2: int3; 3: ret; 4: int3; 5: ret. The function at 3 has three bytes.
   const functionHints = [0, 3].map((offset) => ({ address: at(offset), origin: "symbol" as const }));
@@ -196,8 +215,8 @@ test("a jump to a register goes to the address that the function put there", () 
 });
 
 test("in an image that never moves, a number can be the address of a function", () => {
-  // 0: mov edi, 0x1010; 5: ret; 63: ret; 64: ret. At 16, 32 and 48 there are bytes that are not code, so nothing else finds them.
-  const hex = `bf10100000 c3 ${"cc".repeat(10)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(14)} c3 c3`;
+  // 0: mov edi, 0x1010; 5: ret; 63: ret. At 16, 32, 40, 48 and 64 there are bytes that are not code, so nothing else finds them.
+  const hex = `bf10100000 c3 ${"cc".repeat(10)} 06 ${"cc".repeat(15)} 06 ${"cc".repeat(7)} 06 ${"cc".repeat(7)} 06 ${"cc".repeat(14)} c3 06`;
   // 40 is not aligned, and 64 has no padding before it. The slot of the import is not a pointer.
   const data = BigUint64Array.of(at(32), at(40), at(48), at(64));
   const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2010n)] }];
@@ -206,8 +225,8 @@ test("in an image that never moves, a number can be the address of a function", 
 });
 
 test("a stub that only a pointer uses is a function, also without padding before it", () => {
-  // 0: ret; 1 to 15 are not code; 16: jmp [0x2008]; 22: jmp [0x2010], which is no import
+  // 0: ret; 1 to 15 are not code; 16: jmp [0x2008]; 22: jmp [0x2010], which is no import, so it is a function
   const imports: Image["imports"] = [{ name: "puts", sourceName: "puts", kind: "function", optional: false, from: { kind: "any" }, slots: [address(0x2008n)] }];
   const found = discover(`c3 ${"06".repeat(15)} ff25f20f0000 ff25f40f0000`, { fixedAddress: true, imports }, BigUint64Array.of(at(16), 0n, at(22)));
-  expect(found.map(({ address, kind }) => [address, kind])).toEqual([[at(0), "code"], [at(16), "stub"]]);
+  expect(found.map(({ address, kind }) => [address, kind])).toEqual([[at(0), "code"], [at(16), "stub"], [at(22), "code"]]);
 });

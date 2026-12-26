@@ -40,3 +40,11 @@ export function* referencesBetween(sorted: References, start: number, end: numbe
   }
   for (let i = 2 * low; i < sorted.length && sorted[i + 1]! < end; i += 2) yield { from: sorted[i]!, to: sorted[i + 1]! };
 }
+
+/** The references to a range, out of ones in any order. */
+export function* referencesIn(references: References, start: number, end: number): Generator<Reference, void> {
+  for (let i = 0; i < references.length; i += 2) {
+    const to = references[i + 1]!;
+    if (to >= start && to < end) yield { from: references[i]!, to };
+  }
+}
