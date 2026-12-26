@@ -45,7 +45,7 @@ test("a number of the data and the function of a call are changes too", async ()
   // `start` calls 0x12c0 at 0x136a, and now it calls 0x1290 there.
   const call = await open("rebuilt-old.so", { 0x136b: [0x21, 0xff, 0xff, 0xff] });
   const matches = matchVersions(old, call);
-  expect(compareVersions(old, call, matches)).toContainEqual({ kind: "function", from: address(0x12f0n), to: address(0x12f0n), same: 45, count: 46, isSure: true });
+  expect(compareVersions(old, call, matches)).toContainEqual({ kind: "function", from: address(0x12f0n), to: address(0x12f0n), same: 45, count: 46, added: 1, isSure: true });
   expect(diffFunction(old, call, matches, address(0x12f0n), address(0x12f0n)).lines.filter((line) => line.in !== "both").map((line) => [line.in, line.row.text.operands])).toEqual([["old", "0x12c0"], ["new", "0x1290"]]);
 });
 
@@ -62,4 +62,37 @@ test("a function without calls to it is paired by its code, and its diff leaves 
   expect(textOf("old").filter((line) => line.includes("[rsp"))).toEqual([]);
   expect(textOf("both").length + textOf("old").length).toBe(sure.old.get(from)!.positions.length);
   expect(textOf("both").length + textOf("new").length).toBe(sure.next.get(to)!.positions.length);
+});
+
+test("small changes: another function in a call or in a table of pointers, another short text, another case, another element", async () => {
+  const [old, next] = [await open("edited-old.so"), await open("edited-new.so")];
+  const matches = matchVersions(old, next);
+  const changes = compareVersions(old, next, matches);
+  const nameOf = (at: Address | null) => (at === null ? null : old.names.ofFunction(at));
+  expect(changes.map((change) => (change.kind === "function" ? nameOf(change.from) : change.kind === "data" ? [change.before, change.after].map((value) => (typeof value === "bigint" ? "pointer" : Buffer.from(value).toString())) : null))).toEqual(["moves", "calls", ["rb\0", "wb\0"], ["pointer", "pointer"]]);
+
+  const cases = [...old.functions].find((entry) => entry.kind === "code" && entry.switches.length > 0)!;
+  const table = Number(cases.kind === "code" && cases.switches[0]!.table);
+  const bytes = await fixture("edited-old.so");
+  const [first, second] = [bytes.subarray(table + 4, table + 8), bytes.subarray(table + 8, table + 12)];
+  const swapped = await open("edited-old.so", { [table + 4]: [...second, ...first] });
+  expect(compareVersions(old, swapped, matchVersions(old, swapped))).toMatchObject([{ kind: "function", from: cases.address, added: 1 }]);
+
+  const read = bytes.indexOf(new Uint8Array([0x8b, 0x7c, 0x24, 0x10])); // mov edi, [rsp + 0x10]
+  const element = await open("edited-old.so", { [read + 3]: [0x14] });
+  const found = matchVersions(old, element);
+  const [change] = compareVersions(old, element, found);
+  expect(change).toMatchObject({ kind: "function", added: 1 });
+  expect(diffFunction(old, element, found, change!.from!, change!.to!).lines.filter((line) => line.in !== "both").map((line) => line.row.text.operands)).toEqual(["edi, dword ptr [rsp + 0x10]", "edi, dword ptr [rsp + 0x14]"]);
+});
+
+test("a block in another place is not old and new code", async () => {
+  const [old, next] = [await open("edited-old.so"), await open("edited-new.so")];
+  const matches = matchVersions(old, next);
+  const [from, { to }] = [...matches.functions].find(([at]) => old.names.ofFunction(at) === "moves")!;
+  const { lines } = diffFunction(old, next, matches, from, to);
+  const textsOf = (wanted: string) => lines.filter((line) => line.in === wanted).map(({ row }) => row.text.mnemonic);
+  expect(textsOf("comes").length).toBe(7);
+  expect(textsOf("comes")).toEqual(textsOf("leaves"));
+  expect([textsOf("old"), textsOf("new")]).toEqual([["jl"], ["jge", "jmp"]]);
 });

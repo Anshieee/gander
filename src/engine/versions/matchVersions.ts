@@ -18,6 +18,8 @@ export interface Matches {
   data: ReadonlyMap<Address, Address>;
   /** What the new code uses where the old one used something, when it is not sure. */
   maybe: ReadonlyMap<Address, readonly Address[]>;
+  /** Other code says at least as many times that one of the two is something else. */
+  isContradicted: (from: Address, to: Address) => boolean;
   old: ReadonlyMap<Address, CodeShape>;
   next: ReadonlyMap<Address, CodeShape>;
 }
@@ -82,27 +84,33 @@ export function matchVersions(old: OpenImage, next: OpenImage): Matches {
   for (const [from, to] of agreed) if (!old.functions.has(from) && !next.functions.has(to)) data.set(from, to);
   for (const [from, to] of sameKeys(symbolsOf(old, "data"), symbolsOf(next, "data"))) data.set(from, to);
   for (const [from, to] of sameKeys(givenIn(old), givenIn(next))) if (!old.functions.has(from) && !next.functions.has(to)) data.set(from, to);
-  return { functions, data, maybe: uses.all, old: oldShapes, next: nextShapes };
+  return { functions, data, maybe: uses.all, isContradicted: (from, to) => uses.hasOther(from, to) || usedBy.hasOther(to, from), old: oldShapes, next: nextShapes };
 }
 
 /** What the other version uses at the same places. */
 class Votes {
-  private readonly found = new Map<Address, Set<Address>>();
+  private readonly found = new Map<Address, Map<Address, number>>();
 
   add(from: Address, to: Address): void {
-    this.found.set(from, (this.found.get(from) ?? new Set()).add(to));
+    const found = this.found.get(from) ?? new Map<Address, number>();
+    this.found.set(from, found.set(to, (found.get(to) ?? 0) + 1));
+  }
+
+  hasOther(from: Address, to: Address): boolean {
+    const found = this.found.get(from);
+    return found !== undefined && [...found].some(([at, count]) => at !== to && count >= (found.get(to) ?? 0));
   }
 
   /** The pairs where all the places say the same, in both directions. */
   *agreed(back: Votes): Generator<[Address, Address]> {
     for (const [from, found] of this.found) {
-      const [to] = found;
+      const [to] = found.keys();
       if (found.size === 1 && back.found.get(to!)!.size === 1) yield [from, to!];
     }
   }
 
   get all(): ReadonlyMap<Address, readonly Address[]> {
-    return new Map([...this.found].map(([from, found]) => [from, [...found]]));
+    return new Map([...this.found].map(([from, found]) => [from, [...found.keys()]]));
   }
 }
 

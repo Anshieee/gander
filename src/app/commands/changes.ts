@@ -30,7 +30,8 @@ export const changesCommands: Record<string, CodeCommand> = {
         to = found.address;
       }
       if (to === undefined) return { problem: `gander does not know which function of ${path} is ${text}. Without a function, this command shows which ones are new there. Give one of them after ${text}` };
-      if (!matches.old.has(from.address) || !matches.next.has(to)) return { problem: `${text} only jumps to a library` };
+      if (!matches.old.has(from.address)) return { problem: `${text} only jumps to a library` };
+      if (!matches.next.has(to)) return { problem: `${path}: ${textInNext} only jumps to a library` };
       return describeDiff(opened, next, from.address, to, diffFunction(opened, next, matches, from.address, to));
     },
   },
@@ -42,44 +43,61 @@ function describeChange(old: OpenImage, next: OpenImage, change: VersionChange):
     const name = at === null ? null : kind === "function" ? opened.names.ofFunction(at) : opened.names.at(at);
     return at === null ? null : new Item({ address: hex(at), name }, name === null ? hex(at) : `${hex(at)} ${name}`);
   };
-  return { change: from === null ? "new" : to === null ? "gone" : "changed", kind, old: item(old, from), new: item(next, to), note: noteOf(change) };
+  return { change: from === null ? "new" : to === null ? "gone" : "changed", kind, old: item(old, from), new: item(next, to), note: noteOf(old, next, change) };
 }
 
-function noteOf(change: VersionChange): string | null {
+function noteOf(old: OpenImage, next: OpenImage, change: VersionChange): string | null {
   if (change.kind === "string") return change.text;
   if (change.from === null || change.to === null) return null;
-  if (change.kind === "function") return `${change.same} of ${change.count} instructions are the same${change.isSure ? "" : ". It is probably this function"}`;
-  return `at +${hex(BigInt(change.offset))}: ${change.before.toHex()} -> ${change.after.toHex()}`;
+  if (change.kind === "function") return `${change.same} of ${change.count} instructions are the same${change.added === 0 ? "" : `, and ${change.added} new`}${change.isSure ? "" : ". It is probably this function"}`;
+  const textOf = (open: OpenImage, value: Uint8Array | Address) => (value instanceof Uint8Array ? value.toHex() || "nothing" : open.names.at(open.functions.realStart(value)) ?? hex(value));
+  const [before, after] = [textOf(old, change.before), textOf(next, change.after)];
+  return `at +${hex(BigInt(change.offset))}: ${before} -> ${after}${before === after ? ", where the new file has something else" : ""}`;
 }
 
 function describeDiff(old: OpenImage, next: OpenImage, from: Address, to: Address, { lines, slots }: FunctionDiff): Report {
-  const isNear = new Set(lines.flatMap((line, index) => (line.in === "both" ? [] : Array.from({ length: 2 * AROUND + 1 }, (_, i) => index - AROUND + i))));
+  const isChange = ({ in: where }: DiffLine) => where === "old" || where === "new";
+  const isNear = new Set(lines.flatMap((line, index) => (isChange(line) ? Array.from({ length: 2 * AROUND + 1 }, (_, i) => index - AROUND + i) : [])));
   const shown: Item[] = [];
-  let hidden = 0;
+  let hidden: DiffLine[] = [];
   const addHidden = () => {
-    if (hidden > 0) shown.push(new Item({ change: "same", count: hidden }, `  (${hidden} equal)`));
-    hidden = 0;
+    if (hidden.length > 0) shown.push(hiddenItem(hidden));
+    hidden = [];
   };
   for (const [index, line] of lines.entries()) {
-    if (!isNear.has(index)) {
-      hidden++;
-      continue;
-    }
-    addHidden();
-    shown.push(lineItem(line.in === "old" ? old : next, line));
+    const isHidden = line.in === "leaves" || line.in === "comes" || !isNear.has(index);
+    if (!isHidden || !follows(hidden.at(-1), line)) addHidden();
+    if (isHidden) hidden.push(line);
+    else shown.push(lineItem(line.in === "old" ? old : next, line));
   }
   addHidden();
   const count = (wanted: DiffLine["in"]) => lines.filter((line) => line.in === wanted).length;
   return { length: shown.length, usual: USUAL_CODE, report: (start, end) => ({
     old: namedItem(from, old.names.ofFunction(from)),
     new: namedItem(to, next.names.ofFunction(to)),
-    equal: count("both"), gone: count("old"), added: count("new"),
+    equal: count("both"), moved: count("comes"), gone: count("old"), added: count("new"),
     movedStack: slots.map(({ from, to }) => new Item({ from: signedHex(from), to: signedHex(to) }, `${placeOnStack(from)} -> ${placeOnStack(to)}`)),
     code: shown.slice(start, end),
   }) };
 }
 
-const SIGNS = { old: ["gone", "-"], new: ["new", "+"], both: ["same", " "] } as const;
+/** No instruction has more bytes. */
+const MAX_INSTRUCTION = 15n;
+
+/** The two lines are of the same block. */
+function follows(before: DiffLine | undefined, line: DiffLine): boolean {
+  if (before?.in !== line.in) return false;
+  return !("other" in before) || !("other" in line) || (line.other > before.other && line.other - before.other <= MAX_INSTRUCTION);
+}
+
+function hiddenItem(lines: readonly DiffLine[]): Item {
+  const [{ in: where, row, ...rest }, count] = [lines[0]!, lines.length];
+  if (!("other" in rest)) return new Item({ change: "same", count }, `  (${count} equal)`);
+  const [address, other] = [hex(row.address), hex(rest.other)];
+  return where === "leaves" ? new Item({ change: "moved", count, address, to: other }, `  (${count} equal, now at ${other})`) : new Item({ change: "moved", count, address, from: other }, `  (${count} equal at ${address}, before at ${other})`);
+}
+
+const SIGNS = { old: ["gone", "-"], new: ["new", "+"], both: ["same", " "], leaves: ["moved", " "], comes: ["moved", " "] } as const;
 
 /** As `diff` writes them. An equal line has the address of the new file. */
 function lineItem(opened: OpenImage, { in: where, row }: DiffLine): Item {

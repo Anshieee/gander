@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { type Author, libraryPlaces, LinkScope, loadDeclarations, type OpenFile, openFile, type Project, readEdits, shortPath, spreadDeclarations, userFolders } from "../engine/index.ts";
 import { loadImage } from "../loaders/index.ts";
 import type { Diagnostic } from "../shared/index.ts";
@@ -54,7 +53,6 @@ export async function ask(command: Command, path: string, args: readonly string[
         return again.image;
       };
       const openOther = async (path: string) => {
-        if (!existsSync(path)) return { problem: `there is no file ${path}` };
         const other = await openCode(path, project, diagnostics);
         return "problem" in other ? { problem: `${path}: ${other.problem}` } : other.image;
       };

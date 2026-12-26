@@ -3,7 +3,7 @@ import type { CodeFunction } from "../discovery/function.ts";
 import { readFunction } from "../listing/instructions.ts";
 import { readString } from "../listing/reference.ts";
 import type { OpenImage } from "../openImage.ts";
-import type { Address } from "../../shared/index.ts";
+import { type Address, address } from "../../shared/index.ts";
 
 /** An address outside of the function that an instruction uses. `index`: which instruction. */
 export interface OuterReference { index: number; to: Address }
@@ -15,6 +15,8 @@ export interface CodeShape {
   /** A hash of each instruction, without the addresses outside of the function. The text of a string and the name of an import count. */
   hashes: Uint32Array;
   references: readonly OuterReference[];
+  /** Which instructions each jump inside goes to, with all the cases of a switch in order. -1: it is not the start of one. */
+  jumps: ReadonlyMap<number, readonly number[]>;
   /** The same for two functions with the same instructions. */
   key: string;
 }
@@ -28,7 +30,8 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
   const hashes: number[] = [];
   const references: OuterReference[] = [];
   const isInside = (at: Address) => entry.ranges.some(({ address, size }) => at >= address && at < address + BigInt(size));
-  const inner: [index: number, to: number][] = [];
+  const inner: [index: number, to: readonly Address[]][] = [];
+  const cases = new Map(entry.switches.map(({ from, targets }) => [from, targets]));
   let [low, high] = [0x811c9dc5, 0x9747b28c];
   for (const piece of readFunction(code, entry)) {
     if (piece.kind !== "instruction") continue;
@@ -36,26 +39,29 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
     const target = targetOf(open, instruction);
     const isOuter = target !== null && !isInside(target);
     const isJump = target !== null && "to" in instruction.flow; // a jump inside has another distance when the code between changes
-    const bytes = code.bytes(instruction.offset, instruction.size);
-    const [from, to] = isOuter || isJump ? fieldOf(code.addressOf(instruction.offset), bytes, target) : [0, 0];
+    const at = code.addressOf(instruction.offset);
+    const bytes = isJump ? withLongOpcode(code.bytes(instruction.offset, instruction.size)) : code.bytes(instruction.offset, instruction.size);
+    const [from, to] = isOuter || isJump ? fieldOf(address(at + BigInt(instruction.size)), bytes, target) : [0, 0];
     let hash = 0x811c9dc5;
     for (let i = 0; i < bytes.length; i++) if (i < from || i >= to) hash = mix(hash, bytes[i]!);
     if (isOuter) {
       hash = mix(hash, textHash(contentOf(open, target)));
       references.push({ index: positions.length, to: target });
     }
-    if (isJump && !isOuter) inner.push([positions.length, code.positionOf(target)!]);
+    const targets = isJump && !isOuter ? [target] : cases.get(at);
+    if (targets) inner.push([positions.length, targets]);
     positions.push(instruction.offset);
     hashes.push(hash >>> 0);
     low = mix(low, hash);
     high = mix(high ^ (high >>> 13), hash ^ positions.length);
   }
   const indexes = new Map(positions.map((position, i) => [position, i]));
-  for (const [from, to] of inner) {
-    low = mix(low, (indexes.get(to) ?? -1) - from);
+  const jumps = new Map(inner.map(([index, targets]) => [index, targets.map((to) => indexes.get(code.positionOf(to) ?? -1) ?? -1)]));
+  for (const [from, targets] of jumps) for (const to of targets) {
+    low = mix(low, to - from);
     high = mix(high ^ (high >>> 13), low);
   }
-  return { positions, hashes: Uint32Array.from(hashes), references, key: `${positions.length} ${low >>> 0} ${high >>> 0}` };
+  return { positions, hashes: Uint32Array.from(hashes), references, jumps, key: `${positions.length} ${low >>> 0} ${high >>> 0}` };
 }
 
 /** How many instructions a run has. Shorter ones are the same in many functions. */
@@ -70,17 +76,23 @@ function targetOf({ memory }: OpenImage, { flow, memory: used, operation, access
   return number !== null && number > 0n && memory.mappingOf(number as Address) ? (number as Address) : null;
 }
 
-/** The bytes of an instruction that say where the target is: 4 or 1 for a distance from its end, and 4 or 8 for an address. */
-function fieldOf(at: Address, bytes: Uint8Array, target: Address): [from: number, to: number] {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  const distance = target - at - BigInt(bytes.length);
-  for (let i = bytes.length - 4; i > 0; i--) if (BigInt(view.getInt32(i, true)) === distance || BigInt(view.getUint32(i, true)) === target || BigInt.asUintN(64, BigInt(view.getInt32(i, true))) === target) return [i, i + 4];
-  if (bytes.length > 8 && view.getBigUint64(bytes.length - 8, true) === target) return [bytes.length - 8, bytes.length];
-  return [1, bytes.length]; // a short jump, which can become a long one
+/** A short jump becomes a long one when the code between grows, and it is still the same. The distance stays in the short form, and nobody reads it. */
+function withLongOpcode(bytes: Uint8Array): Uint8Array {
+  if (bytes[0] === 0xeb) return Uint8Array.of(0xe9, ...bytes.subarray(1));
+  return (bytes[0]! & 0xf0) === 0x70 ? Uint8Array.of(0x0f, bytes[0]! + 0x10, ...bytes.subarray(1)) : bytes;
 }
 
-/** What stays the same when the target moves. */
-function contentOf(open: OpenImage, at: Address): string {
+/** The bytes of an instruction that say where the target is: 4 or 1 for a distance from its end, and 4 or 8 for an address. */
+function fieldOf(end: Address, bytes: Uint8Array, target: Address): [from: number, to: number] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const distance = target - end;
+  for (let i = bytes.length - 4; i > 0; i--) if (BigInt(view.getInt32(i, true)) === distance || BigInt(view.getUint32(i, true)) === target || BigInt.asUintN(64, BigInt(view.getInt32(i, true))) === target) return [i, i + 4];
+  if (bytes.length > 8 && view.getBigUint64(bytes.length - 8, true) === target) return [bytes.length - 8, bytes.length];
+  return [bytes.length <= 3 ? bytes.length - 1 : 1, bytes.length]; // a short jump
+}
+
+/** What stays the same when the target moves: the name of an import, and the text of a string. "": nothing. */
+export function contentOf(open: OpenImage, at: Address): string {
   const real = open.functions.realStart(at);
   const imported = open.functions.importInSlot(real) ?? open.functions.importAt(real);
   if (imported) return `import ${imported.name}`;
