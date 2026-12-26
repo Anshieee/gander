@@ -21,16 +21,19 @@ export interface Wants {
   onWait?: (() => void) | null;
   /** Gets what happened to each peer, before the end of the connection: its number, and what talk.c wrote. */
   onMet?: ((peer: number, how: string) => void) | null;
+  /** Gets what the program answered to each `send`, before the end of the connection: the number of the peer, and the pieces that talk.c wrote. */
+  onHeard?: ((peer: number, pieces: Uint8Array) => void) | null;
 }
 
 /**
  * Makes a connection for each process of a program from the one that `relay.c` has. The answer is the one of the first process,
  * and its `onFork` gets the others.
  */
-export function splitProcesses(all: Connected, { record = null, take = null, onWait = null, onMet = null }: Wants = {}): Connected {
+export function splitProcesses(all: Connected, { record = null, take = null, onWait = null, onMet = null, onHeard = null }: Wants = {}): Connected {
   const lines: Line[] = [];
   const recorded = { f: [] as Uint8Array[], b: [] as Uint8Array[], c: [] as Uint8Array[] };
   const files = new Map<number, Uint8Array[]>();
+  const heard = new Map<number, Uint8Array[]>();
   const tell = (kind: "d" | "i", id: number, data: Uint8Array = new Uint8Array()) => {
     const message = Buffer.alloc(HEADER + data.length, kind);
     message.writeUInt32LE(id, 1);
@@ -94,15 +97,15 @@ export function splitProcesses(all: Connected, { record = null, take = null, onW
         onWait?.();
       } else if (kind === "n") {
         onMet?.(id, Buffer.from(data).toString());
-      } else if (kind === "g") {
-        const parts = files.get(id);
-        if (parts) parts.push(data);
-        else files.set(id, [data]);
+      } else if (kind === "g" || kind === "a") {
+        const all = kind === "g" ? files : heard;
+        all.set(id, [...all.get(id) ?? [], data]);
       }
     }
   }, () => {
     record?.(readRecorded(Buffer.concat(recorded.f).toString(), Buffer.concat(recorded.b), Buffer.concat(recorded.c).toString()));
     take?.(new Map([...files].map(([id, parts]) => [id, Buffer.concat(parts)])));
+    for (const [id, parts] of heard) onHeard?.(id, Buffer.concat(parts));
     for (const line of lines) line.end();
   });
   return first.connected;

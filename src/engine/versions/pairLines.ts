@@ -3,6 +3,8 @@ import { createListing, type ListingRow } from "../listing/listing.ts";
 import type { OpenImage } from "../openImage.ts";
 import { alignCode } from "./alignCode.ts";
 import { type CodeShape, RUN } from "./codeShape.ts";
+import { textWithoutField } from "./fields.ts";
+import { renamedLines, textWithoutRegisters } from "./registers.ts";
 import { movedSlots, slotOf, textWithoutSlot } from "./stackSlots.ts";
 import type { Targets } from "./targets.ts";
 
@@ -18,6 +20,8 @@ export interface PairedLines {
   inMovedBlock: ReadonlySet<number>;
   /** The old lines that are still there but go to another place, or use something else. */
   changed: ReadonlySet<number>;
+  /** The old lines that only use another register for the same value. */
+  renamed: ReadonlySet<number>;
   /** The places of the stack that only moved, as distances from the return address. */
   slots: ReadonlyMap<number, number>;
 }
@@ -31,14 +35,28 @@ export function pairLines(old: OpenImage, next: OpenImage, targets: Targets, fro
   const slots = movedSlots(places, before, after);
   const changed = new Set(targets.moved(one, other, places).map(({ index }) => index));
   const goesToTheSame = jumpCheck(places, one, other);
+  const isSameSlot = (index: number) => {
+    const slot = slotOf(before[index]!);
+    return slot !== null && slots.get(slot) === slotOf(after[places[index]!]!);
+  };
+  const renamed = renamedLines(places, before, after, one, other, (index) => {
+    const [row, now] = [before[index]!, after[places[index]!]!];
+    return slotOf(row) === null ? textOf(row) === textOf(now) : isSameSlot(index) && alikeText(row) === alikeText(now);
+  });
   places.forEach((place, index) => {
     if (place < 0) return;
-    const slot = slotOf(before[index]!);
-    const isSame = one.hashes[index] === other.hashes[place] || (slot !== null && slots.get(slot) === slotOf(after[place]!));
+    const isSame = one.hashes[index] === other.hashes[place] || renamed.has(index) || (isSameSlot(index) && textWithoutSlot(before[index]!) === textWithoutSlot(after[place]!));
     if (!isSame || !goesToTheSame(index)) changed.add(index);
   });
-  return { before, after, places, inMovedBlock, changed, slots };
+  return { before, after, places, inMovedBlock, changed, renamed, slots };
 }
+
+const textOf = ({ text: { mnemonic, operands } }: Instruction) => textWithoutRegisters(`${mnemonic} ${operands}`);
+/** Without the registers and without the place of the stack. */
+const alikeText = (row: Instruction) => {
+  const text = textWithoutSlot(row);
+  return text === null ? textOf(row) : textWithoutRegisters(text);
+};
 
 const instructionsOf = (open: OpenImage, at: Address) => createListing(open, open.functions.at(at)!).filter((row) => row.kind === "instruction");
 
@@ -100,12 +118,15 @@ function fillGaps(places: Int32Array, before: readonly Instruction[], after: rea
   }
 }
 
-/** The longest list of pairs in order. An equal line is better than one that only has another place of the stack. */
+/** The longest list of pairs in order. An equal line is better than one that only has another place of the stack, that one is better than one with other registers, and all are better than another field. */
 function pairGap(places: Int32Array, start: number, end: number, startNext: number, endNext: number, before: readonly Instruction[], after: readonly Instruction[], oldHashes: Uint32Array, nextHashes: Uint32Array): void {
   const [height, width] = [end - start, endNext - startNext];
   if (height === 0 || width === 0 || height * width > MAX_STEPS) return;
   const [oldTexts, nextTexts] = [before.slice(start, end).map(textWithoutSlot), after.slice(startNext, endNext).map(textWithoutSlot)];
-  const worth = (i: number, j: number) => (oldHashes[start + i] === nextHashes[startNext + j] ? 3 : oldTexts[i] !== null && oldTexts[i] === nextTexts[j] ? 2 : 0);
+  const [oldAlike, nextAlike] = [before.slice(start, end).map(alikeText), after.slice(startNext, endNext).map(alikeText)];
+  const [oldFields, nextFields] = [before.slice(start, end).map(textWithoutField), after.slice(startNext, endNext).map(textWithoutField)];
+  const isEqual = (one: string | null, other: string | null) => one !== null && one === other;
+  const worth = (i: number, j: number) => (oldHashes[start + i] === nextHashes[startNext + j] ? 300 : isEqual(oldTexts[i]!, nextTexts[j]!) ? 200 : oldAlike[i] === nextAlike[j] ? 100 : isEqual(oldFields[i]!, nextFields[j]!) ? 1 : 0);
   const row = width + 1;
   const best = new Int32Array((height + 1) * row);
   for (let i = height - 1; i >= 0; i--) for (let j = width - 1; j >= 0; j--) {

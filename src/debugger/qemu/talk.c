@@ -1,7 +1,8 @@
 /*
  * talk <serve|send> <tcp|udp|any> <port> <status> <answer> <file>...: talks with the program through the network of the container.
  *   serve: answers each connection to the port, and each packet, with the file. It returns when it listens, and goes on alone.
- *   send:  waits until the program has the port, sends the files, and writes what comes back to stdout. Each file goes after the answer to
+ *   send:  waits until the program has the port, sends the files, and writes what comes back to stdout: each piece has before it the
+ *          number of the last file that went, from 0, and its size, with 4 bytes each. Each file goes after the answer to
  *          the one before, to the port that answered, or after some time without an answer. What comes after the last one also goes to `answer`.
  * <status>: a file that says what happened. Empty: nobody came. `met tcp` or `met udp`: the program got the file. `both udp`: it got it
  * with UDP, and the port also listens with TCP. Anything else says why the file could not go.
@@ -26,6 +27,7 @@ static const char *status_path;
 static char **paths; /* the files after the current one, and a NULL */
 static char *file, buffer[1 << 16];
 static size_t file_size;
+static uint32_t file_number = -1;
 
 static void say(const char *kind, const char *text)
 {
@@ -43,6 +45,7 @@ static int next_file(void)
     int fd = path ? open(path, O_RDONLY) : -1;
     if (fd < 0 || fstat(fd, &about) < 0) return 0;
     paths++;
+    file_number++;
     free(file);
     file = malloc(about.st_size + 1);
     file_size = 0;
@@ -167,6 +170,8 @@ static void use_ipv6(int port, struct sockaddr_storage *to)
 
 static void write_answer(const char *data, size_t size, int answer)
 {
+    uint32_t head[2] = { file_number, size };
+    write_all(1, (const char *)head, sizeof(head));
     write_all(1, data, size);
     if (!*paths) write_all(answer, data, size); /* it only answered to everything when it has all the files */
 }

@@ -56,7 +56,13 @@ test.skipIf(!hasQemu)("a process that fork made knows the blocks from before", a
 test.skipIf(!hasQemu)("a program without mistakes does not stop, also with threads and all the functions of the heap", async () => {
   const stops = await run("g");
   expect(texts(stops)).toEqual([END]);
-  expect(stops[0]!.notes).toEqual(["it did not write outside of a block of malloc"]);
+  expect(stops[0]!.notes).toEqual(["it did not write next to a block of malloc, or in one that is free"]);
+}, 60_000);
+
+test.skipIf(!hasQemu)("a crash that is not at a block is not proof of a good heap", async () => {
+  const stops = await run("");
+  expect(texts(stops)).toEqual(["SIGSEGV", "SIGSEGV ended it"]);
+  expect(stops.at(-1)!.notes.at(-1)).toStartWith("so the crash is far from every block");
 }, 60_000);
 
 test.skipIf(!hasQemu)("the condition also chooses the bad writes", async () => {

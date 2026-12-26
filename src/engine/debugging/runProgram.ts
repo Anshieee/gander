@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
+import type { Heard, KnownBlock, Met, Peer, QemuProgram } from "../../debugger/index.ts";
 import { type Address, hex } from "../../shared/index.ts";
 import type { FindFile } from "../crash/core/moduleFiles.ts";
 import type { OpenImage } from "../openImage.ts";
@@ -10,6 +10,7 @@ import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
 import type { MemoryAnswer, MemoryQuestion } from "./readMemory.ts";
+import { MEMORY_SIGNALS } from "./signals.ts";
 import type { InSystem } from "./waits.ts";
 import { systemCallName } from "./systemCalls.ts";
 import type { WatchQuestion, Write } from "./watches.ts";
@@ -42,6 +43,8 @@ export interface ProgramStop {
   threads: string[];
   /** What the program wrote, in the last stop. */
   output: string[];
+  /** What the program answered to each file of --send. Only the last stop has it. */
+  answers: readonly (Heard & { port: number })[];
   /** Why there are no more stops, in the last one, when the program did not end. */
   notes: string[];
 }
@@ -81,12 +84,13 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   let isLate = false;
   let isAnswered = false;
   const peerNotes: string[] = [];
+  const answers: (Heard & { port: number })[] = [];
   const onWait = () => {
     if (isLate || !processes?.areRunning) return;
     isLate = isAnswered = true;
     processes.interrupt();
   };
-  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)) }, [], findFile, store, say);
+  const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)), onHeard: ({ port }, all) => answers.push(...all.map((each) => ({ ...each, port }))) }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
   processes = new Processes(run, (process) => nextStop(process, findFile, limits));
@@ -97,6 +101,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const silent = Promise.withResolvers<"silent">();
   const timers: Timer[] = [];
   const missing = new Map<string, string>();
+  let isCrashed = false;
   const places = new Map<string, string>();
   try {
     for (const { text, address, isImport = false } of limits.places) {
@@ -117,7 +122,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
     if (badWrites) {
       const watched = await run.memoryStops.addHeap();
       if (watched !== true) return watched;
-      missing.set(BAD_WRITE, "write outside of a block of malloc");
+      missing.set(BAD_WRITE, "write next to a block of malloc, or in one that is free");
     }
     if (!(await run.stopAt(systemCalls, limits.condition))) return { problem: "this server cannot stop at system calls" };
     for (const call of systemCalls) missing.set(callKey(call), `get to syscall:${systemCallName(call)}`);
@@ -141,6 +146,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
       if (view && found.stop.written) missing.delete(writeKey(found.stop.written.name));
       if (found.view?.at && found.stop.written === null && process.reason.kind === "breakpoint") found.stop.stopped = `it got to ${places.get(keyOf(found.view.at)) ?? hex(found.view.at.address)}`;
       if (process.reason.kind === "badWrite") missing.delete(BAD_WRITE);
+      if (process.reason.kind === "signal" && MEMORY_SIGNALS.has(process.reason.signal)) isCrashed = true;
       if (process.reason.kind === "entersSystem") missing.delete(callKey(process.reason.call));
       if (view === null || view.ended) {
         processes.ended(process);
@@ -168,6 +174,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const last = stops.at(-1);
   if (!last) return { problem: `the server did not answer after ${limits.seconds} s` };
   last.output = linesOf(end === null || end === "late" ? output : run.output);
+  last.answers = answers;
   if (end === "ended" && isGone) last.notes.push("the connection ended after this stop");
   else if (end === "silent") last.notes.push("the server did not answer after this stop");
   else if (end === "late") last.notes.push(isAnswered ? "gander ended it when it waited for more after its answer to --send" : `gander ended it after ${limits.seconds} s. --seconds gives it more`);
@@ -175,6 +182,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const { skipped, unread, all } = processes;
   if (skipped > 0) last.notes.push(`--if left out ${skipped} stops at the places of --at${unread > 0 ? `. In ${unread} of them, the process does not have the memory that it reads` : ""}`);
   if (skipped === 0) for (const text of missing.values()) last.notes.push(`it did not ${text}`);
+  if (skipped === 0 && isCrashed && missing.has(BAD_WRITE)) last.notes.push("so the crash is far from every block. It can still be a write outside of one, with an offset that is too large: bad-write does not see those");
   last.notes.push(...peerNotes, ...startedNotes(all));
   return all.length > 1 ? stops : stops.map((stop) => ({ ...stop, process: null }));
 }
@@ -212,7 +220,10 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
   // The registers of a place mean nothing where the time stopped the program.
   if (kind === "interrupted" && (places.length + systemCalls.length + writes.length > 0 || badWrites)) stop.memory = stop.memory.filter(({ problem }) => problem === null);
   const where = kind === "interrupted" ? inSystemText(await run.inSystem(named.calls)) : null;
-  if (where !== null) stop.stopped = `it was stopped, and it ${where}`;
+  if (where !== null) {
+    stop.stopped = `it was stopped, and it ${where}`;
+    stop.registers = []; // those of a call that waits say nothing
+  }
   if (kind === "writes") {
     stop.written = await run.finishWrite();
     if (stop.written) stop.stopped = `${stop.written.call === null ? "it writes" : `the call ${systemCallName(stop.written.call)} of the system wrote`} ${stop.written.name}`;
@@ -266,6 +277,7 @@ async function describe(run: DebugSession, view: RunView, { reads }: RunLimits):
     block: run.reason.kind === "badWrite" ? blockOf(run, run.reason.block) : null,
     threads: [],
     output: [],
+    answers: [],
     notes: [],
   };
 }

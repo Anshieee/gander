@@ -7,6 +7,7 @@
  *        `g` at the end, for each path in the lines of GANDER_GET: an empty one when the program left that file, and
  *        then its pieces. The number is the one of the line
  *        `n` at the end, for each file of GANDER_MET: what it has, which talk.c wrote. The number is the one of the file
+ *        `a` at the end, for each `send`: a piece of what the program answered, as talk.c wrote it. The number is as in `n`
  *        `w` every half a second while the program waits for something after it answered to all of GANDER_ANSWERS, the files
  *        where `start.sh` writes what the program said to each `send`
  *   in:  `d` data   `i` stop the process, which QEMU only looks at the connection when it does not run
@@ -202,7 +203,18 @@ static void say_files(char *paths)
     }
 }
 
-static void say_met(char *paths)
+static void say_heard(const char *folder, uint32_t number)
+{
+    static char data[MAX_DATA];
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/heard%u", folder, number + 1);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return; /* a `serve` has none */
+    for (ssize_t got; (got = read(fd, data, sizeof(data))) > 0;) say('a', number, data, got);
+    close(fd);
+}
+
+static void say_met(const char *folder, char *paths)
 {
     uint32_t number = 0;
     for (char *path; (path = strsep(&paths, " "));) {
@@ -212,6 +224,7 @@ static void say_met(char *paths)
         ssize_t got = fd < 0 ? -1 : read(fd, text, sizeof(text));
         if (got >= 0) say('n', number, text, got);
         if (fd >= 0) close(fd);
+        say_heard(folder, number);
         number++;
     }
 }
@@ -356,6 +369,6 @@ int main(int argc, char **argv)
     }
     say_record();
     say_files(wanted);
-    say_met(met);
+    say_met(argv[1], met);
     return 0; /* the system ends all the others of the container */
 }

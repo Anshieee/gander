@@ -12,6 +12,9 @@ export interface Peer { kind: "serve" | "send"; protocol: "tcp" | "udp" | "any";
 /** "alone": nothing listened at its port, or nothing connected to it. "otherToo": the file went with one protocol, and the port has the other one too. `problem`: why the file could not go. */
 export type Met = "met" | "alone" | "otherToo" | { problem: string };
 
+/** What the program answered after one file of a `send`, until the next one went. */
+export interface Heard { file: string; bytes: Uint8Array }
+
 /** A program of Linux for x86-64 to run in QEMU, on any computer. */
 export interface QemuProgram {
   /** An absolute path. */
@@ -39,6 +42,8 @@ export interface QemuProgram {
   onWait?: () => void;
   /** Hears how each peer met the program, when all ended. */
   onMet?: (peer: Peer, how: Met) => void;
+  /** Hears what the program answered to a `send`, when all ended. */
+  onHeard?: (peer: Peer, answers: readonly Heard[]) => void;
 }
 
 const DEBIAN = "/usr/x86_64-linux-gnu";
@@ -57,7 +62,7 @@ export const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * Starts a program in QEMU, stopped at its first instruction. It runs in a container without network that can only read
  * the folder of the program and the current one, and it is not a safe place for malware. `say`: gets what takes long.
  */
-export async function startQemu({ path, words, input, variables, peers, isRoot, loader, system, temporary, record, results, onWait, onMet }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
+export async function startQemu({ path, words, input, variables, peers, isRoot, loader, system, temporary, record, results, onWait, onMet, onHeard }: QemuProgram, say: (text: string) => void): Promise<Connected | { problem: string }> {
   if (system === null && loader !== null && loader !== DEBIAN_LOADER) return { problem: `the program needs ${loader}. Give the folder of its system with --libraries, such as the root of a firmware image` };
   const container = Bun.which("docker") ?? Bun.which("podman");
   if (container === null) {
@@ -80,6 +85,7 @@ export async function startQemu({ path, words, input, variables, peers, isRoot, 
     record, onWait,
     take: results && ((files) => results.give(new Map([...files].map(([line, bytes]) => [results.paths[line]!, bytes])))),
     onMet: peers.length === 0 || !onMet ? null : (peer, how) => onMet(peers[peer]!, readMet(how)),
+    onHeard: onHeard && ((peer, pieces) => onHeard(peers[peer]!, readHeard(peers[peer]!.files, pieces))),
   });
 }
 
@@ -109,6 +115,18 @@ export function inContainer({ path, input, peers, system }: Pick<QemuProgram, "p
 }
 
 const readMet = (how: string): Met => (how === "" ? "alone" : how.startsWith("met ") ? "met" : how.startsWith("both ") ? "otherToo" : { problem: how });
+
+/** Joins the pieces after each file. */
+function readHeard(files: readonly string[], pieces: Uint8Array): Heard[] {
+  const view = new DataView(pieces.buffer, pieces.byteOffset, pieces.length);
+  const found = files.map((): Uint8Array[] => []);
+  for (let at = 0; at + 8 <= pieces.length;) {
+    const [file, size] = [view.getUint32(at, true), view.getUint32(at + 4, true)];
+    found[file]!.push(pieces.subarray(at + 8, at + 8 + size));
+    at += 8 + size;
+  }
+  return found.flatMap((parts, index) => (parts.length === 0 ? [] : [{ file: files[index]!, bytes: new Uint8Array(Buffer.concat(parts)) }]));
+}
 
 const linesOf = (peers: readonly Peer[]) => peers.map(({ kind, protocol, port, files }) => `${kind} ${protocol} ${port} ${files.join(" ")}`).join("\n");
 

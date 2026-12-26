@@ -45,7 +45,7 @@ test("a number of the data and the function of a call are changes too", async ()
   // `start` calls 0x12c0 at 0x136a, and now it calls 0x1290 there.
   const call = await open("rebuilt-old.so", { 0x136b: [0x21, 0xff, 0xff, 0xff] });
   const matches = matchVersions(old, call);
-  expect(compareVersions(old, call, matches)).toContainEqual({ kind: "function", from: address(0x12f0n), to: address(0x12f0n), same: 45, count: 46, added: 1, isSure: true });
+  expect(compareVersions(old, call, matches)).toContainEqual({ kind: "function", from: address(0x12f0n), to: address(0x12f0n), same: 45, count: 46, added: 1, isSure: true, what: { checks: [], limits: [], uses: [], offsets: null } });
   expect(diffFunction(old, call, matches, address(0x12f0n), address(0x12f0n)).lines.filter((line) => line.in !== "both").map((line) => [line.in, line.row.text.operands])).toEqual([["old", "0x12c0"], ["new", "0x1290"]]);
 });
 
@@ -95,4 +95,38 @@ test("a block in another place is not old and new code", async () => {
   expect(textsOf("comes").length).toBe(7);
   expect(textsOf("comes")).toEqual(textsOf("leaves"));
   expect([textsOf("old"), textsOf("new")]).toEqual([["jl"], ["jge", "jmp"]]);
+});
+
+test("each changed function says what is new in it, and those with a new comparison are first", async () => {
+  const [old, next] = [await open("fixed-old.so"), await open("fixed-new.so")];
+  const changes = compareVersions(old, next, matchVersions(old, next));
+  const found = changes.flatMap((change) => (change.kind === "function" && "what" in change ? [[old.names.ofFunction(change.from), change.what]] : []));
+  const offsets = [{ from: 8, to: 16 }];
+  expect(found).toEqual([
+    ["copies", { checks: ["cmp edx, 0x1000 (jbe)"], limits: [], uses: [{ kind: "text", text: "chunk of %d bytes is too long" }, { kind: "import", text: "say" }], offsets: null }],
+    ["limits", { checks: ["cmp edi, 0x201 (jb)"], limits: [], uses: [], offsets: null }],
+    ["edge", { checks: ["cmp edi, esi (jl)"], limits: [], uses: [], offsets: null }],
+    ["number", { checks: [], limits: [], uses: [], offsets: null }],
+    ["grows", { checks: [], limits: ["cmp edi, 0x20 -> 0x30"], uses: [], offsets: null }],
+    ["element", { checks: [], limits: [], uses: [], offsets: [{ from: 0x50, to: 0x4c }] }],
+    ["field_a", { checks: [], limits: [], uses: [], offsets }], ["field_b", { checks: [], limits: [], uses: [], offsets }], ["field_c", { checks: [], limits: [], uses: [], offsets }],
+  ]);
+  expect(changes.flatMap((change) => (change.kind === "string" ? [change.text] : []))).toEqual(["chunk of %d bytes is too long"]);
+});
+
+test("an address that moved is not a new comparison, and one with both opposite jumps is there once", async () => {
+  const [old, next] = [await open("fixed-place-old"), await open("fixed-place-new")];
+  const changes = compareVersions(old, next, pairAlike(matchVersions(old, next)));
+  expect(changes.flatMap((change) => (change.kind === "function" && "what" in change ? [change.what.checks] : []))).toEqual([["cmp ebx, 0x30 (jg)"]]);
+});
+
+test("a line with another register is the same only when the register has the same value", async () => {
+  const [old, next] = [await open("registers-old.so"), await open("registers-new.so")];
+  const matches = matchVersions(old, next);
+  const changes = compareVersions(old, next, matches);
+  const linesOf = (from: Address) => diffFunction(old, next, matches, from, matches.functions.get(from)!.to).lines.flatMap(({ in: where, row }) => (where === "new" ? [`${row.text.mnemonic} ${row.text.operands}`] : []));
+  expect(changes.map(({ from }) => [old.names.ofFunction(from!), linesOf(from!)])).toEqual([
+    ["other_variable", ["cmp ebx, r13d"]], ["one_path", ["lea r13d, [rsi + 0x21]"]], ["parameter", ["mov esi, ebx"]], ["result", ["lea ecx, [rdx + 0x36]"]],
+    ["other_number", ["mov r13d, edi", "mov r13d, 5", "cmp ebx, r13d"]], ["division", ["mov ecx, esi"]], ["part", ["mov r12b, 1", "cmp edx, r12d"]],
+  ]);
 });

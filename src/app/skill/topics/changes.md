@@ -10,14 +10,17 @@ gander changes ./httpd-1.0 ./httpd-1.1 0x4a10 0x4b80    # two functions that you
 
 ```
 change   kind      old                 new                 note
-changed  function  0x4a10 parse_chunk  0x4b80 parse_chunk  131 of 134 instructions are the same, and 9 new
+changed  function  0x4a10 parse_chunk  0x4b80 parse_chunk  New check: cmp eax, 0x1000 (jbe). Now uses: "chunk of %d bytes is too long". 131 of 134 instructions are the same, and 9 new
+changed  function  0x5230 log_request  0x53a0 log_request  Only other offsets: 0x458 -> 0x460. 88 of 90 instructions are the same, and 2 new
 changed  data      0x9120              0x9160              at +0x8: 00100000 -> 00200000
 new      string    -                   0x8f02              chunk of %d bytes is too long
 ```
 
-What only moved is the same: addresses, distances, and names that gander made from them. Read the new strings first, because a fix often has a new message.
+What only moved is the same: addresses, distances, and names that gander made from them. So is the line of the source that `assert` and others get.
+The functions with a `New check` are first, because most fixes add a comparison or change one. In brackets is the jump that uses it. This is only a hint: a fix can also be below. `Other number: cmp rbx, 0x20 -> 0x30` is a comparison that was there, with another limit.
+A line that only uses another register for the same value is the same too. gander follows the value through the jumps, and when it is not sure, the line is a change.
+`Only other offsets` in many functions is a field that moved in a struct, and these functions are last. In one function alone it can be the fix.
 `It is probably this function` means that nothing but its similar code says it. A function that is `gone` can also be there with other code: give both addresses to see them together.
-A change of one number in `mov edx, 0x644  ; line` is often only the line of the source in an `assert`.
 Two functions or two globals can change places in one function only. When gander cannot know which code is the old one, it shows all that use them.
 
 The diff has `-` for the old lines, with their old address, and `+` for the new ones. Lines without a sign have the address of the new file.

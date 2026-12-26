@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Peer } from "../../debugger/index.ts";
 import { hasImage } from "../../debugger/qemu/startQemu.ts";
 import { NETWORK } from "../../debugger/testServer.ts";
@@ -25,8 +25,8 @@ async function run(words: string, peers: readonly Given[], { size = 20000, secon
   const program = await qemuProgram(open.image, NETWORK, [folder], { words, isRoot, peers: peers.map((peer) => ({ protocol: "any", files: [file], ...peer })) });
   const all = await runProgram(open, NETWORK, program, async () => null, new LibraryStore(folder), { places: at === null ? [] : [{ text: at, address: open.names.find(at)[0]! }], condition: null, reads: [], stops, seconds }, () => {});
   if ("problem" in all) throw new Error(all.problem);
-  const { stopped, output, notes } = all.at(-1)!;
-  return { count: all.length, stopped, output, notes };
+  const { stopped, output, answers, notes } = all.at(-1)!;
+  return { count: all.length, stopped, output, answers: answers.map(({ file, bytes }) => [basename(file), Buffer.from(bytes).toString()]), notes };
 }
 
 const TO_SERVER = [{ kind: "send", port: 6969 }] as const;
@@ -36,9 +36,9 @@ const LATE = "gander ended it after 1 s. --seconds gives it more";
 test.skipIf(!hasQemu)("a server of UDP gets the file as one packet, and its answer can come from another port", async () => {
   const [user, root, empty] = await Promise.all([run("server", TO_SERVER, { at: "answer" }), run("server", TO_SERVER, { at: "answer", isRoot: true }), run("server", TO_SERVER, { size: 0 })]);
   // The process that answers is a stop too, so gander still follows it.
-  expect(user).toMatchObject({ count: 2, output: ["20000 bytes, user the same"], notes: [WAITS] });
-  expect(root).toMatchObject({ count: 2, output: ["20000 bytes, user changed"], notes: [WAITS] });
-  expect(empty).toMatchObject({ output: ["0 bytes, user the same"], notes: [WAITS] });
+  expect(user).toMatchObject({ count: 2, output: [], answers: [[expect.any(String), "20000 bytes, user the same\n"]], notes: [WAITS] });
+  expect(root).toMatchObject({ count: 2, output: [], answers: [[expect.any(String), "20000 bytes, user changed\n"]], notes: [WAITS] });
+  expect(empty).toMatchObject({ output: [], answers: [[expect.any(String), "0 bytes, user the same\n"]], notes: [WAITS] });
 }, 30_000);
 
 test.skipIf(!hasQemu)("several files are one conversation: each one goes after the answer to the one before, to the port that answered", async () => {
@@ -46,13 +46,13 @@ test.skipIf(!hasQemu)("several files are one conversation: each one goes after t
   await Promise.all(files.map((file, i) => Bun.write(file, ["first", "second"][i]!)));
   const [udp, tcp] = await Promise.all([run("transfer", [{ kind: "send", port: 6969, files }]), run("login", [{ kind: "send", port: 2121, files }])]);
   for (const { stopped, notes } of [udp, tcp]) expect({ stopped, notes }).toEqual({ stopped: "it ended with 0", notes: [] });
-  // The program and the answers write to the same place, so two that happen together can be in any order.
-  for (const [output, parts] of [[udp.output, ["next", "then second", "done"]], [tcp.output, ["got first", "password?", "got second"]]] as const) for (const part of parts) expect(output.join("\n")).toContain(part);
+  expect(udp).toMatchObject({ output: ["then second"], answers: [["first", "next"], ["second", "done"]] });
+  expect(tcp).toMatchObject({ output: ["got first", "got second"], answers: [["first", "password?"]] });
 }, 30_000);
 
 test.skipIf(!hasQemu)("a client of UDP gets the file for each packet", async () => {
   const twice = ["20000 bytes: answer", "20000 bytes: answer"];
-  for (const protocol of ["any", "udp"] as const) expect(await run("client", [{ kind: "serve", port: 5353, protocol }])).toEqual({ count: 1, stopped: "it ended with 0", output: twice, notes: [] });
+  for (const protocol of ["any", "udp"] as const) expect(await run("client", [{ kind: "serve", port: 5353, protocol }])).toEqual({ count: 1, stopped: "it ended with 0", output: twice, answers: [], notes: [] });
 }, 30_000);
 
 test.skipIf(!hasQemu)("a port with UDP and TCP gets the one that the user says, also when it only takes IPv6", async () => {
