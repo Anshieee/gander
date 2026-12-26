@@ -1,6 +1,7 @@
 import { type Address, address as toAddress } from "../../shared/index.ts";
 import type { CodeFunction } from "../discovery/function.ts";
 import type { OpenImage } from "../openImage.ts";
+import { elementText } from "./element.ts";
 import { followValues } from "./followValues.ts";
 import { describeFrame, type FramePlace, nameOfPlace, operandsOf, type UsedOperand } from "./frame.ts";
 import { type Node, offsetOf } from "./node.ts";
@@ -54,6 +55,10 @@ export function describeValues(open: OpenImage, entry: CodeFunction): FunctionVa
     if (operand === null) continue;
     const { origin } = operand.provenance ?? {};
     meanings.set(at, { operand: operand.text, argument: null, from: origin && "at" in origin && origin.at !== entry.address ? origin.at : null, member: operand.member });
+  }
+  for (const [at, step] of flow.steps) {
+    const element = elementText(open, entry, step);
+    if (element !== null && !meanings.has(at)) meanings.set(at, { operand: element, argument: null, from: null, member: null });
   }
   for (const { arguments: all } of flow.steps.values()) {
     for (const { name, writtenBy } of all) {

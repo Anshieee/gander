@@ -8,6 +8,7 @@ export interface Step {
   instruction: Instruction;
   /** The registers of its operand in memory. null: it has none. */
   base: Node | null;
+  index: Node | null;
   /** What `rsp` and `rbp` have before it. `offsetOf` says how far they are from `rsp` at the start of the function. */
   stack: Node;
   frame: Node;
