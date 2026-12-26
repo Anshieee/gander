@@ -1,6 +1,7 @@
 import type { OpenImage, WatchQuestion } from "../../engine/index.ts";
 import { address } from "../../shared/index.ts";
 import type { Problem } from "./command.ts";
+import { fileNames } from "./fileNames.ts";
 import { findAddress } from "./findAddress.ts";
 
 const MAX_SIZE = 4096;
@@ -12,8 +13,7 @@ export function findWatched(opened: OpenImage, path: string, text: string): Watc
   const found = findAddress(opened, place);
   const isInFile = typeof found !== "object";
   if (!isInFile && !/^0x[0-9a-f]+$/i.test(place)) return found;
-  const variable = isInFile ? opened.variables.at(found) : null;
-  const size = sizeText !== undefined ? Number(sizeText) : variable?.address === found ? variable.size : null;
+  const size = sizeText !== undefined ? Number(sizeText) : isInFile ? fileNames(opened).sizeAt(found) : null;
   if (size === null) return { problem: `gander does not know how many bytes ${place} has. Say it, as in write:${place}:8` };
   if (size < 1 || size > MAX_SIZE) return { problem: `${text} has to be from 1 to ${MAX_SIZE} bytes` };
   return { name: place, at: isInFile ? { path, address: found } : address(BigInt(place)), size };
