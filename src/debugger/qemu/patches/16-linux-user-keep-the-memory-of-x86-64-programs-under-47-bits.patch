@@ -1,0 +1,116 @@
+linux-user: keep the memory of x86-64 programs under 47 bits
+
+The kernel of an arm64 host gives addresses of 48 bits, and a program for
+x86-64 never sees more than 47. Go keeps a pointer in 48 bits with a sign,
+so its runtime.netpoll read 0xffffffff943d6e50 in place of 0xffff943d6e50,
+and one of three runs ended with SIGSEGV.
+
+Find the hole ourselves when the program does not say where.
+
+
+diff --git a/linux-user/mmap.c b/linux-user/mmap.c
+index 230bc2c094b8bb7dd040757eda0a3a593479b6b6..c970ea88a07d3ae3a175f5eb46b20b3bb5b34780 100644
+--- a/linux-user/mmap.c
++++ b/linux-user/mmap.c
+@@ -431,6 +431,17 @@ static abi_ulong mmap_find_vma_reserved(abi_ulong start, abi_ulong size,
+     return ret;
+ }
+ 
++/*
++ * Without reserved_va, the host kernel chooses the addresses. A host such as
++ * arm64 has 48 bits for them, and x86-64 programs never see more than 47.
++ * Some use the others: Go keeps a pointer in 48 bits with a sign.
++ */
++#if defined(TARGET_X86_64) && HOST_LONG_BITS == 64
++#define MMAP_LAST_ADDR ((1ul << TARGET_VIRT_ADDR_SPACE_BITS) - TARGET_PAGE_SIZE - 1)
++#else
++#define MMAP_LAST_ADDR GUEST_ADDR_MAX
++#endif
++
+ /*
+  * Find and reserve a free memory area of size 'size'. The search
+  * starts at 'start'.
+@@ -485,7 +496,8 @@ abi_ulong mmap_find_vma(abi_ulong start, abi_ulong size, abi_ulong align)
+          */
+         repeat = (ptr == prev ? repeat + 1 : 0);
+ 
+-        if (h2g_valid(ptr + size - 1)) {
++        if (h2g_valid(ptr + size - 1) &&
++            h2g(ptr + size - 1) <= MMAP_LAST_ADDR) {
+             addr = h2g(ptr);
+ 
+             if ((addr & (align - 1)) == 0) {
+@@ -528,6 +540,11 @@ abi_ulong mmap_find_vma(abi_ulong start, abi_ulong size, abi_ulong align)
+              * again at low memory.  If any repetition, fail.
+              */
+             addr = (repeat ? -1 : 0);
++            if (!repeat && MMAP_LAST_ADDR != GUEST_ADDR_MAX) {
++                /* Low memory is for the program and its heap. */
++                addr = page_find_range_empty(task_unmapped_base,
++                                             MMAP_LAST_ADDR, size, align);
++            }
+         }
+ 
+         /* Unmap and try again.  */
+@@ -910,20 +927,24 @@ static abi_long target_mmap__locked(abi_ulong start, abi_ulong len,
+ {
+     int host_page_size = qemu_real_host_page_size();
+     int host_prot;
++    abi_ulong hole = -1;
++    abi_long ret;
+ 
+     /*
+      * For reserved_va, we are in full control of the allocation.
+      * Find a suitable hole and convert to MAP_FIXED.
++     * Without it, do the same when the host can choose too high an address:
++     * mmap_find_vma has reserved the hole, so MAP_FIXED replaces only that.
+      */
+-    if (reserved_va) {
+-        if (flags & MAP_FIXED_NOREPLACE) {
++    if (reserved_va || MMAP_LAST_ADDR != GUEST_ADDR_MAX) {
++        if (reserved_va && (flags & MAP_FIXED_NOREPLACE)) {
+             /* Validate that the chosen range is empty. */
+             if (!page_check_range_empty(start, start + len - 1)) {
+                 errno = EEXIST;
+                 return -1;
+             }
+             flags = (flags & ~MAP_FIXED_NOREPLACE) | MAP_FIXED;
+-        } else if (!(flags & MAP_FIXED)) {
++        } else if (!(flags & (MAP_FIXED | MAP_FIXED_NOREPLACE))) {
+             abi_ulong real_start = start & -host_page_size;
+             off_t host_offset = offset & -host_page_size;
+             size_t real_len = len + offset - host_offset;
+@@ -934,6 +955,7 @@ static abi_long target_mmap__locked(abi_ulong start, abi_ulong len,
+                 errno = ENOMEM;
+                 return -1;
+             }
++            hole = start;
+             start += offset - host_offset;
+             flags |= MAP_FIXED;
+         }
+@@ -942,15 +964,22 @@ static abi_long target_mmap__locked(abi_ulong start, abi_ulong len,
+     host_prot = target_to_host_prot(target_prot);
+ 
+     if (host_page_size == TARGET_PAGE_SIZE) {
+-        return mmap_h_eq_g(start, len, host_prot, flags,
++        ret = mmap_h_eq_g(start, len, host_prot, flags,
+                            page_flags, fd, offset);
+     } else if (host_page_size < TARGET_PAGE_SIZE) {
+-        return mmap_h_lt_g(start, len, host_prot, flags,
++        ret = mmap_h_lt_g(start, len, host_prot, flags,
+                            page_flags, fd, offset, host_page_size);
+     } else {
+-        return mmap_h_gt_g(start, len, target_prot, host_prot, flags,
++        ret = mmap_h_gt_g(start, len, target_prot, host_prot, flags,
+                            page_flags, fd, offset, host_page_size);
+     }
++    if (ret == -1 && hole != -1 && !reserved_va) {
++        int saved = errno;
++
++        munmap(g2h_untagged(hole), len);
++        errno = saved;
++    }
++    return ret;
+ }
+ 
+ /* NOTE: all the constants are the HOST ones */

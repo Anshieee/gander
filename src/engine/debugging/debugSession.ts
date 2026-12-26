@@ -23,6 +23,7 @@ import { type MemoryAnswer, type MemoryQuestion, readMemory } from "./readMemory
 import { takeSnapshot } from "./snapshot.ts";
 import { stopText } from "./stopText.ts";
 import { type InSystem, inSystem } from "./waits.ts";
+import type { WantedStops } from "./wantedStops.ts";
 import type { WatchQuestion, Write } from "./watches.ts";
 import { whenEnded } from "./whenEnded.ts";
 
@@ -67,6 +68,7 @@ export class DebugSession implements Run {
       regionName: ({ name }) => basename(name),
     });
     this.variablesOfCalls = new CallVariables(open, this.live, this.places);
+    process.wanted.toProcess = (at) => this.places.toRun(at);
     this.sharedRun = new SharedRun(this.places, process.target, () => process.regions());
   }
 
@@ -169,9 +171,8 @@ export class DebugSession implements Run {
     return this.process.stop.reason;
   }
 
-  /** How many stops at breakpoints the condition did not want. */
-  get skipped(): number {
-    return this.process.wanted.skipped;
+  get wanted(): Pick<WantedStops, "skipped" | "unread"> {
+    return this.process.wanted;
   }
 
   async setBreakpoint(at: Location, isOn: boolean): Promise<boolean> {

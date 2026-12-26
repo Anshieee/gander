@@ -51,7 +51,11 @@ export class Processes<Stop> {
 
   /** How many stops their conditions did not want. */
   get skipped(): number {
-    return this.all.reduce((sum, { skipped }) => sum + skipped, 0);
+    return this.all.reduce((sum, { wanted }) => sum + wanted.skipped, 0);
+  }
+
+  get unread(): number {
+    return this.all.reduce((sum, { wanted }) => sum + wanted.unread, 0);
   }
 
   /** Ends all of them. The first one is the last, because its connection has the others. */

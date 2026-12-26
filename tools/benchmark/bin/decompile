@@ -1,0 +1,28 @@
+#!/bin/sh
+# Ghidra: decompile <program> lists the functions, and decompile <program> <name or address>... shows their C. all shows everything.
+set -eu
+. "$(dirname "$0")/settings"
+note decompile "$*"
+program=$1
+shift
+c="$STATE/ghidra/$(shasum -a 256 "$program" | cut -c1-16)-3.c"
+if [ ! -s "$c" ]; then
+  project=$(mktemp -d)
+  "$GHIDRA/support/analyzeHeadless" "$project" trial -import "$program" -scriptPath "$TOOLS" -postScript Decompile.java "$c.part" >"$project/log" 2>&1 || { tail -5 "$project/log"; exit 1; }
+  mv "$c.part" "$c"
+  rm -rf "$project"
+fi
+if [ $# = 0 ]; then
+  grep '^//// ' "$c" | cut -c6-
+elif [ "$1" = all ]; then
+  cat "$c"
+else
+  for name; do
+    # An address shows the function that has it.
+    awk -v want="$name" '
+      function number(text,  i, n) { n = 0; text = tolower(text); sub(/^0x/, "", text); for (i = 1; i <= length(text); i++) n = n * 16 + index("0123456789abcdef", substr(text, i, 1)) - 1; return n }
+      /^\/\/\/\/ / { if (want ~ /^(0x)?[0-9a-fA-F]+$/) keep = number($2) <= number(want) && number(want) <= number($NF); else keep = ($3 == want) }
+      keep { lines[count++] = $0 }
+      END { for (i = 0; i < count; i++) print lines[i]; if (!count) { print "no function " want; exit 1 } }' "$c"
+  done
+fi

@@ -1,24 +1,32 @@
 import type { Decoder } from "../../decoder/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import { decodeFrom, sizeOfCode } from "../code/decodeFrom.ts";
-import { findAddress, isAddressText } from "../run/findAddress.ts";
 import type { LiveMemory } from "../run/liveMemory.ts";
 import type { ProcessPlaces } from "../run/processPlaces.ts";
+import { type FileNames, type Moment, parseNumber, placeOf } from "./expression.ts";
 import type { Process } from "./process.ts";
 
-/** Memory that the user wants to see. `text`: such as `rsi` or `rsp+0x20`. `size`: how many bytes, or how many instructions when it is code. It can be a register too, as in `write`. */
-export interface MemoryQuestion { text: string; size: string; isCode: boolean }
+/** Memory that the user wants to see. `text`: such as `rsi`, `rsp+0x20`, `counter` or `u64[rdi+16]`. `size`: how many bytes, or how many instructions when it is code. */
+export interface MemoryQuestion { text: string; at: (moment: Moment) => Promise<bigint | null>; size: (moment: Moment) => Promise<bigint | null>; isCode: boolean }
 
-/** How many bytes to read when the user does not say it. */
-const READ_SIZE = "32";
+/** How many bytes to read when neither the user nor the file says it. */
+const READ_SIZE = 32;
 const MAX_READ = 4096;
+const READ_EXAMPLES = "It can be rsi:32, rsi:rdx, rsp+0x20:8, counter, table+rax*8:8, u64[rdi+16]:32 or 0x7ffe10:8, or rip:20i for 20 instructions";
 
-/** Reads `rsi`, `rsp+0x20:8`, `rsi:rdx` or `rip:20i`. */
-export function parseMemoryQuestion(question: string): MemoryQuestion | { problem: string } {
-  const [, text = "", size = READ_SIZE, code] = /^([^:]+)(?::(0x[0-9a-f]+|\d+(?=i?$)|r\w+)(i)?)?$/i.exec(question) ?? [];
-  if (!isAddressText(text) || !isAddressText(size)) return { problem: `${question} is not something to read. It can be rsi:32, rsi:rdx, rsp+0x20:8 or 0x7ffe10:8, or rip:20i for 20 instructions. A hexadecimal number starts with 0x` };
-  if (Number(size) > MAX_READ) return { problem: `${question} is too much to read. The limit is ${MAX_READ}` };
-  return { text, size, isCode: code !== undefined };
+/** Reads `rsi`, `rsp+0x20:8`, `rsi:rdx`, `shop::total:8`, `u64[rdi+16]:32` or `rip:20i`. */
+export function parseMemoryQuestion(question: string, names: FileNames): MemoryQuestion | { problem: string } {
+  const [, text, sizeText] = /^(.*?[^:])(?::([^:]+))?$/s.exec(question) ?? [];
+  const [, count] = /^(\d+)i$/.exec(sizeText ?? "") ?? [];
+  const wrong = (why: string) => ({ problem: `${question} is not something to read: ${why}. ${READ_EXAMPLES}` });
+  const place = parseNumber(text ?? "", names);
+  if ("problem" in place) return wrong(place.problem);
+  if (place.isRead && (place.size !== 8 || place.hasSign)) return wrong(`${place.text} is a number and not an address. To see its bytes, use the address that is in the brackets`);
+  const known = place.constant === null || place.constant < 0n ? null : names.sizeAt(address(place.constant));
+  const size = parseNumber(count ?? sizeText ?? `${known || READ_SIZE}`, names);
+  if ("problem" in size) return wrong(size.problem);
+  if (sizeText !== undefined && size.constant !== null && (size.constant < 1n || size.constant > MAX_READ)) return wrong(`the size has to be from 1 to ${MAX_READ}`);
+  return { text: text!, at: placeOf(place, names), size: size.get, isCode: count !== undefined };
 }
 
 /** `read`: what the user asked for. Without `problem` it has `bytes`, or `code` when the question was about code. */
@@ -32,14 +40,13 @@ export interface MemoryAnswer {
   problem: string | null;
 }
 
-export async function readMemory({ text, size: sizeText, isCode }: MemoryQuestion, process: Process, live: LiveMemory, places: ProcessPlaces, decoder: Decoder): Promise<MemoryAnswer> {
-  const registers = await process.registers();
-  const found = findAddress(text, registers);
+export async function readMemory({ text, at: place, size: wanted, isCode }: MemoryQuestion, process: Process, live: LiveMemory, places: ProcessPlaces, decoder: Decoder): Promise<MemoryAnswer> {
+  const moment: Moment = { registers: await process.registers(), read: (at, size) => process.target.read(at, size), toProcess: (at) => places.toRun(at), hit: process.wanted.hit };
+  const [found, whole] = [await place(moment), await wanted(moment)];
   const nothing: MemoryAnswer = { read: text, address: null, bytes: null, cutFrom: null, code: [], problem: null };
-  if (found === null) return { ...nothing, problem: "it is not a register or an address" };
-  const at = address(found);
-  const whole = findAddress(sizeText, registers)!;
-  if (whole === 0n) return { ...nothing, address: at, problem: `${sizeText} is 0` };
+  if (found === null || whole === null) return { ...nothing, problem: "the process does not have the memory that says where it is" };
+  const at = address(BigInt.asUintN(64, found));
+  if (whole <= 0n) return { ...nothing, address: at, problem: `the size is ${whole}` };
   const size = Number(whole > MAX_READ ? MAX_READ : whole);
   const missing = { ...nothing, address: at, problem: "the process does not have these bytes" };
   if (!isCode) {

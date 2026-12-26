@@ -23,7 +23,7 @@ gander comment ./a.out parse+0x12 --remove
   a size, because it says how large the thing is.
 - **`--remove` takes away what the same command writes.** A command never deletes because a word is missing.
 - **`--reason` says why**, in all the commands that write.
-- **What starts with a word and `:` is another kind of the same thing**: `--at syscall:write`, `--if rdi=text:hello`. A new kind of stop is a new word
+- **What starts with a word and `:` is another kind of the same thing**: `--at syscall:write`, `--set name=text:hello`. A new kind of stop is a new word
   for `--at`, such as `write:0x4c5010:8`, and not a new option.
 - `run` only has what needs the program alive. Other questions go to its recording.
 

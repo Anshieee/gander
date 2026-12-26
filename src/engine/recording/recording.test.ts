@@ -54,6 +54,10 @@ test.skipIf(!hasQemu)("a recording has all the processes, also after a crash, af
   expect(crash.times).toMatchObject({ main: 1, work: 3 });
   expect(late.times).toMatchObject({ main: 1, work: 2 });
   expect(exec.times).toMatchObject({ main: 2, work: 2 });
+  // An x86-64 system gives no memory over 47 bits, also when that of the computer does. Go keeps other things in the bits over them.
+  const mapped = crash.calls.flatMap(({ text, result }) => (text.startsWith("mmap(") && result !== null ? [BigInt(result)] : []));
+  expect(mapped.length).toBeGreaterThan(3);
+  expect(mapped.filter((at) => at >= 1n << 47n)).toEqual([]);
   const writes = crash.calls.filter(({ text }) => text === 'write(1,"work\\n",5)');
   expect(writes.map(({ result }) => result)).toEqual(["5", "5", "5"]);
   expect(new Set(writes.map(({ process }) => process)).size).toBe(3);

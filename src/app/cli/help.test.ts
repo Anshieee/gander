@@ -1,24 +1,29 @@
 import { expect, test } from "bun:test";
-import { parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
+import { type FileNames, parseCondition, parseMemoryQuestion } from "../../engine/index.ts";
+import { address } from "../../shared/index.ts";
 import { COMMANDS } from "../commands/index.ts";
 import { LEARN } from "../learn/learn.ts";
 import { PROJECT_ACTIONS } from "../project/projectCommands.ts";
+import { readExamples, readGuide, TOPICS } from "../skill/guide.ts";
 import { countOf, readArguments } from "./arguments.ts";
-import { commandHelp, readExamples } from "./help.ts";
+import { commandHelp } from "./help.ts";
 import { COMMON, OPTIONS, SCREEN } from "./options.ts";
 import { suggest } from "./suggest.ts";
 
+const ANY_FILE: FileNames = { find: () => address(0x4000n), sizeAt: () => 8, has: () => true };
+
 /** Such as `gander run ./a.out --if 'rdi>5'    # a comment`, as a shell reads it. */
-const wordsOf = (line: string) => Array.from(line.replace(/\s+#.*$/, "").matchAll(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g), ([word]) => word.replace(/['"]/g, "")).slice(1);
+const wordsOf = (line: string) => Array.from(line.replace(/\s+#.*$/, "").matchAll(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g), ([word]) => word.replace(/'([^']*)'|"([^"]*)"/g, (_, single, double) => single ?? double)).slice(1);
 
 test("each example of the guide is one that gander takes", async () => {
-  const examples = await readExamples();
+  const { examples } = await readExamples();
+  expect(new Set(examples).size).toBe(examples.length);
   expect(examples.length).toBeGreaterThan(60);
   for (const line of examples) {
     const given = readArguments(wordsOf(line));
     if ("problem" in given) throw new Error(`${line}: ${given.problem}`);
-    for (const read of given.values.read ?? []) expect([line, parseMemoryQuestion(read)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
-    if (given.values.if !== undefined) expect([line, typeof parseCondition(given.values.if)]).toEqual([line, "function"]);
+    for (const read of given.values.read ?? []) expect([line, parseMemoryQuestion(read, ANY_FILE)]).toEqual([line, expect.not.objectContaining({ problem: expect.anything() })]);
+    if (given.values.if !== undefined) expect([line, parseCondition(given.values.if, ANY_FILE)]).toEqual([line, expect.any(Function)]);
     const [name, ...rest] = given.words;
     if (name === "project") {
       const action = PROJECT_ACTIONS[rest[0] ?? ""];
@@ -45,6 +50,13 @@ test("the help of a command has only its options, and examples", async () => {
   expect(help).toContain("--returns <name>=<number>");
   expect(help).toContain("  gander emulate ./a.out checksum text:hello 5\n");
   expect(help).not.toContain("--record");
+  expect(help).toEndWith("gander skill emulate says more");
+});
+
+test("the guide is short, and says which topics there are", async () => {
+  const guide = await readGuide();
+  expect(guide.length).toBeLessThan(9000);
+  expect(Array.from(guide.matchAll(/^- `(\w+)`: /gm), ([, topic]) => topic!).sort()).toEqual([...TOPICS]);
 });
 
 test("each option is for some command", () => {

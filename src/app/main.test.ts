@@ -102,7 +102,7 @@ test("what the user wrote goes away only with --remove", async () => {
 
 test("a place of an answer works as an address", async () => {
   const [at, place, section] = await Promise.all(["0x187c", "dial+108", ".text+0x6c"].map(async (where) => (await gander("bytes", NETWORK, where, "4")).out));
-  expect(place).toContain("0x1870");
+  expect(place).toMatch(/^0x187c +\w{8} /m); // these bytes, and not the row of 16 that has them
   expect(place).toBe(at!);
   expect(section).toBe(at!);
   expect((await gander("code", NETWORK, "dial+110-2")).out).toBe((await gander("code", NETWORK, "0x187c")).out);
