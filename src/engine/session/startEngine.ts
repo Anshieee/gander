@@ -23,7 +23,7 @@ export function startEngine(path: string, folders: Folders, project: Project | n
     });
   return {
     functions: ask("functions"), listing: ask("listing"), frame: ask("frame"), data: ask("data"), value: ask("value"), uses: ask("uses"), useFrames: ask("useFrames"), nameOf: ask("nameOf"), locate: ask("locate"), findPlace: ask("findPlace"), search: ask("search"), searchComments: ask("searchComments"),
-    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), declare: ask("declare"), include: ask("include"), field: ask("field"), link: ask("link"), findModule: ask("findModule"), crash: ask("crash"), routes: ask("routes"), undo: ask("undo"), redo: ask("redo"),
+    rename: ask("rename"), comment: ask("comment"), mark: ask("mark"), toggleReturns: ask("toggleReturns"), toggleStart: ask("toggleStart"), targets: ask("targets"), declare: ask("declare"), include: ask("include"), field: ask("field"), link: ask("link"), findModule: ask("findModule"), crash: ask("crash"), routes: ask("routes"), undo: ask("undo"), redo: ask("redo"),
     emulate: ask("emulate"), debug: ask("debug"), isCoreDump: ask("isCoreDump"), openCore: ask("openCore"), look: ask("look"), selectThread: ask("selectThread"), getLibrary: ask("getLibrary"), findInRun: ask("findInRun"), memory: ask("memory"), runValue: ask("runValue"), variables: ask("variables"), libraryValue: ask("libraryValue"), libraryVariables: ask("libraryVariables"), share: ask("share"), shared: ask("shared"), resume: ask("resume"), interrupt: ask("interrupt"), setBreakpoint: ask("setBreakpoint"), stopRun: ask("stopRun"),
     stop: () => worker.terminate(),
   };

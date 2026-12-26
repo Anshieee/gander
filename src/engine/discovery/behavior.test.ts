@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { NO_CORRECTIONS } from "../corrections/corrections.ts";
 import { at, discover } from "./testDiscover.ts";
 
 /** gander takes code for a function when only a number in the data leads to it, and it is not aligned. */
@@ -31,4 +32,10 @@ test("the cases of a switch are not functions, also when nothing calls the funct
   // 16: cmp edi, 2; 19: jae 30; 21: mov eax, edi; 23: jmp [rax*8 + 0x2000]; 30: ret; 31: xor eax, eax; 33: ret; 34: ret
   const hex = `c3 ${"cc".repeat(15)} 83ff02 7309 89f8 ff24c500200000 c3 31c0c3 c3`;
   expect(discover(hex, { fixedAddress: true }, BigUint64Array.of(at(31), at(34))).map(({ address }) => address)).toEqual([at(0), at(16)]);
+});
+
+test("a pointer does not lead to a function where the user says that none starts", () => {
+  const starts = (corrections = NO_CORRECTIONS) => discover("c3 06 c3", { fixedAddress: true }, BigUint64Array.of(at(2)), corrections).map(({ address }) => address);
+  expect(starts()).toEqual([at(0), at(2)]);
+  expect(starts({ ...NO_CORRECTIONS, starts: new Map([[at(2), false]]) })).toEqual([at(0)]);
 });

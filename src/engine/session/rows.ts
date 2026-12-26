@@ -1,7 +1,9 @@
 import type { SourceLine } from "../../loaders/index.ts";
 import type { Address } from "../../shared/index.ts";
+import type { CorrectionKind } from "../corrections/corrections.ts";
 import type { DataRow } from "../data/dataRows.ts";
 import type { CodeRange } from "../discovery/function.ts";
+import type { AddressEdit } from "../edits/editFile.ts";
 import type { FunctionMark } from "../edits/mark.ts";
 import type { FramePlace } from "../inference/frame.ts";
 import type { ListingRow } from "../listing/listing.ts";
@@ -22,7 +24,10 @@ export interface Rows<Row> {
 export interface FunctionRow { address: Address; name: string; kind: "code" | "importStub" | "stub"; mark: FunctionMark | null }
 
 /** `goesTo`: the place that the row refers to. */
-export type ListingLine = ListingRow & { goesTo: Target | null };
+export type ListingLine = ListingRow & { goesTo: Target | null; corrected: readonly Correction[] };
+
+/** What the user or an agent said about the analysis at a place. */
+export type Correction = AddressEdit & { kind: CorrectionKind; value: string };
 
 export interface FunctionListing extends Rows<ListingLine> {
   /** Where it starts. */
@@ -35,6 +40,8 @@ export interface FunctionListing extends Rows<ListingLine> {
   fromOthers: readonly IncomingText[];
   neverReturns: boolean;
   declared: SourceLine | null;
+  /** About the function, and not about its first instruction. */
+  corrected: readonly Correction[];
   mark: FunctionMark | null;
 }
 
