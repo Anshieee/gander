@@ -59,17 +59,18 @@ next place, so a write of more than `room` bytes changes that one. `size` is emp
 ## Find where to look
 
 ```sh
-gander info ./a.out                         # what the file is, its entry and its libraries
+gander info ./a.out                         # its entry and libraries
 gander functions ./a.out --limit 50         # --skip 50 gives the next ones. --own leaves out those of libraries inside the program
-gander search ./a.out parse --limit 20      # names that have these letters, in order
-gander strings ./a.out "not found"          # the strings that have this text, with the code and the tables that use each one
+gander search ./a.out parse --limit 20      # names with these letters
+gander strings ./a.out "not found"          # with the code and the tables that use each one
 gander imports ./a.out
 gander uses ./a.out recv                    # who calls it, or reads or writes a variable
+gander offset ./a.out 0x150 write           # who writes a member of a struct, as [rbx + 0x150]?
 gander type ./a.out sockaddr_in             # members and offsets, also of libc
 gander value ./a.out table                  # a variable with its type
 gander bytes ./a.out 0x4020 64              # 64 bytes from there, as the program has them when it starts
-gander relocations ./a.out 0x4020 64        # what the loader writes there. Without an address, all of them
-gander routes ./a.out parse_chunk              # how data from outside gets to it: from recv, read, getenv and others, and from exported functions
+gander relocations ./a.out 0x4020 64        # what the loader writes there
+gander routes ./a.out parse_chunk              # how data from outside gets to it, such as from recv, getenv or exported functions
 gander routes ./a.out parse_chunk load_config  # from another function
 ```
 

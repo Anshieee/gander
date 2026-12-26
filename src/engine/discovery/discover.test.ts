@@ -136,6 +136,16 @@ test.each([
   expect(entry).toMatchObject({ switches: [{ first, otherwise: first === 0n ? at(8) : at(17), targets: [at(18), at(19)] }] });
 });
 
+test.each([
+  // 0: mov [rsp - 8], edi; 4: cmp edi, 2; 7: jae 25; 9: movups [rsp - 0x18], xmm0; 14: mov eax, [rsp - 8]; 18: jmp [rax*8 + 0x2000]
+  ["next to it", "0f114424e8", "checked"],
+  // 9: movups [rsp - 0x10], xmm0
+  ["over it", "0f114424f0", "inferred"],
+] as const)("a value on the stack is the same after a large write only when it does not touch it: %s", (_, write, size) => {
+  const [entry] = discover(`897c24f8 83ff02 7310 ${write} 8b4424f8 ff24c500200000 c3 c3 c3`, {}, BigUint64Array.of(at(26), at(27)));
+  expect(entry).toMatchObject({ switches: [{ targets: [at(26), at(27)], size }] });
+});
+
 test("a table without a check ends where the code points to other data", () => {
   // 0: mov eax, [0x2010]; 7: jmp [rdi*8 + 0x2000]; 14: ret; 15: ret
   const [entry] = discover("8b042510200000 ff24fd00200000 c3 c3", {}, BigUint64Array.of(at(14), at(15), at(14)));

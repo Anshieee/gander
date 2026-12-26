@@ -34,6 +34,8 @@ export { ValueLines } from "./values/valueLines.ts";
 export { findCrash } from "./crash/findCrash.ts";
 export { readStacks } from "./crash/readStacks.ts";
 export { codePlaceText, describeUse, entryText, placeText, type UseText } from "./uses/describeUse.ts";
+export { type Heap, type HeapBlock, readHeaps } from "./heap/readHeaps.ts";
+export { findOffsets, OFFSET_KINDS, type OffsetUse } from "./uses/findOffsets.ts";
 export { findUses, type Use } from "./uses/findUses.ts";
 export { findRoutes, type Route, type Routes } from "./routes/findRoutes.ts";
 export { type Step, throughText } from "./routes/callers.ts";

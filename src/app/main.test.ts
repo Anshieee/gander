@@ -93,8 +93,29 @@ test("functions counts the rows that uses gives", async () => {
 test("a function in a table of records has the name of its record", async () => {
   const entries = join(NETWORK, "../entries.so");
   const [uses, strings] = await Promise.all([gander("uses", entries, "echo", "--json"), gander("strings", entries, "echo")]);
-  expect(JSON.parse(uses.out).answer).toMatchObject([{ how: "pointer", entry: { name: "echo", function: "0x1bf0" } }]);
+  expect(JSON.parse(uses.out).answer).toMatchObject([{ how: "pointer", entry: { name: "echo", function: "0x2420" } }]);
   expect(strings.out).toContain("(name of echo)");
+});
+
+test("the memory of a core dump has strings, bytes and pointers", async () => {
+  const core = join(folder, "values.core");
+  await writeFile(core, Bun.gunzipSync(await Bun.file(join(NETWORK, "../../core/values.core.gz")).bytes()));
+  const [strings, bytes, missing] = await Promise.all([gander("strings", core, "from malloc", "--json"), gander("bytes", core, "/tmp/fv/values", "4", "--json"), gander("bytes", core, "/tmp/fv/values+0x1000", "4")]);
+  // One is a constant of the program, and the other one is its copy in the heap, that a struct in the heap points to.
+  expect(JSON.parse(strings.out).answer).toMatchObject([{ usedBy: [] }, { usedBy: [{ how: "pointer", where: expect.stringMatching(/^0x/) }] }]);
+  expect(JSON.parse(bytes.out).answer).toMatchObject([{ bytes: "7f454c46", section: "/tmp/fv/values" }]);
+  expect(missing.error).toContain("the core dump does not have /tmp/fv/values+0x1000. Linux leaves out what is the same in a file");
+});
+
+test("a core dump says which block of the heap is broken, and what is next to it", async () => {
+  const core = join(folder, "heap.core");
+  await writeFile(core, Bun.gunzipSync(await Bun.file(join(NETWORK, "../../core/heap-broken.core.gz")).bytes()));
+  const [heap] = JSON.parse((await gander("heap", core, "--json")).out).answer;
+  const [at] = heap.broken.split(":");
+  const near = JSON.parse((await gander("heap", core, `${at}+4`, "--json")).out).answer;
+  expect(near.map(({ state }: { state: string }) => state)).toEqual(["cached", "used", "broken", "free"]);
+  expect(near[1].text).toBe("A".repeat(24));
+  expect((await gander("heap", CRASH)).error).toContain("only a core dump has a heap");
 });
 
 test("what the user wrote goes away only with --remove", async () => {

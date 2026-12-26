@@ -54,6 +54,19 @@ test("the instructions of a switch say what they do with the registers", () => {
   ]);
 });
 
+test("each instruction that changes memory says so", () => {
+  const writes = (hex: string) => load(hex).block(0).map(({ writesMemory }) => writesMemory);
+  // movups [rdi], xmm0; vmovups [rdi], zmm5; movq [rdi], xmm0; lock cmpxchg [rdi], ecx; sete [rdi]; fstp qword [rdi]; stmxcsr [rdi]
+  expect(writes("0f1107 62f17c48112f 660fd607 f00fb10f 0f9407 dd1f 0fae1f")).toEqual(Array(7).fill(true));
+  // movups xmm0, [rdi]; cmp [rdi], ecx; test [rdi], ecx; bt [rdi], ecx; nop [rdi], eax; div dword [rdi]; fld qword [rdi]; ldmxcsr [rdi]
+  expect(writes("0f1007 390f 850f 0fa30f 0f1f07 f737 dd07 0fae17")).toEqual(Array(8).fill(false));
+});
+
+test("an instruction whose operand is not the place that it uses says none", () => {
+  // bts [rdi], rsi; bts qword [rdi], 3; vpscatterdd [rdi+zmm1*4]{k1}, zmm0
+  expect(load("480fab37 480fba2f03 62f27d49a0048f").block(0).map(({ access }) => access?.width ?? null)).toEqual([null, 8, null]);
+});
+
 test("a number that is added to a small register keeps its sign", () => {
   // add edi, -5; add al, 0xfb; lea eax, [rdi-5]; dec edi; inc rdi; add r12d, 0x80
   expect(load("83c7fb 04fb 8d47fb ffcf 48ffc7 4181c480000000").block(0).map(({ operation }) => operation)).toEqual([

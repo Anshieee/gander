@@ -29,7 +29,6 @@ import { readSymbolVersions } from "./versions.ts";
 
 const X86_64 = 62;
 const TYPES: Record<number, ElfDetails["type"]> = { 1: "object", 2: "executable", 3: "shared" };
-const UNSUPPORTED_TYPES: Record<number, string> = { 4: "it is a core dump, and not a program" };
 
 /** The names in a .dwo or a .dwp file. */
 const SPLIT_DEBUG = /^\.debug_.*\.dwo$/;
@@ -43,7 +42,7 @@ export function loadElf(bytes: Uint8Array): LoadResult {
   if (!header) return { kind: "unsupported", reason: "the ELF header is not complete" };
   const type = TYPES[header.type];
   if (header.machine !== X86_64) return { kind: "unsupported", reason: `ELF machine ${header.machine} is not supported` };
-  if (!type) return { kind: "unsupported", reason: UNSUPPORTED_TYPES[header.type] ?? `ELF type ${header.type} is not supported` };
+  if (!type) return { kind: "unsupported", reason: `ELF type ${header.type} is not supported` };
 
   const headers = readSections(original, header);
   if (headers.some(({ name }) => SPLIT_DEBUG.test(name)) && !headers.some(({ name }) => name === ".debug_info" || name === ".text")) return { kind: "unsupported", reason: "it only has debug information. Open the program that was built with it" };

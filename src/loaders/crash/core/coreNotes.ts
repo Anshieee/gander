@@ -71,7 +71,8 @@ export function readProgramName({ view }: Note): string {
 /** The signals that say which memory: SIGILL, SIGTRAP, SIGBUS, SIGFPE and SIGSEGV. */
 const HAVE_ADDRESS = new Set([4, 5, 7, 8, 11]);
 
-export function readSignal({ view }: Note): Signal {
+export function readSignal({ view }: Note): Signal | null {
+  if (view.byteLength < 24) return null;
   const number = view.getInt32(0, true);
   const code = view.getInt32(8, true);
   // A code of a program or of the kernel in general has no address.

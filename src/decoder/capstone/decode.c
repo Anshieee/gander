@@ -113,6 +113,36 @@ static enum Operation operation_of(const cs_insn *in, const cs_x86_op *a, const 
   }
 }
 
+// Capstone only says that some instructions write memory: it leaves out `movups [rdi], xmm0` and most of AVX.
+static bool writes_memory(const cs_insn *in, int operand) {
+  const cs_x86 *x86 = &in->detail->x86;
+  if (x86->operands[operand].access & CS_AC_WRITE) return true;
+  if (operand != 0) return false;
+  switch (in->id) {
+    case X86_INS_CMP: case X86_INS_TEST: case X86_INS_BT: case X86_INS_NOP: case X86_INS_UD0: case X86_INS_UD1:
+    case X86_INS_CMPSB: case X86_INS_CMPSW: case X86_INS_CMPSD: case X86_INS_CMPSQ:
+      return false;
+    case X86_INS_CMPXCHG8B: case X86_INS_CMPXCHG16B:
+    case X86_INS_INC: case X86_INS_DEC: case X86_INS_NEG: case X86_INS_NOT:
+    case X86_INS_ROL: case X86_INS_ROR: case X86_INS_RCL: case X86_INS_RCR: case X86_INS_SAL: case X86_INS_SHL: case X86_INS_SAR: case X86_INS_SHR:
+    case X86_INS_SETA: case X86_INS_SETAE: case X86_INS_SETB: case X86_INS_SETBE: case X86_INS_SETE: case X86_INS_SETG: case X86_INS_SETGE: case X86_INS_SETL:
+    case X86_INS_SETLE: case X86_INS_SETNE: case X86_INS_SETNO: case X86_INS_SETNP: case X86_INS_SETNS: case X86_INS_SETO: case X86_INS_SETP: case X86_INS_SETS:
+    case X86_INS_FST: case X86_INS_FSTP: case X86_INS_FIST: case X86_INS_FISTP: case X86_INS_FISTTP: case X86_INS_FBSTP:
+    case X86_INS_FNSTCW: case X86_INS_FNSTSW: case X86_INS_FNSTENV: case X86_INS_FNSAVE: case X86_INS_STMXCSR: case X86_INS_VSTMXCSR:
+    case X86_INS_FXSAVE: case X86_INS_FXSAVE64: case X86_INS_XSAVE: case X86_INS_XSAVE64: case X86_INS_XSAVEC: case X86_INS_XSAVEC64:
+    case X86_INS_XSAVEOPT: case X86_INS_XSAVEOPT64: case X86_INS_XSAVES: case X86_INS_XSAVES64:
+    case X86_INS_SGDT: case X86_INS_SIDT: case X86_INS_SLDT: case X86_INS_SMSW: case X86_INS_STR: case X86_INS_VMPTRST:
+      return true;
+    // With one operand, the others read it, as `div` and `call` do. With more, the first one is the result.
+    default: return x86->op_count > 1;
+  }
+}
+
+// `bts [rdi], rsi` writes one bit, which can be far from [rdi].
+static bool is_far_bit(const cs_insn *in) {
+  return (in->id == X86_INS_BT || in->id == X86_INS_BTS || in->id == X86_INS_BTR || in->id == X86_INS_BTC) && in->detail->x86.operands[1].type == X86_OP_REG;
+}
+
 static void describe_operands(const cs_insn *in, Record *r) {
   const cs_x86 *x86 = &in->detail->x86;
   bool known = true;
@@ -120,11 +150,12 @@ static void describe_operands(const cs_insn *in, Record *r) {
   for (int i = 0; i < x86->op_count; i++) {
     const cs_x86_op *op = &x86->operands[i];
     if (op->type == X86_OP_MEM) {
-      if (op->access & CS_AC_WRITE) r->has |= WRITES_MEMORY;
+      if (writes_memory(in, i)) r->has |= WRITES_MEMORY;
       r->width = op->size;
       bool used = in->id != X86_INS_LEA && in->id != X86_INS_NOP;
       // A register that is not general, or a segment, makes the address unknown.
-      known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER);
+      known = op->mem.segment == X86_REG_INVALID && (op->mem.base == X86_REG_INVALID || op->mem.base == X86_REG_RIP || general(op->mem.base) != NO_REGISTER)
+        && (op->mem.index == X86_REG_INVALID || general(op->mem.index) != NO_REGISTER) && !is_far_bit(in);
       if (!known) continue;
       r->base = general(op->mem.base);
       r->index = general(op->mem.index);
