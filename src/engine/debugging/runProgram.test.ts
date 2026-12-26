@@ -80,7 +80,7 @@ test("a place can be a function of a library, and an unknown one says where gand
   const { run } = started;
   expect(await run.findFunction("count", "libc")).toEqual({ path: values, address: 0x15f0n as Address });
   expect(await run.findFunction("count", "lib")).toEqual({ problem: "the program has no library lib" });
-  expect(await run.findFunction("nothing", null)).toEqual({ problem: "there is no function nothing in libc.so.6, ld-linux-x86-64.so.2" });
+  expect(await run.findFunction("nothing", null)).toEqual({ problem: "there is no function nothing in the program, and not in libc.so.6, ld-linux-x86-64.so.2. No name has these letters. The command imports shows what the file uses of libraries. An address works too" });
   await run.stop();
 });
 

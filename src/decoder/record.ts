@@ -86,7 +86,7 @@ function readOperation(view: DataView, at: number): Operation {
       return { kind: "store", at: readOperand(view, at), from: register, number: register === null ? immediate : null, width: view.getUint8(at + 43) };
     }
     case 9: case 13: return { kind: "addNumber", register: to, number: immediate, isSubtraction: operation === 13 };
-    case 10: return { kind: "push", from: readRegister(view, at + 45) };
+    case 10: return { kind: "push", from: readRegister(view, at + 45), number: null };
     case 11: return { kind: "pop", register: from };
     case 12: return { kind: "leave" };
     case 14: return { kind: "compareRegisters", register: to, from };
@@ -97,6 +97,7 @@ function readOperation(view: DataView, at: number): Operation {
     case 19: return { kind: "orNumber", register: to, with: immediate };
     case 20: return { kind: "orRegister", register: to, from };
     case 21: return { kind: "addSmall", to, from, number: immediate };
+    case 22: return { kind: "push", from: null, number: immediate };
     default: throw new Error(`capstone/decode.c gave the unknown operation ${operation}`);
   }
 }

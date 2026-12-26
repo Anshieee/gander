@@ -102,7 +102,7 @@ export class Session {
       mark: markAt(this.opened, start),
       corrected: correctedAt(start).filter(({ kind }) => kind !== "targets"),
       first, total: rows.length,
-      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, corrected: row.address === start ? correctedAt(row.address, "targets") : correctedAt(row.address), goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null })),
+      rows: rows.slice(first, first + 2 * margin).map((row) => ({ ...row, corrected: row.address === start ? correctedAt(row.address, "targets") : correctedAt(row.address), goesTo: row.kind === "instruction" ? this.targetOf(row.reference) : null, numberGoesTo: row.kind === "instruction" ? this.targetOf(row.number) : null })),
     };
   }
 

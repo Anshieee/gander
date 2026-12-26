@@ -159,7 +159,7 @@ export class DebugSession implements Run {
 
   /** The function of a library that the process has now. `library`: such as `libc` or `libc.so.6`. null: the first one that has the name. */
   findFunction(name: string, library: string | null): Promise<Location | { problem: string }> {
-    return findLibraryFunction(name, library, this.process.modules.list.slice(1), this.places.files, (name) => this.getLibrary(name));
+    return findLibraryFunction(name, library, this.process.modules.list.slice(1), this.places.files, (name) => this.getLibrary(name), this.open.names);
   }
 
   /** Also stops before these system calls. Those and the breakpoints only stop it when `condition` is true. false: the server cannot. */

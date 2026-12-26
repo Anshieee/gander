@@ -1,7 +1,9 @@
+import type { Instruction } from "../../decoder/index.ts";
 import type { Import } from "../../loaders/index.ts";
 import { type Address, address, hex } from "../../shared/index.ts";
 import { TABLE_HEADER } from "../classes/readClasses.ts";
 import type { Switch } from "../discovery/function.ts";
+import { numberIn, numberReference } from "../discovery/numberReference.ts";
 import type { OpenImage } from "../openImage.ts";
 import { insideVariable } from "../values/insideVariable.ts";
 
@@ -34,6 +36,15 @@ export function describeAddress(open: OpenImage, to: Address): Reference {
   if (name !== null) return { kind: "symbol", address: at, name };
   const text = open.code.isData(at) ? readString(open, at) : null;
   return text === null ? { kind: "address", address: at } : { kind: "string", address: at, text };
+}
+
+/** What the number in an instruction points to, when it is an address. In `lea rax, [0x402010]` it is the place itself, which `memory` has. */
+export function describeNumber(open: OpenImage, instruction: Instruction): Reference | null {
+  const { code, functions, memory } = open;
+  const number = numberIn(instruction, memory);
+  if (number === null || number === instruction.memory) return null;
+  const to = numberReference(instruction, code, memory) ?? (functions.has(number) ? number : null);
+  return to === null ? null : describeAddress(open, to);
 }
 
 export function referenceText(reference: Reference): string {

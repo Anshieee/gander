@@ -73,6 +73,44 @@ test("a number is an address of data only in an image that never moves", async (
   expect(header("0x1000000")).toEqual([]);
 });
 
+test("an address that the code stores, compares or pushes as a number is a use", async () => {
+  const stored = await open("stored");
+  expect(stored("quiet")).toEqual(["1001354 address fill+0x4", "1001376 address is_quiet+0x6"]);
+  expect(stored("loud")).toEqual(["1001334 address install+0x4", "1001414 address pass+0x14"]);
+  expect(stored("handler")).toEqual(["1001334 write install+0x4"]); // the same instruction uses both
+  expect(stored("list")).toEqual(["1001394 write empty+0x4"]); // list.next = &list
+  // mov qword ptr [rip + 0x1099], 0x1002440 is list.next = &list.run, so the two addresses are not the same.
+  const other = await open("stored", (bytes) => bytes.set([0x40], 0x39b));
+  expect(other("list")).toEqual(["1001394 write empty+0x4"]);
+});
+
+test("a number of 4 bytes is not an address, and one in an access with an index is", async () => {
+  // nop; mov dword ptr [rdi + 8], 0x1001310
+  expect((await open("stored", (bytes) => bytes.set([0x90], 0x354)))("quiet")).toEqual(["1001376 address is_quiet+0x6"]);
+  // mov qword ptr [rdi + 0x1002430], 0x1002440, which is handler[i] = &list.run
+  const indexed = await open("stored", (bytes) => bytes.set(Uint8Array.fromHex("48c7873024000140240001"), 0x334));
+  expect(indexed("list")).toEqual(["1001334 address install+0x4", "1001394 write empty+0x4"]);
+  expect(indexed("handler")).toEqual(["1001334 write install+0x4"]);
+});
+
+test("a register that the code compares with a number uses functions, but not data", async () => {
+  // cmp rax, <number>, in the place of cmp qword ptr [rdi + 8], 0x1001310. A loop compares with the end of a variable, where `list` can start.
+  const compare = (number: string) => open("stored", (bytes) => bytes.set(Uint8Array.fromHex(`483d${number}6690`), 0x376));
+  expect((await compare("10130001"))("quiet")).toContain("1001376 address is_quiet+0x6");
+  expect((await compare("38240001"))("list")).toEqual(["1001394 write empty+0x4"]);
+});
+
+test("an access with an index uses the variable of the address in the instruction", async () => {
+  const indexed = await open("indexed");
+  expect(indexed("numbers")).toEqual(["1001334 read number+0x4", "1001384 address place+0x4", "10013ec address sum+0x4c", "1001409 read sum+0x69", "10014b0 address sum+0x110"]);
+  expect(indexed("record")).toEqual(["1001374 write part+0x4"]);
+  // `numbers[i - 1]` has an address inside `before`, but does not use it.
+  expect(indexed("before")).toEqual([]);
+  // movzx eax, byte ptr [rip + 0x11ca], in the place of the one with an index, reads the same address inside `before`.
+  const direct = await open("indexed", (bytes) => bytes.set(Uint8Array.fromHex("0fb605ca110000"), 0x327));
+  expect(direct("before")).toEqual(["1001327 read letter+0x7"]);
+});
+
 test("an import is used through its stub and through the place of its address", async () => {
   const hello = await open("hello");
   expect(hello("fprintf")).toEqual(["10016d4 call main+0x44"]);

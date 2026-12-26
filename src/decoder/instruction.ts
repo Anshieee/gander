@@ -51,8 +51,8 @@ export type Operation =
   | { kind: "addNumber"; register: Register; number: bigint; isSubtraction: boolean }
   /** Like `addNumber` in fewer than 8 bytes, so it cannot make an address. A subtraction with `sub` is a `compareRegister`. */
   | { kind: "addSmall"; to: Register; from: Register; number: bigint }
-  /** `from`: null is a number, or a value in memory. */
-  | { kind: "push"; from: Register | null }
+  /** A register, a number, or a value in memory when both are null. */
+  | { kind: "push"; from: Register | null; number: bigint | null }
   | { kind: "pop"; register: Register }
   /** It takes the frame of the function away: rsp gets the value of rbp, and then rbp is popped. */
   | { kind: "leave" }

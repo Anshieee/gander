@@ -20,6 +20,12 @@ async function gander(...args: string[]) {
   return { out, error, code };
 }
 
+test("a command that needs a function says which names are near", async () => {
+  const names = join(import.meta.dir, "../../tests/fixtures/elf/names.so");
+  const errors = await Promise.all([gander("function", names, "area"), gander("emulate", names, "area", "1"), gander("code", names, "area")]);
+  for (const { error, code } of errors) expect([code, error]).toEqual([1, expect.stringContaining("Names with these letters: Square::area")]);
+});
+
 test("one command has what is needed to understand a function", async () => {
   await gander("comment", NETWORK, "0x187c", "no socket", "--agent", "--reason", "a test");
   const { out } = await gander("function", NETWORK, "dial", "--json");

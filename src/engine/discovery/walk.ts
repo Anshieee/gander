@@ -5,7 +5,7 @@ import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { Switch } from "./function.ts";
 import { findJumpTable, firstValue, type JumpTable, readTargets } from "./jumpTable.ts";
-import { numberIn, numberReference } from "./numberReference.ts";
+import { indexedReference, numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import type { Piece } from "./gaps.ts";
 import { NO_REFERENCES, type References } from "./references.ts";
@@ -155,14 +155,17 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
         if (instruction.operation.kind === "load" && instruction.operation.to === RSP) walk.canReturn = true;
         if (slot !== null && code.isData(slot)) walk.data.push(slot);
         if (instruction.operation.kind === "address" && instruction.operation.of.base === null) numbers.set(instruction.operation.of.displacement, offset);
-        const used = slot ?? numberReference(instruction, code, memory);
-        if (used !== null) refer(offset, used);
-        else {
-          const number = numberIn(instruction, memory);
-          const to = number === null || code.isData(number) ? null : code.positionOf(number);
+        const place = slot ?? indexedReference(instruction, code, memory);
+        if (place !== null) refer(offset, place);
+        const number = numberReference(instruction, code, memory);
+        if (number !== null && number !== place) refer(offset, number);
+        if (number === null) {
+          const other = numberIn(instruction, memory);
+          const to = other === null || other === place || code.isData(other) ? null : code.positionOf(other);
           if (to !== null) walk.codeNumbers.push({ from: offset, to });
         }
-        if (used !== null && instruction.operation.kind === "address" && !code.isData(used)) walk.codeReferences.push(code.positionOf(used)!);
+        const computed = number ?? (instruction.operation.kind === "address" ? place : null);
+        if (computed !== null && !code.isData(computed)) walk.codeReferences.push(code.positionOf(computed)!);
         if (flow.kind === "conditionalJump" && flow.to !== null) {
           const taken = values.fork();
           taken.choose(instruction, true, code.addressOf(offset + size));

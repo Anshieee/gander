@@ -1,5 +1,6 @@
 import { hex } from "../../shared/index.ts";
 import { systemCallNumber } from "../debugging/systemCalls.ts";
+import { nearNames } from "../nearNames.ts";
 import type { OpenImage } from "../openImage.ts";
 import { functionsNamed } from "./hooks.ts";
 
@@ -12,6 +13,6 @@ export function parseResult(open: OpenImage, text: string): { name: string; valu
   if (imports.length > 1) return { problem: `${name} can be ${imports.map((entry) => entry.name).join(", ")}` };
   if (functions.length > 1) return { problem: `${name} can be ${functions.map(hex).join(", ")}` };
   if (imports[0]?.kind === "data") return { problem: `${name} is data and not a function, so it gives nothing back` };
-  if (imports.length + functions.length === 0 && systemCallNumber(name) === null) return { problem: `there is no function or system call ${name}` };
+  if (imports.length + functions.length === 0 && systemCallNumber(name) === null) return { problem: `there is no function or system call ${name}. ${nearNames(open.names, name)}` };
   return { name: imports[0]?.name ?? name, value: BigInt(value!) };
 }

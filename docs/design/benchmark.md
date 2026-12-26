@@ -99,6 +99,9 @@ Fixed after round 1:
   starts, and say which relocation wrote it. `relocations` lists them. In `eldar`, `0xa290c2` was `add byte ptr [rax - 0x80], al`, and now it is `mov rdi, 0x404040`.
 - **The cases of a `switch` were not at their targets.** Now they are, with the values of the source, also when the first one is not 0: `case 3, 5..7` and `default`.
   In 2,663 tables of sqlite, lua, zlib and redis, with gcc and clang, we found no wrong value. In our example, Ghidra has the same values at the same places.
+- **`main` of Go was not found**, and only some commands said which names are near. Now all of them do, also `run --at`, with `main.main` first.
+- **A place with an index had no note.** Now `[rax*8 + 0x5100]` is `table[...]`, and `[rcx + rax*8]` too when `rcx` has the address. A program without symbols gets the
+  address, as in `0x5100[...]`. In sqlite, lua, zlib and redis, 4,263 names are those of the relocations and 2 are not. The names do not say which element it is.
 
 From round 2, not fixed yet in `e5fcbf6`. The first ones cost most:
 
@@ -119,13 +122,6 @@ From round 2, not fixed yet in `e5fcbf6`. The first ones cost most:
 | `functions --own` starts with pieces of the stubs | `ledger` | about 30 rows such as `sub_40101e`, of 2 bytes |
 | `run --stdin /dev/null` fails | `versions` | "there is no file /dev/null" |
 | gander uses the default context of Docker | our own work | after Docker Desktop started, its images were not there |
-
-From round 1, not fixed yet:
-
-| What | Seen in | Example |
-|---|---|---|
-| A place with an index has no note | `relay`, `parallel-vm` | `[0x5100 + (var_20 - 1)*0x524 + var_1c*8]` |
-| `main` of Go is not found | `archive` | the message could say `main.main` |
 
 ## What others do, and what we took
 

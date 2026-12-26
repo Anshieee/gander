@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
-import type { Image } from "../../loaders/index.ts";
+import { join } from "node:path";
+import { openDecoder } from "../../decoder/index.ts";
+import { type Image, loadImage, readDebugInfo } from "../../loaders/index.ts";
 import { address, fileOffset } from "../../shared/index.ts";
 import { Memory } from "../memory.ts";
-import type { OpenImage } from "../openImage.ts";
+import { analyzeImage, type OpenImage } from "../openImage.ts";
+import { findUses } from "../uses/findUses.ts";
 import { findStrings, usesOfString } from "./strings.ts";
 
 const START = 0x1000n;
@@ -25,6 +28,24 @@ function find(data: string | Uint8Array, used: readonly number[], wanted = "", p
 test("a string of C ends at its zero, and can have another one inside", () => {
   expect(find("\u0001reopen\0abc\0caf\u00e9 \u4e2d\0", [1, 3, 12])).toEqual([[1, "reopen"], [3, "open"], [12, "caf\u00e9 \u4e2d"]]);
   expect(find("one line\0Another Line\0two\0", [], "LINE")).toEqual([[0, "one line"], [9, "Another Line"]]);
+});
+
+test("an access with an index does not start another string", async () => {
+  // `letter` reads digits[i], here with an address inside of the text, as the compiler does for digits[i + 9].
+  const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/indexed")).bytes();
+  bytes[0x32a] = 0x99;
+  const { image } = loadImage(bytes) as { image: Image };
+  const open = analyzeImage(await openDecoder(), image, await readDebugInfo(image, bytes), bytes);
+  expect(findUses(open, { kind: "data", at: address(0x1000199n), size: 1 })).toEqual([]);
+  expect(findStrings(open, "abcdef").map(({ text }) => text)).toEqual(["0123456789abcdef"]);
+});
+
+test("a short one that only an access with an index uses is there", async () => {
+  const bytes = await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf/indexed")).bytes();
+  bytes[0x194] = 0;
+  const { image } = loadImage(bytes) as { image: Image };
+  const open = analyzeImage(await openDecoder(), image, await readDebugInfo(image, bytes), bytes);
+  expect(findStrings(open, "").map(({ text }) => text)).toContain("0123");
 });
 
 test("a short one that nothing uses is only there for who looks for it", () => {
