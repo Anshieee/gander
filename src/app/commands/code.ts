@@ -1,4 +1,4 @@
-import { codePlaceText, describeValues, findBlocks, findUses, locate, search } from "../../engine/index.ts";
+import { codePlaceText, countCases, describeValues, findBlocks, findUses, locate, search } from "../../engine/index.ts";
 import { type Address, hex, signedHex } from "../../shared/index.ts";
 import { codeCommand } from "./codeAt.ts";
 import type { CodeCommand } from "./command.ts";
@@ -69,15 +69,17 @@ export const codeCommands: Record<string, CodeCommand> = {
   },
   switches: {
     needs: "code", inProject: "eachFile",
-    summary: "The jumps through tables, with the target of each case",
+    summary: "The jumps through tables. The value `first` goes to the first target, the next value to the second, and so on",
     run: (opened) =>
-      [...opened.functions].flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map(({ from, table, size, targets }) => ({
-        address: hex(from),
-        where: codePlaceText(opened, from),
-        table: table && hex(table),
-        size,
-        cases: targets.length,
-        targets: targets.map(hex),
+      [...opened.functions].flatMap((entry) => (entry.kind === "code" ? entry.switches : []).map((through) => ({
+        address: hex(through.from),
+        where: codePlaceText(opened, through.from),
+        table: through.table && hex(through.table),
+        size: through.size,
+        cases: countCases(through),
+        first: through.first === null ? null : Number(through.first),
+        default: through.otherwise && hex(through.otherwise),
+        targets: through.targets.map(hex),
       }))),
   },
   blocks: {

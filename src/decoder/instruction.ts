@@ -27,8 +27,8 @@ export interface Operand { base: Register | null; index: Register | null; scale:
  */
 export type Operation =
   | { kind: "other" }
-  /** Also with a change of size, such as movzx. */
-  | { kind: "copy"; to: Register; from: Register }
+  /** Also with a change of size, such as movzx. `width`: how many bytes it takes. */
+  | { kind: "copy"; to: Register; from: Register; width: number }
   | { kind: "load"; to: Register; from: Operand; width: number }
   /** Also a fixed number, which has no registers in the operand. */
   | { kind: "address"; to: Register; of: Operand }
@@ -49,6 +49,8 @@ export type Operation =
   | { kind: "store"; at: Operand; from: Register | null; number: bigint | null; width: number }
   /** A subtraction has a negative number, and it also compares the register with the number that it takes away. */
   | { kind: "addNumber"; register: Register; number: bigint; isSubtraction: boolean }
+  /** Like `addNumber` in fewer than 8 bytes, so it cannot make an address. A subtraction with `sub` is a `compareRegister`. */
+  | { kind: "addSmall"; to: Register; from: Register; number: bigint }
   /** `from`: null is a number, or a value in memory. */
   | { kind: "push"; from: Register | null }
   | { kind: "pop"; register: Register }

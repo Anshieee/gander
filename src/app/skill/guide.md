@@ -49,6 +49,9 @@ only means that gander does not know more. A number that is text says it, as in 
 `0x5637d8 (sockets.used)` is an address inside of a variable: a member or an element when the file has its type, and `sockets+0x8` when not.
 A plain number such as `mov eax, 0x4000000` gets no such name, because it can be in the middle of a large variable by chance.
 
+`case 3, 5..7` says which values of a `switch` get to that place, and `default` is where all others go. With more than one `switch` in the function it says
+the address of the jump, as in `case 3 of 0x1639`. After `switch with 9 cases (inferred)` the last cases can be wrong, because the code does not check the value.
+
 A place of the stack without a name in the file is `var_48`: 0x48 bytes under the return address. In `frame`, `room` is the number of bytes until the
 next place, so a write of more than `room` bytes changes that one. `size` is empty when the code only takes the address.
 

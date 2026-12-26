@@ -116,8 +116,24 @@ test("a switch with a table of addresses has one case for each value that passes
   const [entry] = discover("83ff02 7309 89f8 ff24c500200000 c3 c3 c3", {}, BigUint64Array.of(at(15), at(16), at(14)));
   expect(entry).toEqual({
     ...code, address: at(0), ranges: [{ address: at(0), size: 17 }],
-    switches: [{ from: at(7), table: address(0x2000n), targets: [at(15), at(16)], size: "checked" }],
+    switches: [{ from: at(7), table: address(0x2000n), targets: [at(15), at(16)], first: 0n, otherwise: at(14), size: "checked" }],
   });
+});
+
+test.each([
+  // 0: sub edi, 5; 3: cmp edi, 2; 6: jae 17; 8: mov eax, edi; 10: jmp [rax*8 + 0x2000]
+  ["the code subtracts it", "83ef05 83ff02 7309 89f8 ff24c500200000 c3 c3 c3", 5n],
+  // 0: add edi, 3; the rest is the same
+  ["the code adds to it", "83c703 83ff02 7309 89f8 ff24c500200000 c3 c3 c3", -3n],
+  // 0: nop; 3: cmp edi, 2; 6: jb 9; 8: ret; 9: nop; 10: jmp [rdi*8 + 0x2000]. The other values do not jump.
+  ["the jump is to the table", "0f1f00 83ff02 7201 c3 90 ff24fd00200000 c3 c3 c3", 0n],
+  // 0: lea eax, [rdi + 0x30]; 3: cmp al, 2; 5: jae 17; 7: movzx eax, al; 10: jmp [rax*8 + 0x2000]
+  ["a byte has no sign", "8d4730 3c02 730a 0fb6c0 ff24c500200000 c3 c3 c3", 0xd0n],
+  // 0: lea eax, [rdi + 1]; the rest is the same
+  ["a byte that has values on both sides of 0 has a sign", "8d4701 3c02 730a 0fb6c0 ff24c500200000 c3 c3 c3", -1n],
+])("a switch knows its first value and where the others go: %s", (_, bytes, first) => {
+  const [entry] = discover(bytes, {}, BigUint64Array.of(at(18), at(19)));
+  expect(entry).toMatchObject({ switches: [{ first, otherwise: first === 0n ? at(8) : at(17), targets: [at(18), at(19)] }] });
 });
 
 test("a table without a check ends where the code points to other data", () => {

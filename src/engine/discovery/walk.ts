@@ -4,7 +4,7 @@ import type { Address } from "../../shared/index.ts";
 import type { Code } from "../code/code.ts";
 import type { Memory } from "../memory.ts";
 import type { Switch } from "./function.ts";
-import { findJumpTable, type JumpTable, readTargets } from "./jumpTable.ts";
+import { findJumpTable, firstValue, type JumpTable, readTargets } from "./jumpTable.ts";
 import { numberIn, numberReference } from "./numberReference.ts";
 import { mainOf } from "./programStart.ts";
 import type { Piece } from "./gaps.ts";
@@ -20,7 +20,7 @@ export interface Walk {
   otherEntries: readonly number[];
   /** Calls, and jumps that leave the function. `to` is null when the program computes it. */
   exits: { kind: "call" | "jump"; from: number; to: Address | null; slot: Address | null }[];
-  switches: { from: number; table: Address | null; size: Switch["size"]; targets: Address[] }[];
+  switches: { from: number; table: Address | null; size: Switch["size"]; targets: Address[]; first: bigint | null; otherwise: Address | null }[];
   computedJumps: number[];
   /** Data that the code points to. */
   data: Address[];
@@ -164,9 +164,9 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
         if (used !== null && instruction.operation.kind === "address" && !code.isData(used)) walk.codeReferences.push(code.positionOf(used)!);
         if (flow.kind === "conditionalJump" && flow.to !== null) {
           const taken = values.fork();
-          taken.choose(instruction, true);
+          taken.choose(instruction, true, code.addressOf(offset + size));
           jump(offset, flow.to, taken);
-          values.choose(instruction, false);
+          values.choose(instruction, false, flow.to);
         } else if (flow.kind === "call") {
           walk.exits.push({ kind: "call", from: offset, to: flow.to, slot: flow.to === null ? slot : null });
           if (flow.to !== null) refer(offset, flow.to);
@@ -182,14 +182,14 @@ export function walkFunction(pieces: readonly Piece[], { code, memory, otherEntr
           findMain(null, values);
           const known = knownTarget(instruction, code, values);
           const told = flow.to === null ? toldTargets(offset) : null;
-          if (told) choose({ from: offset, ...told, size: "told" }, values);
+          if (told) choose({ from: offset, ...told, size: "told", first: null, otherwise: null }, values);
           else if (flow.to !== null) jump(offset, flow.to, values.fork());
           else if (known !== null) jump(offset, known, values.fork());
           else if (slot !== null) walk.exits.push({ kind: "jump", from: offset, to: null, slot });
           else {
             const table = findJumpTable(instruction, values);
             const targets = table && targetsOf(table);
-            if (targets) choose({ from: offset, table: table.address, size: table.limit.kind === "exact" ? "checked" : "inferred", targets }, values);
+            if (targets) choose({ from: offset, table: table.address, size: table.limit.kind === "exact" ? "checked" : "inferred", targets, first: firstValue(table, targets.length), otherwise: table.otherwise }, values);
             else {
               walk.computedJumps.push(offset);
               walk.canReturn = true;

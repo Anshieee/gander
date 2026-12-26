@@ -100,6 +100,14 @@ test("a click selects the right byte in a row that starts in the middle", async 
   await screen.until((text) => title(text).startsWith("353c  .data"));
 });
 
+test("the code says which cases of a switch start at a place", async () => {
+  screen = await openScreen("cases.so");
+  await screen.until("functions");
+  await screen.type("g");
+  await screen.typeAndEnter("from10");
+  await screen.until("case 12, 14..15");
+});
+
 test("a pointer in the data goes to its function, and x shows the bytes of the code", async () => {
   screen = await openScreen("switches.so");
   await screen.until("functions");

@@ -1,4 +1,4 @@
-import { codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, placedText } from "../../engine/index.ts";
+import { casesText, codeTextsNote, lettersIn, type ListingRow, type OpenImage, type Reference, placedText } from "../../engine/index.ts";
 import { relocationsNote } from "./relocations.ts";
 
 /** Where the notes start. A longer instruction moves only its own. */
@@ -22,6 +22,7 @@ export function numberNotes(instruction: string, reference: Reference | null): s
 /** All that gander knows about a row of code. `before`: the row before it in the answer, if there is one. Empty: nothing more than the instruction. */
 export function notesOf(row: ListingRow, opened: OpenImage, before?: ListingRow): string {
   const notes = row.kind !== "instruction" ? [] : [
+    ...row.cases.map(casesText),
     ...numberNotes(instructionOf(row), row.reference),
     codeTextsNote(row.texts),
     row.meaning?.operand && `${row.meaning.operand}${row.meaning.from === null ? "" : ` (from ${opened.names.ofFunction(row.meaning.from)})`}`,
