@@ -10,6 +10,7 @@ import { DebugSession } from "./debugSession.ts";
 import type { LibraryStore } from "./libraryStore.ts";
 import { Processes } from "./processes.ts";
 import type { MemoryAnswer, MemoryQuestion } from "./readMemory.ts";
+import { canaryNote, globalNote } from "./overflowNotes.ts";
 import { badReturnNote, crashNote, peerNote, startedNotes } from "./runNotes.ts";
 import { MEMORY_SIGNALS } from "./signals.ts";
 import type { InSystem } from "./waits.ts";
@@ -92,7 +93,7 @@ export async function runProgram(open: OpenImage, path: string, server: string |
   const started = await DebugSession.start(open, path, typeof server === "string" ? server : { ...server, onWait, onMet: (peer, how) => peerNotes.push(...peerNote(peer, how)), onHeard: ({ port }, all) => answers.push(...all.map((each) => ({ ...each, port }))) }, [], findFile, store, say);
   if ("problem" in started) return started;
   const { run } = started;
-  processes = new Processes(run, (process) => nextStop(process, findFile, limits));
+  processes = new Processes(run, (process) => nextStop(open, process, findFile, limits));
   const stops: ProgramStop[] = [];
   let end: "ended" | "silent" | "late" | null = null;
   let output: Pick<Output, "text" | "cutFrom"> = { text: "", cutFrom: null }; // a server can say more when gander ends the program
@@ -193,7 +194,7 @@ const numbered = (stop: ProgramStop, process: DebugSession): ProgramStop => ({ .
 type NextStop = { view: null } | { view: RunView; stop: ProgramStop; where?: string | null } | { problem: string };
 
 /** Runs until the next stop. `view` null: the server is gone. */
-async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits): Promise<NextStop> {
+async function nextStop(open: OpenImage, run: DebugSession, findFile: FindFile, limits: RunLimits): Promise<NextStop> {
   const view = await run.resume({ kind: "run" });
   if (view === null) return { view };
   if ("problem" in view) return view;
@@ -214,7 +215,8 @@ async function nextStop(run: DebugSession, findFile: FindFile, limits: RunLimits
     if (stop.written) stop.stopped = `${stop.written.call === null ? "it writes" : `the call ${systemCallName(stop.written.call)} of the system wrote`} ${stop.written.name}`;
   }
   const { reason } = run;
-  if (reason.kind === "signal" && MEMORY_SIGNALS.has(reason.signal)) stop.notes.push(...await badReturnNote(run, view));
+  if (reason.kind === "signal" && MEMORY_SIGNALS.has(reason.signal)) stop.notes.push(...await badReturnNote(run, view), ...await globalNote(open, run, view));
+  if (reason.kind === "signal") stop.notes.push(...await canaryNote(open, run, view));
   if (view.isBad || kind === "interrupted") stop.threads = await otherThreads(run, view);
   return { view, stop, where };
 }
