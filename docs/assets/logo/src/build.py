@@ -78,8 +78,7 @@ def main(font, folder):
     # The preview of links on GitHub.
     write(f"{folder}/gander-social.svg", 1280, 640,
           goose(mark.NAVY, 85, 80, 480 / height)
-          + place(mark.NAVY, name, 635 - name_start, 345)
-          + place(GRAY, slogan, 639 - slogan_start, 435), mark.CREAM)
+          + scaled(place(mark.NAVY, name, -name_start, 0) + place(GRAY, slogan, 4 - slogan_start, 90), 640, 345, 0.9), mark.CREAM)
 
 
 if __name__ == "__main__":
