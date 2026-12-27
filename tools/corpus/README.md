@@ -58,6 +58,19 @@ bun tools/corpus/main.ts stack-update  # write the numbers of now
 
 Some rules are wrong, and `stack` counts them apart: old versions of gcc, and the compiler of D, leave out a `push` or a `pop`.
 
+`versions` pairs the functions of two versions of a program, as `gander changes` does, and compares with their names, which gander does not see.
+`versions/pairs.json` has 20 updates of Ubuntu that fix bugs, and 6 libraries from Ubuntu 20.04 and 22.04, which have other compilers and options. It also looks
+at which row of the list has each function that the update fixed. It fails when there are fewer right pairs or more wrong ones, or when a fixed function goes down:
+
+```sh
+bun tools/corpus/main.ts versions          # compare with versions.json
+bun tools/corpus/main.ts versions sqlite   # one pair, with each function that has another name
+bun tools/corpus/main.ts versions-update   # write the numbers of now
+```
+
+`wrong` also counts functions that the project gave another name, such as `sqlite3AppendChar`, which is now `sqlite3_str_appendchar`. All the 16 wrong ones of `sure`
+are of that kind. `missed` also counts functions with the same code as others, which `gander changes` does not show.
+
 `switches` compares the targets of each switch with the table that the compiler wrote. `switches/build.sh` compiles SQLite,
 Lua, tcc, zlib and `odd.c`, which has rare switches, with gcc from 4.7 to 16 and clang from 3.5 to 23. It needs Linux with
 Docker, and more than ten minutes. `tests/fixtures/switches` has a few of them, for `bun test`.

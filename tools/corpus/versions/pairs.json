@@ -1,0 +1,636 @@
+[
+ {
+  "name": "compiler/expat",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1_2.2.9-1build1_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libexpat.so.1.6.11",
+   "sha256": "99dc36c9745304fc7fbade11e4ca8cc1e2472ec2e97fa28d4b020d119b35aed2",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1-dbgsym_2.2.9-1build1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/36/b1be4f5c0055da27ffb2ccaeda6e97d27ebab7.debug",
+    "sha256": "afa3a1178e0964b9304d028ce9b7e23d89c2231fe0efac1a45ad672aab3136c2"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1_2.4.7-1_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libexpat.so.1.8.7",
+   "sha256": "6af8a674db12cf753d7816583d409788a2ddaa4fb6df894b47cfd973609ee7a1",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1-dbgsym_2.4.7-1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/63/11da0a7dd81c38b0470b6c535a8cc22d4443c2.debug",
+    "sha256": "0a1a18639ad8c56c0325e5aeb2c6d9d07af607cf5fae62d83968ec8c76399865"
+   }
+  }
+ },
+ {
+  "name": "compiler/file",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1_5.38-4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libmagic.so.1.0.0",
+   "sha256": "db80a46a9c6cfdf923f094b410c2968503a50c77a72e54894186295ca1ca43ec",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1-dbgsym_5.38-4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/6c/193e3286fff97a9e12694dcaa939a95439f821.debug",
+    "sha256": "b27dcbd6446089e4fd888209e00d496ca7ac03be3bfd3dae44a7a1058edbf142"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1_5.41-3_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libmagic.so.1.0.0",
+   "sha256": "0032a48d96423945939e012fe26007fecf056b2fd66a5da1963e8c912f97ee9a",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1-dbgsym_5.41-3_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/24/355aa87024674d85dcf33cd4c12681fb550f93.debug",
+    "sha256": "b4656628755ea364452121d111ce7c56b7275b4623a4b14b92de065e4dd2c5ea"
+   }
+  }
+ },
+ {
+  "name": "compiler/libarchive",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13_3.4.0-2ubuntu1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libarchive.so.13.4.0",
+   "sha256": "59d414f4a551cb675fe09ee9ceaa08e425d2af3613bf1d7d8ff2b01848cd5c9f",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13-dbgsym_3.4.0-2ubuntu1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/e3/b01ef23dfbd7772297ce3c080bf2aeaf883d6d.debug",
+    "sha256": "a5d5ac98cb741d7da117fb2e32dda3bc9da18239d68d066ad8df305de0f12562"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13_3.6.0-1ubuntu1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libarchive.so.13.6.0",
+   "sha256": "12ac53a84766a8549dca93b171ef888451d9a121b5ca370a8031955bf429401f",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13-dbgsym_3.6.0-1ubuntu1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/73/292bff64f2645587784b836b4acee8dc5db313.debug",
+    "sha256": "718c640064b03f204ab4af2f8e81356ef1d51859d841f17a00e59f1b8a43764f"
+   }
+  }
+ },
+ {
+  "name": "compiler/openjpeg",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7_2.3.1-1ubuntu4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libopenjp2.so.2.3.1",
+   "sha256": "bcdc5a6623ee099d280a66e09030be2db6458cd560c1c5c9b1e820fbf41163cc",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7-dbgsym_2.3.1-1ubuntu4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/9d/1ff113d27263054d9da16fee5e7384136c7a0a.debug",
+    "sha256": "9e583286a6769c32ebfc7ccbe9a77400ac14aa6f849159746bb2eafe4781cc7e"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7_2.3.1-1ubuntu6_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libopenjp2.so.2.3.1",
+   "sha256": "ffb327debc0952d92553dd29411839ab663a180ac8741d7bf8968f27469ca78a",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7-dbgsym_2.3.1-1ubuntu6_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/b1/b157da34205b62061c66c43e4676c51c91fcba.debug",
+    "sha256": "f89f734c49d2dbbcaf4110b4ad6b213a743bd5108422a53a12cce9cb57bcf66a"
+   }
+  }
+ },
+ {
+  "name": "compiler/sndfile",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1_1.0.28-7_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsndfile.so.1.0.28",
+   "sha256": "495f102b25dde3ea058d00423b8f5fc5eeb42aba6793913cfbfdc1918b2f50dc",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1-dbgsym_1.0.28-7_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/f2/10df42a78eea6132122f05cbd8e580189e0ae1.debug",
+    "sha256": "476c16491a474f111d9fdec61ab3c8dded17b543d6a35bf76a7c3710802adb64"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1_1.0.31-2build1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsndfile.so.1.0.31",
+   "sha256": "80416dd8c5e0f3037ed6c6760356131669e3a72987e7a0d3f8bb7d719100f683",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1-dbgsym_1.0.31-2build1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/7b/46d2dc278b6ab9f4f253351b41da721bdf0502.debug",
+    "sha256": "8c6bca0d8553f2005e763a86b92029edc39954987eea486e159793ea807e0e8f"
+   }
+  }
+ },
+ {
+  "name": "compiler/tiff",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.1.0%2Bgit191117-2build1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.5.0",
+   "sha256": "cc3d05d37b5ee340e7121ff01aebc04b70dba24e308c0f830420fb227b36d9cf",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.1.0%2Bgit191117-2build1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/58/ced53997dac6792658e3e7ea42506c0f2bec2a.debug",
+    "sha256": "de6c6f895e91acd673c12c286aa2c2c9e5bf2673822bdc1e738b8c5120231d3d"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.3.0-6_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.7.0",
+   "sha256": "7c0dadffb144728557806a75dcd61d484de481d3f7cf66a8b8e344ac6d81aa69",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.3.0-6_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/38/7930755156c8b853ab7ea3e516e1f3bf49b761.debug",
+    "sha256": "d86d29978112d0359d83d6551e637e86c327b574fe7baa989b9878a2118e7941"
+   }
+  }
+ },
+ {
+  "name": "update/curl",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libcurl4_7.58.0-2ubuntu3_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libcurl.so.4.5.0",
+   "sha256": "18ed137921c2eba3665e9794b0ca6e3853693fe6ee239ecc74615255b3002066",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libcurl4-dbgsym_7.58.0-2ubuntu3_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/81/e95d57f5df6b2dfe328c635e20c2ae21922469.debug",
+    "sha256": "461890c9ea6b89d01b41702f1f7904b8c98ec6a1aaaf95e2260a2c6124695a87"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libcurl4_7.58.0-2ubuntu3.24_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libcurl.so.4.5.0",
+   "sha256": "c10fcec73567962fe56cd1f2c130f83cfbf5b5b7b835d5acea7c8a6eae95abba",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libcurl4-dbgsym_7.58.0-2ubuntu3.24_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/6e/44fda51262287fd5f27135590cb08f20fc02ab.debug",
+    "sha256": "a7dac86a11a8c2472ab0aaa3794e1009ef9b83c2a6de348f2d1129d0eb2c64a7"
+   }
+  },
+  "fixed": [
+   "suboption",
+   "ConnectionExists",
+   "check_telnet_options"
+  ]
+ },
+ {
+  "name": "update/expat",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1_2.2.5-3_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libexpat.so.1.6.7",
+   "sha256": "a43ef8a45f3b5efbfd1659cdb1fea2fcaeb95c5d06faaf366553f4ada7025a82",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1-dbgsym_2.2.5-3_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/fa/cd6eef2c1e52c5bfa7b34ff088352e7b53873a.debug",
+    "sha256": "c674bd402cd5bb51090cbdc248ca75aaff89d1231b7f1f22e449b3ea574fbd5c"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1_2.2.5-3ubuntu0.9_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libexpat.so.1.6.7",
+   "sha256": "15bdbb620cf05b6ab0c26797b0ba5c9db83b77262ebacc391ab0931e9b57ea32",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libexpat1-dbgsym_2.2.5-3ubuntu0.9_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/1e/22b9a7dde9a540cb088f45e131ea5b7bffc6ca.debug",
+    "sha256": "efd1f399951d96a67f51997b7cd6fa02c328d4ae54a4e625a8cb1aede499c9da"
+   }
+  },
+  "fixed": [
+   "XML_GetBuffer",
+   "copyString",
+   "storeRawNames"
+  ]
+ },
+ {
+  "name": "update/file",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1_5.32-2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libmagic.so.1.0.0",
+   "sha256": "2cc965f38c40cde212637eb536c5f40a99cdf4f233b58cc9c4e6dd35d6d5e4df",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1-dbgsym_5.32-2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/fd/6edd4ebdfdda74bcd4e3c91ee031bf6b97ada7.debug",
+    "sha256": "53551d1ef5a42238b89225a3937a21177948e32c54fb9c3fd19927be9ffbbb71"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1_5.32-2ubuntu0.4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libmagic.so.1.0.0",
+   "sha256": "f3018aa250a1b58961f2e95f90a418bbf67d4e6cc7c70f385e2b17a5e2bed498",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libmagic1-dbgsym_5.32-2ubuntu0.4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/f3/3b6a1237449d0582c5ead8b48d18612eb69ca5.debug",
+    "sha256": "6d7385c6075c29a09b83aa0e0772d16fbe797eb2decdf5f6aa5e3a419cd42ad7"
+   }
+  },
+  "fixed": [
+   "do_core_note",
+   "file_printable"
+  ]
+ },
+ {
+  "name": "update/freetype",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libfreetype6_2.8.1-2ubuntu2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libfreetype.so.6.15.0",
+   "sha256": "7d67f33e851bc7eb5fb8e380f55376211a1ff49f9aa7ce944f8ccbd6123c6cb6",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libfreetype6-dbgsym_2.8.1-2ubuntu2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/1f/b9c722b8caece9777bb97a12569069b453241f.debug",
+    "sha256": "521b5dcdc84dbe6fc278f117b604cc1c5b5f71c21dc37a912561e6226564a670"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libfreetype6_2.8.1-2ubuntu2.2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libfreetype.so.6.15.0",
+   "sha256": "00791f6df8f7d6750994cac3d7042e8b7792a8b06def7138037e4946048272da",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libfreetype6-dbgsym_2.8.1-2ubuntu2.2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/ac/b61e31697176d046a68500624653579fb6904a.debug",
+    "sha256": "d5e1edc55bea65a2dcff769b2bc115fe182ee1bcbe21830488ae52f6142de0c2"
+   }
+  },
+  "fixed": [
+   "sfnt_init_face",
+   "ft_open_face_internal",
+   "FT_Request_Size"
+  ]
+ },
+ {
+  "name": "update/gnutls",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libgnutls30_3.5.18-1ubuntu1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libgnutls.so.30.14.10",
+   "sha256": "c74f719c7a8a9aa34db4ab59ddbd0eb2a98963e65a5fe6419991b4fe7bdbb0a2",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libgnutls30-dbgsym_3.5.18-1ubuntu1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/f6/7aac89381f6acfe9979b24d4002668c4f70abe.debug",
+    "sha256": "91e6b6ecfb94700a2565730b4a119036977f280619f0ad65f23366ebae0d271e"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libgnutls30_3.5.18-1ubuntu1.6_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libgnutls.so.30.14.10",
+   "sha256": "2a7b15c2067ef4ecc50164fed0bef0fa41ed109773481d18d7df01990952e365",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libgnutls30-dbgsym_3.5.18-1ubuntu1.6_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/96/20150f4f107a7545866a007cbbb09c53f10ad4.debug",
+    "sha256": "9ab98ecd49c079f54a5b886ad805fb9084333c404af14efbf4a92cbe901c763e"
+   }
+  },
+  "fixed": [
+   "wrap_nettle_hash_fast",
+   "gnutls_pkcs7_verify"
+  ]
+ },
+ {
+  "name": "update/jpeg",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libjpeg-turbo8_1.5.2-0ubuntu5_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libjpeg.so.8.1.2",
+   "sha256": "34bd304f49732f5e47321d9b48a0f2ab3d268a632c8b4b3b746888d40c4dd072"
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libjpeg-turbo8_1.5.2-0ubuntu5.18.04.6_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libjpeg.so.8.1.2",
+   "sha256": "724b00137a2928285625f9ab38814a4151a263bab8b75b77227b6cbfbd337282"
+  },
+  "fixed": [
+   "jpeg_skip_scanlines"
+  ]
+ },
+ {
+  "name": "update/libarchive",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13_3.2.2-3.1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libarchive.so.13.2.2",
+   "sha256": "475f6a98c600b2537eac2516d102bfe1ec81c7fe98532de5a22598bb60bef380",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13-dbgsym_3.2.2-3.1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/44/1dd5651c9553131fa2ce05e26439968f57708a.debug",
+    "sha256": "971222fe537dd49ad857b5d8cbde8a3eb924c7c26a8d110c463ba4eb07251cce"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13_3.2.2-3.1ubuntu0.7_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libarchive.so.13.2.2",
+   "sha256": "fa2fa8ad7dbbf8fd436b3e6c0ba1c6a42ae2e29a0a9dc58d2dec0c659b9ecd08",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libarchive13-dbgsym_3.2.2-3.1ubuntu0.7_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/56/62411af6c212a5c5825a8294a67a396ea33409.debug",
+    "sha256": "0e422c76080fd9992db08afc9282dc389ffb5f344b4e09dfae76df4f4b35bad8"
+   }
+  },
+  "fixed": [
+   "parse_file_info",
+   "read_header"
+  ]
+ },
+ {
+  "name": "update/openjpeg",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7_2.3.1-1ubuntu4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libopenjp2.so.2.3.1",
+   "sha256": "bcdc5a6623ee099d280a66e09030be2db6458cd560c1c5c9b1e820fbf41163cc",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7-dbgsym_2.3.1-1ubuntu4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/9d/1ff113d27263054d9da16fee5e7384136c7a0a.debug",
+    "sha256": "9e583286a6769c32ebfc7ccbe9a77400ac14aa6f849159746bb2eafe4781cc7e"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7_2.3.1-1ubuntu4.20.04.4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libopenjp2.so.2.3.1",
+   "sha256": "711390ff2ce77e9cc6ea5dfa0eb5f941d130bd96a177e9770547525158409a44",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libopenjp2-7-dbgsym_2.3.1-1ubuntu4.20.04.4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/cf/e0ac57956baab602f533f5a02c2a683370f22f.debug",
+    "sha256": "f42c1d1fa7f8c851f036952ee26f86ce197b84878e14e8928b467a1917a8953e"
+   }
+  },
+  "fixed": [
+   "opj_j2k_add_tlmarker"
+  ]
+ },
+ {
+  "name": "update/openssl",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libssl1.1_1.1.1f-1ubuntu2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libcrypto.so.1.1",
+   "sha256": "71e710d82e2c0b9f75b870f427ee3f2d4ffb070b70f6a919fc608fdd4c96e563",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libssl1.1-dbgsym_1.1.1f-1ubuntu2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/d8/1502ae4775aed5087116ca8508b8125576c25a.debug",
+    "sha256": "1da9252723b7e001c7e7afc1fd318936fbb478227c5494e3aa88e9183f712988"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libcrypto.so.1.1",
+   "sha256": "bf99926de2ce739d3fdccc4a551d97d64aac6e968589aaad9dc4ac8d143b519a",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libssl1.1-dbgsym_1.1.1f-1ubuntu2.24_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/6c/a0e5126699c71d4f42c7a41d61bd4b3d214a6d.debug",
+    "sha256": "f7343fc29988b1dbb03e66baa8f7e6e476b2b283d7c81a4262e7b36be8865825"
+   }
+  },
+  "fixed": [
+   "OBJ_obj2txt",
+   "X509_policy_check"
+  ]
+ },
+ {
+  "name": "update/poppler",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libpoppler73_0.62.0-2ubuntu2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libpoppler.so.73.0.0",
+   "sha256": "1f21891802e2d3e14edfb688f99054aa7a615eca9252e9316f0527593997efd1",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libpoppler73-dbgsym_0.62.0-2ubuntu2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/c0/8cee731bdb8a2426007a400e4cf553c360a5b9.debug",
+    "sha256": "894e93e469cdd7e919417d2d31a8f5a835baef6bb85bcf2c737b65fc23cd0979"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libpoppler73_0.62.0-2ubuntu2.14_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libpoppler.so.73.0.0",
+   "sha256": "deefd5980bfff1ea5ec02624604ac5105b1394fc9bc740038036899cf692e136",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libpoppler73-dbgsym_0.62.0-2ubuntu2.14_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/3a/5e934828c2366a49b2b3277feff74d7fe942d5.debug",
+    "sha256": "83e12751d3c6cde32e317e5845265f6a164e652fe55faf20979733773747823e"
+   }
+  },
+  "fixed": [
+   "_ZN11JBIG2Stream17readTextRegionSegEjbbjPjj"
+  ]
+ },
+ {
+  "name": "update/sndfile",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1_1.0.28-4_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsndfile.so.1.0.28",
+   "sha256": "5f14d6c8b735b7a3474257d9d829558a91a3d2210d2979300fa63c541760bc9d",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1-dbgsym_1.0.28-4_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/51/2a05d2ed92ab80c8a36eb24329dc72903cad1e.debug",
+    "sha256": "5dcee8b9b92bc26d833146ef4ca5c047c0ba78e6ceb8f48d8c4196c39445ff48"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1_1.0.28-4ubuntu0.18.04.2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsndfile.so.1.0.28",
+   "sha256": "d3d89d3cc5fc5bb591626373f1ab31a3969f26dfbb352defbbc575a250dbdaad",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsndfile1-dbgsym_1.0.28-4ubuntu0.18.04.2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/1c/cf467838b8bbf50799172958180f19ac136faa.debug",
+    "sha256": "76f6ef72507155d61634e6ee6c99fb6332eb351d258abdc92986b941c8989bd4"
+   }
+  },
+  "fixed": [
+   "wavlike_msadpcm_init"
+  ]
+ },
+ {
+  "name": "update/sqlite",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsqlite3-0_3.22.0-1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+   "sha256": "aa5c53b10db0a478018d60150c0e263b20524fe34db0f65c829a2b94f5fdf7d1",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsqlite3-0-dbgsym_3.22.0-1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/9f/d7b69263297314c83bb205234e182bd4d8b86a.debug",
+    "sha256": "82509d645e87b67442fdbd43d53f0a958dc87e435808514839f9d99e83b94454"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsqlite3-0_3.22.0-1ubuntu0.7_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6",
+   "sha256": "77a38299f46318b7605a1a264bd226f884e260be6c0552ba8f8507151501e461",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libsqlite3-0-dbgsym_3.22.0-1ubuntu0.7_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/44/5b3b29f78ece9ee350c03278ea9c8fb4a7308d.debug",
+    "sha256": "e8139dd770ce08bdb878697698d7d90a8be88cef0d3963d9ddab6766314e4bac"
+   }
+  },
+  "fixed": [
+   "sqlite3VXPrintf",
+   "sqlite3_str_vappendf"
+  ]
+ },
+ {
+  "name": "update/tcpdump-16.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump_4.7.4-1ubuntu1_amd64.deb",
+   "member": "usr/sbin/tcpdump",
+   "sha256": "1a4e4b40bae0da6b68dfa9b72dc91bd9d2c57526aa11a87b6f43ba408a3bded8",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump-dbgsym_4.7.4-1ubuntu1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/66/72acd488ae34d08aa70489a31cf62be5781af7.debug",
+    "sha256": "180b311a4bb541f6592a65349f3c71e9fa94ca647917e2fa1ee654bbbbfdfe8c"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump_4.9.3-0ubuntu0.16.04.1_amd64.deb",
+   "member": "usr/sbin/tcpdump",
+   "sha256": "05d65a045b08d1e41f773a5b11be1b332fc85018a8e68ffef9a0c191ed8577aa",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump-dbgsym_4.9.3-0ubuntu0.16.04.1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/a8/0ba89af6598de84e161287e288205ec5f91319.debug",
+    "sha256": "3b8d1adec352d0bbcff2c4d3fb0d96e94c020b1f0b9e21efebec141bc800c6e6"
+   }
+  },
+  "fixed": [
+   "icmp_print",
+   "rsvp_obj_print"
+  ]
+ },
+ {
+  "name": "update/tcpdump-18.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump_4.9.2-3_amd64.deb",
+   "member": "usr/sbin/tcpdump",
+   "sha256": "2d6af067132a047454d5ccbb25ee752d0cbd2ab3a032e77bddad0f95c422cf55",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump-dbgsym_4.9.2-3_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/df/2ca11819c75c29d2e6277d2ff1305078db1f0b.debug",
+    "sha256": "69ff651fc4d01e0f76f6cc39d1cbcddedbaf714529b75152d9750d9c18bdf2e0"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump_4.9.3-0ubuntu0.18.04.2_amd64.deb",
+   "member": "usr/sbin/tcpdump",
+   "sha256": "bd8bf6a0965a953e6cef7169cf4b2201c7fc3895ed3900ee45555d7b0bf8ab16",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/tcpdump-dbgsym_4.9.3-0ubuntu0.18.04.2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/5b/255468225ca0798a81f363184e82ef75ce8752.debug",
+    "sha256": "fe0f43a56f58135ac87bd2fcf011ef43e5d831d573462f9eb84eb5f377a1efdb"
+   }
+  }
+ },
+ {
+  "name": "update/tiff-18.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.0.9-5_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.3.0",
+   "sha256": "841eb4e5a68ad5176af7059577fac3247374351e4619e156f6cdc2498f5a8048",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.0.9-5_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/e7/91ffe851aa6c48cf578aab3427301bb250cb0b.debug",
+    "sha256": "3c811c19aeac15df722c5398b0bdabc1db70b85b232b0e68b4226a1ffd0ce5f1"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.0.9-5ubuntu0.10_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.3.0",
+   "sha256": "bd2fcd1ef0870e61680ded0d099f1723af608a3d36cafff4419b302a97e4834f",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.0.9-5ubuntu0.10_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/61/781ada5b9bdbf7c71d87719accf22b3e9760dc.debug",
+    "sha256": "973de012dd777f5c42617ba79a4d219fcbd647b146755e3721a02ac06f3036ba"
+   }
+  },
+  "fixed": [
+   "TIFFReadDirectory",
+   "TIFFFillStrip"
+  ]
+ },
+ {
+  "name": "update/tiff-20.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.1.0%2Bgit191117-2build1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.5.0",
+   "sha256": "cc3d05d37b5ee340e7121ff01aebc04b70dba24e308c0f830420fb227b36d9cf",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.1.0%2Bgit191117-2build1_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/58/ced53997dac6792658e3e7ea42506c0f2bec2a.debug",
+    "sha256": "de6c6f895e91acd673c12c286aa2c2c9e5bf2673822bdc1e738b8c5120231d3d"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.1.0%2Bgit191117-2ubuntu0.20.04.14_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libtiff.so.5.5.0",
+   "sha256": "688daa34cf8f85f8d2f2ca59e0b64c0b8ec610f829e36cc92018fb1579ada6a9",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5-dbgsym_4.1.0%2Bgit191117-2ubuntu0.20.04.14_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/d1/e2647d3fb0f7388419e9ba9298d656923df855.debug",
+    "sha256": "ac4f7def948738530c11e227a73446449cdf98592eaf1fa02863f4db2cf3e5fc"
+   }
+  },
+  "fixed": [
+   "TIFFReadDirectory",
+   "_TIFFMergeFields",
+   "TIFFReadCustomDirectory"
+  ]
+ },
+ {
+  "name": "update/webp",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libwebp6_0.6.1-2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libwebp.so.6.0.2",
+   "sha256": "720a5a5a98fded4f0f6ec45df0b1038c92e13f77b08a0c7a435df7812318eca6",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libwebp6-dbgsym_0.6.1-2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/be/7a9ec840c7857345c57aaacfd73d81d964980d.debug",
+    "sha256": "b4e4e99deb73d67e5b2dcdaa1350d4fce74257740e21920973938e9f5cba4457"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libwebp6_0.6.1-2ubuntu0.18.04.2_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libwebp.so.6.0.2",
+   "sha256": "f17b7c9020901b0bfdd3e06eacf5f04536d56f9ce4fc4b15a449587962ad5a01",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libwebp6-dbgsym_0.6.1-2ubuntu0.18.04.2_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/06/ba94c6865eb2ffc0d7f2a8d124d9533243f88c.debug",
+    "sha256": "a5c6cb76f35feb8337262dd154595d65c49be95e651c76a50905c1f7385921de"
+   }
+  },
+  "fixed": [
+   "EncodeAlphaInternal"
+  ]
+ },
+ {
+  "name": "update/xml2-18.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2_2.9.4%2Bdfsg1-6.1ubuntu1_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libxml2.so.2.9.4",
+   "sha256": "761dbe7bb35bd1622d52c72135670d43ac9a749d462be007dd205f6809b5615b"
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2_2.9.4%2Bdfsg1-6.1ubuntu1.9_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libxml2.so.2.9.4",
+   "sha256": "0ba19a656441737d78bc1c77dee585acb9a4c2e8150e28ebaeb5b7f89b8a88b5"
+  }
+ },
+ {
+  "name": "update/xml2-20.04",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2_2.9.10%2Bdfsg-5_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libxml2.so.2.9.10",
+   "sha256": "77cfa02bd5ccaa61c7f01ef5cf5e8ab926bc93410f5f8167c58210a42f602f72",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2-dbgsym_2.9.10%2Bdfsg-5_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/8c/5ec2f2f1e451c812cf3793ffb2a2436ef0dcc1.debug",
+    "sha256": "47a41a648718bdefc1838df5a312f995902daaba32be073ac0d2dbca9b6f055f"
+   }
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10_amd64.deb",
+   "member": "usr/lib/x86_64-linux-gnu/libxml2.so.2.9.10",
+   "sha256": "101605ea7125abd8b691f1ef21a39144adf1937db4a018b90a407100871b0734",
+   "names": {
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/libxml2-dbgsym_2.9.10%2Bdfsg-5ubuntu0.20.04.10_amd64.ddeb",
+    "member": "usr/lib/debug/.build-id/fe/a936ddbefff32e0a9a36c1a060556a6f7b8e05.debug",
+    "sha256": "336ba4355664cf5739bba61645a72de3b9ff4564e478043cad7b5ab0f584a19f"
+   }
+  }
+ },
+ {
+  "name": "update/zlib",
+  "old": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/zlib1g_1.2.11.dfsg-0ubuntu2_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libz.so.1.2.11",
+   "sha256": "219c6c0efe93bd6d751bba1e8ae84a162309c665cc5e36beddcf295b72f9bc09"
+  },
+  "new": {
+   "url": "https://launchpad.net/ubuntu/+archive/primary/+files/zlib1g_1.2.11.dfsg-0ubuntu2.2_amd64.deb",
+   "member": "lib/x86_64-linux-gnu/libz.so.1.2.11",
+   "sha256": "7d49957222b354be17425cc5cc59e255a97ae8415dcd414c920c1c5c04dc5d32"
+  },
+  "fixed": [
+   "inflate"
+  ]
+ }
+]
