@@ -75,7 +75,7 @@ function plainValues(node: Node): Node[] | null {
 interface Places { starts: ReadonlySet<bigint>; step: bigint | null; origin: bigint }
 
 /** null: something in the address is not known. */
-function pointsTo(open: OpenImage, from: { base: Node | null; index: Node | null } & ({ operand: Operand } | { offset: number; scaled: number | null })): Places | null {
+export function pointsTo(open: OpenImage, from: { base: Node | null; index: Node | null } & ({ operand: Operand } | { offset: number; scaled: number | null })): Places | null {
   const { offset, scaled } = "operand" in from ? { offset: Number(from.operand.displacement), scaled: from.operand.index === null ? null : from.operand.scale } : from;
   const starts = new Set<bigint>();
   let step = 0n;

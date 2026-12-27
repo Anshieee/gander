@@ -26,6 +26,8 @@ export const SERVER = join(FIXTURES, "server");
 export const NETWORK = join(FIXTURES, "network");
 /** It returns to a bad address, or calls one. */
 export const RETURNS = join(FIXTURES, "returns");
+/** It crashes after an index that is too large, in a table or in the stack, or with a null pointer. */
+export const OVERFLOWS = join(FIXTURES, "overflows");
 /** It writes 20000 bytes, and then it crashes, or waits when it has an argument. It has debug information. */
 export const LOUD = join(FIXTURES, "loud");
 /** It frees the same memory twice. */
