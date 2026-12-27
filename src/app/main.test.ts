@@ -280,3 +280,9 @@ test("two functions with the same name in the source have the one of the file to
   expect((await gander("function", methods, "gfx::Shape::title")).error).toContain("gfx::Shape::title can be 0x2470 _ZN3gfx5Shape5titleERKS0_, 0x2640 _ZNK3gfx5Shape5titleEv");
   expect((await gander("function", methods, "_ZNK3gfx5Shape5titleEv")).out).toContain("0x2640");
 });
+
+test("a text chooses symbols and imports", async () => {
+  const methods = join(FIXTURES, "elf/methods.so");
+  expect(new Set((await rowsOf("symbols", methods, "gfx::shape::TITLE")).map(({ name }) => name))).toEqual(new Set(["_ZN3gfx5Shape5titleERKS0_", "_ZNK3gfx5Shape5titleEv"])); // in two tables
+  expect((await rowsOf("imports", join(FIXTURES, "debugger/heap"), "strcasecmp")).map(({ name }) => name)).toEqual(["strcasecmp"]);
+});

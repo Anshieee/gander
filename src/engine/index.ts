@@ -83,6 +83,7 @@ export { describeEmulation } from "./emulation/report.ts";
 export { findTypes, type NamedType } from "./types/findTypes.ts";
 export type { Signature } from "./signatures/signatures.ts";
 export { typeText } from "./types/typeText.ts";
+export { hasTooMuchCode } from "./inference/tooMuchCode.ts";
 export { describeValues, type Meaning, type MeantMember } from "./inference/describeValues.ts";
 export { countCases, describePointer, placedText, type Reference, referenceText } from "./listing/reference.ts";
 export type { Engine, EngineEvent, Progress } from "./session/protocol.ts";

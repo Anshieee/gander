@@ -32,7 +32,7 @@ export async function ask(command: Command, path: string, args: readonly string[
     const result = loadImage(await Bun.file(path).bytes());
     if (result.kind === "unsupported") return { problem: result.reason };
     diagnostics.push(...result.image.diagnostics);
-    if (command.needs === "image") return command.run(result.image);
+    if (command.needs === "image") return command.run(result.image, args);
     const scope = await LinkScope.open(path, libraries);
     return "problem" in scope ? scope : command.run(result.image, scope, (path) => (project ? shortPath(project.folder, path) : path));
   }
