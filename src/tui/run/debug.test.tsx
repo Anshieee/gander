@@ -88,9 +88,9 @@ test("a click on another thread shows its calls", async () => {
   await screen.until((text) => title(text).includes("work"));
   await screen.type("p");
   await screen.type("c");
-  expect(await screen.until("1246<")).toMatch(/Calls of threads \d+[^]*worker\+0x16[^]*Other threads[^]*a<sleeper>/);
+  expect(await screen.until("1246<")).toMatch(/Calls of threads \d+[\s\S]*worker\+0x16[\s\S]*Other threads[\s\S]*a<sleeper>/);
   await screen.click("a<sleeper>", "main");
-  await screen.until((text) => /another thread stopped, in\s+libc.so.6[^]*Calls of a<sleeper> \d+[^]*sleeper\+0x/.test(text));
+  await screen.until((text) => /another thread stopped, in\s+libc.so.6[\s\S]*Calls of a<sleeper> \d+[\s\S]*sleeper\+0x/.test(text));
 }, 30_000);
 
 test("a library that is not here comes from the computer of the process", async () => {
@@ -116,7 +116,7 @@ test("a value of the stack goes to the memory of the process, and a pointer in i
   await screen.alt("m");
   await screen.until("Memory  [stack]");
   await screen.click("0x7fffffffe"); // a register or a value that points to the stack
-  await screen.until((text) => /7fffffffe\w+  /.test(text));
+  await screen.until((text) => /7fffffffe\w+ {2}/.test(text));
   await screen.type("s");
   await screen.until("1124<");
   await screen.alt("m");

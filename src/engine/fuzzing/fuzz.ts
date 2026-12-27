@@ -126,7 +126,7 @@ function mergeDescribed(places: readonly FoundPlace[]): FoundPlace[] {
 export const dangerOf = (how: string): number => (DANGERS.includes(how) ? DANGERS.indexOf(how) : DANGERS.length);
 
 /** Runs the shortest input of a place alone, which also shows that it stops there again. null: it ends well. */
-async function describe(open: OpenImage, start: Address, given: readonly FuzzArgument[], options: EmulationOptions, { reason, count, shortest }: FuzzPlace): Promise<FoundPlace | null> {
+async function describe(open: OpenImage, start: Address, given: readonly FuzzArgument[], options: EmulationOptions, { count, shortest }: FuzzPlace): Promise<FoundPlace | null> {
   const emulation = await Emulation.start(open, start, withInput(given, shortest), options);
   if ("problem" in emulation) return null;
   try {
