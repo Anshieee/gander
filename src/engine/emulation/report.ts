@@ -29,6 +29,7 @@ export interface EmulationReport {
   constructors: string[];
 }
 
+const MAX_FAILED = 3;
 const MAX_BYTES = 32;
 const WORD = 8;
 /** Of a string that the function gives back. */
@@ -59,9 +60,13 @@ export async function describeEmulation(open: OpenImage, start: Address, emulati
   return {
     stopped: await stopText(open, emulation, at), where: at && addressText(open, emulation, emulation.toProgram(at)),
     output: await outputText(emulation), result, instructions: emulation.steps, changes,
-    constructors: emulation.failedConstructors.map(({ at, why }) => `${open.names.ofFunction(at)} did not finish: ${why}`),
+    constructors: failedText(open, emulation),
   };
 }
+
+/** A large C++ program has hundreds that stop for the same reason. */
+const failedText = ({ names }: OpenImage, { failedConstructors }: Emulation): string[] =>
+  [...Map.groupBy(failedConstructors, ({ why }) => why)].map(([why, all]) => `${all.slice(0, MAX_FAILED).map(({ at }) => names.ofFunction(at)).join(", ")}${all.length > MAX_FAILED ? ` and ${all.length - MAX_FAILED} more` : ""} did not finish: ${why}`);
 
 /** All of it when it is text, and only the words that changed when it is not. */
 function changesOf(open: OpenImage, emulation: Emulation, name: string, before: Uint8Array, now: Uint8Array): Change[] {
