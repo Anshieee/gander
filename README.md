@@ -1,5 +1,7 @@
 # gander
 
+> It's not propaganda, it's a proper gander at your binaries.
+
 A terminal tool for reading, debugging and emulating binaries. It is at an early stage:
 it reads files, emulates one function, and debugs programs on Linux.
 

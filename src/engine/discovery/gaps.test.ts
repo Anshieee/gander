@@ -12,7 +12,7 @@ function startsOf(pieces: readonly string[], padding = "cc", image?: Partial<Ima
 
 test("a function that nothing calls is found after the padding", () => {
   // The last one touches the one before it.
-  const pieces = ["c3", "31c0 c3", "4831c0".repeat(5) + "c3", "c3"];
+  const pieces = ["c3", "31c0 c3", `${"4831c0".repeat(5)}c3`, "c3"];
   expect(startsOf(pieces)).toEqual([0, 16, 32, 48]);
   expect(startsOf(pieces, "00")).toEqual([0, 16, 32, 48]);
   expect(startsOf(["c3", "31c0 c3"], "90")).toEqual([0, 16]);

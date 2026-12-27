@@ -6,7 +6,7 @@ import type { Mapping } from "../image/mapping.ts";
 import type { EncodedSymbol } from "../image/symbol.ts";
 import { withSourceNames } from "../names/sourceNames.ts";
 import type { LoadResult } from "../loadImage.ts";
-import { CHOSEN, type ElfDetails, type ElfRelocation } from "./details.ts";
+import { CHOSEN, type ElfDetails } from "./details.ts";
 import { readConstructors } from "./constructors.ts";
 import { type Dynamic, DynamicTag, readDynamic } from "./dynamic.ts";
 import { readDynamicSymbols } from "./dynamicSymbols.ts";

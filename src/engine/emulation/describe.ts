@@ -74,7 +74,7 @@ export async function stopText(open: OpenImage, emulation: Emulation, at: Addres
   switch (stop.kind) {
     case "returned": return "it returned";
     case "import": return stop.how === "call" ? `${who} calls the import ${stop.import.sourceName}` : `${who} uses the import ${stop.import.sourceName}`;
-    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, ${(await boundsText(open, emulation, stop.address)) ?? `and it cannot${addressOfFile(open, emulation, stop.address)}`}`;
+    case "badAccess": return stop.how === "execute" ? `it jumps to ${text(stop.address)}, which has no code` : `${who} ${stop.how}s ${text(stop.address)}, ${(await boundsText(emulation, stop.address)) ?? `and it cannot${addressOfFile(open, emulation, stop.address)}`}`;
     case "badFree": return `${who} gets ${text(stop.address)}, ${(await emulation.target.emulator.blockAt(stop.address))?.at === stop.address ? "which is free already" : "which malloc did not give"}`;
     case "outOfMemory": return `${who} uses more memory than the emulator gives`;
     case "division": return `${who} divides by zero, or the result does not fit`;
