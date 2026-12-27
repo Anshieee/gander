@@ -34,13 +34,12 @@ test("gdb cuts a long frame in several lines", () => {
 
 test("the lines of the source and the variables that gdb writes are not a title or a part of a frame", () => {
   expect(read(HANDLER)).toEqual([
-    ["Program terminated with signal 11, Segmentation fault.", "0 hit more.c:9"],
-    ["", "0 hit more.c:9", "1 again more.c:12", "2  ", "3 hit more.c:9", "4 main more.c:19"],
+    ["Program terminated with signal 11, Segmentation fault.", "0 hit more.c:9", "1 again more.c:12", "2  ", "3 hit more.c:9", "4 main more.c:19"],
   ]);
 });
 
 test("the frame that a signal stopped did not call the handler", () => {
-  expect(readCrashLog(HANDLER)[1]!.frames.map(({ isExact }) => isExact)).toEqual([null, null, null, true, null]);
+  expect(readCrashLog(HANDLER)[0]!.frames.map(({ isExact }) => isExact)).toEqual([null, null, null, true, null]);
 });
 
 test("a name can start with a parenthesis", () => {

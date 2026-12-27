@@ -105,8 +105,6 @@ Distributions have `loop.ko.zst` or `loop.ko.xz`, and gander says `the file form
 
 ## Small things
 
-12. The first stack of a gdb log appears twice when the log has `thread apply all bt`: gdb writes the current frame when
-   it opens the core dump, and again in its thread.
 13. The user cannot say where the `.dwo` files are. gander looks next to the program, and in the folder of the build
     when the program is still inside it.
 
