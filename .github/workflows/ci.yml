@@ -32,6 +32,7 @@ jobs:
           version: 0.17.1
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: bun run lint
       - run: bun run build
       # The first time that zig compiles, it also compiles parts of its own, and
       # that takes longer than a test can wait.

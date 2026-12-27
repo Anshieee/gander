@@ -49,6 +49,7 @@ other. `engine` never imports the TUI.
 ```sh
 bun install
 bun run typecheck
+bun run lint
 bun run build                             # the emulator. Without it, its tests are skipped
 bun run test
 bun tools/corpus/main.ts check            # rare files of many systems. The first time it downloads about 160 MB
@@ -199,7 +200,7 @@ work.
 
 Run `git config core.hooksPath scripts/hooks` once in each clone. Every
 worktree of the clone shares the setting. Then `scripts/hooks/pre-push` runs
-the typecheck and the tests before every push, and checks the commit subjects
+the typecheck, the lint and the tests before every push, and checks the commit subjects
 of a push to main.
 
 ## Releases

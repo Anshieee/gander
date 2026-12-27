@@ -73,7 +73,7 @@ emulatorTest("a step out runs until the caller, and from the first function unti
   await screen.until(" 0 instructions");
   await screen.type("p");
   await screen.type("c");
-  await screen.until((text) => /Calls\s[^]*\bdepth\s[^]*\bdepth\+0x/.test(text));
+  await screen.until((text) => /Calls\s[\s\S]*\bdepth\s[\s\S]*\bdepth\+0x/.test(text));
   await screen.type("p");
   await screen.type("w");
   expect(valueOf(await screen.until((text) => !/ 0 instructions/.test(text) && valueOf(text, "rax") === "0x1"), "rax")).toBe("0x1");
@@ -85,7 +85,7 @@ emulatorTest("a click on a register shows its memory, which stays there while th
   await openFunction("upper", "void upper");
   await screen.typeAndEnter('"ab c"');
   await screen.click('argument 1 "ab c"');
-  await screen.until((text) => /Memory  argument 1 /.test(text) && /61 62 20 63 00 00/.test(text));
+  await screen.until((text) => /Memory {2}argument 1 /.test(text) && /61 62 20 63 00 00/.test(text));
   for (let steps = 1; steps <= 12; steps++) {
     await screen.type("s");
     await screen.until(` ${steps} instructions`);
