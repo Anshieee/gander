@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { Image } from "../../loaders/index.ts";
+import { Code } from "../code/code.ts";
 import { at, discover } from "./testDiscover.ts";
 
 /** Where the functions start, when each piece of code takes 16 bytes and the rest is padding. */
@@ -45,6 +46,16 @@ test("code that nothing reaches and uses a register that it did not keep is a pa
   expect(startsOf(["c3", cleanup, "31c0 c3", "cc", "c3"])).toEqual([0, 32, 64]);
   expect(startsOf(["c3", "4889df e82c000000 0f0b", "31c0 c3", "cc", "cccccccc c3"])).toEqual([0, 32, 68]); // what it calls is found
   expect(startsOf(["c3", cleanup.replace("df", "c7"), "31c0 c3", "cc", "c3"])).toEqual([0, 16, 32, 64]); // mov rdi, rax: a function in assembly can get a value there
+});
+
+test("a function with many such parts is not read again for each one", () => {
+  const timesRead = (parts: number) => {
+    using block = spyOn(Code.prototype, "block");
+    // ret, and then parts with mov rax, rbx; ret
+    expect(startsOf(["c3", ...Array.from({ length: parts }, () => "4889d8 c3")])).toEqual([0]);
+    return block.mock.calls.filter(([position]) => position === 0).length;
+  };
+  expect(timesRead(20)).toBe(timesRead(1));
 });
 
 test("a function that only a pointer leads to can jump to such a part", () => {

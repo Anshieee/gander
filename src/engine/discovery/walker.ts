@@ -279,8 +279,8 @@ export class Walker {
     });
     const before = this.starts;
     this.starts = SortedPositions.from(this.known);
-    // The function that has the place now, and the one that had it before.
-    return added.flatMap((position) => [this.starts.atOrBefore(position) ?? [], before.atOrBefore(position) ?? []].flat()).map((start) => this.parts.functionOf(start));
+    // The function that has the place now, and the one that had it before. Many places can be in the same one.
+    return [...new Set(added.flatMap((position) => [this.starts.atOrBefore(position) ?? [], before.atOrBefore(position) ?? []].flat()).map((start) => this.parts.functionOf(start)))];
   }
 
   /** Uses the data that the code points to as the end of the jump tables that have no check. */
