@@ -21,11 +21,12 @@ The functions with a `New check` are first, because most fixes add a comparison 
 A line that only uses another register for the same value is the same too. gander follows the value through the jumps, and when it is not sure, the line is a change.
 `Only other offsets` in many functions is a field that moved in a struct, and these functions are last. In one function alone it can be the fix.
 `It is probably this function` means that nothing but its similar code says it. A function that is `gone` can also be there with other code: give both addresses to see them together.
+With another compiler or other options, the code of a function is another one, but it uses the same numbers, texts and functions. gander pairs those too, and they are last in the list. About 2 of 100 are wrong.
 Two functions or two globals can change places in one function only. When gander cannot know which code is the old one, it shows all that use them.
 
 The diff has `-` for the old lines, with their old address, and `+` for the new ones. Lines without a sign have the address of the new file.
 A line of the diff such as `(12 equal, now at 0x4c31)` is a block that only moved. `movedStack` has the places of the stack that moved in all the function, and these lines count as equal.
 
-When almost all functions changed, somebody used another compiler or other options. Then start from the new strings and imports.
+When almost all functions changed, somebody used another compiler or other options. Then the list has hundreds of functions, and its order says little. Start from the new strings and imports, and look for `New check` with a number that only one function has.
 A fix can be incomplete. Check it with `emulate` or `run` in both files, with the same input.
 To move your names and comments to a new version, see `gander skill project`.

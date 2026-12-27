@@ -32,13 +32,15 @@ export function compareVersions(old: OpenImage, next: OpenImage, matches: Matche
     const same = places.reduce((sum, place, index) => (place >= 0 && !changed.has(index) ? sum + 1 : sum), 0);
     const [count, added] = [places.length, other.positions.length - same];
     const isSame = same === count && added === 0 && inMovedBlock.size === 0 && [...slots].every(([slot, now]) => slot === now);
-    return isSame ? [] : [{ kind: "function", from, to, same, count, added, isSure: why !== "alike", what: whatChanged(old, next, one, other, lines) }];
+    return isSame ? [] : [{ kind: "function", from, to, same, count, added, isSure: why !== "alike" && why !== "facts", what: whatChanged(old, next, one, other, lines) }];
   });
+  const isByFacts = (from: Address) => matches.functions.get(from)!.why === "facts";
   const taken = new Set([...matches.functions.values()].map(({ to }) => to));
   const [gone, added] = withoutEqual([...matches.old].filter(([at]) => !matches.functions.has(at)), [...matches.next].filter(([at]) => !taken.has(at)), ([, { key }]) => key);
   const [goneTexts, addedTexts] = withoutEqual(findStrings(old, ""), findStrings(next, ""), ({ text }) => textWithoutBuild(text));
   return [
-    ...inOrder(changed),
+    ...inOrder(changed.filter(({ from }) => !isByFacts(from))),
+    ...inOrder(changed.filter(({ from }) => isByFacts(from))), // there are many, and the compiler changed most of their code
     ...gone.map(([from]): VersionChange => ({ kind: "function", from, to: null })),
     ...added.map(([to]): VersionChange => ({ kind: "function", from: null, to })),
     ...changedData(old, next, matches, targets),

@@ -42,7 +42,7 @@ export function shapeOf(open: OpenImage, entry: CodeFunction): CodeShape {
   for (const piece of readFunction(code, entry)) {
     if (piece.kind !== "instruction") continue;
     const { instruction } = piece;
-    const target = targetOf(open, instruction);
+    const target = targetOf(open, instruction) ?? threadVariableIn(open, instruction);
     const isOuter = target !== null && !isInside(target);
     const isJump = target !== null && "to" in instruction.flow; // a jump inside has another distance when the code between changes
     const at = code.addressOf(instruction.offset);
@@ -88,6 +88,19 @@ function targetOf({ memory }: OpenImage, { flow, memory: used, operation, access
   const number = operation.kind === "address" ? operation.of.displacement : access?.displacement ?? null;
   return number !== null && number > 0n && memory.mappingOf(number as Address) ? (number as Address) : null;
 }
+
+/**
+ * A variable of the thread at a fixed place, as in `fs:[0xffffffffffffe548]`, is before the start of the thread. The linker moves it, as
+ * other data. That number is in the last part of the memory, where no program has anything, so it is good as its address.
+ */
+function threadVariableIn({ code }: OpenImage, { offset, size }: Instruction): Address | null {
+  if (!code.bytes(offset, Math.min(size, 2)).includes(THREAD_PREFIX)) return null;
+  const [, place] = /\bfs:\[(0xffffffff[89a-f][0-9a-f]{7})\]/.exec(code.text(offset).operands) ?? [];
+  return place === undefined ? null : address(BigInt(place));
+}
+
+/** The byte before an instruction that uses fs. */
+const THREAD_PREFIX = 0x64;
 
 /** A short jump becomes a long one when the code between grows, and it is still the same. The distance stays in the short form, and nobody reads it. */
 function withLongOpcode(bytes: Uint8Array): Uint8Array {

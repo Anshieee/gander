@@ -16,7 +16,7 @@ export { shortPath } from "./project/pathFrom.ts";
 export { type ChangedFunction, compareVersions, type VersionChange } from "./versions/compareVersions.ts";
 export { type DiffLine, diffFunction, type FunctionDiff } from "./versions/diffFunction.ts";
 export { matchVersions } from "./versions/matchVersions.ts";
-export { pairAlike } from "./versions/pairAlike.ts";
+export { pairVersions } from "./versions/pairVersions.ts";
 export { type Cases, casesText } from "./listing/cases.ts";
 export { readCode } from "./listing/readCode.ts";
 export { type Block, findBlocks } from "./listing/blocks.ts";

@@ -7,8 +7,8 @@ import { type CodeShape, shapeOf } from "./codeShape.ts";
 /** A caller can start to use another function at the same place, so the two must have at least this in common. */
 const MIN_ALIKE = 0.1;
 
-/** Why something is the same in both: somebody gave it the same name, the files do, only these two have that code, the same code uses it, or it is the same function of a library that gander knows. "alike" is only from `pairAlike`. */
-export type Reason = "name" | "symbol" | "code" | "reference" | "library" | "alike";
+/** Why something is the same in both: somebody gave it the same name, the files do, only these two have that code, the same code uses it, or it is the same function of a library that gander knows. "alike" is only from `pairAlike`, and "facts" from `pairByFacts`. */
+export type Reason = "name" | "symbol" | "code" | "reference" | "library" | "alike" | "facts";
 
 /** What is the same in two versions of a file. */
 export interface Matches {
@@ -26,6 +26,8 @@ export interface Matches {
 
 /** Programs that have nothing to do with each other have some equal functions that are shorter, such as `mov eax, edi; ret`. */
 const MIN_CODE = 8;
+/** When the two also use the same things, less code is enough. */
+const MIN_WITH_USES = 4;
 
 /** Finds the functions and the data of a version in the next one. A wrong pair is worse than none. */
 export function matchVersions(old: OpenImage, next: OpenImage): Matches {
@@ -79,6 +81,14 @@ export function matchVersions(old: OpenImage, next: OpenImage): Matches {
   follow();
   for (const [from, to] of sameKeys(knownIn(old), knownIn(next))) if (oldShapes.has(from) && nextShapes.has(to) && !functions.has(from) && !taken.has(to) && areBest(from, to)) pair(from, to, "library");
   follow();
+  /** Functions with the same code that use different things, such as two that give one variable each, are the same when what they use is. */
+  const pairByUses = () => {
+    const same = [...uses.agreed(usedBy)];
+    const [before, after] = [keysWithUses(old, oldShapes, new Map(same.map(([from]) => [from, from]))), keysWithUses(next, nextShapes, new Map(same.map(([from, to]) => [to, from])))];
+    for (const [from, to] of sameKeys(before, after)) pair(from, to, "code");
+    return waiting.length > 0;
+  };
+  while (pairByUses()) follow();
   const agreed = new Map(uses.agreed(usedBy));
   for (const [from, { to, why }] of functions) if (why === "reference" && agreed.get(from) !== to) functions.delete(from); // a later use said something else
   for (const [from, to] of agreed) if (!old.functions.has(from) && !next.functions.has(to)) data.set(from, to);
@@ -133,6 +143,16 @@ function* sameKeys(one: Unique, other: Unique): Generator<[Address, Address]> {
 function keysOf(shapes: ReadonlyMap<Address, CodeShape>): Unique {
   const found: Unique = new Map();
   for (const [at, { key, positions }] of shapes) if (positions.length >= MIN_CODE) addTo(found, key, at);
+  return found;
+}
+
+/** The code of each function together with what it uses. `inOld`: the addresses in the old version. Without one of these, it does not say which function it is. */
+function keysWithUses(open: OpenImage, shapes: ReadonlyMap<Address, CodeShape>, inOld: ReadonlyMap<Address, Address>): Unique {
+  const found: Unique = new Map();
+  for (const [at, { key, positions, references }] of shapes) {
+    const used = references.map(({ to }) => inOld.get(open.functions.realStart(to)));
+    if (positions.length >= MIN_WITH_USES && used.length > 0 && !used.includes(undefined)) addTo(found, `${key} ${used.join(" ")}`, at);
+  }
   return found;
 }
 
