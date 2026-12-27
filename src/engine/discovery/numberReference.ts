@@ -43,7 +43,9 @@ export function indexedReference({ access, operation }: Instruction, code: Code,
 
 /** The code uses something through `indexedReference`, so the address can be a bit before what it reads. */
 export function isIndexed(code: Code, memory: Memory, { from, to }: Reference): boolean {
-  return memory.fixedAddress && indexedReference(code.block(from)[0]!, code, memory) === memory.addressOf(to);
+  const at = memory.addressOf(to);
+  // To decode is slow, and a function can have thousands of uses.
+  return memory.fixedAddress && code.isData(at) && indexedReference(code.block(from)[0]!, code, memory) === at;
 }
 
 /**
