@@ -2,6 +2,7 @@ import { address } from "../../shared/index.ts";
 import type { OpenImage } from "../openImage.ts";
 import { type CodeShape, contentOf } from "./codeShape.ts";
 import { fieldOf, textWithoutField } from "./fields.ts";
+import { kindOfJump, NEAR } from "./jumps.ts";
 import type { Instruction, PairedLines } from "./pairLines.ts";
 import { isSource } from "./sourceLines.ts";
 import { slotOf } from "./stackSlots.ts";
@@ -56,8 +57,6 @@ function offsetsOf(pairs: readonly (readonly [Instruction, Instruction | undefin
   return found.size === 0 ? null : [...found.values()];
 }
 
-/** How many instructions a compiler puts between a comparison and its jump at most. */
-const NEAR = 3;
 const NUMBER = /, (-?(?:0x[0-9a-f]+|\d+))$/;
 const REGISTER = /\b(?:[re]?(?:[abcd]x|[sd]i|bp)|[abcd][lh]|[sd]il|bpl|r\d+[bwd]?)\b/g;
 
@@ -78,12 +77,4 @@ function checkAt({ memory }: OpenImage, rows: readonly Instruction[], index: num
   const withoutNumber = `${mnemonic} ${shape} ${kindOfJump(jump)}`;
   const known = hasAddress ? null : number;
   return { key: `${withoutNumber} ${hasAddress ? "address" : number}`, withoutNumber, number: known, text: `${mnemonic} ${operands} (${jump})`, isLimit: mnemonic === "cmp" && known !== null && !/^-?[01]$/.test(known) };
-}
-
-/** The two jumps that ask the same: a compiler can take either. The other ones are another check, as `ja` and `jae`, or `ja` and `jg`. */
-const OPPOSITES: Readonly<Record<string, string>> = { be: "a", nb: "ae", b: "ae", c: "ae", nc: "ae", le: "g", l: "ge", nz: "e", ne: "e", z: "e", ns: "s", no: "o", np: "p" };
-
-function kindOfJump(mnemonic: string): string {
-  const condition = mnemonic.replace(/^(?:j|set|cmov)/, "");
-  return OPPOSITES[condition] ?? condition;
 }

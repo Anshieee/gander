@@ -32,6 +32,7 @@ angr). A script checks each answer. How to run it is in [tools/benchmark](../../
 
 After the trials we tried a newer gander, `e5fcbf6`, which has `gander changes old new`. It pairs the right two functions, `0x418c00` and `0x423a20`, in 9 seconds. But it is one
 of 300 changed pairs, in order of address, with 1,266 more functions without a pair. So the answer is there, and the agent still has to find it.
+Today the answer is in row 28 of 558, because functions with a new check are first, and 750 functions have no pair.
 
 #### Why not to trust round 2 too much
 
@@ -124,7 +125,7 @@ From round 2, not fixed yet. The first ones cost most:
 
 | What | Seen in | Example |
 |---|---|---|
-| `changes` has no order by importance | `versions`, all 8 agents | with other compiler options, first the pairs with another condition, constant or call |
+| With other compiler options, the order of `changes` says little | `versions`, all 8 agents | the function with the fix is in the middle of 400 to 600. We measured "the rarest number first": better in two programs, worse here |
 | Code of the C++ library fills a function | `ledger`, both groups | one line for each `std::string::push_back` |
 | One command for each function | most exercises | the code of all the own functions of a library, without stubs |
 | A table of virtual functions looks like a text | `ledger` | `lea rcx, [rip + 0x1ae783] ; "Pd@"`, and it is the one of `NewFormat` |

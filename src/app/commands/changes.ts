@@ -1,4 +1,4 @@
-import { type ChangedFunction, compareVersions, type DiffLine, diffFunction, type FunctionDiff, matchVersions, type OpenImage, pairAlike, type VersionChange } from "../../engine/index.ts";
+import { type ChangedFunction, compareVersions, type DiffLine, diffFunction, type FunctionDiff, type OpenImage, pairVersions, type VersionChange } from "../../engine/index.ts";
 import { type Address, hex, signedHex } from "../../shared/index.ts";
 import { instructionOf, instructionText, notesOf } from "./codeLine.ts";
 import type { CodeCommand, Problem } from "./command.ts";
@@ -19,7 +19,7 @@ export const changesCommands: Record<string, CodeCommand> = {
     run: async (opened, [path, text, textInNext], _author, { openOther }) => {
       const next = await openOther(path!);
       if ("problem" in next) return next;
-      const matches = pairAlike(matchVersions(opened, next));
+      const matches = pairVersions(opened, next);
       if (text === undefined) return Object.assign(compareVersions(opened, next, matches).map((change) => describeChange(opened, next, change)), { ifEmpty: "The functions, the data and the strings are the same" });
       const from = findFunctionByText(opened, text);
       if ("problem" in from) return from;

@@ -8,6 +8,7 @@ import { compareVersions } from "./compareVersions.ts";
 import { diffFunction } from "./diffFunction.ts";
 import { matchVersions } from "./matchVersions.ts";
 import { pairAlike } from "./pairAlike.ts";
+import { pairVersions } from "./pairVersions.ts";
 
 const fixture = async (name: string) => Buffer.from(await Bun.file(join(import.meta.dir, "../../../tests/fixtures/elf", name)).bytes());
 
@@ -129,4 +130,36 @@ test("a line with another register is the same only when the register has the sa
     ["other_variable", ["cmp ebx, r13d"]], ["one_path", ["lea r13d, [rsi + 0x21]"]], ["parameter", ["mov esi, ebx"]], ["result", ["lea ecx, [rdx + 0x36]"]],
     ["other_number", ["mov r13d, edi", "mov r13d, 5", "cmp ebx, r13d"]], ["division", ["mov ecx, esi"]], ["part", ["mov r12b, 1", "cmp edx, r12d"]],
   ]);
+});
+
+test("two functions with the same code are the same when they use the same data", async () => {
+  // The second one of each file uses `counters` in place of `limits`.
+  const [old, next] = [await open("rebuilt-old.so", { 0x1173: [0x09, 0x2f, 0, 0] }), await open("rebuilt-new.so", { 0x11c3: [0xb9, 0x2e, 0, 0] })];
+  expect(matchVersions(old, next).functions.get(address(0x1170n))).toEqual({ to: address(0x11c0n), why: "code" });
+  const [same, sameNext] = [await open("rebuilt-old.so"), await open("rebuilt-new.so")];
+  expect(matchVersions(same, sameNext).functions.has(address(0x1170n))).toBe(false); // both use `limits`, and nothing says which one is which
+});
+
+test("with other compiler options, what a function uses says which one it is", async () => {
+  const [old, next] = [await open("options-old"), await open("options-new")];
+  const matches = pairVersions(old, next);
+  const changes = compareVersions(old, next, matches).filter(({ kind }) => kind === "function");
+  const [run, start, say, header] = [["0x4010c9", "0x4013f0"], ["0x401121", "0x401450"], ["0x401027", "0x401040"], ["0x401054", "0x4010d0"]];
+  expect(changes.flatMap(({ from, to }) => (from !== null && to !== null ? [[text(from), text(to)]] : [])).toSorted()).toEqual([say, header, run, start].toSorted());
+  // `low` and `high` have the same facts, so they have no pair.
+  expect(changes.filter(({ to }) => to === null).map(({ from }) => text(from))).toEqual(["0x40103a", "0x401097", "0x4010b0"]);
+  // The probable ones go after the others.
+  const isByFacts = changes.flatMap(({ from, to }) => (from !== null && to !== null ? [matches.functions.get(from)!.why === "facts"] : []));
+  expect(isByFacts).toContain(true);
+  expect(isByFacts).toEqual(isByFacts.toSorted());
+});
+
+test("a variable of the thread that moved is not a change", async () => {
+  const [old, next] = [await open("options-old"), await open("options-new")];
+  const matches = pairVersions(old, next);
+  const { functions } = matches;
+  expect(["0x401000", "0x401013"].map((at) => text(functions.get(address(BigInt(at)))?.to ?? null))).toEqual(["0x401000", "0x401020"]);
+  const listed = compareVersions(old, next, matches).map(({ from }) => text(from));
+  expect(listed).not.toContain("0x401000");
+  expect(listed).not.toContain("0x401013");
 });
