@@ -1,87 +1,46 @@
-"""The goose of the logo, as SVG paths. The square goes from (0, 0) to (SIZE, SIZE)."""
+"""The goose of the logo, as polygons. It has two colors, and the background shows through its holes."""
 
-RED = "#DA2F26"
-CREAM = "#FAEDD0"
-INK = "#181F24"
+RED = "#E63B49"
+NAVY = "#1F3556"
+CREAM = "#F5EFDD"
 
-SIZE = 1692
-FRAME = 92  # the cream border around the square
+# What the goose takes: left, top, right, bottom.
+BOX = (57, 66, 3148, 3093)
+# The head alone, for small sizes: left, top, side.
+HEAD = (380, 60, 1190)
 
-# The shapes were drawn over a picture where the square starts here.
-X, Y = 34, 36
-
-# What touches the edge of the square goes on for 20 more under the frame, so no line of red shows between them.
-# Beams of light. Their inner ends are under the goose.
-RAYS = [
-    "M1112,16 L1389,16 L868,1000 L800,1000 Z",
-    "M1742,16 L1746,16 L1746,327 L1008,1034 L930,1007 Z",
-    "M1746,620 L1746,827 L1165,1110 L1080,1066 Z",
-    "M14,589 L370,899 L310,989 L14,812 Z",
+SILHOUETTE = [
+    (427, 570), (825, 317), (897, 194), (1297, 194), (1515, 672), (1353, 1333),  # beak, head and neck
+    (2283, 66), (2850, 66), (1587, 1492), (2155, 1748), (3148, 1067), (3148, 1532),  # two beams, and the back
+    (2490, 1900), (2898, 2085), (2688, 2129), (2985, 2268), (2035, 2690),  # tail
+    (1941, 2953), (1872, 2860), (1780, 2728), (1617, 2642),  # the leg at the back
+    (1392, 3093), (967, 3093), (1345, 2952), (1414, 2800), (1217, 2598),  # the leg at the front
+    (350, 3093), (57, 3093), (775, 2120), (625, 1960), (1063, 737), (900, 632),  # the beam below, and the breast
 ]
-
-SILHOUETTE = (
-    "M228,388 L230,362 C236,340 248,324 268,318 L318,300 L424,238 C460,180 520,142 586,142 "
-    "C700,142 808,260 808,410 C808,530 730,740 716,880 L754,930 C860,935 950,955 1040,1004 "
-    "C1130,1052 1240,1140 1358,1206 L1622,1282 L1535,1338 L1656,1358 L1592,1438 L1456,1497 "
-    "L1330,1640 L1195,1728 L1195,1748 L565,1748 L565,1728 L520,1640 C340,1500 220,1340 220,1170 C220,1040 262,945 332,866 "
-    "C430,752 556,640 547,515 L540,472 L424,414 L285,396 L264,388 Z"
-)
-
-# The line of the wing and the lower leg are what is left of the silhouette around these.
-BODY_SHADOW = (
-    "M456,232 C490,195 535,176 580,176 C650,176 700,205 725,250 C755,300 772,340 772,410 "
-    "C772,540 680,720 662,898 L720,980 C820,980 900,990 950,1016 C1080,1064 1200,1165 1335,1245 "
-    "L1475,1305 L1375,1320 L1130,1213 L1147,1178 C1095,1220 1030,1265 980,1290 L778,1346 L668,1256 "
-    "L624,1165 L640,1076 L592,1152 L614,1265 L720,1385 L1016,1510 L1065,1612 L1010,1728 L1010,1748 L852,1748 L852,1728 "
-    "L686,1527 L740,1676 L515,1576 C440,1515 380,1440 330,1370 C295,1310 278,1250 272,1190 "
-    "C268,1090 310,960 400,850 C480,755 540,680 575,590 C585,550 585,520 593,500 L636,452 L570,446 "
-    "L472,402 L503,360 L474,320 L488,237 Z"
-)
-BODY = (
-    "M456,232 C490,195 535,176 580,176 C650,176 700,205 725,250 L742,375 C742,430 738,480 722,520 "
-    "L580,903 L616,1021 L720,980 C820,980 900,990 950,1016 L1092,1138 L1014,1131 "
-    "C960,1215 840,1275 668,1256 L624,1165 L640,1076 L592,1152 L614,1265 L720,1385 L970,1572 "
-    "L930,1728 L930,1748 L852,1748 L852,1728 L686,1527 C560,1480 480,1430 430,1385 C370,1330 320,1260 272,1190 "
-    "C268,1090 310,960 400,850 C480,755 540,680 575,590 L680,440 L706,377 L633,425 L478,398 "
-    "L503,360 L474,320 L488,237 Z"
-)
-BEAK_LIGHT = "M435,249 L467,252 L290,368 L246,372 C252,350 262,340 276,336 L330,314 Z"
-BEAK = "M467,254 L457,322 L474,358 L372,356 L290,368 Z M340,374 L472,373 L460,393 Z"
-FACE = "M368,326 L385,308 L412,301 L404,318 Z M534,253 L557,227 L582,227 L606,253 L582,279 L557,279 Z"
-FEATHERS = (
-    "M1118,1231 L1353,1362 L1255,1375 L1062,1286 Z M1044,1300 L1221,1411 L1120,1418 L962,1339 Z "
-    "M932,1348 L1066,1440 L965,1437 L818,1364 Z M1128,1604 L1230,1584 L1298,1520 L1386,1500 L1284,1616 L1092,1696 Z"
-)
-TAIL = "M1070,1495 L1160,1496 L1462,1372 L1588,1382 L1560,1408 L1358,1462 L1298,1520 L1230,1584 L1128,1604 Z"
+HOLES = [
+    [(940, 281), (1244, 281), (1308, 428), (1238, 637), (903, 546)],  # head
+    [(1163, 870), (1163, 1745), (1663, 2555), (720, 1938)],  # breast
+    [(1168, 1748), (1521, 1560), (2115, 1830), (1585, 2222)],  # wing
+    [(2176, 2292), (2708, 2292), (2078, 2577)],  # tail
+    [(889, 2248), (935, 2298), (440, 2775)],
+]
+REDS = [
+    [(840, 402), (835, 540), (614, 526)],  # beak
+    [(1308, 428), (1427, 684), (1163, 1745), (1163, 870), (1238, 690), (1238, 637)],  # neck
+    [(2115, 1830), (2624, 2058), (1595, 2241), (1585, 2222)],  # wing
+    [(1622, 2302), (2083, 2292), (1911, 2777)],  # thigh
+    [(935, 2298), (1098, 2467), (250, 3093), (150, 3093), (440, 2775)],  # beam below
+    [(3148, 66), (3148, 825), (2027, 1691), (1680, 1536)],  # beam above
+    [(1872, 2860), (1941, 2953), (1901, 3093), (1510, 3093), (1841, 2950)],  # foot
+]
+EYE = "M1008,336 Q1062,332 1115,387 Q1080,425 1006,438 Z"
 
 
-def path(fill, d):
-    return f'<path fill="{fill}" d="{d}"/>'
+def points(polygons):
+    return " ".join("M" + " L".join(f"{x},{y}" for x, y in p) + " Z" for p in polygons)
 
 
-def goose():
-    layers = [
-        (INK, SILHOUETTE), (RED, BODY_SHADOW), (CREAM, BODY), (CREAM, BEAK_LIGHT),
-        (RED, BEAK), (INK, FACE), (RED, FEATHERS), (CREAM, TAIL),
-    ]
-    return "".join(path(fill, d) for fill, d in layers)
-
-
-def framed():
-    """The square with its cream frame, SIZE + 2 * FRAME wide."""
-    side = SIZE + 2 * FRAME
-    drawing = f'<g transform="translate({FRAME - X} {FRAME - Y})">{path(CREAM, " ".join(RAYS))}{goose()}</g>'
-    hole = f"M{FRAME},{FRAME} V{side - FRAME} H{side - FRAME} V{FRAME} Z"
-    inside = f'<rect x="{FRAME / 2:.0f}" y="{FRAME / 2:.0f}" width="{side - FRAME}" height="{side - FRAME}" fill="{RED}"/>'
-    return f'{inside}{drawing}{path(CREAM, f"M0,0 H{side} V{side} H0 Z {hole}")}'
-
-
-# For small sizes: only the head, without the beams, which are noise there.
-HEAD_SIDE = 760
-HEAD_X, HEAD_Y = 150, 70
-
-
-def head():
-    """A square of HEAD_SIDE."""
-    background = f'<rect width="{HEAD_SIDE}" height="{HEAD_SIDE}" fill="{RED}"/>'
-    return f'{background}<g transform="translate({-HEAD_X} {-HEAD_Y})">{goose()}</g>'
+def goose(line):
+    """The goose with lines of one color."""
+    return (f'<path fill="{line}" fill-rule="evenodd" d="{points([SILHOUETTE, *HOLES])}"/>'
+            f'<path fill="{line}" d="{EYE}"/><path fill="{RED}" d="{points(REDS)}"/>')

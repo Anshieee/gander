@@ -1,6 +1,6 @@
 """Builds the SVG files of the logo.
 
-usage: build.py JOST.ttf OUTDIR    (needs fonttools)
+usage: build.py OUTFIT.ttf OUTDIR    (needs fonttools)
 """
 import sys
 
@@ -13,9 +13,8 @@ import mark
 
 NAME = "gander"
 SLOGAN = "Take a proper gander."
-GRAY = "#73757C"
-GRAY_ON_DARK = "#A9A79F"
-PAPER = "#F6F0DE"
+GRAY = "#6B7789"
+GRAY_ON_DARK = "#A3ABB8"
 
 
 def text(font_path, weight, words, size, tracking):
@@ -51,28 +50,36 @@ def scaled(body, x, y, scale):
 
 
 def main(font, folder):
-    name, name_start, name_end = text(font, 700, NAME, 170, 0)
-    slogan, slogan_start, slogan_end = text(font, 400, SLOGAN, 43, 0.045)
-    side = mark.SIZE + 2 * mark.FRAME
+    name, name_start, name_end = text(font, 700, NAME, 185, 0)
+    slogan, slogan_start, slogan_end = text(font, 400, SLOGAN, 46, 0.01)
+    left, top, right, bottom = mark.BOX
+    width, height = right - left, bottom - top
 
-    write(f"{folder}/gander-mark.svg", side, side, mark.framed())
-    write(f"{folder}/gander-icon.svg", mark.HEAD_SIDE, mark.HEAD_SIDE, mark.head())
+    def goose(line, x, y, scale):
+        return scaled(mark.goose(line), x - left * scale, y - top * scale, scale)
 
-    # The mark, and the name and the slogan under it. No background.
-    width, picture = 640, 560
-    def logo(ink, gray):
-        return (scaled(mark.framed(), (width - picture) / 2, 20, picture / side)
-                + place(ink, name, (width - name_start - name_end) / 2, 740)
-                + place(gray, slogan, (width - slogan_start - slogan_end) / 2, 848))
-    write(f"{folder}/gander-logo.svg", width, 880, logo(mark.INK, GRAY))
-    write(f"{folder}/gander-logo-dark.svg", width, 880, logo(mark.CREAM, GRAY_ON_DARK))
+    margin = 100
+    write(f"{folder}/gander-mark.svg", width + 2 * margin, height + 2 * margin, goose(mark.NAVY, margin, margin, 1))
+    write(f"{folder}/gander-mark-dark.svg", width + 2 * margin, height + 2 * margin, goose(mark.CREAM, margin, margin, 1))
+
+    head_left, head_top, side = mark.HEAD
+    head = scaled(mark.goose(mark.CREAM), -head_left, -head_top, 1)
+    write(f"{folder}/gander-icon.svg", side, side, head, mark.NAVY)
+
+    # The goose, and the name and the slogan under it. No background.
+    page, scale = 640, 500 / width
+    def logo(line, gray):
+        return (goose(line, (page - 500) / 2, 20, scale)
+                + place(line, name, (page - name_start - name_end) / 2, 690)
+                + place(gray, slogan, (page - slogan_start - slogan_end) / 2, 795))
+    write(f"{folder}/gander-logo.svg", page, 830, logo(mark.NAVY, GRAY))
+    write(f"{folder}/gander-logo-dark.svg", page, 830, logo(mark.CREAM, GRAY_ON_DARK))
 
     # The preview of links on GitHub.
-    left = 625
     write(f"{folder}/gander-social.svg", 1280, 640,
-          scaled(mark.framed(), 70, 70, 500 / side)
-          + scaled(place(mark.INK, name, -name_start, 0), left, 345, 1)
-          + scaled(place(GRAY, slogan, -slogan_start, 0), left + 4, 445, 1.1), PAPER)
+          goose(mark.NAVY, 85, 80, 480 / height)
+          + place(mark.NAVY, name, 635 - name_start, 345)
+          + place(GRAY, slogan, 639 - slogan_start, 435), mark.CREAM)
 
 
 if __name__ == "__main__":
